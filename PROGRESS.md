@@ -48,5 +48,8 @@ install over Wi-Fi adb following C:\code\StudioKit\working-with-eben\tools\andro
 App icon: draw it (SVG/ImageMagick/Blender); asset library has CC0 Kenney planet sprites and space UI icons, no
 sun/moon/telescope glyphs.
 
-## Open question for owner
-Repo has GitHub Actions (.github/workflows), but StudioKit standing rules say no CI/Actions. Keep or remove?
+## Owner decisions 2026-12-03
+- GitHub Actions: both workflows made manual-only (workflow_dispatch) and disabled on GitHub (`gh workflow enable` to undo).
+  Mac/iOS jobs were already removed in May. Mac builds: owner's MacBook Air when back, or a manual-only macOS job.
+- Pushing feat/make-functional to origin as a backup is OK (no PR, nothing on main).
+- Data licence: owner asked how viral CC BY-SA is; until they decide, use permissive data only (Yale BSC, d3-celestial).
