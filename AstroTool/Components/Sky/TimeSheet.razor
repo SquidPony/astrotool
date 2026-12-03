@@ -1,0 +1,109 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+
+@* Set the time directly, jump to an upcoming event, or animate a range. Times are on the observer's clock. *@
+<div class="panel time-panel">
+    <div class="panel-head">
+        <span>Time</span>
+        <button class="sheet-btn" @onclick="() => OnClose.InvokeAsync()">✕</button>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Date and time (@_zoneLabel)</label>
+        <div class="row">
+            <input class="astro-input" type="datetime-local" step="60" @bind="_when" />
+            <button class="btn-astro" @onclick="GoTo">Go</button>
+        </div>
+        <div class="chips">
+            <button class="chip" @onclick="Now">Now</button>
+            <button class="chip" @onclick="() => Shift(-1)">−1 day</button>
+            <button class="chip" @onclick="() => Shift(1)">+1 day</button>
+            <button class="chip" @onclick="() => Shift(-7)">−1 week</button>
+            <button class="chip" @onclick="() => Shift(7)">+1 week</button>
+            <button class="chip" @onclick="Tonight">Tonight 21:00</button>
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Jump to</label>
+        <div class="chips">
+            @foreach (var e in _jumps)
+            {
+                <button class="chip" @onclick="() => Jump(e.Utc)">@e.Title <small>@TimeText.When(e.Utc, Astronomy.CurrentTime, Astronomy.Zone)</small></button>
+            }
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Animate a range</label>
+        <div class="row">
+            <input class="astro-input" type="datetime-local" step="60" @bind="_from" />
+            <span class="to">to</span>
+            <input class="astro-input" type="datetime-local" step="60" @bind="_to" />
+        </div>
+        <div class="row">
+            <select class="astro-input" @bind="_rateIndex">
+                @for (int i = 1; i < TimeBar.Rates.Length; i++)
+                {
+                    <option value="@i">@TimeBar.DescribeRate(TimeBar.Rates[i])</option>
+                }
+            </select>
+            <label class="check"><input type="checkbox" @bind="_loop" /> Loop</label>
+            @if (Astronomy.Range != null)
+            {
+                <button class="btn-astro active" @onclick="StopRange">Stop</button>
+            }
+            else
+            {
+                <button class="btn-astro" @onclick="PlayRange">Play</button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private DateTime _when, _from, _to;
+    private int _rateIndex = 3;
+    private bool _loop = true;
+    private string _zoneLabel = "";
+    private List<SkyEvent> _jumps = new();
+
+    protected override void OnInitialized()
+    {
+        var zone = Astronomy.Zone;
+        var now = Astronomy.CurrentTime;
+        _zoneLabel = TimeText.ZoneLabel(now, zone);
+        _when = Trim(TimeText.Local(now, zone));
+        _from = _when.Date.AddHours(18);
+        _to = _from.AddHours(12);
+        var wanted = new[] { SkyEventKind.Rise, SkyEventKind.Set, SkyEventKind.Culmination, SkyEventKind.NewMoon,
+            SkyEventKind.FirstQuarter, SkyEventKind.FullMoon, SkyEventKind.LastQuarter, SkyEventKind.AstronomicalDusk };
+        _jumps = Astronomy.GetUpcomingEvents(30)
+            .Where(e => e.Utc > now && wanted.Contains(e.Kind) && e.Category is not SkyEventCategory.Planet)
+            .GroupBy(e => (e.Kind, e.BodyId)).Select(g => g.First())
+            .OrderBy(e => e.Utc).Take(10).ToList();
+    }
+
+    private static DateTime Trim(DateTime t) => new(t.Year, t.Month, t.Day, t.Hour, t.Minute, 0);
+
+    private DateTime ToUtc(DateTime local)
+    {
+        try { return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Astronomy.Zone); }
+        catch (ArgumentException) { return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local.AddHours(1), DateTimeKind.Unspecified), Astronomy.Zone); }
+    }
+
+    private Task GoTo() { Astronomy.StopRange(); Astronomy.SetSimulatedTime(ToUtc(_when)); return OnClose.InvokeAsync(); }
+    private Task Now() { Astronomy.StopRange(); Astronomy.GoLive(); return OnClose.InvokeAsync(); }
+    private void Shift(int days) { _when = _when.AddDays(days); Astronomy.StopRange(); Astronomy.SetSimulatedTime(ToUtc(_when)); }
+    private Task Tonight() { _when = _when.Date.AddHours(21); return GoTo(); }
+    private Task Jump(DateTime utc) { Astronomy.StopRange(); Astronomy.SetSimulatedTime(utc); return OnClose.InvokeAsync(); }
+
+    private Task PlayRange()
+    {
+        Astronomy.PlayRange(ToUtc(_from), ToUtc(_to), TimeBar.Rates[_rateIndex], _loop);
+        return OnClose.InvokeAsync();
+    }
+    private void StopRange() { Astronomy.StopRange(); Astronomy.SetRate(0); }
+}

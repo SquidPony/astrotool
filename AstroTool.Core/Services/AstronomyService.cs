@@ -8,6 +8,8 @@ namespace AstroTool.Core.Services;
 /// <summary>A search hit: enough to label it and select it.</summary>
 public sealed record SearchResult(string Id, string Name, string Detail);
 
+public sealed record PlaybackRange(DateTime Start, DateTime End, bool Loop);
+
 /// <summary>
 /// App-facing facade: observer location, the simulation clock (live, set, paused or running at any rate),
 /// and the scene/events/details the UI shows. All astronomy comes from the Sky namespace (Astronomy Engine).
@@ -116,6 +118,36 @@ public class AstronomyService
     }
 
     public void AdvanceTime(TimeSpan delta) => SetSimulatedTime(CurrentTime + delta);
+
+    /// <summary>Optional playback range: the clock loops (or stops) at its end.</summary>
+    public PlaybackRange? Range { get { lock (_gate) return _range; } }
+    private PlaybackRange? _range;
+
+    /// <summary>Animate from <paramref name="startUtc"/> to <paramref name="endUtc"/> at <paramref name="rate"/>.</summary>
+    public void PlayRange(DateTime startUtc, DateTime endUtc, double rate, bool loop)
+    {
+        if (endUtc < startUtc) (startUtc, endUtc) = (endUtc, startUtc);
+        lock (_gate) _range = new PlaybackRange(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc), DateTime.SpecifyKind(endUtc, DateTimeKind.Utc), loop);
+        SetSimulatedTime(rate >= 0 ? startUtc : endUtc);
+        SetRate(rate);
+    }
+
+    public void StopRange() { lock (_gate) _range = null; Changed?.Invoke(); }
+
+    /// <summary>Call from the UI tick: wraps or stops the clock at the ends of the playback range.</summary>
+    public bool TickRange()
+    {
+        PlaybackRange? r; DateTime now; double rate;
+        lock (_gate) { r = _range; now = NowLocked(); rate = _live ? 1 : _rate; }
+        if (r == null) return false;
+        if (rate > 0 && now > r.End || rate < 0 && now < r.Start)
+        {
+            if (r.Loop) SetSimulatedTime(rate > 0 ? r.Start : r.End);
+            else { SetSimulatedTime(rate > 0 ? r.End : r.Start); SetRate(0); }
+            return true;
+        }
+        return false;
+    }
 
     private void Invalidate() { _events = null; _eventsKey = null; _paths = null; _pathsKey = null; _track = null; _trackKey = null; }
 

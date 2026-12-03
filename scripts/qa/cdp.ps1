@@ -54,3 +54,23 @@ function Save-CdpShot([string]$Path) {
 }
 
 function Disconnect-Cdp { if ($script:CdpWs) { $script:CdpWs.Dispose(); $script:CdpWs = $null } }
+
+function Wait-AppReady([int]$TimeoutSec = 30) {
+    # Wait until the app's action layer is registered (Blazor has started and MainLayout rendered).
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            if ((Invoke-CdpEval 'typeof AstroTool !== "undefined" && !!AstroTool.actions && !!AstroTool.actions._ref') -eq $true) { return }
+        } catch { }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "App not ready after $TimeoutSec s"
+}
+
+function Invoke-AppAction([string]$Name, [hashtable]$ArgsTable = @{}) {
+    # Run a goal-based UI action (AstroTool/Services/UiActions.cs) and return its result; throws on failure.
+    $json = ($ArgsTable | ConvertTo-Json -Compress -Depth 5)
+    $r = Invoke-CdpEval "AstroTool.actions.run('$Name', $json).then(r => JSON.stringify(r))" | ConvertFrom-Json
+    if (-not $r.ok) { throw "Action $Name failed: $($r.error)" }
+    return $r.result
+}

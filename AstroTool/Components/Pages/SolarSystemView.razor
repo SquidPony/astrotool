@@ -13,7 +13,7 @@
     </div>
 </div>
 
-<TimeControls @ref="_timeControls" OnTimeChanged="OnTimeChanged" />
+<AstroTool.Components.Sky.TimeBar />
 
 <div class="sky-canvas-container" style="aspect-ratio:1;max-height:calc(100vh - 180px)">
     <canvas id="solarCanvas" class="sky-canvas"></canvas>
@@ -24,7 +24,6 @@
 </div>
 
 @code {
-    private TimeControls? _timeControls;
     private System.Threading.Timer? _renderTimer;
     private double _scale = 50;
     private bool _logScale = false;

@@ -1,4 +1,10 @@
 @inherits LayoutComponentBase
+@using AstroTool.Services
+@inject NavigationManager Nav
+@inject AstronomyService Astronomy
+@inject SkySettings Settings
+@inject IJSRuntime JS
+@implements IDisposable
 
 <div class="astro-app">
     <main class="astro-main">
@@ -12,3 +18,20 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private DotNetObjectReference<UiActions>? _actions;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _actions = DotNetObjectReference.Create(new UiActions(Nav, Astronomy, Settings));
+            await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
+        }
+        catch (Exception ex) { AppLog.Error("MainLayout.RegisterActions", ex); }
+    }
+
+    public void Dispose() => _actions?.Dispose();
+}

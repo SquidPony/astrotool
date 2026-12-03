@@ -1,4 +1,4 @@
-﻿using AstroTool.Core.Services;
+using AstroTool.Core.Services;
 using AstroTool.Services;
 using Microsoft.Extensions.Logging;
 
@@ -24,6 +24,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<AstronomyService>();
 		builder.Services.AddSingleton<LocationService>();
 		builder.Services.AddSingleton<SensorService>();
+		builder.Services.AddSingleton<SkySettings>();
 
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();

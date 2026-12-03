@@ -119,7 +119,7 @@ public static class SkyScene
         {
             var pts = new List<double>();
             var ticks = new List<SceneTick>();
-            for (int i = 0; i <= 25 * 60 / stepMin; i++)
+            for (int i = 0; i < 24 * 60 / stepMin; i++)
             {
                 var tLocal = startLocal.AddMinutes(i * stepMin);
                 DateTime tUtc;
@@ -152,7 +152,8 @@ public static class SkyScene
             Body.Sun => (183.0, 3.0, 10),
             Body.Mercury or Body.Venus => (90.0, 1.0, 10),
             Body.Mars => (120.0, 2.0, 10),
-            _ => (240.0, 4.0, 10),
+            Body.Jupiter or Body.Saturn => (120.0, 3.0, 10),
+            _ => (120.0, 4.0, 10),
         };
         var obs = where.ToObserver();
         var pts = new List<double>();

@@ -1,98 +1,103 @@
+using System.Numerics;
 using Microsoft.Maui.Devices.Sensors;
 
 namespace AstroTool.Services;
 
 /// <summary>
-/// Reads accelerometer and gyroscope to compute device orientation.
-/// Used for "window mode" (point phone at sky to see what's there).
+/// Device attitude for window mode: where the back camera points (true azimuth, altitude) and how the screen is
+/// rolled. Uses the fused orientation sensor (Android rotation vector: gyro + accelerometer + magnetometer,
+/// referenced to magnetic north), corrected to true north with the local magnetic declination.
 /// </summary>
 public class SensorService : IDisposable
 {
-    private bool _isRunning = false;
+    private bool _running;
+    private Vector3 _dir, _up; // smoothed world vectors (east, north, up)
 
-    // Current orientation in degrees
-    public double Azimuth   { get; private set; } = 0;   // degrees from North
-    public double Pitch     { get; private set; } = 0;   // tilt up/down
-    public double Roll      { get; private set; } = 0;   // tilt left/right
-
-    // Computed altitude = 90° - |Pitch| when pointing up
-    public double Altitude => Math.Max(-90, Math.Min(90, 90 - Math.Abs(Pitch)));
+    public double Azimuth { get; private set; }   // degrees from true north, through east
+    public double Altitude { get; private set; }  // degrees above the horizon
+    public double Roll { get; private set; }      // degrees; rotates the sky on screen
+    public double MagneticDeclination { get; private set; }
 
     public event Action? OnOrientationChanged;
 
-    public bool IsSupported =>
-        Accelerometer.Default.IsSupported && Gyroscope.Default.IsSupported;
+    public bool IsSupported => OrientationSensor.Default.IsSupported;
 
-    /// <summary>
-    /// Start listening to accelerometer and gyroscope.
-    /// </summary>
-    public void Start()
+    public void Start(double latitude = 0, double longitude = 0, double heightM = 0)
     {
-        if (_isRunning || !IsSupported) return;
-
+        if (_running || !IsSupported) return;
+        MagneticDeclination = Declination(latitude, longitude, heightM);
         try
         {
-            Accelerometer.Default.ReadingChanged += OnAccelerometerChanged;
-            Accelerometer.Default.Start(SensorSpeed.UI);
-
-            Gyroscope.Default.ReadingChanged += OnGyroscopeChanged;
-            Gyroscope.Default.Start(SensorSpeed.UI);
-
-            _isRunning = true;
+            OrientationSensor.Default.ReadingChanged += OnReading;
+            OrientationSensor.Default.Start(SensorSpeed.Game);
+            _running = true;
         }
-        catch (FeatureNotSupportedException)
-        {
-            // Sensor not supported
-        }
+        catch (Exception ex) { AppLog.Error("SensorService.Start", ex); }
     }
 
-    /// <summary>
-    /// Stop sensor polling.
-    /// </summary>
     public void Stop()
     {
-        if (!_isRunning) return;
-
+        if (!_running) return;
         try
         {
-            Accelerometer.Default.Stop();
-            Accelerometer.Default.ReadingChanged -= OnAccelerometerChanged;
-
-            Gyroscope.Default.Stop();
-            Gyroscope.Default.ReadingChanged -= OnGyroscopeChanged;
+            OrientationSensor.Default.Stop();
+            OrientationSensor.Default.ReadingChanged -= OnReading;
         }
-        catch { /* ignore */ }
-
-        _isRunning = false;
+        catch (Exception ex) { AppLog.Error("SensorService.Stop", ex); }
+        _running = false;
     }
 
-    private void OnAccelerometerChanged(object? sender, AccelerometerChangedEventArgs e)
+    private void OnReading(object? sender, OrientationSensorChangedEventArgs e)
     {
-        var v = e.Reading.Acceleration;
+        // Device axes: x right, y top of the device, z out of the screen. World: x east, y north, z up.
+        var q = e.Reading.Orientation;
+        var dir = Vector3.Transform(new Vector3(0, 0, -1), q); // back camera
+        var screenUp = CurrentRotation() switch
+        {
+            DisplayRotation.Rotation90 => new Vector3(1, 0, 0),
+            DisplayRotation.Rotation180 => new Vector3(0, -1, 0),
+            DisplayRotation.Rotation270 => new Vector3(-1, 0, 0),
+            _ => new Vector3(0, 1, 0),
+        };
+        var up = Vector3.Transform(screenUp, q);
+        const float k = 0.35f; // light smoothing against sensor jitter
+        _dir = _dir == Vector3.Zero ? dir : Vector3.Normalize(Vector3.Lerp(_dir, dir, k));
+        _up = _up == Vector3.Zero ? up : Vector3.Normalize(Vector3.Lerp(_up, up, k));
 
-        // Pitch: angle of phone relative to ground
-        // When flat: z≈1, x≈0, y≈0. When upright: y≈1, z≈0.
-        double pitch = Math.Atan2(-v.Y, Math.Sqrt(v.X * v.X + v.Z * v.Z)) * 180.0 / Math.PI;
-        double roll  = Math.Atan2(v.X, v.Z) * 180.0 / Math.PI;
+        double az = Math.Atan2(_dir.X, _dir.Y) * 180 / Math.PI + MagneticDeclination;
+        Azimuth = (az % 360 + 360) % 360;
+        Altitude = Math.Asin(Math.Clamp(_dir.Z, -1, 1)) * 180 / Math.PI;
 
-        Pitch = pitch;
-        Roll  = roll;
+        // Roll: angle between the screen's up and "towards the zenith" in the plane facing the camera.
+        var right = Vector3.Cross(_dir, Vector3.UnitZ);
+        if (right.LengthSquared() < 1e-6) right = Vector3.Cross(_dir, Vector3.UnitY); // looking straight up/down
+        right = Vector3.Normalize(right);
+        var camUp = Vector3.Cross(right, _dir);
+        Roll = Math.Atan2(Vector3.Dot(_up, right), Vector3.Dot(_up, camUp)) * 180 / Math.PI;
 
         OnOrientationChanged?.Invoke();
     }
 
-    private double _gyroIntegralZ = 0;
-
-    private void OnGyroscopeChanged(object? sender, GyroscopeChangedEventArgs e)
+    private static DisplayRotation CurrentRotation()
     {
-        // Integrate Z-axis angular velocity for heading (approximate)
-        // This drifts over time; ideally combine with magnetometer
-        _gyroIntegralZ += e.Reading.AngularVelocity.Z * (1.0 / 30.0) * 180.0 / Math.PI;
-        Azimuth = ((_gyroIntegralZ % 360) + 360) % 360;
+        try { return DeviceDisplay.Current.MainDisplayInfo.Rotation; }
+        catch { return Microsoft.Maui.Devices.DisplayRotation.Rotation0; }
     }
 
-    public void Dispose()
+    /// <summary>Magnetic declination (degrees east of true north) from the platform's World Magnetic Model.</summary>
+    private static double Declination(double lat, double lon, double heightM)
     {
-        Stop();
+#if ANDROID
+        try
+        {
+            var field = new Android.Hardware.GeomagneticField((float)lat, (float)lon, (float)heightM,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            return field.Declination;
+        }
+        catch (Exception ex) { AppLog.Error("SensorService.Declination", ex); }
+#endif
+        return 0;
     }
+
+    public void Dispose() => Stop();
 }

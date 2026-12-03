@@ -130,7 +130,7 @@ public class SkySceneTests
         svc.SetRate(0);
         var f = svc.BuildFrame("mars");
         Assert.Equal(2, f.Paths.Count);
-        Assert.All(f.Paths, p => Assert.InRange(p.Ticks.Count, 24, 26));
+        Assert.All(f.Paths, p => Assert.InRange(p.Ticks.Count, 23, 25));
         Assert.NotNull(f.Track);
         Assert.Equal("eqj", f.Track!.Frame);
         Assert.Equal(14, f.Bodies.Count); // Sun, Moon, 7 planets, Pluto, 4 Galilean moons

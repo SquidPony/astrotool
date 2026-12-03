@@ -1,0 +1,96 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+@implements IDisposable
+
+@* Clock strip shared by the sky and solar-system views: shows the observer's local time and drives the rate. *@
+<div class="timebar">
+    <button class="tb-btn" title="Slower / reverse" @onclick="Slower">⏪</button>
+    <button class="tb-btn tb-play" title="@(Astronomy.Rate == 0 ? "Play" : "Pause")" @onclick="PlayPause">@(Astronomy.Rate == 0 ? "▶" : "⏸")</button>
+    <button class="tb-btn" title="Faster" @onclick="Faster">⏩</button>
+    <button class="tb-time" @onclick="() => OnOpenTime.InvokeAsync()">
+        <span class="tb-date">@_date</span>
+        <span class="tb-clock">@_clock</span>
+        <span class="tb-rate @(Astronomy.IsLive ? "live" : "")">@RateLabel</span>
+    </button>
+    @if (!Astronomy.IsLive)
+    {
+        <button class="tb-btn tb-now" title="Back to now" @onclick="Now">Now</button>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnOpenTime { get; set; }
+
+    // Simulated seconds per real second.
+    public static readonly double[] Rates = { 1, 60, 600, 3600, 21600, 86400, 7 * 86400, 30.436875 * 86400, 365.25 * 86400 };
+    private string _date = "", _clock = "";
+    private System.Threading.Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        Astronomy.Changed += OnChanged;
+        _timer = new System.Threading.Timer(_ => InvokeAsync(() => { Refresh(); StateHasChanged(); }), null, 250, 250);
+    }
+
+    private void OnChanged() => InvokeAsync(() => { Refresh(); StateHasChanged(); });
+
+    private void Refresh()
+    {
+        var zone = Astronomy.Zone;
+        var now = Astronomy.CurrentTime;
+        var local = TimeText.Local(now, zone);
+        _date = local.ToString("ddd d MMM yyyy");
+        _clock = local.ToString("HH:mm:ss") + " " + TimeText.ZoneLabel(now, zone);
+    }
+
+    private string RateLabel => Astronomy.IsLive ? "Live" : DescribeRate(Astronomy.Rate);
+
+    public static string DescribeRate(double r)
+    {
+        if (r == 0) return "Paused";
+        string dir = r < 0 ? "−" : "";
+        double a = Math.Abs(r);
+        string s = a switch
+        {
+            < 1.5 => "1×",
+            < 90 => $"{a / 60:0.#} min/s",
+            < 3000 => $"{a / 60:0} min/s",
+            < 80000 => $"{a / 3600:0.#} h/s",
+            < 500000 => $"{a / 86400:0.#} d/s",
+            < 2e6 => $"{a / 604800:0.#} wk/s",
+            < 2e7 => $"{a / 2629800:0.#} mo/s",
+            _ => $"{a / 31557600:0.#} yr/s",
+        };
+        return dir + s;
+    }
+
+    private void PlayPause()
+    {
+        if (Astronomy.Rate == 0) Astronomy.SetRate(_lastRate);
+        else { _lastRate = Astronomy.Rate; Astronomy.SetRate(0); }
+    }
+    private double _lastRate = 1;
+
+    private void Faster() => Step(+1);
+    private void Slower() => Step(-1);
+
+    private void Step(int dir)
+    {
+        // Walk a signed ladder: ... -1d/s, -1h/s, -1x, paused, 1x, 1h/s ...
+        var ladder = Rates.Reverse().Select(r => -r).Append(0).Concat(Rates).ToList();
+        double cur = Astronomy.Rate;
+        int i = ladder.Select((r, k) => (d: Math.Abs(r - cur), k)).OrderBy(x => x.d).First().k;
+        i = Math.Clamp(i + dir, 0, ladder.Count - 1);
+        if (ladder[i] == 0) i = Math.Clamp(i + dir, 0, ladder.Count - 1); // skip "paused": that's the play button
+        Astronomy.SetRate(ladder[i]);
+    }
+
+    private void Now() { Astronomy.StopRange(); Astronomy.GoLive(); }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        Astronomy.Changed -= OnChanged;
+    }
+}
