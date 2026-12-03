@@ -5,55 +5,43 @@ Make AstroTool meet its original brief (Copilot PR #1 "Original prompt": phone-f
 desktop build; all planets and moons, stars and deep-sky objects; live sky view + planar solar-system view +
 "hold the phone up" window mode; time travel/animation over a range; GPS-based alerts incl. solar/lunar noon,
 rise/set; orbit + ecliptic projections with Sun and Moon paths on by default; tap any object for full stats;
-scientific accuracy above all). Owner (2026-12-03): old code/UI by older agents may be discarded freely; run with it,
-they steer. Android phone over Wi-Fi adb when there's an APK; app icon wanted; asset library usable.
+scientific accuracy above all). Owner (2026-12-03): old code/UI may be discarded freely; run with it, they steer.
+Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, horizon/azimuth work.
 
-## Done (branch feat/make-functional, off origin/main e4af894)
-- e117550 AppLog (errors no longer swallowed) + scripts/qa (offscreen launch with WebView2 DevTools, CDP driver).
-- 31ef9e5 SkyEngine on Astronomy Engine; JPL Horizons fixtures: all bodies within 1', Io-Jupiter offset within 3".
-- d7340ee EventEngine (rise/set/culmination, twilight, phases, apsides, eclipses, seasons, planet configurations);
-  rise/transit/set within 90 s of JPL.
-- 2985945 AstronomyService rewired onto the new engines, old engine deleted. Sky view now correct (verified by
-  screenshot 2026-12-03 06:55 UTC, NYC). 33 tests pass.
+## Done (branch feat/make-functional, pushed to origin; no PR)
+- Engines: SkyEngine/EventEngine on Astronomy Engine, JPL-verified (bodies < 1', rise/set < 90 s). 48 tests.
+- Data: Hipparcos V<6.6 (9,827 stars, HIP2 astrometry), d3-celestial constellations/bounds, Messier
+  (scripts/data/build_sky_data.py; sources in its header).
+- Sky view rebuilt (wwwroot/js/sky.js + Components/Sky/*): stereographic camera (dome/horizon/window), refraction,
+  daylight sky, constellations, Sun/Moon daily paths, planet tracks, phases, Galilean moons, tap -> details sheet
+  (observer time zone), search, layers (persisted), time bar + time sheet (jump to events, range playback).
+- Window mode: SensorService on fused OrientationSensor + magnetic declination; button shown when supported.
+- Events page (observer tz, filters, jump to sky), Settings (GPS, preset sites, manual + tz, night vision, credits).
+- UiActions: goal-based self-navigating actions, `AstroTool.actions.run(name, args)` for QA/tutorials.
+- Android: release APK built and installed on the phone 2026-12-03 04:45 (not launched: phone was in use).
 
-## QA harness
-`pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` (hidden desktop, DevTools port 9333), then
-`. scripts/qa/cdp.ps1; Connect-Cdp; Invoke-CdpEval '...'; Save-CdpShot x.png`. App log: %TEMP%\AstroTool.log.
-Blazor caches JS interop lookups: wrapping window.AstroTool.* after load won't intercept calls.
+## How to run things
+- Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
+  (screenshots in artifacts/qa/tour). Helpers in scripts/qa/cdp.ps1 (Connect-Cdp, Wait-AppReady, Invoke-AppAction).
+- APK: `pwsh -NoProfile -File scripts/android/build-apk.ps1 [-Install] [-Device ip:port]` (pins SDK 10.0.100 +
+  JDK 21, target android36.1; Android TFM is opt-in via -p:EnableAndroidTarget=true).
+- Phone: Wi-Fi adb, find port with `adb mdns services`; follow StudioKit tools/android-and-adb.md (message other
+  sessions before launch/screencap).
 
-## Next: UI rebuild (old UI is disposable)
-1. Sky view: sky-chart orientation (E left with N up; current draws mirrored), cardinal labels (clipped now),
-   pan/zoom, constellation lines, ecliptic + Sun/Moon daily paths on by default, twilight sky colour, tap -> full
-   stats sheet, Galilean moons when zoomed, render loop in JS (requestAnimationFrame) with C# pushing data on change.
-2. Solar system view: add Earth (+Moon), moons on zoom, labels that don't collide.
-3. Time: date/time picker, animate over a start-end range at chosen speed, jump to event.
-4. Events/alerts: show times in the observer's time zone (currently device zone), per-category alert toggles
-   (SkyEvent.AlertKey) persisted, Android local notifications (vet any package per standing rules).
-5. Settings: persist location (Preferences), GPS at startup, wire limiting magnitude; drop Counter/Weather pages.
-6. Window mode: MAUI OrientationSensor (absolute heading) instead of integrated gyro; mouse-drag stand-in on desktop.
-7. In-app action layer for QA + future tutorials: goal-based, idempotent actions (e.g. selectBody('Mars') navigates
-   to the sky view itself first), exposed to JS for CDP tours. Owner idea 2026-12-03: tutorial must not hard-lock if
-   the user wanders off.
-
-## Data (research 2026-12-03, licences to verify before bundling)
-- Stars: Yale BSC 5 (VizieR V/50, ~9,100 stars to V 6.5) + Hipparcos for parallax; read the V/50 ReadMe licence.
-  HYG is CC BY-SA (avoid). Names: IAU WGSN list (CC BY). Lines/boundaries: d3-celestial (BSD-3).
-- Deep sky: d3-celestial messier/dsos (BSD) preferred; OpenNGC is CC BY-SA (avoid unless owner OKs).
-- Moons beyond Galilean: port IMCCE TASS 1.7 (Saturn), GUST86 (Uranus), ESAPHO/ESADEI (Mars), Triton; Stellarium
-  ports are GPL (don't copy). JPL Horizons API can serve any of ~460 moons online (cache, light use).
-
-## Then
-Android: fix csproj Android SDK path (defaults to a macOS path), add location permissions to the manifest, build APK,
-install over Wi-Fi adb following C:\code\StudioKit\working-with-eben\tools\android-and-adb.md (shared phone protocol).
-App icon: draw it (SVG/ImageMagick/Blender); asset library has CC0 Kenney planet sprites and space UI icons, no
-sun/moon/telescope glyphs.
+## Next (in order)
+1. App icon (default .NET icon now).
+2. Solar system view rewrite (Earth+Moon, moons on zoom, time bar), replacing old skymap.js renderSolarSystem.
+3. Deep time: DateTime can't do BCE. Introduce an astronomical time type (JD/UT days, proleptic Julian/Gregorian,
+   astronomical year numbering), show ΔT and its uncertainty; 3D space-motion star propagation (needs radial
+   velocities); check Astronomy Engine precession validity numerically. See docs/research/archaeoastronomy-needs.md.
+4. Archaeoastronomy tools: horizon azimuth lines for solstices/equinoxes/cross-quarters and lunar standstills;
+   declination from azimuth + horizon altitude; heliacal rising; custom horizon profile.
+5. OpenNGC deep-sky catalogue (CC BY-SA approved by owner; keep that file CC BY-SA + credits).
+6. Android notifications for event alerts (vet any package; or native AlarmManager).
+7. Live data (optional): docs/research/live-data-sources.md (written from memory: verify endpoints first).
 
 ## Owner decisions 2026-12-03
-- GitHub Actions: both workflows made manual-only (workflow_dispatch) and disabled on GitHub (`gh workflow enable` to undo).
-  Mac/iOS jobs were already removed in May. Mac builds: owner's MacBook Air when back, or a manual-only macOS job.
-- Pushing feat/make-functional to origin as a backup is OK (no PR, nothing on main).
-- Data licence: CC BY-SA catalogues are OK (owner, 2026-12-03): use OpenNGC for deep sky; keep such data files under
-  CC BY-SA with attribution (an in-app credits screen).
-- Main user: owner's mother, PhD in archaeoastronomy. Priorities: deep-time accuracy, rise/set azimuths, horizon
-  declinations, lunar standstills, heliacal risings, calendars. Live data sources are an optional extra.
-  Research reports: docs/research/live-data-sources.md, docs/research/archaeoastronomy-needs.md (background agents).
+- GitHub Actions: both workflows manual-only and disabled on GitHub (`gh workflow enable` to undo).
+- Pushing feat/make-functional to origin is OK (no PR, nothing on main). Remote uses SSH.
+- CC BY-SA data OK (OpenNGC); keep such files under CC BY-SA with attribution.
+- Android SDK platform 36 install needs licence acceptance: not done (owner's call); using installed 36.1.
