@@ -1,0 +1,163 @@
+@page "/tools"
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+
+<div class="page">
+    <h2 class="page-h">Tools <small class="sub">@Astronomy.Location.Name · epoch @AstroCalendar.YearText(_clock.Local(_now).Year)</small></h2>
+
+    <section class="card">
+        <div class="card-title">Lunar extremes and standstills</div>
+        <p class="note-dim">The Moon's monthly northern and southern declination limits (geocentric, of date) and where its centre
+            rises and sets on a flat horizon here (parallax and standard refraction included). The 18.6-year envelope gives the
+            major and minor standstills.</p>
+        <div class="row">
+            <label class="check">From <input class="astro-input" type="number" style="width:6em" @bind="_fromYearsBack" /> years before</label>
+            <label class="check">to <input class="astro-input" type="number" style="width:6em" @bind="_toYearsAhead" /> years after</label>
+            <button class="btn-astro" @onclick="ScanLunar">Scan</button>
+        </div>
+        @if (_major != null)
+        {
+            <div class="sheet-row"><span class="k">Largest northern extreme</span><span class="v">@Dec(_major.Value.North!.DeclinationDeg) · @When(_major.Value.North.Time) · rises az @Az(_major.Value.North.RiseAzimuthDeg)</span></div>
+            <div class="sheet-row"><span class="k">Largest southern extreme</span><span class="v">@Dec(_major.Value.South!.DeclinationDeg) · @When(_major.Value.South.Time) · rises az @Az(_major.Value.South.RiseAzimuthDeg)</span></div>
+            <div class="sheet-row"><span class="k">Smallest northern extreme</span><span class="v">@Dec(_minorN!.DeclinationDeg) · @When(_minorN.Time)</span></div>
+            <div class="card-title" style="margin-top:10px">Next extremes</div>
+            @foreach (var e in _upcoming)
+            {
+                <div class="ev">
+                    <span class="ev-icon">@(e.North ? "↑" : "↓")</span>
+                    <div class="ev-main">
+                        <div class="ev-title">@Dec(e.DeclinationDeg) @(e.North ? "north" : "south")</div>
+                        <div class="ev-detail">@When(e.Time) · rises az @Az(e.RiseAzimuthDeg), sets az @Az(e.SetAzimuthDeg)</div>
+                    </div>
+                    <button class="ev-go" @onclick="() => ShowMoon(e.Time)">Sky ›</button>
+                </div>
+            }
+        }
+    </section>
+
+    <section class="card">
+        <div class="card-title">Heliacal rising and setting</div>
+        <p class="note-dim">First morning a star is seen rising before sunrise, and last evening it is seen setting after sunset,
+            by the arcus visionis criterion (Sun at least that far below the horizon when the star is @_visAlt.ToString("F1")° up).
+            Haze and eyesight shift these by days: adjust the arcus visionis to match your sky.</p>
+        <div class="row">
+            <input class="astro-input" placeholder="Star (Sirius, Pleiades: Alcyone…)" @bind="_starQuery" @bind:event="oninput" @bind:after="FindStars" />
+        </div>
+        @foreach (var r in _starHits)
+        {
+            <button class="result" @onclick="() => PickStar(r.Id)"><b>@r.Name</b><small>@r.Detail</small></button>
+        }
+        @if (_star != null)
+        {
+            <div class="row">
+                <span class="field-label">@_star.DisplayName (mag @_star.VMag.ToString("F2"))</span>
+                <label class="check">AV <input class="astro-input" type="number" step="0.5" style="width:5em" @bind="_av" />°</label>
+                <button class="btn-astro" @onclick="ComputeHeliacal">Compute</button>
+            </div>
+            @if (_heliacal != null)
+            {
+                <div class="sheet-row"><span class="k">Heliacal rising</span><span class="v">@(_heliacal.Rising is { } hr ? When(hr) : "none this year")</span></div>
+                <div class="sheet-row"><span class="k">Heliacal setting</span><span class="v">@(_heliacal.Setting is { } hs ? When(hs) : "none this year")</span></div>
+                <div class="note-dim">@_heliacal.Method. Dates on the observer's calendar (@CalName).</div>
+                @if (_heliacal.Rising is { } rise)
+                {
+                    <div class="row"><button class="btn-astro" @onclick="() => Show(rise, _star.Id)">See the rising in the sky</button></div>
+                }
+            }
+        }
+    </section>
+
+    <section class="card">
+        <div class="card-title">Epoch</div>
+        <div class="sheet-row"><span class="k">Obliquity of the ecliptic</span><span class="v">@Archaeo.MeanObliquity(_now).ToString("F4")°</span></div>
+        <div class="sheet-row"><span class="k">ΔT (TT − UT)</span><span class="v">@DeltaT</span></div>
+        <div class="sheet-row"><span class="k">Julian day (UT)</span><span class="v">@_now.JulianDay.ToString("F5")</span></div>
+        @foreach (var t in Archaeo.Targets(_now))
+        {
+            <div class="sheet-row"><span class="k">@t.Name</span><span class="v">@Dec(t.DeclinationDeg) · rises az @Az(Archaeo.AzimuthAt(t.DeclinationDeg, Astronomy.Location.Latitude, 0, true))</span></div>
+        }
+    </section>
+</div>
+
+@code {
+    private SkyTime _now;
+    private ObserverClock _clock = new(null, 0);
+    private int _fromYearsBack = 2, _toYearsAhead = 18;
+    private (LunarExtreme? North, LunarExtreme? South)? _major;
+    private LunarExtreme? _minorN;
+    private List<LunarExtreme> _upcoming = new();
+    private string _starQuery = "";
+    private List<SearchResult> _starHits = new();
+    private CatalogStar? _star;
+    private double _av;
+    private const double _visAlt = 1.0;
+    private HeliacalResult? _heliacal;
+
+    protected override void OnInitialized()
+    {
+        _now = Astronomy.Now;
+        _clock = Astronomy.Clock;
+    }
+
+    private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian before 1582, Gregorian after" : Astronomy.Calendar.ToString();
+    private string DeltaT
+    {
+        get
+        {
+            double dt = AstroCalendar.DeltaTSeconds(_now.Ut), sig = AstroCalendar.DeltaTSigmaSeconds(_now.Ut);
+            return sig >= 60 ? $"{dt / 3600:F2} h ± {sig / 60:F0} min" : $"{dt:F1} s ± {sig:F1} s";
+        }
+    }
+
+    private void ScanLunar()
+    {
+        var from = _now.AddDays(-365.25 * Math.Max(0, _fromYearsBack));
+        var to = _now.AddDays(365.25 * Math.Clamp(_toYearsAhead, 1, 40));
+        var all = LunarExtremes.Find(from, to, Astronomy.Where);
+        _major = LunarExtremes.Envelope(all);
+        _minorN = all.Where(e => e.North).MinBy(e => e.DeclinationDeg);
+        _upcoming = all.Where(e => e.Time >= _now).Take(8).ToList();
+    }
+
+    private void FindStars() => _starHits = _starQuery.Trim().Length < 2 ? new()
+        : Astronomy.Search(_starQuery).Where(r => r.Id.StartsWith("hip:")).Take(6).ToList();
+
+    private void PickStar(string id)
+    {
+        _star = SkyCatalog.Star(id);
+        _starHits = new();
+        _starQuery = _star?.DisplayName ?? "";
+        _av = _star == null ? 11 : Math.Round(Heliacal.DefaultArcusVisionis(_star.VMag) * 2) / 2;
+        _heliacal = null;
+    }
+
+    private void ComputeHeliacal()
+    {
+        if (_star == null) return;
+        // The observer's year containing "now".
+        var local = _clock.Local(_now);
+        var yearStart = _clock.FromLocal(new CalendarDate(local.Year, 1, 1, 0, 0, 0, Astronomy.Calendar));
+        _heliacal = Heliacal.Find(_star, yearStart, Astronomy.Where, _av, _visAlt);
+    }
+
+    private void ShowMoon(SkyTime t) => Show(t, MoonId);
+    private const string MoonId = "moon";
+
+    private void Show(SkyTime t, string id)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(t);
+        Astronomy.SetRate(0);
+        Nav.NavigateTo("/?select=" + Uri.EscapeDataString(id));
+    }
+
+    private string When(SkyTime t)
+    {
+        var d = _clock.Local(t);
+        return $"{TimeText.DateLine(d)} {TimeText.Clock(d)} {_clock.Offset(t).Label}";
+    }
+
+    private static string Dec(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("F2") + "°";
+    private static string Az(double? a) => a is { } v ? v.ToString("F1") + "°" : "never";
+}

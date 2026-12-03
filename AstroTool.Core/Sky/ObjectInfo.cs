@@ -18,7 +18,7 @@ public static class ObjectDescriber
     private const double AuKm = 149_597_870.7;
     private const double LightSecondsPerAu = 499.004783836;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private static readonly object StarSlotGate = new();
+
 
     public static ObjectInfo? Describe(string id, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
@@ -237,7 +237,7 @@ public static class ObjectDescriber
     private static InfoSection FixedObjectVisibility(double raHoursJ2000, double decJ2000, double distanceLy, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         // Star1 is global library state; serialise access.
-        lock (StarSlotGate)
+        lock (StarSlot.Gate)
         {
             AE.DefineStar(Body.Star1, raHoursJ2000, decJ2000, Math.Max(distanceLy, 1));
             return VisibilitySection(Body.Star1, utc, where.ToObserver(), zone, false);
