@@ -17,6 +17,7 @@
         opts: {
             constellations: true, bounds: false, conNames: true, grid: 'none', ecliptic: true, equator: false,
             paths: true, track: true, labels: true, daylight: true, ground: true, deep: true, refraction: true,
+            archaeo: false, crosshair: false,
             limitMag: 6.5, starScale: 1,
         },
         cat: null, cons: null, frame: null, recvReal: 0,
@@ -283,12 +284,14 @@
         }
         if (S.cat && S.opts.deep) drawDeepSky(ctx, limit);
         if (S.cat) drawStars(ctx, limit);
+        if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo);
         if (f && S.opts.paths) drawDailyPaths(ctx, f);
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
         if (f) drawBodies(ctx, f, sky);
         if (S.opts.ground) drawGround(ctx);
         drawCardinals(ctx);
         drawSelection(ctx);
+        if (S.opts.crosshair) drawCrosshair(ctx);
         S.lastDraw = performance.now();
         S.dirty = false;
     }
@@ -387,6 +390,35 @@
                 if (S.opts.labels && k % every === 0) placeLabel(ctx, t.label, p[0], p[1], 2, isSun ? 'rgba(255,215,120,0.85)' : 'rgba(215,220,240,0.75)', '10px system-ui, sans-serif');
             }
         }
+    }
+
+    // Declination lines (ArchaeoLines style): solstices, equinox, cross-quarters (gold), lunar standstills (silver),
+    // labelled with their azimuth where they meet the horizon.
+    function drawArchaeo(ctx, lines) {
+        for (const line of lines) {
+            const moon = line.frame === 'hor-moon';
+            const pts = [];
+            for (let i = 0; i < line.pts.length; i += 2) pts.push(refract(horVec(line.pts[i], line.pts[i + 1])));
+            ctx.strokeStyle = moon ? 'rgba(200,210,235,0.75)' : 'rgba(255,190,70,0.8)';
+            ctx.lineWidth = 1.3; ctx.setLineDash(moon ? [2, 4] : [7, 4]);
+            strokeHorLine(ctx, pts, false); ctx.setLineDash([]);
+            for (const t of line.ticks) {
+                const p = project(pts[t.i]);
+                if (!onScreen(p)) continue;
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.beginPath(); ctx.arc(p[0], p[1], 2.5, 0, 2 * Math.PI); ctx.fill();
+                if (S.opts.labels && S.view.fov < 150) placeLabel(ctx, t.label, p[0], p[1] - 10, 3, moon ? 'rgba(215,222,240,0.9)' : 'rgba(255,205,110,0.95)', '10px system-ui, sans-serif', false);
+            }
+        }
+    }
+
+    function drawCrosshair(ctx) {
+        const x = cam.cx, y = cam.cy;
+        ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - 14, y); ctx.lineTo(x - 4, y); ctx.moveTo(x + 4, y); ctx.lineTo(x + 14, y);
+        ctx.moveTo(x, y - 14); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 14);
+        ctx.stroke();
     }
 
     function drawTrack(ctx, track) {

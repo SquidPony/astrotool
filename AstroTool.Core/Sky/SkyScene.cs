@@ -20,7 +20,8 @@ public sealed record SceneTick(int I, string Label);
 /// between updates. Refraction is applied by the renderer (same formula as Astronomy Engine).
 /// </summary>
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
-    double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track);
+    double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
+    List<ScenePath>? Archaeo = null);
 
 /// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,

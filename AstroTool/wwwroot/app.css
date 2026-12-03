@@ -415,3 +415,6 @@ html, body {
 .datefields { display: grid; grid-template-columns: 3.2em 4.6em 1fr 4.6em 6.4em; gap: 6px; margin-top: 4px; }
 .datefields .astro-input { min-width: 0; padding-left: 6px; padding-right: 4px; }
 .note-dim { font-size: 12px; color: #7f9cbc; margin-top: 6px; line-height: 1.35; }
+.sight-result { margin-top: 10px; }
+.sight-result .big { font-size: 22px; font-weight: 700; color: #ffd36e; font-variant-numeric: tabular-nums; }
+.sight-result small { color: #7f9cbc; }

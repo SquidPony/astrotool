@@ -18,6 +18,8 @@ public sealed class SkyOptions
     public bool Ground { get; set; } = true;
     public bool Deep { get; set; } = true;
     public bool Refraction { get; set; } = true;
+    public bool Archaeo { get; set; }         // solstice/equinox/cross-quarter/standstill declination lines
+    public bool Crosshair { get; set; }       // centre mark with azimuth/altitude/declination readout
     public double LimitMag { get; set; } = 6.5;
     public double StarScale { get; set; } = 1;
 }

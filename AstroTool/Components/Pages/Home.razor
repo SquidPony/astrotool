@@ -15,7 +15,14 @@
     <div class="sky-top">
         <div class="sky-heading">
             <span class="dir">@ObjectDescriber.Compass(_view.Az)</span>
-            <span>@_view.Az.ToString("F0")° · alt @_view.Alt.ToString("F0")° · @FovText</span>
+            @if (O.Crosshair)
+            {
+                <span>az @_view.Az.ToString("F2")° · alt @_view.Alt.ToString("F2")° · δ @CenterDec · @FovText</span>
+            }
+            else
+            {
+                <span>@_view.Az.ToString("F0")° · alt @_view.Alt.ToString("F0")° · @FovText</span>
+            }
         </div>
         <div class="sky-loc">@Astronomy.Location.Name</div>
     </div>
@@ -23,6 +30,7 @@
     <div class="sky-fabs">
         <button class="fab" title="Search" @onclick="() => Toggle(Panel.Search)">⌕</button>
         <button class="fab" title="Layers" @onclick="() => Toggle(Panel.Layers)">☰</button>
+        <button class="fab" title="Sightline: azimuth and horizon altitude to declination" @onclick="() => Toggle(Panel.Sightline)">∡</button>
         <button class="fab" title="Whole sky" @onclick="AllSky">◯</button>
         <button class="fab" title="Look at the horizon" @onclick="Horizon">⌒</button>
         <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
@@ -55,6 +63,8 @@
                 <label><input type="checkbox" checked="@O.ConNames" @onchange="e => Set(() => O.ConNames = (bool)e.Value!)" /> Constellation names</label>
                 <label><input type="checkbox" checked="@O.Bounds" @onchange="e => Set(() => O.Bounds = (bool)e.Value!)" /> Constellation boundaries</label>
                 <label><input type="checkbox" checked="@O.Paths" @onchange="e => Set(() => O.Paths = (bool)e.Value!)" /> Sun and Moon paths today</label>
+                <label><input type="checkbox" checked="@O.Archaeo" @onchange="e => Set(() => O.Archaeo = (bool)e.Value!)" /> Solstice, equinox and lunar standstill lines</label>
+                <label><input type="checkbox" checked="@O.Crosshair" @onchange="e => Set(() => O.Crosshair = (bool)e.Value!)" /> Centre crosshair with declination</label>
                 <label><input type="checkbox" checked="@O.Track" @onchange="e => Set(() => O.Track = (bool)e.Value!)" /> Selected planet's track</label>
                 <label><input type="checkbox" checked="@O.Ecliptic" @onchange="e => Set(() => O.Ecliptic = (bool)e.Value!)" /> Ecliptic</label>
                 <label><input type="checkbox" checked="@O.Equator" @onchange="e => Set(() => O.Equator = (bool)e.Value!)" /> Celestial equator</label>
@@ -78,6 +88,10 @@
     {
         <TimeSheet OnClose="() => _panel = Panel.None" />
     }
+    else if (_panel == Panel.Sightline)
+    {
+        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
+    }
 
     <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" />
 
@@ -87,7 +101,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time }
+    private enum Panel { None, Search, Layers, Time, Sightline }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -186,7 +200,7 @@
         // Stars move: rebuild the catalogue at the new epoch when the clock has moved by more than a few years.
         if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
         double rate = Math.Abs(Astronomy.Rate);
-        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1);
+        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo);
         await JS.InvokeVoidAsync("AstroTool.sky.setFrame", frame);
     }
 
@@ -239,6 +253,19 @@
     }
 
     private void DoSearch() => _results = Astronomy.Search(_query);
+
+    /// <summary>Declination of the view centre (apparent altitude reduced for refraction).</summary>
+    private string CenterDec
+    {
+        get
+        {
+            double trueAlt = _view.Alt - (O.Refraction ? Archaeo.RefractionFromApparent(_view.Alt) : 0);
+            double d = Archaeo.DeclinationOf(_view.Az, trueAlt, Astronomy.Location.Latitude);
+            return (d < 0 ? "−" : "+") + Math.Abs(d).ToString("F2") + "°";
+        }
+    }
+
+    private Task LookAt((double Az, double Alt) where) => SetView(where.Az, where.Alt, Math.Min(_view.Fov, 30));
 
     private void Toggle(Panel p) => _panel = _panel == p ? Panel.None : p;
 

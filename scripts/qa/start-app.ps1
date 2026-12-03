@@ -47,11 +47,21 @@ if (-not (Test-Path $exe)) { throw "No build at $exe (use -Build)" }
 Remove-Item (Join-Path $env:TEMP 'AstroTool.log') -ErrorAction SilentlyContinue
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
 
-if ($Visible) {
-    $appPid = (Start-Process $exe -WorkingDirectory (Split-Path $exe) -PassThru).Id
-} else {
+function Start-AppOnce {
+    if ($Visible) { return (Start-Process $exe -WorkingDirectory (Split-Path $exe) -PassThru).Id }
     if (-not (Test-Path $OffscreenScript)) { throw "Offscreen launcher not found: $OffscreenScript (use -Visible)" }
-    $appPid = & $OffscreenScript -FilePath $exe -WorkingDirectory (Split-Path $exe) -NoWait
+    return & $OffscreenScript -FilePath $exe -WorkingDirectory (Split-Path $exe) -NoWait
+}
+
+# A launch straight after a build sometimes exits before logging anything (seen 2026-12-03); retry once.
+$log = Join-Path $env:TEMP 'AstroTool.log'
+for ($attempt = 1; $attempt -le 2; $attempt++) {
+    $appPid = Start-AppOnce
+    $deadline = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $deadline -and -not (Test-Path $log)) { Start-Sleep -Milliseconds 500 }
+    if ((Test-Path $log) -and (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { break }
+    Write-Host "Launch attempt $attempt did not start; retrying"
+    Start-Sleep -Seconds 2
 }
 $appPid | Set-Content $pidFile
 "AstroTool pid $appPid, DevTools port $Port"

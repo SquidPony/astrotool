@@ -176,7 +176,10 @@ public class AstronomyService
     public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(Now);
 
     /// <summary>One render update. <paramref name="trackId"/> adds that body's path against the stars.</summary>
-    public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1)
+    private (double Year, GeoLocation Where)? _archaeoKey;
+    private List<ScenePath>? _archaeo;
+
+    public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1, bool archaeo = false)
     {
         SkyTime now; double rate; GeoLocation where; ObserverLocation loc;
         lock (_gate) { now = NowLocked(); rate = _live ? 1 : _rate; where = Where; loc = _location; }
@@ -211,8 +214,21 @@ public class AstronomyService
                 track = _track;
             }
         }
+        List<ScenePath>? lines = null;
+        if (archaeo)
+        {
+            lock (_gate)
+            {
+                if (_archaeo == null || _archaeoKey is not { } ak || ak.Where != where || Math.Abs(ak.Year - now.Year) > 1)
+                {
+                    _archaeo = Sky.Archaeo.Lines(now, where);
+                    _archaeoKey = (now.Year, where);
+                }
+                lines = _archaeo;
+            }
+        }
         long t = now.UnixMilliseconds;
-        return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track);
+        return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines);
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

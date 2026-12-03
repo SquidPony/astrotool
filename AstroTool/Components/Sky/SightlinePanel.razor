@@ -1,0 +1,55 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+
+@* Reduce a measured sightline (azimuth + apparent horizon altitude) to declination and list matching targets. *@
+<div class="panel sight-panel">
+    <div class="panel-head">
+        <span>Sightline</span>
+        <button class="sheet-btn" @onclick="() => OnClose.InvokeAsync()">✕</button>
+    </div>
+    <div class="grid2">
+        <label>Azimuth (° true)<input class="astro-input" type="number" step="0.1" @bind="Az" @bind:after="Compute" /></label>
+        <label>± azimuth<input class="astro-input" type="number" step="0.1" min="0" @bind="AzErr" @bind:after="Compute" /></label>
+        <label>Horizon altitude (° apparent)<input class="astro-input" type="number" step="0.1" @bind="Alt" @bind:after="Compute" /></label>
+        <label>± altitude<input class="astro-input" type="number" step="0.1" min="0" @bind="AltErr" @bind:after="Compute" /></label>
+    </div>
+    <div class="row">
+        <button class="btn-astro" @onclick="UseView">Use view centre</button>
+        <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((Az, Alt))">Look there</button>
+    </div>
+    @if (_result != null)
+    {
+        <div class="sight-result">
+            <div class="big">δ = @Signed(_result.DeclinationDeg)°</div>
+            <div class="note-dim">range @Signed(_result.MinDeg)° to @Signed(_result.MaxDeg)° · true altitude @_result.TrueAltitudeDeg.ToString("F2")° after refraction ·
+                latitude @Astronomy.Location.Latitude.ToString("F3")° · epoch @AstroCalendar.YearText(AstroCalendar.FromUtDays(Astronomy.Now.Ut).Year) (obliquity @Archaeo.MeanObliquity(Astronomy.Now).ToString("F3")°)</div>
+            @if (_result.Matches.Count == 0)
+            {
+                <div class="note-dim">No solstice, equinox, cross-quarter, standstill or bright named star in this range.</div>
+            }
+            @foreach (var m in _result.Matches.Take(12))
+            {
+                <div class="sheet-row"><span class="k">@m.Name <small>(@m.Kind)</small></span><span class="v">@Signed(m.DeclinationDeg)° (@Signed(m.OffsetDeg)°)</span></div>
+            }
+            <div class="note-dim">Lunar targets are corrected for the Moon's parallax at this horizon altitude. Standard refraction; real horizons can differ by 0.1–0.2°.</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public double ViewAz { get; set; }
+    [Parameter] public double ViewAlt { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(double Az, double Alt)> OnShow { get; set; }
+
+    private double Az = 90, Alt = 0.5, AzErr = 0.5, AltErr = 0.2;
+    private SightlineResult? _result;
+
+    protected override void OnInitialized() { Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute(); }
+
+    private void UseView() { Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2); Compute(); }
+
+    private void Compute() => _result = Archaeo.Sightline(Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), Astronomy.Where, Astronomy.Now);
+
+    private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F2");
+}
