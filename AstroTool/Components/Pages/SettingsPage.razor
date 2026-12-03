@@ -4,6 +4,7 @@
 @inject AstronomyService Astronomy
 @inject LocationService Places
 @inject SkySettings Sky
+@inject AlertService Alerts
 
 <div class="page">
     <h2 class="page-h">Settings</h2>
@@ -94,6 +95,7 @@
         bool ok = await Places.UseGpsAsync();
         _error = !ok;
         _message = ok ? "Using your GPS position and this device's time zone." : Places.ErrorMessage;
+        if (ok) _ = Task.Run(Alerts.Reschedule);
         OnInitialized();
     }
 
@@ -107,6 +109,7 @@
         });
         _error = false;
         _message = $"Using {p.Name} (approximate site centre).";
+        _ = Task.Run(Alerts.Reschedule);
         OnInitialized();
     }
 
@@ -119,6 +122,7 @@
         });
         _error = false;
         _message = "Location updated.";
+        _ = Task.Run(Alerts.Reschedule);
     }
 
     private void SetDouble(Action<double> set, ChangeEventArgs e)

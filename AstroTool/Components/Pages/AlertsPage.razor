@@ -2,9 +2,36 @@
 @using AstroTool.Core.Sky
 @inject AstronomyService Astronomy
 @inject NavigationManager Nav
+@inject AstroTool.Services.AlertService Alerts
 
 <div class="page">
     <h2 class="page-h">Events <small class="sub">@Astronomy.Location.Name · @_clock.Offset(_now).Label</small></h2>
+
+    <details class="card alerts-card">
+        <summary class="card-title">Alerts @(Alerts.Settings.Enabled.Count > 0 ? $"· {Alerts.Settings.Enabled.Count} on" : "")</summary>
+        @if (!Alerts.IsSupported)
+        {
+            <div class="note-dim">Notifications are delivered on Android. Choices made here are saved.</div>
+        }
+        <div class="toggles alert-toggles">
+            @foreach (var (key, label) in AstroTool.Services.AlertService.Choices)
+            {
+                var k = key;
+                <label><input type="checkbox" checked="@Alerts.Settings.Enabled.Contains(k)" @onchange="e => ToggleAlert(k, (bool)e.Value!)" /> @label</label>
+            }
+        </div>
+        <div class="row">
+            <span class="field-label">Notify</span>
+            <select class="astro-input" value="@Alerts.Settings.LeadMinutes" @onchange="SetLead">
+                <option value="0">at the time</option>
+                <option value="5">5 min before</option>
+                <option value="10">10 min before</option>
+                <option value="30">30 min before</option>
+                <option value="60">1 hour before</option>
+            </select>
+        </div>
+        <div class="note-dim">Uses your saved location and the real clock. The next 14 days are scheduled each time the app opens.</div>
+    </details>
 
     <div class="filters">
         @foreach (var c in Enum.GetValues<SkyEventCategory>())
@@ -63,6 +90,13 @@
     }
 
     private static (int, int, int) DayKey(CalendarDate d) => (d.Year, d.Month, d.Day);
+
+    private Task ToggleAlert(string key, bool on) => Alerts.SetAsync(key, on);
+
+    private void SetLead(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var m)) Alerts.SetLead(m);
+    }
 
     private void ToggleCat(SkyEventCategory c) { if (!_shown.Remove(c)) _shown.Add(c); }
 

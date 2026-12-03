@@ -4,6 +4,7 @@
 @inject AstronomyService Astronomy
 @inject SkySettings Settings
 @inject LocationService Places
+@inject AlertService Alerts
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -27,6 +28,7 @@
     {
         Places.Restore();
         NightVision.Changed += OnNight;
+        _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
     }
 
     private void OnNight() => InvokeAsync(StateHasChanged);

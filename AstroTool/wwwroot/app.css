@@ -418,3 +418,5 @@ html, body {
 .sight-result { margin-top: 10px; }
 .sight-result .big { font-size: 22px; font-weight: 700; color: #ffd36e; font-variant-numeric: tabular-nums; }
 .sight-result small { color: #7f9cbc; }
+.alerts-card summary { cursor: pointer; }
+.alert-toggles { grid-template-columns: 1fr 1fr; margin-top: 8px; font-size: 13px; }
