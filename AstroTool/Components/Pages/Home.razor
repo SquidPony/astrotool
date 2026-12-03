@@ -86,7 +86,7 @@
 
             await InvokeAsync(StateHasChanged);
         }
-        catch { /* ignore render errors during disposal */ }
+        catch (Exception ex) { AppLog.Error("Home.RenderSkyMap", ex); }
     }
 
     private async Task OnCanvasClick(MouseEventArgs e)

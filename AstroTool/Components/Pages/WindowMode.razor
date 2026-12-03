@@ -72,7 +72,7 @@
 
             await InvokeAsync(StateHasChanged);
         }
-        catch { /* ignore */ }
+        catch (Exception ex) { AppLog.Error("WindowMode.Render", ex); }
     }
 
     private void ToggleSensors()
