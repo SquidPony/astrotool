@@ -8,7 +8,7 @@ namespace AstroTool.Core.Services;
 /// <summary>A search hit: enough to label it and select it.</summary>
 public sealed record SearchResult(string Id, string Name, string Detail);
 
-public sealed record PlaybackRange(DateTime Start, DateTime End, bool Loop);
+public sealed record PlaybackRange(SkyTime Start, SkyTime End, bool Loop);
 
 /// <summary>
 /// App-facing facade: observer location, the simulation clock (live, set, paused or running at any rate),
@@ -22,15 +22,15 @@ public class AstronomyService
 
     // Clock: simulated time = _anchorSim + (real now - _anchorReal) * _rate, unless live.
     private bool _live = true;
-    private DateTime _anchorSim = DateTime.UtcNow;
+    private SkyTime _anchorSim = SkyTime.Now;
     private DateTime _anchorReal = DateTime.UtcNow;
     private double _rate = 1;
 
-    private (DateTime From, int Days, GeoLocation Where)? _eventsKey;
+    private (double FromDay, int Days, GeoLocation Where)? _eventsKey;
     private List<SkyEvent>? _events;
-    private (DateTime At, GeoLocation Where, string Zone)? _pathsKey;
+    private (SkyTime At, GeoLocation Where, string Zone)? _pathsKey;
     private List<ScenePath>? _paths;
-    private (string Id, DateTime At, GeoLocation Where)? _trackKey;
+    private (string Id, SkyTime At, GeoLocation Where)? _trackKey;
     private ScenePath? _track;
 
     /// <summary>Raised when location, time or rate change (not on every clock tick).</summary>
@@ -62,14 +62,34 @@ public class AstronomyService
         }
     }
 
-    public DateTime CurrentTime
+    /// <summary>Calendar used to show and enter dates (Auto = Julian before 1582-10-15).</summary>
+    public CalendarKind Calendar { get; set; } = CalendarKind.Auto;
+
+    /// <summary>The observer's wall clock (zone where known, local mean time for historical dates).</summary>
+    public ObserverClock Clock
+    {
+        get { var loc = Location; return new ObserverClock(Zone, loc.Longitude, Calendar); }
+    }
+
+    /// <summary>The simulated (or live) instant, at any epoch.</summary>
+    public SkyTime Now
     {
         get { lock (_gate) return NowLocked(); }
     }
 
-    private DateTime NowLocked() => _live
-        ? DateTime.UtcNow
-        : _anchorSim + TimeSpan.FromTicks((long)((DateTime.UtcNow - _anchorReal).Ticks * _rate));
+    /// <summary>The current instant as a DateTime, for years 1–9999 (clamped outside that range).</summary>
+    public DateTime CurrentTime
+    {
+        get
+        {
+            var t = Now;
+            return t.Utc ?? (t.Ut < 0 ? DateTime.MinValue : DateTime.MaxValue);
+        }
+    }
+
+    private SkyTime NowLocked() => _live
+        ? SkyTime.Now
+        : _anchorSim.AddSeconds((DateTime.UtcNow - _anchorReal).TotalSeconds * _rate);
 
     /// <summary>True while following the real clock.</summary>
     public bool IsLive { get { lock (_gate) return _live; } }
@@ -86,18 +106,18 @@ public class AstronomyService
 
     public void GoLive()
     {
-        lock (_gate) { _live = true; _rate = 1; _anchorSim = _anchorReal = DateTime.UtcNow; Invalidate(); }
+        lock (_gate) { _live = true; _rate = 1; _anchorReal = DateTime.UtcNow; _anchorSim = SkyTime.FromUtc(_anchorReal); Invalidate(); }
         Changed?.Invoke();
     }
 
     /// <summary>Jump to an instant; the clock keeps its current rate (live becomes running at 1x from there).</summary>
-    public void SetSimulatedTime(DateTime utc)
+    public void SetSimulatedTime(SkyTime when)
     {
         lock (_gate)
         {
             if (_live) _rate = 1;
             _live = false;
-            _anchorSim = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+            _anchorSim = when;
             _anchorReal = DateTime.UtcNow;
             Invalidate();
         }
@@ -117,17 +137,17 @@ public class AstronomyService
         Changed?.Invoke();
     }
 
-    public void AdvanceTime(TimeSpan delta) => SetSimulatedTime(CurrentTime + delta);
+    public void AdvanceTime(TimeSpan delta) => SetSimulatedTime(Now.AddSeconds(delta.TotalSeconds));
 
     /// <summary>Optional playback range: the clock loops (or stops) at its end.</summary>
     public PlaybackRange? Range { get { lock (_gate) return _range; } }
     private PlaybackRange? _range;
 
     /// <summary>Animate from <paramref name="startUtc"/> to <paramref name="endUtc"/> at <paramref name="rate"/>.</summary>
-    public void PlayRange(DateTime startUtc, DateTime endUtc, double rate, bool loop)
+    public void PlayRange(SkyTime startUtc, SkyTime endUtc, double rate, bool loop)
     {
         if (endUtc < startUtc) (startUtc, endUtc) = (endUtc, startUtc);
-        lock (_gate) _range = new PlaybackRange(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc), DateTime.SpecifyKind(endUtc, DateTimeKind.Utc), loop);
+        lock (_gate) _range = new PlaybackRange(startUtc, endUtc, loop);
         SetSimulatedTime(rate >= 0 ? startUtc : endUtc);
         SetRate(rate);
     }
@@ -137,7 +157,7 @@ public class AstronomyService
     /// <summary>Call from the UI tick: wraps or stops the clock at the ends of the playback range.</summary>
     public bool TickRange()
     {
-        PlaybackRange? r; DateTime now; double rate;
+        PlaybackRange? r; SkyTime now; double rate;
         lock (_gate) { r = _range; now = NowLocked(); rate = _live ? 1 : _rate; }
         if (r == null) return false;
         if (rate > 0 && now > r.End || rate < 0 && now < r.Start)
@@ -153,14 +173,15 @@ public class AstronomyService
 
     // ---------- scene ----------
 
-    public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(CurrentTime);
+    public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(Now);
 
     /// <summary>One render update. <paramref name="trackId"/> adds that body's path against the stars.</summary>
     public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1)
     {
-        DateTime now; double rate; GeoLocation where; ObserverLocation loc;
+        SkyTime now; double rate; GeoLocation where; ObserverLocation loc;
         lock (_gate) { now = NowLocked(); rate = _live ? 1 : _rate; where = Where; loc = _location; }
-        var zone = Zone;
+        var clock = Clock;
+        string zoneKey = clock.Offset(now).Label + clock.Calendar;
 
         double dt1 = Math.Max(60, Math.Abs(rate) * updateSeconds * 1.5);
         var m0 = SkyScene.HorizonMatrix(now, where);
@@ -172,37 +193,37 @@ public class AstronomyService
         ScenePath? track = null;
         lock (_gate)
         {
-            if (_paths == null || _pathsKey is not { } pk || pk.Where != where || pk.Zone != zone.Id
-                || Math.Abs((now - pk.At).TotalMinutes) > 20)
+            if (_paths == null || _pathsKey is not { } pk || pk.Where != where || pk.Zone != zoneKey
+                || Math.Abs(now - pk.At) * 1440 > 20)
             {
-                _paths = SkyScene.DailyPaths(now, where, zone);
-                _pathsKey = (now, where, zone.Id);
+                _paths = SkyScene.DailyPaths(now, where, clock);
+                _pathsKey = (now, where, zoneKey);
             }
             paths = _paths;
             if (trackId != null)
             {
                 if (_track == null || _trackKey is not { } tk || tk.Id != trackId || tk.Where != where
-                    || Math.Abs((now - tk.At).TotalHours) > 6)
+                    || Math.Abs(now - tk.At) * 24 > 6)
                 {
-                    _track = SkyScene.Track(trackId, now, where, zone);
+                    _track = SkyScene.Track(trackId, now, where, clock);
                     _trackKey = (trackId, now, where);
                 }
                 track = _track;
             }
         }
-        long t = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+        long t = now.UnixMilliseconds;
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track);
     }
 
-    private static double SunAltitude(DateTime utc, GeoLocation where)
+    private static double SunAltitude(SkyTime utc, GeoLocation where)
     {
-        var time = new AstroTime(utc);
+        var time = utc.Astro;
         var obs = new Observer(where.LatitudeDeg, where.LongitudeDeg, where.HeightM);
         var eq = AE.Equator(Body.Sun, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
         return AE.Horizon(time, obs, eq.ra, eq.dec, Refraction.None).altitude;
     }
 
-    public ObjectInfo? Describe(string id) => ObjectDescriber.Describe(id, CurrentTime, Where, Zone);
+    public ObjectInfo? Describe(string id) => ObjectDescriber.Describe(id, Now, Where, Clock);
 
     /// <summary>Name search over planets, moons, named and designated stars, and Messier objects.</summary>
     public List<SearchResult> Search(string query, int max = 12)
@@ -238,14 +259,15 @@ public class AstronomyService
     /// <summary>Events from 12 h before the current (real or simulated) time to <paramref name="dayCount"/> days ahead.</summary>
     public List<SkyEvent> GetUpcomingEvents(int dayCount = 7)
     {
-        DateTime from; GeoLocation where;
+        SkyTime from; GeoLocation where;
         lock (_gate) { from = NowLocked(); where = Where; }
         lock (_gate)
         {
-            var key = (From: from.Date, Days: dayCount, Where: where);
+            double day = Math.Floor(from.Ut - 0.5) + 0.5; // UT midnight
+            var key = (FromDay: day, Days: dayCount, Where: where);
             if (_events == null || _eventsKey != key)
             {
-                _events = EventEngine.Find(from.Date.AddHours(-12), from.Date.AddDays(dayCount + 1), where);
+                _events = EventEngine.Find(new SkyTime(day - 0.5), new SkyTime(day + dayCount + 1), where);
                 _eventsKey = key;
             }
             return _events;
@@ -257,7 +279,7 @@ public class AstronomyService
     /// <summary>Heliocentric ecliptic (J2000) X/Y in AU of each planet now, for the top-down view.</summary>
     public Dictionary<string, (double X, double Y)> GetCurrentPositions()
     {
-        var time = new AstroTime(CurrentTime);
+        var time = Now.Astro;
         var rot = AE.Rotation_EQJ_ECL();
         return SkyEngine.Bodies.Where(b => b.Kind is SkyObjectKind.Planet or SkyObjectKind.DwarfPlanet)
             .ToDictionary(b => b.Name, b =>
@@ -270,7 +292,7 @@ public class AstronomyService
     /// <summary>One full orbit per planet, sampled from the ephemeris (not idealised ellipses).</summary>
     public Dictionary<string, List<(double X, double Y)>> GetOrbitPaths(int points = 180)
     {
-        var start = new AstroTime(CurrentTime);
+        var start = Now.Astro;
         var rot = AE.Rotation_EQJ_ECL();
         var result = new Dictionary<string, List<(double X, double Y)>>();
         foreach (var b in SkyEngine.Bodies.Where(b => b.Kind is SkyObjectKind.Planet or SkyObjectKind.DwarfPlanet))

@@ -162,21 +162,34 @@
         const hipIndex = new Map();
         for (let i = 0; i < n; i++) hipIndex.set(c.hip[i], i);
         const deep = c.deep.map(d => ({ id: d[0], name: d[1], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] }));
-        S.cat = { n, xyz, mag: c.mag, hip: c.hip, colors, names, hipIndex, deep };
+        S.cat = { n, xyz, mag: c.mag, hip: c.hip, colors, names, hipIndex, deep, epoch: c.epoch };
         S.starHit = new Float32Array(n * 3);
+        resolveConstellations();
         S.dirty = true;
     }
     async function loadConstellations() {
         try {
             const res = await fetch('data/constellations.json');
-            const j = await res.json();
-            S.cons = j.constellations.map(c => ({
-                id: c.id, name: c.name, rank: c.rank, label: vec(c.label[0], c.label[1]),
-                lines: c.lines.map(l => l.map(p => vec(p[0], p[1]))),
-                bounds: c.bounds.map(l => l.map(p => vec(p[0], p[1]))),
-            }));
-            S.dirty = true;
+            S.consRaw = (await res.json()).constellations;
+            resolveConstellations();
         } catch (e) { console.error('constellations', e); }
+    }
+    // Figure vertices tied to a star (third element = HIP) follow that star's position at the catalogue epoch.
+    function resolveConstellations() {
+        if (!S.consRaw) return;
+        const starVec = p => {
+            if (p.length > 2 && S.cat) {
+                const i = S.cat.hipIndex.get(p[2]);
+                if (i !== undefined) return [S.cat.xyz[i * 3], S.cat.xyz[i * 3 + 1], S.cat.xyz[i * 3 + 2]];
+            }
+            return vec(p[0], p[1]);
+        };
+        S.cons = S.consRaw.map(c => ({
+            id: c.id, name: c.name, rank: c.rank, label: vec(c.label[0], c.label[1]),
+            lines: c.lines.map(l => l.map(starVec)),
+            bounds: c.bounds.map(l => l.map(p => vec(p[0], p[1]))),
+        }));
+        S.dirty = true;
     }
     const ECLIPTIC = [], EQUATOR = [];
     for (let i = 0; i <= 360; i += 2) {
@@ -651,7 +664,7 @@
             S.canvas.addEventListener('wheel', onWheel, { passive: false });
             S._ro = new ResizeObserver(onResize); S._ro.observe(S.canvas);
             onResize();
-            if (!S.cons) loadConstellations();
+            if (!S.consRaw) loadConstellations();
             S.raf = requestAnimationFrame(loop);
             return true;
         },
@@ -669,6 +682,7 @@
             S.canvas = null; S.ctx = null; S.dotnet = null; S.pointers.clear();
         },
         hasCatalog() { return !!S.cat; },
+        catalogEpoch() { return S.cat ? S.cat.epoch : null; },
         setCatalog,
         setFrame(f) { S.frame = f; S.recvReal = performance.now(); S.dirty = true; },
         setOptions(o) { Object.assign(S.opts, o); S.dirty = true; },

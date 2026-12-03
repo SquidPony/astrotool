@@ -4,7 +4,7 @@
 @inject NavigationManager Nav
 
 <div class="page">
-    <h2 class="page-h">Events <small class="sub">@Astronomy.Location.Name · @TimeText.ZoneLabel(Astronomy.CurrentTime, Astronomy.Zone)</small></h2>
+    <h2 class="page-h">Events <small class="sub">@Astronomy.Location.Name · @_clock.Offset(_now).Label</small></h2>
 
     <div class="filters">
         @foreach (var c in Enum.GetValues<SkyEventCategory>())
@@ -21,13 +21,13 @@
         </select>
     </div>
 
-    @foreach (var day in _events.Where(e => _shown.Contains(e.Category)).GroupBy(e => TimeText.Local(e.Utc, _zone).Date))
+    @foreach (var day in _events.Where(e => _shown.Contains(e.Category)).GroupBy(e => DayKey(_clock.Local(e.Time))))
     {
-        <div class="day-head">@DayTitle(day.Key)</div>
+        <div class="day-head">@DayTitle(_clock.Local(day.First().Time))</div>
         @foreach (var e in day)
         {
-            <div class="ev @(e.Utc < _now ? "past" : "")">
-                <span class="ev-time">@TimeText.Local(e.Utc, _zone).ToString("HH:mm")</span>
+            <div class="ev @(e.Time < _now ? "past" : "")">
+                <span class="ev-time">@TimeText.Clock(_clock.Local(e.Time))</span>
                 <span class="ev-icon">@Icon(e)</span>
                 <div class="ev-main">
                     <div class="ev-title">@e.Title</div>
@@ -46,37 +46,39 @@
 @code {
     private List<SkyEvent> _events = new();
     private int _days = 7;
-    private DateTime _now;
-    private TimeZoneInfo _zone = TimeZoneInfo.Utc;
+    private SkyTime _now;
+    private ObserverClock _clock = new(null, 0);
     private static HashSet<SkyEventCategory> _shown = new(Enum.GetValues<SkyEventCategory>());
 
     protected override void OnInitialized() => Refresh();
 
     private void Refresh()
     {
-        _now = Astronomy.CurrentTime;
-        _zone = Astronomy.Zone;
-        var where = Astronomy.Where;
+        _now = Astronomy.Now;
+        _clock = Astronomy.Clock;
         // From the start of the observer's day, so this morning's events are still listed.
-        var localMidnight = TimeText.Local(_now, _zone).Date;
-        var from = TimeZoneInfo.ConvertTimeToUtc(localMidnight, _zone);
-        _events = _days <= 7 ? Astronomy.GetUpcomingEvents(_days).Where(e => e.Utc >= from && e.Utc <= from.AddDays(_days)).ToList()
-                             : EventEngine.Find(from, from.AddDays(_days), where, includePlanets: true);
+        var from = _clock.FromLocal(_clock.Local(_now) with { Hour = 0, Minute = 0, Second = 0 });
+        _events = _days <= 7 ? Astronomy.GetUpcomingEvents(_days).Where(e => e.Time >= from && e.Time <= from.AddDays(_days)).ToList()
+                             : EventEngine.Find(from, from.AddDays(_days), Astronomy.Where, includePlanets: true);
     }
+
+    private static (int, int, int) DayKey(CalendarDate d) => (d.Year, d.Month, d.Day);
 
     private void ToggleCat(SkyEventCategory c) { if (!_shown.Remove(c)) _shown.Add(c); }
 
-    private string DayTitle(DateTime d)
+    private string DayTitle(CalendarDate d)
     {
-        var today = TimeText.Local(_now, _zone).Date;
-        string rel = (d - today).Days switch { 0 => "Today · ", 1 => "Tomorrow · ", -1 => "Yesterday · ", _ => "" };
-        return rel + d.ToString("dddd d MMMM yyyy");
+        var today = _clock.Local(_now);
+        double diff = Math.Floor(AstroCalendar.JulianDay(d with { Hour = 12, Minute = 0, Second = 0 }) + 0.5)
+                    - Math.Floor(AstroCalendar.JulianDay(today with { Hour = 12, Minute = 0, Second = 0 }) + 0.5);
+        string rel = diff switch { 0 => "Today · ", 1 => "Tomorrow · ", -1 => "Yesterday · ", _ => "" };
+        return rel + TimeText.DateLine(d);
     }
 
     private void ShowInSky(SkyEvent e)
     {
         Astronomy.StopRange();
-        Astronomy.SetSimulatedTime(e.Utc);
+        Astronomy.SetSimulatedTime(e.Time);
         Astronomy.SetRate(0);
         Nav.NavigateTo("/?select=" + Uri.EscapeDataString(e.BodyId));
     }

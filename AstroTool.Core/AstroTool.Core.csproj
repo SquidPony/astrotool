@@ -10,8 +10,6 @@
     <EmbeddedResource Include="Data\*.csv" LogicalName="AstroTool.Core.Data.%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="CosineKitty.AstronomyEngine" Version="2.1.19" />
-  </ItemGroup>
+  <!-- Astronomy Engine 2.1.19 is vendored in Vendor/AstronomyEngine (MIT) with long-term corrections; see its README. -->
 
 </Project>

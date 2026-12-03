@@ -117,8 +117,9 @@
         {
             _ref = DotNetObjectReference.Create(this);
             await JS.InvokeAsync<bool>("AstroTool.sky.init", "skyCanvas", _ref, O);
-            if (!await JS.InvokeAsync<bool>("AstroTool.sky.hasCatalog"))
-                await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", Astronomy.BuildCatalog());
+            var epoch = await JS.InvokeAsync<double?>("AstroTool.sky.catalogEpoch");
+            if (epoch is null) await SendCatalog();
+            else _catalogEpoch = epoch.Value;
             if (SavedView is { } v) await JS.InvokeVoidAsync("AstroTool.sky.setView", new { az = v.Az, alt = v.Alt, fov = v.Fov }, 0);
             await PushFrame();
             Astronomy.Changed += OnClockChanged;
@@ -171,11 +172,22 @@
         catch (Exception ex) { AppLog.Error("Sky.OnClockChanged", ex); }
     });
 
-    private Task PushFrame()
+    private double _catalogEpoch = double.NaN;
+
+    private async Task SendCatalog()
     {
+        var cat = Astronomy.BuildCatalog();
+        _catalogEpoch = cat.Epoch;
+        await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", cat);
+    }
+
+    private async Task PushFrame()
+    {
+        // Stars move: rebuild the catalogue at the new epoch when the clock has moved by more than a few years.
+        if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
         double rate = Math.Abs(Astronomy.Rate);
         var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1);
-        return JS.InvokeVoidAsync("AstroTool.sky.setFrame", frame).AsTask();
+        await JS.InvokeVoidAsync("AstroTool.sky.setFrame", frame);
     }
 
     private static string? TrackableId(string? id) =>

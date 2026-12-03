@@ -37,11 +37,11 @@
 
     private void Refresh()
     {
-        var zone = Astronomy.Zone;
-        var now = Astronomy.CurrentTime;
-        var local = TimeText.Local(now, zone);
-        _date = local.ToString("ddd d MMM yyyy");
-        _clock = local.ToString("HH:mm:ss") + " " + TimeText.ZoneLabel(now, zone);
+        var clock = Astronomy.Clock;
+        var now = Astronomy.Now;
+        var d = clock.Local(now);
+        _date = TimeText.DateLine(d) + (d.Calendar == CalendarKind.Julian && d.Year < 1700 ? " (Julian)" : "");
+        _clock = TimeText.ClockSeconds(d) + " " + clock.Offset(now).Label;
     }
 
     private string RateLabel => Astronomy.IsLive ? "Live" : DescribeRate(Astronomy.Rate);

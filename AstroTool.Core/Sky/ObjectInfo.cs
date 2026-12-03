@@ -20,9 +20,8 @@ public static class ObjectDescriber
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private static readonly object StarSlotGate = new();
 
-    public static ObjectInfo? Describe(string id, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    public static ObjectInfo? Describe(string id, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
-        utc = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
         var body = SkyEngine.Bodies.FirstOrDefault(b => b.Id == id);
         if (body != null) return DescribeBody(body, utc, where, zone);
         if (SkyEngine.GalileanMoons.Any(m => m.Id == id)) return DescribeGalilean(id, utc, where, zone);
@@ -33,10 +32,10 @@ public static class ObjectDescriber
 
     // ---------- solar system ----------
 
-    private static ObjectInfo DescribeBody(SkyEngine.SolarSystemBody b, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    private static ObjectInfo DescribeBody(SkyEngine.SolarSystemBody b, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         var p = SkyEngine.Place(b, utc, where);
-        var time = new AstroTime(utc);
+        var time = utc.Astro;
         var obs = where.ToObserver();
         var sections = new List<InfoSection> { PositionSection(p.AltitudeDeg, p.AltitudeAirlessDeg, p.AzimuthDeg,
             p.RightAscensionHours, p.DeclinationDeg, p.RaJ2000Hours, p.DecJ2000Deg, p.Constellation, utc, where) };
@@ -77,7 +76,7 @@ public static class ObjectDescriber
             for (int i = 0; i < 4; i++)
             {
                 string name = q.quarter switch { 0 => "New Moon", 1 => "First Quarter", 2 => "Full Moon", _ => "Last Quarter" };
-                moon.Add(new($"Next {name}", TimeText.When(q.time.ToUtcDateTime(), utc, zone)));
+                moon.Add(new($"Next {name}", TimeText.When(SkyTime.FromAstro(q.time), utc, zone)));
                 q = AE.NextMoonQuarter(q);
             }
             var lib = AE.Libration(time);
@@ -102,7 +101,7 @@ public static class ObjectDescriber
             p.AltitudeDeg, p.AzimuthDeg, p.RaJ2000Hours * 15, p.DecJ2000Deg, sections);
     }
 
-    private static ObjectInfo DescribeGalilean(string id, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    private static ObjectInfo DescribeGalilean(string id, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         var all = SkyEngine.PlaceGalileanMoons(utc, where).ToList();
         var p = all.First(m => m.Id == id);
@@ -139,12 +138,11 @@ public static class ObjectDescriber
 
     // ---------- stars and deep sky ----------
 
-    private static ObjectInfo DescribeStar(CatalogStar s, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    private static ObjectInfo DescribeStar(CatalogStar s, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         var proj = new SkyEngine.StarProjector(utc, where);
-        var r = proj.Project(s.RaDeg / 15, s.DecDeg, s.PmRaMas, s.PmDecMas);
-        double years = (utc - new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc)).TotalDays / 365.25;
-        var (raNow, decNow) = s.PositionAt(years);
+        var r = proj.Project(s.RaDeg / 15, s.DecDeg, s.PmRaMas, s.PmDecMas, s.ParallaxMas);
+        var (raNow, decNow) = s.PositionAt(utc.Astro.tt / 365.25);
         var sections = new List<InfoSection>
         {
             PositionSection(r.AltDeg, r.AltAirlessDeg, r.AzDeg, r.RaHours, r.DecDeg, raNow / 15, decNow, r.Constellation, utc, where),
@@ -169,7 +167,7 @@ public static class ObjectDescriber
         return new ObjectInfo(s.Id, s.DisplayName, subtitle, "Star", StarColor(s.BV ?? 0.6), r.AltDeg, r.AzDeg, raNow, decNow, sections);
     }
 
-    private static ObjectInfo DescribeDeepSky(DeepSkyObject d, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    private static ObjectInfo DescribeDeepSky(DeepSkyObject d, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         var proj = new SkyEngine.StarProjector(utc, where);
         var r = proj.Project(d.RaDeg / 15, d.DecDeg);
@@ -190,9 +188,9 @@ public static class ObjectDescriber
     // ---------- shared sections ----------
 
     private static InfoSection PositionSection(double alt, double altAirless, double az, double raHoursDate, double decDate,
-        double raHoursJ2000, double decJ2000, string constellation, DateTime utc, GeoLocation where)
+        double raHoursJ2000, double decJ2000, string constellation, SkyTime utc, GeoLocation where)
     {
-        double lst = AE.SiderealTime(new AstroTime(utc)) + where.LongitudeDeg / 15;
+        double lst = AE.SiderealTime(utc.Astro) + where.LongitudeDeg / 15;
         double ha = ((lst - raHoursDate) % 24 + 36) % 24 - 12;
         var rows = new List<InfoRow>
         {
@@ -207,28 +205,28 @@ public static class ObjectDescriber
         return new InfoSection("Position now", rows);
     }
 
-    private static InfoSection VisibilitySection(Body body, DateTime utc, Observer obs, TimeZoneInfo zone, bool isSun)
+    private static InfoSection VisibilitySection(Body body, SkyTime utc, Observer obs, ObserverClock zone, bool isSun)
     {
-        var time = new AstroTime(utc);
+        var time = utc.Astro;
         var rows = new List<InfoRow>();
         var rise = AE.SearchRiseSet(body, obs, Direction.Rise, time, 2);
         var set = AE.SearchRiseSet(body, obs, Direction.Set, time, 2);
         var transit = AE.SearchHourAngle(body, obs, 0, time, +1);
-        AddRiseSet(rows, rise?.ToUtcDateTime(), set?.ToUtcDateTime(), transit.time.ToUtcDateTime(), transit.hor.altitude, utc, zone,
+        AddRiseSet(rows, rise is null ? null : SkyTime.FromAstro(rise), set is null ? null : SkyTime.FromAstro(set),
+            SkyTime.FromAstro(transit.time), transit.hor.altitude, utc, zone,
             () => AE.Horizon(time, obs, AE.Equator(body, time, obs, EquatorEpoch.OfDate, Aberration.Corrected).ra,
                 AE.Equator(body, time, obs, EquatorEpoch.OfDate, Aberration.Corrected).dec, Refraction.Normal).altitude > 0);
         if (isSun)
         {
             // Day length on the observer's current calendar day.
-            var local = TimeText.Local(utc, zone).Date;
-            var midnightUtc = TimeZoneInfo.ConvertTimeToUtc(local, zone);
-            var r = AE.SearchRiseSet(body, obs, Direction.Rise, new AstroTime(midnightUtc), 1);
+            var midnight = zone.FromLocal(zone.Local(utc) with { Hour = 0, Minute = 0, Second = 0 });
+            var r = AE.SearchRiseSet(body, obs, Direction.Rise, midnight.Astro, 1);
             if (r != null)
             {
                 var s = AE.SearchRiseSet(body, obs, Direction.Set, r, 1);
                 if (s != null)
                 {
-                    var len = s.ToUtcDateTime() - r.ToUtcDateTime();
+                    var len = TimeSpan.FromDays(s.ut - r.ut);
                     rows.Add(new("Day length", $"{(int)len.TotalHours} h {len.Minutes} min"));
                 }
             }
@@ -236,7 +234,7 @@ public static class ObjectDescriber
         return new InfoSection("Rise and set", rows);
     }
 
-    private static InfoSection FixedObjectVisibility(double raHoursJ2000, double decJ2000, double distanceLy, DateTime utc, GeoLocation where, TimeZoneInfo zone)
+    private static InfoSection FixedObjectVisibility(double raHoursJ2000, double decJ2000, double distanceLy, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         // Star1 is global library state; serialise access.
         lock (StarSlotGate)
@@ -246,8 +244,8 @@ public static class ObjectDescriber
         }
     }
 
-    private static void AddRiseSet(List<InfoRow> rows, DateTime? rise, DateTime? set, DateTime transit, double transitAlt,
-        DateTime now, TimeZoneInfo zone, Func<bool> isUp)
+    private static void AddRiseSet(List<InfoRow> rows, SkyTime? rise, SkyTime? set, SkyTime transit, double transitAlt,
+        SkyTime now, ObserverClock zone, Func<bool> isUp)
     {
         if (rise == null && set == null)
         {

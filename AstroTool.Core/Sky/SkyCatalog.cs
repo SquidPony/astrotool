@@ -22,15 +22,40 @@ public sealed record CatalogStar(
         Bayer.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Bayer} {ConstellationAbbr}" :
         Flamsteed.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Flamsteed} {ConstellationAbbr}" : null;
 
-    /// <summary>J2000 direction with linear proper motion applied to the given epoch (Julian years since J2000).</summary>
-    public (double RaDeg, double DecDeg) PositionAt(double yearsSinceJ2000)
+    /// <summary>J2000-frame direction at an epoch (Julian years since J2000), by straight-line space motion.</summary>
+    public (double RaDeg, double DecDeg) PositionAt(double yearsSinceJ2000) =>
+        StarMotion.Propagate(RaDeg, DecDeg, PmRaMas, PmDecMas, ParallaxMas, 0, yearsSinceJ2000);
+}
+
+/// <summary>
+/// Rigorous straight-line space motion of a star (the method of SOFA's starpm): position and velocity vectors from
+/// parallax, proper motion and radial velocity, propagated in 3D, then turned back into a direction. Unlike adding
+/// proper motion to RA/Dec linearly, this stays correct over millennia (arcminutes better for fast stars over 5,000 years).
+/// </summary>
+public static class StarMotion
+{
+    private const double MasToRad = Math.PI / 180.0 / 3_600_000.0;
+    private const double KmsToPcPerYear = 1.0 / 977_792.2;
+
+    public static (double RaDeg, double DecDeg) Propagate(double raDeg, double decDeg, double pmRaMas, double pmDecMas,
+        double parallaxMas, double radialVelocityKms, double years)
     {
-        double cosDec = Math.Cos(DecDeg * Math.PI / 180.0);
-        double dec = DecDeg + PmDecMas * yearsSinceJ2000 / 3_600_000.0;
-        double ra = RaDeg + (cosDec > 1e-9 ? PmRaMas * yearsSinceJ2000 / 3_600_000.0 / cosDec : 0);
-        ra %= 360.0;
-        if (ra < 0) ra += 360.0;
-        return (ra, dec);
+        if (years == 0) return (raDeg, decDeg);
+        double ra = raDeg * Math.PI / 180, dec = decDeg * Math.PI / 180;
+        double cr = Math.Cos(ra), sr = Math.Sin(ra), cd = Math.Cos(dec), sd = Math.Sin(dec);
+        double dist = parallaxMas > 0 ? 1000.0 / parallaxMas : 1e6; // parsecs; unknown distance -> far away
+        double vr = parallaxMas > 0 ? radialVelocityKms * KmsToPcPerYear : 0;
+        double ma = pmRaMas * MasToRad * dist, md = pmDecMas * MasToRad * dist; // pc per year
+        // Unit vectors: p (towards the star), east (increasing RA), north (increasing Dec).
+        double px = cd * cr, py = cd * sr, pz = sd;
+        double ex = -sr, ey = cr;
+        double nx = -sd * cr, ny = -sd * sr, nz = cd;
+        double x = dist * px + years * (ma * ex + md * nx + vr * px);
+        double y = dist * py + years * (ma * ey + md * ny + vr * py);
+        double z = dist * pz + years * (md * nz + vr * pz);
+        double outRa = Math.Atan2(y, x) * 180 / Math.PI;
+        if (outRa < 0) outRa += 360;
+        return (outRa, Math.Atan2(z, Math.Sqrt(x * x + y * y)) * 180 / Math.PI);
     }
 }
 

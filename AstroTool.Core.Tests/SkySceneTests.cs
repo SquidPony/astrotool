@@ -8,7 +8,7 @@ public class SkySceneTests
 {
     private static readonly GeoLocation Nyc = new(40.7128, -74.0060, 10);
     private static readonly DateTime When = new(2026, 12, 3, 6, 43, 12, DateTimeKind.Utc);
-    private static readonly TimeZoneInfo NewYork = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+    private static readonly ObserverClock NewYork = new(TimeZoneInfo.FindSystemTimeZoneById("America/New_York"), -74.006);
 
     private static (double Alt, double Az) Apply(double[] m, double[] v)
     {

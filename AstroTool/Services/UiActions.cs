@@ -35,7 +35,7 @@ public sealed class UiActions
                 "state" => State(),
                 "goto" => await GoTo(Str(a, "page") ?? "/"),
                 "live" => Do(() => { _astro.StopRange(); _astro.GoLive(); }),
-                "setTime" => Do(() => { _astro.StopRange(); _astro.SetSimulatedTime(DateTime.Parse(Str(a, "utc")!, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal)); }),
+                "setTime" => Do(() => { _astro.StopRange(); _astro.SetSimulatedTime(Core.Sky.SkyTime.Parse(Str(a, "utc")!)); }),
                 "setRate" => Do(() => _astro.SetRate(Num(a, "rate") ?? 1)),
                 "setLocation" => Do(() => _astro.Location = new ObserverLocation
                 {
@@ -60,7 +60,8 @@ public sealed class UiActions
     private object State() => new
     {
         page = "/" + _nav.ToBaseRelativePath(_nav.Uri),
-        utc = _astro.CurrentTime.ToString("O"),
+        utc = _astro.Now.ToString(),
+        jd = _astro.Now.JulianDay,
         live = _astro.IsLive,
         rate = _astro.Rate,
         location = _astro.Location,

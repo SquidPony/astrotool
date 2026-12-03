@@ -32,17 +32,17 @@ public class EventEngineJplTests
         var row = DateTime.SpecifyKind(DateTime.Parse(jplMinute), DateTimeKind.Utc);
         var expected = row;
         var match = Events.Where(e => e.BodyId == bodyId && e.Kind == kind)
-            .OrderBy(e => Math.Abs((e.Utc - expected).TotalSeconds)).FirstOrDefault();
+            .OrderBy(e => Math.Abs((e.Time - expected) * 86400)).FirstOrDefault();
         Assert.NotNull(match);
         // 60 s reference resolution + 30 s for Astronomy Engine vs JPL model differences (refraction, limb).
-        Assert.InRange((match!.Utc - expected).TotalSeconds, -90, 90);
+        Assert.InRange((match!.Time - expected) * 86400, -90, 90);
     }
 
     [Fact]
     public void Events_are_sorted_and_inside_the_window()
     {
-        Assert.All(Events, e => Assert.InRange(e.Utc, Start, Start.AddDays(2)));
-        Assert.Equal(Events.OrderBy(e => e.Utc).Select(e => e.Utc), Events.Select(e => e.Utc));
+        Assert.All(Events, e => Assert.InRange(e.Time.Ut, ((SkyTime)Start).Ut, ((SkyTime)Start.AddDays(2)).Ut));
+        Assert.Equal(Events.OrderBy(e => e.Time).Select(e => e.Time), Events.Select(e => e.Time));
     }
 
     [Fact]
@@ -56,9 +56,9 @@ public class EventEngineJplTests
     [Fact]
     public void Twilight_is_ordered_astronomical_nautical_civil_before_sunrise()
     {
-        var day = Events.Where(e => e.Utc.Date == Start.Date).ToList();
-        DateTime T(SkyEventKind k) => day.Single(e => e.Kind == k).Utc;
-        var sunrise = day.Single(e => e.BodyId == "sun" && e.Kind == SkyEventKind.Rise).Utc;
+        var day = Events.Where(e => e.Time.Utc!.Value.Date == Start.Date).ToList();
+        SkyTime T(SkyEventKind k) => day.Single(e => e.Kind == k).Time;
+        var sunrise = day.Single(e => e.BodyId == "sun" && e.Kind == SkyEventKind.Rise).Time;
         Assert.True(T(SkyEventKind.AstronomicalDawn) < T(SkyEventKind.NauticalDawn));
         Assert.True(T(SkyEventKind.NauticalDawn) < T(SkyEventKind.CivilDawn));
         Assert.True(T(SkyEventKind.CivilDawn) < sunrise);
@@ -71,8 +71,8 @@ public class EventEngineJplTests
         foreach (var k in new[] { SkyEventKind.NewMoon, SkyEventKind.FirstQuarter, SkyEventKind.FullMoon, SkyEventKind.LastQuarter })
             Assert.Contains(month, e => e.Kind == k);
         var solstice = Assert.Single(month, e => e.Kind == SkyEventKind.DecemberSolstice);
-        Assert.Equal(12, solstice.Utc.Month);
-        Assert.InRange(solstice.Utc.Day, 20, 22);
+        Assert.Equal(12, solstice.Time.Utc!.Value.Month);
+        Assert.InRange(solstice.Time.Utc!.Value.Day, 20, 22);
         Assert.Equal("sun.rise", Events.First(e => e.BodyId == "sun" && e.Kind == SkyEventKind.Rise).AlertKey);
         Assert.Equal("phase.fullmoon", month.First(e => e.Kind == SkyEventKind.FullMoon).AlertKey);
     }

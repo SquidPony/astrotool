@@ -72,9 +72,9 @@ public static class SkyEngine
         ("ganymede", "Ganymede", 2_634.1, -2.09), ("callisto", "Callisto", 2_410.3, -1.05),
     };
 
-    public static SkyPlacement Place(SolarSystemBody b, DateTime utc, GeoLocation where)
+    public static SkyPlacement Place(SolarSystemBody b, SkyTime when, GeoLocation where)
     {
-        var time = new AstroTime(utc);
+        var time = when.Astro;
         var obs = where.ToObserver();
         var eqd = AE.Equator(b.Body, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
         var eqj = AE.Equator(b.Body, time, obs, EquatorEpoch.J2000, Aberration.Corrected);
@@ -105,9 +105,9 @@ public static class SkyEngine
     /// Galilean moons as seen by the observer: Jupiter's apparent geocentric vector plus each moon's
     /// jovicentric offset evaluated at the light-emission time, minus the observer's offset from Earth's centre.
     /// </summary>
-    public static IEnumerable<SkyPlacement> PlaceGalileanMoons(DateTime utc, GeoLocation where)
+    public static IEnumerable<SkyPlacement> PlaceGalileanMoons(SkyTime when, GeoLocation where)
     {
-        var time = new AstroTime(utc);
+        var time = when.Astro;
         var obs = where.ToObserver();
         var jupiterGeo = AE.GeoVector(Body.Jupiter, time, Aberration.Corrected);
         double lightDays = jupiterGeo.Length() / SpeedOfLightAuPerDay;
@@ -152,9 +152,9 @@ public static class SkyEngine
         private readonly double _yearsSinceJ2000;
         private readonly AstroTime _time;
 
-        public StarProjector(DateTime utc, GeoLocation where)
+        public StarProjector(SkyTime when, GeoLocation where)
         {
-            _time = new AstroTime(utc);
+            _time = when.Astro;
             var obs = where.ToObserver();
             _toDate = AE.Rotation_EQJ_EQD(_time);
             _toHor = AE.Rotation_EQJ_HOR(_time, obs);
@@ -165,22 +165,21 @@ public static class SkyEngine
             _yearsSinceJ2000 = _time.tt / 365.25;
         }
 
-        /// <param name="raHoursJ2000">ICRS/J2000 right ascension, hours.</param>
-        /// <param name="decDegJ2000">ICRS/J2000 declination, degrees.</param>
+        /// <param name="raHoursJ2000">ICRS/J2000 right ascension at epoch J2000, hours.</param>
+        /// <param name="decDegJ2000">ICRS/J2000 declination at epoch J2000, degrees.</param>
         /// <param name="pmRaMasPerYear">Proper motion in RA as mu_alpha* = mu_alpha cos(dec), mas/yr.</param>
         /// <param name="pmDecMasPerYear">Proper motion in Dec, mas/yr.</param>
+        /// <param name="parallaxMas">Parallax (0 if unknown); with <paramref name="radialVelocityKms"/> gives rigorous space motion.</param>
         public (double RaHours, double DecDeg, double AltDeg, double AzDeg, double AltAirlessDeg, string Constellation)
-            Project(double raHoursJ2000, double decDegJ2000, double pmRaMasPerYear = 0, double pmDecMasPerYear = 0)
+            Project(double raHoursJ2000, double decDegJ2000, double pmRaMasPerYear = 0, double pmDecMasPerYear = 0,
+                double parallaxMas = 0, double radialVelocityKms = 0)
         {
-            double decRad = decDegJ2000 * Math.PI / 180.0;
-            double cosDec = Math.Cos(decRad);
-            double dDecDeg = pmDecMasPerYear * _yearsSinceJ2000 / 3_600_000.0;
-            double dRaDeg = cosDec > 1e-9 ? pmRaMasPerYear * _yearsSinceJ2000 / 3_600_000.0 / cosDec : 0;
-            double ra = (raHoursJ2000 * 15.0 + dRaDeg) * Math.PI / 180.0;
-            double dec = decRad + dDecDeg * Math.PI / 180.0;
-
+            var (raDeg, decDeg) = StarMotion.Propagate(raHoursJ2000 * 15, decDegJ2000, pmRaMasPerYear, pmDecMasPerYear,
+                parallaxMas, radialVelocityKms, _yearsSinceJ2000);
+            double ra = raDeg * Math.PI / 180.0, dec = decDeg * Math.PI / 180.0;
             double x = Math.Cos(dec) * Math.Cos(ra), y = Math.Cos(dec) * Math.Sin(ra), z = Math.Sin(dec);
-            string constellation = AE.Constellation(Hours(Math.Atan2(y, x)), dec * 180.0 / Math.PI).Name;
+            // Constellation boundaries are defined for B1875 and converted by the engine from J2000 coordinates.
+            string constellation = AE.Constellation(raDeg / 15, decDeg).Name;
 
             // Annual aberration: apparent direction = normalize(u + v/c) (first order, < 1 mas error).
             x += _vx; y += _vy; z += _vz;

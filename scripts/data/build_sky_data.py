@@ -95,6 +95,33 @@ def main(src):
     def pts(seq):
         return [[round(ra_from_lon(lon), 3), round(lat, 3)] for lon, lat in seq]
 
+    # Tie constellation-figure vertices to their stars (nearest catalogue star within 0.15 deg), so figures follow
+    # proper motion at other epochs. Grid index on 1-degree cells for speed.
+    import math
+    grid = {}
+    for r in out:
+        ra, dec = float(r[1]), float(r[2])
+        grid.setdefault((int(dec + 90), int(ra) % 360), []).append((ra, dec, r[0]))
+
+    def nearest_hip(ra, dec):
+        best, best_d = None, 0.15
+        for dd in (-1, 0, 1):
+            for dr in (-1, 0, 1):
+                for sra, sdec, hip in grid.get((int(dec + 90) + dd, (int(ra) + dr) % 360), []):
+                    d = math.degrees(math.acos(max(-1, min(1, math.sin(math.radians(dec)) * math.sin(math.radians(sdec)) +
+                        math.cos(math.radians(dec)) * math.cos(math.radians(sdec)) * math.cos(math.radians(ra - sra))))))
+                    if d < best_d:
+                        best, best_d = hip, d
+        return best
+
+    def line_pts(seq):
+        res = []
+        for lon, lat in seq:
+            ra = ra_from_lon(lon)
+            hip = nearest_hip(ra, lat)
+            res.append([round(ra, 3), round(lat, 3)] + ([hip] if hip else []))
+        return res
+
     cons = []
     for cid, c in sorted(meta.items()):
         if cid not in lines:
@@ -110,7 +137,7 @@ def main(src):
         cons.append({
             "id": cid, "name": p["name"], "gen": p.get("gen", ""), "rank": int(p.get("rank", 3)),
             "label": [round(ra_from_lon(lon), 3), round(lat, 3)],
-            "lines": [pts(l) for l in lines[cid]["geometry"]["coordinates"]],
+            "lines": [line_pts(l) for l in lines[cid]["geometry"]["coordinates"]],
             "bounds": rings,
         })
     web = os.path.join(ROOT, "AstroTool", "wwwroot", "data")

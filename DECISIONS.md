@@ -20,3 +20,16 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   `--remote-debugging-port`; `scripts/qa/cdp.ps1` drives it (JS eval, screenshots). No app changes needed, and it
   keeps windows off the owner's screen (StudioKit quiet rule).
 - Note: Blazor caches JS interop function lookups, so wrapping `window.AstroTool.*` after load does not intercept calls.
+
+## 2026-12-03: Vendor Astronomy Engine and correct it for deep time
+Measured against JPL DE441 (Horizons), Astronomy Engine 2.1.19 drifts far from the present: at 2000 BCE the Moon is
+~54' off, the Sun 4.5', Jupiter 21'; at 3000 BCE the Moon ~98'. Precession and nutation are fine (< 0.4').
+The Moon's error is mostly a t-squared term (its 1954 lunar theory uses an older tidal acceleration).
+For an archaeoastronomy user this matters (lunar standstills, solstice alignments), so we vendored the single MIT
+source file (`AstroTool.Core/Vendor/AstronomyEngine`, exact v2.1.19) and patched in empirical corrections to Earth's,
+the planets' and the Moon's coordinates, fitted to DE441 at 2,400 random epochs 3000 BCE – 3000 CE and checked on 400
+others (results table in the Vendor README; Sun 0.1', Moon 1', Venus 0.13', Saturn 13.5' worst case).
+A regular sampling grid was tried first and aliased the periodic errors into the fit: use random epochs.
+Alternatives rejected for now: shipping Chebyshev fits of DE441 (tens of MB), porting ELP/MPP02 (large, slower to verify).
+Also: time is `SkyTime` (UT days since J2000) everywhere, so BCE dates work; calendars are proleptic Julian/Gregorian
+with astronomical year numbering; the observer clock uses the time zone 1900–2200 and local mean time otherwise.
