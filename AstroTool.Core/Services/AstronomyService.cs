@@ -292,36 +292,23 @@ public class AstronomyService
 
     // ---------- solar system (top-down) ----------
 
-    /// <summary>Heliocentric ecliptic (J2000) X/Y in AU of each planet now, for the top-down view.</summary>
-    public Dictionary<string, (double X, double Y)> GetCurrentPositions()
-    {
-        var time = Now.Astro;
-        var rot = AE.Rotation_EQJ_ECL();
-        return SkyEngine.Bodies.Where(b => b.Kind is SkyObjectKind.Planet or SkyObjectKind.DwarfPlanet)
-            .ToDictionary(b => b.Name, b =>
-            {
-                var v = AE.RotateVector(rot, AE.HelioVector(b.Body, time));
-                return (v.x, v.y);
-            });
-    }
+    private SkyTime? _orbitsAt;
+    private List<SystemOrbit>? _orbits;
 
-    /// <summary>One full orbit per planet, sampled from the ephemeris (not idealised ellipses).</summary>
-    public Dictionary<string, List<(double X, double Y)>> GetOrbitPaths(int points = 180)
+    /// <summary>Heliocentric frame for the solar-system view; orbits included when first asked or after a big time jump.</summary>
+    public SystemFrame BuildSystemFrame(bool forceOrbits = false)
     {
-        var start = Now.Astro;
-        var rot = AE.Rotation_EQJ_ECL();
-        var result = new Dictionary<string, List<(double X, double Y)>>();
-        foreach (var b in SkyEngine.Bodies.Where(b => b.Kind is SkyObjectKind.Planet or SkyObjectKind.DwarfPlanet))
+        var now = Now;
+        List<SystemOrbit>? orbits = null;
+        lock (_gate)
         {
-            double period = AE.PlanetOrbitalPeriod(b.Body);
-            var path = new List<(double, double)>(points + 1);
-            for (int i = 0; i <= points; i++)
+            if (forceOrbits || _orbits == null || _orbitsAt is not { } at || Math.Abs(now - at) > 365)
             {
-                var v = AE.RotateVector(rot, AE.HelioVector(b.Body, start.AddDays(period * i / points)));
-                path.Add((v.x, v.y));
+                _orbits = SystemScene.Orbits(now);
+                _orbitsAt = now;
+                orbits = _orbits;
             }
-            result[b.Name] = path;
         }
-        return result;
+        return new SystemFrame(now.UnixMilliseconds, SystemScene.Bodies(now), orbits ?? (forceOrbits ? _orbits : null));
     }
 }
