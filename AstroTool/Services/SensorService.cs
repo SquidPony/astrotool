@@ -1,5 +1,8 @@
 using System.Numerics;
 using Microsoft.Maui.Devices.Sensors;
+#if ANDROID
+using Android.Runtime;
+#endif
 
 namespace AstroTool.Services;
 
@@ -11,12 +14,26 @@ namespace AstroTool.Services;
 public class SensorService : IDisposable
 {
     private bool _running;
+    private double _correction;
+
+    /// <summary>Set the Sun-sight correction (degrees) and apply it from the next reading.</summary>
+    public void SetHeadingCorrection(double degrees) { HeadingCorrection = degrees; _correction = degrees; }
     private Vector3 _dir, _up; // smoothed world vectors (east, north, up)
 
     public double Azimuth { get; private set; }   // degrees from true north, through east
     public double Altitude { get; private set; }  // degrees above the horizon
     public double Roll { get; private set; }      // degrees; rotates the sky on screen
     public double MagneticDeclination { get; private set; }
+
+    /// <summary>Extra heading correction (degrees, added to the azimuth) from a Sun sight; persisted.</summary>
+    public double HeadingCorrection
+    {
+        get => Preferences.Default.Get("sensor.headingCorrection", 0.0);
+        set => Preferences.Default.Set("sensor.headingCorrection", value);
+    }
+
+    /// <summary>Azimuth before the Sun-sight correction (true north from the magnetic model only).</summary>
+    public double UncorrectedAzimuth { get; private set; }
 
     public event Action? OnOrientationChanged;
 
@@ -26,6 +43,7 @@ public class SensorService : IDisposable
     {
         if (_running || !IsSupported) return;
         MagneticDeclination = Declination(latitude, longitude, heightM);
+        _correction = HeadingCorrection;
         try
         {
             OrientationSensor.Default.ReadingChanged += OnReading;
@@ -45,6 +63,7 @@ public class SensorService : IDisposable
         }
         catch (Exception ex) { AppLog.Error("SensorService.Stop", ex); }
         _running = false;
+        _dir = _up = Vector3.Zero; // don't blend the next session's first reading with stale vectors
     }
 
     private void OnReading(object? sender, OrientationSensorChangedEventArgs e)
@@ -65,6 +84,8 @@ public class SensorService : IDisposable
         _up = _up == Vector3.Zero ? up : Vector3.Normalize(Vector3.Lerp(_up, up, k));
 
         double az = Math.Atan2(_dir.X, _dir.Y) * 180 / Math.PI + MagneticDeclination;
+        UncorrectedAzimuth = (az % 360 + 360) % 360;
+        az += _correction;
         Azimuth = (az % 360 + 360) % 360;
         Altitude = Math.Asin(Math.Clamp(_dir.Z, -1, 1)) * 180 / Math.PI;
 
@@ -80,8 +101,28 @@ public class SensorService : IDisposable
 
     private static DisplayRotation CurrentRotation()
     {
+#if ANDROID
+        // Read live: MAUI's cached display info is not refreshed on a 180° landscape flip (no configuration change).
+        try
+        {
+            var wm = global::Android.App.Application.Context.GetSystemService(global::Android.Content.Context.WindowService)
+                .JavaCast<global::Android.Views.IWindowManager>();
+#pragma warning disable CA1422 // DefaultDisplay is deprecated on API 30+ but still returns the current rotation
+            var r = wm?.DefaultDisplay?.Rotation;
+#pragma warning restore CA1422
+            return r switch
+            {
+                global::Android.Views.SurfaceOrientation.Rotation90 => DisplayRotation.Rotation90,
+                global::Android.Views.SurfaceOrientation.Rotation180 => DisplayRotation.Rotation180,
+                global::Android.Views.SurfaceOrientation.Rotation270 => DisplayRotation.Rotation270,
+                _ => DisplayRotation.Rotation0,
+            };
+        }
+        catch { return DisplayRotation.Rotation0; }
+#else
         try { return DeviceDisplay.Current.MainDisplayInfo.Rotation; }
         catch { return Microsoft.Maui.Devices.DisplayRotation.Rotation0; }
+#endif
     }
 
     /// <summary>Magnetic declination (degrees east of true north) from the platform's World Magnetic Model.</summary>

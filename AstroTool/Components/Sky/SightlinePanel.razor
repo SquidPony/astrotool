@@ -1,5 +1,6 @@
 @using AstroTool.Core.Sky
 @inject AstronomyService Astronomy
+@inject AstroTool.Services.MeasurementStore Log
 
 @* Reduce a measured sightline (azimuth + apparent horizon altitude) to declination and list matching targets. *@
 <div class="panel sight-panel">
@@ -20,7 +21,9 @@
             <button class="btn-astro" @onclick="() => { Alt = Math.Round(hp.AltitudeAt(Az), 2); Compute(); }">Horizon altitude here</button>
         }
         <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((Az, Alt))">Look there</button>
+        <button class="btn-astro" @onclick="Save">Save to log</button>
     </div>
+    @if (_saved != null) { <div class="note">@_saved</div> }
     @if (_result != null)
     {
         <div class="sight-result">
@@ -48,6 +51,14 @@
 
     private double Az = 90, Alt = 0.5, AzErr = 0.5, AltErr = 0.2;
     private SightlineResult? _result;
+    private string? _saved;
+
+    private void Save()
+    {
+        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), "manual");
+        Log.Add(m);
+        _saved = $"Saved: az {Az:F2}°, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log, see Tools).";
+    }
 
     protected override void OnInitialized() { Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute(); }
 

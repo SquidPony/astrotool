@@ -50,7 +50,8 @@ public sealed class AlertService
         if (on && IsSupported)
         {
             var status = await MainThread.InvokeOnMainThreadAsync(() => Permissions.RequestAsync<Permissions.PostNotifications>());
-            if (status != PermissionStatus.Granted) AppLog.Info("Alerts: notification permission " + status);
+            NotificationsAllowed = status == PermissionStatus.Granted;
+            if (!NotificationsAllowed) AppLog.Info("Alerts: notification permission " + status);
         }
         Reschedule();
     }
@@ -75,7 +76,17 @@ public sealed class AlertService
             .ToList();
     }
 
+    private readonly object _scheduleGate = new();
+
+    /// <summary>True when notifications are allowed (or the platform has no such permission).</summary>
+    public bool NotificationsAllowed { get; private set; } = true;
+
     public void Reschedule()
+    {
+        lock (_scheduleGate) RescheduleLocked();
+    }
+
+    private void RescheduleLocked()
     {
         try
         {

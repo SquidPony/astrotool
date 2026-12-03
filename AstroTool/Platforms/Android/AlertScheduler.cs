@@ -20,8 +20,8 @@ public static class AlertScheduler
         var am = (AlarmManager)ctx.GetSystemService(Context.AlarmService)!;
         var prefs = ctx.GetSharedPreferences("astrotool.alerts", FileCreationMode.Private)!;
 
-        // Cancel what the last call scheduled.
-        int old = prefs.GetInt(CountKey, 0);
+        // Cancel what the last call scheduled (count written before scheduling, so a failure part-way can't orphan alarms).
+        int old = Math.Max(prefs.GetInt(CountKey, 0), 0);
         for (int i = 0; i < old; i++)
         {
             var pi = PendingIntent.GetBroadcast(ctx, BaseRequest + i, new Intent(ctx, typeof(AlertReceiver)),
@@ -29,13 +29,15 @@ public static class AlertScheduler
             if (pi != null) { am.Cancel(pi); pi.Cancel(); }
         }
 
+        prefs.Edit()!.PutInt(CountKey, Math.Max(old, alarms.Count))!.Commit();
         for (int i = 0; i < alarms.Count; i++)
         {
             var a = alarms[i];
             var intent = new Intent(ctx, typeof(AlertReceiver));
             intent.PutExtra("title", a.Title);
             intent.PutExtra("text", a.Text);
-            intent.PutExtra("id", BaseRequest + i);
+            // Notification id tied to the event (minute + title), not the list position.
+            intent.PutExtra("id", HashCode.Combine(a.AtUnixMs / 60000, a.Title) & 0x7fffffff);
             var pi = PendingIntent.GetBroadcast(ctx, BaseRequest + i, intent, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable)!;
             // Inexact but allowed while idle: no special exact-alarm permission needed; Android may delay a few minutes.
             am.SetAndAllowWhileIdle(AlarmType.RtcWakeup, a.AtUnixMs, pi);
@@ -67,7 +69,8 @@ public class AlertReceiver : BroadcastReceiver
         var open = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName!);
         var contentIntent = open == null ? null : PendingIntent.GetActivity(context, 0, open, PendingIntentFlags.Immutable);
         var n = new NotificationCompat.Builder(context, AlertScheduler.Channel)
-            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetSmallIcon(Resource.Drawable.ic_stat_sky)
+            .SetColor(unchecked((int)0xFF4FA3E0))
             .SetContentTitle(intent.GetStringExtra("title"))
             .SetContentText(intent.GetStringExtra("text"))
             .SetAutoCancel(true)

@@ -71,3 +71,22 @@ public class HorizonProfileTests
         Assert.True(hill > flat + 1.5, $"hill {hill} flat {flat}");
     }
 }
+
+public class MeasurementTests
+{
+    [Fact]
+    public void Sun_sight_gives_the_compass_correction_and_csv_round_trips_fields()
+    {
+        var site = new GeoLocation(51.1789, -1.8262, 100);
+        var t = SkyTime.FromUtc(new DateTime(2026, 6, 21, 12, 0, 0, DateTimeKind.Utc));
+        var sunAz = SkyEngine.Place(SkyEngine.Bodies.First(b => b.Id == "sun"), t, site).AzimuthDeg;
+        Assert.Equal(2.5, Measurements.SunSightCorrection(t, site, sunAz - 2.5), 6);
+        Assert.Equal(-1.0, Measurements.SunSightCorrection(t, site, sunAz + 1.0), 6);
+
+        var m = Measurements.Reduce(t, site, "Stonehenge, \"Heel\" stone", 49.95, 0.6, 0.5, 0.2, "manual", "axis");
+        var csv = Measurements.ToCsv(new[] { m });
+        Assert.StartsWith("time_ut,jd_ut,site", csv);
+        Assert.Contains("\"Stonehenge, \"\"Heel\"\" stone\"", csv);
+        Assert.InRange(m.DeclinationDeg, 23, 25);
+    }
+}

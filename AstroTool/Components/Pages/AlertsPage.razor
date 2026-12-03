@@ -9,6 +9,10 @@
 
     <details class="card alerts-card">
         <summary class="card-title">Alerts @(Alerts.Settings.Enabled.Count > 0 ? $"· {Alerts.Settings.Enabled.Count} on" : "")</summary>
+        @if (Alerts.IsSupported && !Alerts.NotificationsAllowed)
+        {
+            <div class="note err">Notifications are blocked for AstroTool. Allow them in the phone's app settings to receive alerts.</div>
+        }
         @if (!Alerts.IsSupported)
         {
             <div class="note-dim">Notifications are delivered on Android. Choices made here are saved.</div>

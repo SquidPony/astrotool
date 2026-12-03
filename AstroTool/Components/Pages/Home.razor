@@ -7,6 +7,7 @@
 @inject SkySettings Settings
 @inject SensorService Sensors
 @inject IJSRuntime JS
+@inject MeasurementStore Log
 @implements IAsyncDisposable
 
 <div class="sky-page">
@@ -38,6 +39,11 @@
         @if (Sensors.IsSupported)
         {
             <button class="fab @(_ar ? "on" : "")" title="Window mode: hold the phone up" @onclick="ToggleAr">📱</button>
+            @if (_ar)
+            {
+                <button class="fab" title="Record this sightline in the field log" @onclick="RecordSightline">●</button>
+                <button class="fab" title="Calibrate the compass: put the Sun in the crosshair, then tap" @onclick="CalibrateOnSun">☉</button>
+            }
         }
     </div>
 
@@ -91,6 +97,11 @@
     else if (_panel == Panel.Sightline)
     {
         <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
+    }
+
+    @if (_toast != null)
+    {
+        <div class="toast" @onclick="() => _toast = null">@_toast</div>
     }
 
     <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" />
@@ -291,16 +302,52 @@
     private Task Horizon() => SetView(_view.Az, 25, 100);
     private Task Zoom(double factor) => SetView(_view.Az, _view.Alt, Math.Clamp(_view.Fov * factor, 0.3, 200), 300);
 
+    private string? _toast;
+    private int _attitudePending;
+
     private async Task ToggleAr()
     {
         _ar = !_ar;
         await JS.InvokeVoidAsync("AstroTool.sky.setArMode", _ar);
+        if (_ar && !O.Crosshair) { O.Crosshair = true; await ApplyOptions(); }
         if (_ar) { var l = Astronomy.Location; Sensors.OnOrientationChanged += OnAttitude; Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters); }
         else { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); }
     }
 
-    private void OnAttitude() => InvokeAsync(() =>
-        JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll).AsTask());
+    // Sensor events arrive at ~50 Hz: forward only the latest reading, one interop call at a time.
+    private void OnAttitude()
+    {
+        if (Interlocked.Exchange(ref _attitudePending, 1) == 1) return;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(30);
+                if (_ar) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
+            finally { Interlocked.Exchange(ref _attitudePending, 0); }
+        });
+    }
+
+    private void RecordSightline()
+    {
+        // Phone compasses are good to about 1° at best; record that uncertainty with the reading.
+        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
+            1.0, 0.5, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)");
+        Log.Add(m);
+        _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
+    }
+
+    private void CalibrateOnSun()
+    {
+        var sun = Astronomy.Describe("sun");
+        if (sun == null || sun.AltitudeDeg < -0.5) { _toast = "The Sun is below the horizon: calibrate in daylight."; return; }
+        double correction = Measurements.SunSightCorrection(Astronomy.Now, Astronomy.Where, Sensors.UncorrectedAzimuth);
+        if (Math.Abs(correction) > 30) { _toast = $"That reading is {correction:F0}° from the Sun: centre the Sun in the crosshair and try again."; return; }
+        Sensors.SetHeadingCorrection(correction);
+        _toast = $"Compass corrected by {correction:+0.0;−0.0}° (saved). Sun at az {sun.AzimuthDeg:F1}°.";
+    }
 
     public async ValueTask DisposeAsync()
     {

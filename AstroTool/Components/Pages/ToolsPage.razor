@@ -2,6 +2,7 @@
 @using AstroTool.Core.Sky
 @inject AstronomyService Astronomy
 @inject NavigationManager Nav
+@inject AstroTool.Services.MeasurementStore Log
 
 <div class="page">
     <h2 class="page-h">Tools <small class="sub">@Astronomy.Location.Name · epoch @AstroCalendar.YearText(_clock.Local(_now).Year)</small></h2>
@@ -66,6 +67,28 @@
                 }
             }
         }
+    </section>
+
+    <section class="card">
+        <div class="card-title">Field log · @Log.Items.Count sightlines</div>
+        <p class="note-dim">Sightlines saved from the Sightline panel (∡ on the sky view) or recorded in window mode on the phone.
+            Each keeps its time, site, azimuth and altitude with their uncertainties, and the reduced declination range.</p>
+        @foreach (var m in Log.Items.AsEnumerable().Reverse().Take(30))
+        {
+            var mm = m;
+            <div class="ev">
+                <div class="ev-main">
+                    <div class="ev-title">δ @Dec(m.DeclinationDeg) <small>(@Dec(m.DeclinationMinDeg) to @Dec(m.DeclinationMaxDeg))</small></div>
+                    <div class="ev-detail">az @m.AzimuthDeg.ToString("F2")° ± @m.AzimuthErrDeg.ToString("F1") · alt @m.ApparentAltitudeDeg.ToString("F2")° ± @m.AltitudeErrDeg.ToString("F1") · @m.Site · @When(new SkyTime(m.Ut)) · @m.Source</div>
+                </div>
+                <button class="ev-go" title="Delete" @onclick="() => Log.Remove(mm)">✕</button>
+            </div>
+        }
+        <div class="row">
+            <button class="btn-astro" @onclick="CopyCsv" disabled="@(Log.Items.Count == 0)">Copy as CSV</button>
+            <button class="btn-astro" @onclick="ShareCsv" disabled="@(Log.Items.Count == 0)">Share CSV file</button>
+        </div>
+        @if (_logMessage != null) { <div class="note">@_logMessage</div> }
     </section>
 
     <section class="card">
@@ -139,6 +162,25 @@
         var local = _clock.Local(_now);
         var yearStart = _clock.FromLocal(new CalendarDate(local.Year, 1, 1, 0, 0, 0, Astronomy.Calendar));
         _heliacal = Heliacal.Find(_star, yearStart, Astronomy.Where, _av, _visAlt);
+    }
+
+    private string? _logMessage;
+
+    private async Task CopyCsv()
+    {
+        await Clipboard.Default.SetTextAsync(Log.Csv());
+        _logMessage = $"Copied {Log.Items.Count} rows to the clipboard.";
+    }
+
+    private async Task ShareCsv()
+    {
+        try
+        {
+            var path = Path.Combine(FileSystem.CacheDirectory, $"astrotool-sightlines-{DateTime.Now:yyyyMMdd-HHmm}.csv");
+            await File.WriteAllTextAsync(path, Log.Csv());
+            await Share.Default.RequestAsync(new ShareFileRequest { Title = "AstroTool sightlines", File = new ShareFile(path, "text/csv") });
+        }
+        catch (Exception ex) { _logMessage = "Could not share: " + ex.Message; AppLog.Error("Tools.ShareCsv", ex); }
     }
 
     private void ShowMoon(SkyTime t) => Show(t, MoonId);

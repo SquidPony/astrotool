@@ -26,6 +26,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<SensorService>();
 		builder.Services.AddSingleton<SkySettings>();
 		builder.Services.AddSingleton<AlertService>();
+		builder.Services.AddSingleton<MeasurementStore>();
 
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();
