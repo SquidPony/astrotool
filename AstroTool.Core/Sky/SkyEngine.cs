@@ -60,11 +60,14 @@ public static class SkyEngine
         new("pluto", "Pluto", SkyObjectKind.DwarfPlanet, Body.Pluto, 1_188.3),
     };
 
-    /// <summary>Jupiter's Galilean moons (Astronomy Engine's L1.2 theory). Radii in km.</summary>
-    public static readonly IReadOnlyList<(string Id, string Name, double RadiusKm)> GalileanMoons = new[]
+    /// <summary>
+    /// Jupiter's Galilean moons (Astronomy Engine's L1.2 theory). Radii in km; H = absolute magnitude V(1,0)
+    /// (Explanatory Supplement 3rd ed. / JPL satellite physical parameters).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Id, string Name, double RadiusKm, double H)> GalileanMoons = new[]
     {
-        ("io", "Io", 1_821.6), ("europa", "Europa", 1_560.8),
-        ("ganymede", "Ganymede", 2_634.1), ("callisto", "Callisto", 2_410.3),
+        ("io", "Io", 1_821.6, -1.68), ("europa", "Europa", 1_560.8, -1.41),
+        ("ganymede", "Ganymede", 2_634.1, -2.09), ("callisto", "Callisto", 2_410.3, -1.05),
     };
 
     public static SkyPlacement Place(SolarSystemBody b, DateTime utc, GeoLocation where)
@@ -110,6 +113,7 @@ public static class SkyEngine
         var toDate = AE.Rotation_EQJ_EQD(time);
         var toHor = AE.Rotation_EQJ_HOR(time, obs);
         var jupiterIll = AE.Illumination(Body.Jupiter, time);
+        double sunDistance = jupiterIll.helio_dist;
 
         var states = new[] { moons.io, moons.europa, moons.ganymede, moons.callisto };
         for (int i = 0; i < states.Length; i++)
@@ -121,10 +125,12 @@ public static class SkyEngine
                 jupiterGeo.z + s.z - observerOffset.z, time);
             var (ra, dec, alt, az, altAirless, dist) = Project(v, toDate, toHor);
             var eqj = AE.EquatorFromVector(v);
-            var (id, name, radius) = GalileanMoons[i];
+            var (id, name, radius, h) = GalileanMoons[i];
+            // Phase-angle term is under 0.1 mag at Jupiter's distance; eclipses by Jupiter are not modelled yet.
+            double mag = h + 5.0 * Math.Log10(sunDistance * dist);
             yield return new SkyPlacement(id, name, SkyObjectKind.PlanetMoon, "Jupiter",
                 ra, dec, alt, az, altAirless, dist,
-                Magnitude: null, PhaseAngleDeg: jupiterIll.phase_angle, IlluminatedFraction: jupiterIll.phase_fraction,
+                Magnitude: mag, PhaseAngleDeg: jupiterIll.phase_angle, IlluminatedFraction: jupiterIll.phase_fraction,
                 AngularDiameterArcsec(radius, dist), AE.Constellation(eqj.ra, eqj.dec).Name);
         }
     }

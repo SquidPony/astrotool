@@ -1,19 +1,16 @@
-using AstroTool.Core.Models;
-
-namespace AstroTool.Core.Astronomy;
+namespace AstroTool.Core.Sky;
 
 /// <summary>
-/// Bright-star catalog with ~100 notable stars.
-/// J2000.0 coordinates; proper motion applied to target epoch.
+/// Hand-picked bright named stars (inherited from the first version of the app; values checked to agree with
+/// Hipparcos within its precision). J2000/ICRS RA in hours, Dec in degrees, V magnitude, spectral type,
+/// parallax in mas, proper motion mu_alpha* (= mu_alpha cos dec) and mu_delta in mas/yr.
+/// To be replaced by the full Yale Bright Star Catalogue (to V 6.5) - see PROGRESS.md.
 /// </summary>
-public static class StarCatalog
+public static class BrightStars
 {
-    private const double DEG = Math.PI / 180.0;
-    private const double RAD = 180.0 / Math.PI;
-
-    // Catalog entries: Name, Bayer, RA (h), Dec (deg), Vmag, SpType, ParallaxMas, pmRA (mas/yr), pmDec (mas/yr)
-    private static readonly (string Name, string Bayer, double RAh, double Dec, double Mag,
-        string SpType, double Parallax, double pmRA, double pmDec)[] Catalog = {
+    public static readonly (string Name, string Bayer, double RAh, double Dec, double Mag,
+        string SpType, double Parallax, double pmRA, double pmDec)[] Entries =
+    {
         ("Sirius",      "α CMa", 6.7525, -16.7161, -1.46, "A1V",  379.21, -546.01, -1223.14),
         ("Canopus",     "α Car", 6.3992, -52.6957, -0.72, "F0II", 10.43,   19.93,    -25.19),
         ("Arcturus",    "α Boo", 14.2612, 19.1822,  -0.04, "K1III", 88.83, -1093.45, -1999.40),
@@ -77,87 +74,4 @@ public static class StarCatalog
         ("Saiph",       "κ Ori", 5.7959,  -9.6696,  2.07, "B0.5Ia",4.52,  1.55,   -1.00),
         ("Mintaka",     "δ Ori", 5.5333,  -0.2991,  2.25, "B0III",3.56,   1.67,  -0.56),
     };
-
-    /// <summary>
-    /// Get all catalog stars with computed horizontal coordinates for given observer and time.
-    /// </summary>
-    public static List<Star> GetStars(double jd, double latitudeDeg, double longitudeDeg,
-        double limitingMagnitude = 6.5)
-    {
-        double T = AstroTime.JulianCenturies(jd);
-        double lst = AstroTime.LocalApparentSiderealTime(jd, longitudeDeg);
-        double epsilon = CoordinateConverter.ApparentObliquity(T);
-
-        // Years from J2000 for proper motion
-        double years = T * 100.0;
-
-        var stars = new List<Star>();
-
-        foreach (var entry in Catalog)
-        {
-            if (entry.Mag > limitingMagnitude) continue;
-
-            // Apply proper motion (mas/yr → degrees/yr: divide by 3600000)
-            // RA proper motion is in RA seconds of time; convert to degrees
-            double raHours = entry.RAh + entry.pmRA / 1000.0 / 3600.0 / 15.0 * years;
-            double decDeg = entry.Dec + entry.pmDec / 1000.0 / 3600.0 * years;
-
-            double ra = AstroTime.Normalize360(raHours * 15.0); // degrees
-            double dec = decDeg;
-
-            // Precession from J2000 to epoch
-            var (raPrec, decPrec) = CoordinateConverter.PrecessJ2000(ra, dec, T);
-
-            // Horizontal coordinates
-            var (alt, az) = CoordinateConverter.EquatorialToHorizontal(raPrec, decPrec, lst, latitudeDeg);
-
-            // Ecliptic coordinates
-            var (ecLon, ecLat) = CoordinateConverter.EquatorialToEcliptic(raPrec, decPrec, epsilon);
-
-            // Spectral class → approximate color
-            string color = GetSpectralColor(entry.SpType);
-
-            double distLy = entry.Parallax > 0 ? 3261.6 / entry.Parallax : 0;
-
-            stars.Add(new Star
-            {
-                Name = entry.Name,
-                BayerDesignation = entry.Bayer,
-                SpectralType = entry.SpType,
-                BodyType = CelestialBodyType.Star,
-                Color = color,
-                DistanceLy = distLy,
-                Position = new SkyPosition
-                {
-                    RightAscension = raPrec,
-                    Declination = decPrec,
-                    Altitude = alt,
-                    Azimuth = az,
-                    EclipticLongitude = ecLon,
-                    EclipticLatitude = ecLat,
-                    Magnitude = entry.Mag,
-                    Distance = distLy
-                }
-            });
-        }
-
-        return stars;
-    }
-
-    private static string GetSpectralColor(string spType)
-    {
-        char cls = spType.Length > 0 ? spType[0] : 'G';
-        return cls switch
-        {
-            'O' => "#9bb0ff",
-            'B' => "#aabfff",
-            'A' => "#cad7ff",
-            'F' => "#f8f7ff",
-            'G' => "#fff4ea",
-            'K' => "#ffd2a1",
-            'M' => "#ffcc6f",
-            'W' => "#ffffff",
-            _ => "#ffffff"
-        };
-    }
 }

@@ -118,3 +118,16 @@ public class SkyEngineJplTests
             $"{what}: expected {expectedDeg:F5}, got {actualDeg:F5} (off by {diff * 60:F2}')");
     }
 }
+
+public class GalileanMagnitudeTests
+{
+    [Fact]
+    public void Galilean_moons_have_plausible_magnitudes()
+    {
+        // Near the 2026-12-03 geometry (Jupiter ~5 AU from Earth) all four are about mag 5-6.
+        var moons = SkyEngine.PlaceGalileanMoons(new DateTime(2026, 12, 3, 6, 43, 12, DateTimeKind.Utc), new GeoLocation(40.7128, -74.006, 10)).ToList();
+        Assert.Equal(4, moons.Count);
+        Assert.All(moons, m => Assert.InRange(m.Magnitude!.Value, 4.3, 6.3));
+        Assert.True(moons.Single(m => m.Id == "ganymede").Magnitude < moons.Single(m => m.Id == "callisto").Magnitude);
+    }
+}

@@ -17,18 +17,18 @@
     @foreach (var evt in _events)
     {
         <div class="event-item">
-            <span class="event-icon">@evt.Icon</span>
+            <span class="event-icon">@Icon(evt)</span>
             <div class="event-info">
-                <div class="event-name">@evt.Description</div>
-                <div class="event-time">@evt.Time.ToLocalTime().ToString("ddd dd MMM HH:mm")</div>
-                @if (!string.IsNullOrEmpty(evt.BodyName) && evt.BodyName != "Sun" && evt.BodyName != "Moon")
+                <div class="event-name">@evt.Title</div>
+                <div class="event-time">@evt.Utc.ToLocalTime().ToString("ddd dd MMM HH:mm")</div>
+                @if (!string.IsNullOrEmpty(evt.Detail))
                 {
-                    <div class="event-time" style="color:#6a9aba">@evt.BodyName</div>
+                    <div class="event-time" style="color:#6a9aba">@evt.Detail</div>
                 }
             </div>
             <div>
                 @{
-                    bool upcoming = evt.Time > DateTime.UtcNow && evt.Time < DateTime.UtcNow.AddHours(2);
+                    bool upcoming = evt.Utc > DateTime.UtcNow && evt.Utc < DateTime.UtcNow.AddHours(2);
                 }
                 @if (upcoming)
                 {
@@ -47,13 +47,30 @@
 </div>
 
 @code {
-    private List<AstronomicalEvent> _events = new();
+    private List<SkyEvent> _events = new();
     private int _dayCount = 7;
 
     protected override void OnInitialized() => Refresh();
 
     private void Refresh()
     {
-        _events = Astronomy.GetUpcomingEvents(_dayCount);
+        var now = Astronomy.CurrentTime;
+        _events = Astronomy.GetUpcomingEvents(_dayCount).Where(e => e.Utc >= now.AddMinutes(-30)).ToList();
     }
+
+    private static string Icon(SkyEvent e) => e.Category switch
+    {
+        SkyEventCategory.Sun => e.Kind == SkyEventKind.Culmination ? "🌞" : e.Kind == SkyEventKind.Rise ? "🌅" : "🌇",
+        SkyEventCategory.Twilight => "🌆",
+        SkyEventCategory.Moon => "🌙",
+        SkyEventCategory.MoonPhase => e.Kind switch
+        {
+            SkyEventKind.NewMoon => "🌑", SkyEventKind.FirstQuarter => "🌓",
+            SkyEventKind.FullMoon => "🌕", _ => "🌗",
+        },
+        SkyEventCategory.Planet => "🪐",
+        SkyEventCategory.Eclipse => "🌘",
+        SkyEventCategory.Season => "🌍",
+        _ => "⭐",
+    };
 }

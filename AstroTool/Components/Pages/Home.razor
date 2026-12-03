@@ -113,15 +113,7 @@
             _selectedBody = bodies.FirstOrDefault(b => b.Name == name);
             if (_selectedBody != null)
             {
-                double h0 = _selectedBody.BodyType == CelestialBodyType.Sun
-                    ? EventCalculator.H0_SUN
-                    : _selectedBody.BodyType == CelestialBodyType.Moon
-                        ? EventCalculator.H0_MOON
-                        : EventCalculator.H0_STARS;
-
-                var (r, t, s) = Astronomy.GetRiseTransitSet(
-                    _selectedBody.Position.RightAscension,
-                    _selectedBody.Position.Declination, h0);
+                var (r, t, s) = Astronomy.GetRiseTransitSet(_selectedBody);
                 _riseTime = r; _transitTime = t; _setTime = s;
             }
         }
