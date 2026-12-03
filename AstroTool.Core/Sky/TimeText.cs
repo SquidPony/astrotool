@@ -45,4 +45,24 @@ public static class TimeText
         var a = off.Duration();
         return a.Minutes == 0 ? $"UTC{sign}{a.Hours}" : $"UTC{sign}{a.Hours}:{a.Minutes:00}";
     }
+
+    /// <summary>"1×", "10 min/s", "1 h/s", "−1 d/s", "Paused" for a clock rate in simulated seconds per real second.</summary>
+    public static string DescribeRate(double r)
+    {
+        if (r == 0) return "Paused";
+        string dir = r < 0 ? "−" : "";
+        double a = Math.Abs(r);
+        string s = a switch
+        {
+            < 1.5 => "1×",
+            < 90 => $"{a / 60:0.#} min/s",
+            < 3000 => $"{a / 60:0} min/s",
+            < 80000 => $"{a / 3600:0.#} h/s",
+            < 500000 => $"{a / 86400:0.#} d/s",
+            < 2e6 => $"{a / 604800:0.#} wk/s",
+            < 2e7 => $"{a / 2629800:0.#} mo/s",
+            _ => $"{a / 31557600:0.#} yr/s",
+        };
+        return dir + s;
+    }
 }

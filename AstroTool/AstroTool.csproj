@@ -1,14 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
     <PropertyGroup>
         <AndroidSdkPath Condition="'$(AndroidSdkDirectory)' != ''">$(AndroidSdkDirectory)</AndroidSdkPath>
         <AndroidSdkPath Condition="'$(AndroidSdkPath)' == '' and '$(ANDROID_SDK_ROOT)' != ''">$(ANDROID_SDK_ROOT)</AndroidSdkPath>
+        <AndroidSdkPath Condition="'$(AndroidSdkPath)' == '' and $([MSBuild]::IsOSPlatform('windows'))">$([System.Environment]::GetFolderPath(SpecialFolder.LocalApplicationData))\Android\Sdk</AndroidSdkPath>
         <AndroidSdkPath Condition="'$(AndroidSdkPath)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))/Library/Android/sdk</AndroidSdkPath>
+        <AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' and Exists('$(AndroidSdkPath)')">$(AndroidSdkPath)</AndroidSdkDirectory>
 
         <TargetFrameworks>net10.0-windows10.0.19041.0</TargetFrameworks>
         <EnableAndroidTarget Condition="'$(EnableAndroidTarget)' == '' and '$(CI)' == 'true'">false</EnableAndroidTarget>
         <EnableAndroidTarget Condition="'$(EnableAndroidTarget)' == ''">true</EnableAndroidTarget>
-        <TargetFrameworks Condition="'$(EnableAndroidTarget)' == 'true' and '$(AndroidSdkPath)' != '' and Exists('$(AndroidSdkPath)')">$(TargetFrameworks);net10.0-android</TargetFrameworks>
+        <TargetFrameworks Condition="'$(EnableAndroidTarget)' == 'true' and '$(AndroidSdkPath)' != '' and Exists('$(AndroidSdkPath)')">$(TargetFrameworks);net10.0-android36.1</TargetFrameworks>
         <EnableAppleTargets Condition="'$(EnableAppleTargets)' == '' and $([MSBuild]::IsOSPlatform('osx'))">true</EnableAppleTargets>
         <EnableAppleTargets Condition="'$(EnableAppleTargets)' == ''">false</EnableAppleTargets>
         <!-- MacCatalyst: included in the default macOS build when Xcode is present -->
@@ -44,7 +46,7 @@
         <ApplicationTitle>AstroTool</ApplicationTitle>
 
         <!-- App Identifier -->
-        <ApplicationId>com.companyname.astrotool</ApplicationId>
+        <ApplicationId>com.squidpony.astrotool</ApplicationId>
 
         <!-- Versions (read from version.txt via Directory.Build.props) -->
         <ApplicationDisplayVersion Condition="'$(AppVersion)' != ''">$(AppVersion)</ApplicationDisplayVersion>

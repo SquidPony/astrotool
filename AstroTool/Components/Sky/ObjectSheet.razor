@@ -20,11 +20,11 @@
             @if (Info.AltitudeDeg < 0) { <span class="below">below horizon</span> }
         </div>
         <div class="sheet-body">
-            @foreach (var section in Info.Sections)
+            @foreach (var sec in Info.Sections)
             {
                 <div class="sheet-section">
-                    <div class="sheet-section-title">@section.Title</div>
-                    @foreach (var row in section.Rows)
+                    <div class="sheet-section-title">@sec.Title</div>
+                    @foreach (var row in sec.Rows)
                     {
                         <div class="sheet-row"><span class="k">@row.Label</span><span class="v">@row.Value</span></div>
                     }
