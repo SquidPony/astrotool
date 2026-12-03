@@ -292,6 +292,7 @@
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
         if (f) drawBodies(ctx, f, sky);
         if (S.opts.ground) drawGround(ctx);
+        if (S.opts.ground && f && f.horizon) drawTerrain(ctx, f.horizon);
         drawCardinals(ctx);
         drawSelection(ctx);
         if (S.opts.crosshair) drawCrosshair(ctx);
@@ -545,6 +546,24 @@
         }
         ctx.strokeStyle = 'rgba(140,170,120,0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
         ctx.restore();
+    }
+
+    // Measured horizon (apparent altitudes): fill between the skyline and the astronomical horizon, then outline it.
+    function drawTerrain(ctx, prof) {
+        ctx.fillStyle = 'rgba(16,20,14,0.94)';
+        const line = [];
+        for (let i = 0; i + 3 < prof.length; i += 2) {
+            const a1 = prof[i], h1 = prof[i + 1], a2 = prof[i + 2], h2 = prof[i + 3];
+            line.push(horVec(a1, h1));
+            if (h1 <= 0 && h2 <= 0) continue;
+            const q = [horVec(a1, Math.max(h1, 0)), horVec(a2, Math.max(h2, 0)), horVec(a2, 0), horVec(a1, 0)].map(project);
+            if (q.some(p => !p)) continue;
+            ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]);
+            for (let k = 1; k < 4; k++) ctx.lineTo(q[k][0], q[k][1]);
+            ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(190,210,150,0.9)'; ctx.lineWidth = 1.4;
+        strokeHorLine(ctx, line, false);
     }
 
     function drawCardinals(ctx) {

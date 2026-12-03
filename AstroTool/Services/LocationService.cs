@@ -1,5 +1,6 @@
 using AstroTool.Core.Models;
 using AstroTool.Core.Services;
+using AstroTool.Core.Sky;
 using Microsoft.Maui.Devices.Sensors;
 
 namespace AstroTool.Services;
@@ -26,12 +27,39 @@ public class LocationService
     {
         var saved = SkySettings.Load<ObserverLocation>(Key);
         if (saved != null) _astro.Location = saved;
+        LoadHorizon();
     }
 
     public void Set(ObserverLocation loc)
     {
         _astro.Location = loc;
         SkySettings.Store(Key, loc);
+        LoadHorizon();
+    }
+
+    // ---------- horizon profiles, one per site (keyed by position to ~100 m) ----------
+
+    private string HorizonKey
+    {
+        get { var l = _astro.Location; return FormattableString.Invariant($"horizon.v1.{l.Latitude:F3},{l.Longitude:F3}"); }
+    }
+
+    private void LoadHorizon()
+    {
+        try
+        {
+            var text = Preferences.Default.Get<string?>(HorizonKey, null);
+            _astro.Horizon = string.IsNullOrWhiteSpace(text) ? null : HorizonProfile.Parse(text);
+        }
+        catch (Exception ex) { AppLog.Error("LocationService.LoadHorizon", ex); _astro.Horizon = null; }
+    }
+
+    /// <summary>Save (or clear, with null) the measured horizon for the current site.</summary>
+    public void SetHorizon(HorizonProfile? profile)
+    {
+        if (profile == null) Preferences.Default.Remove(HorizonKey);
+        else Preferences.Default.Set(HorizonKey, profile.ToText());
+        _astro.Horizon = profile;
     }
 
     /// <summary>Ask for a GPS fix and use it (with the device's time zone). Returns false with <see cref="ErrorMessage"/> set on failure.</summary>

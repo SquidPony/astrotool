@@ -48,6 +48,26 @@
     </section>
 
     <section class="card">
+        <div class="card-title">Horizon profile for this site</div>
+        <div class="note-dim">
+            @if (Astronomy.Horizon is { } hp)
+            {
+                <span>@hp.Points.Count points, altitude @hp.Points.Min(p => p.Alt).ToString("F2")° to @hp.Points.Max(p => p.Alt).ToString("F2")°. Used for the skyline, the alignment lines and the sightline tool.</span>
+            }
+            else
+            {
+                <span>Flat horizon. Paste azimuth and apparent altitude pairs (degrees, one per line) from a theodolite survey or a HeyWhatsThat panorama; any separator works and header lines are skipped.</span>
+            }
+        </div>
+        <textarea class="astro-input horizon-text" rows="5" placeholder="0, 1.2&#10;10, 1.5&#10;20, 0.9&#10;…" @bind="_horizonText"></textarea>
+        <div class="row">
+            <button class="btn-astro" @onclick="ApplyHorizon">Use this profile</button>
+            <button class="btn-astro" @onclick="ClearHorizon">Flat horizon</button>
+        </div>
+        @if (_horizonMessage != null) { <div class="note @(_horizonError ? "err" : "")">@_horizonMessage</div> }
+    </section>
+
+    <section class="card">
         <div class="card-title">Display</div>
         <label class="full">Faintest stars shown: magnitude @Sky.Options.LimitMag.ToString("0.0")
             <input type="range" min="2" max="6.5" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
@@ -84,6 +104,7 @@
         _tz = Astronomy.Zone.Id;
         _zones = TimeZoneInfo.GetSystemTimeZones().OrderBy(z => z.BaseUtcOffset).ThenBy(z => z.DisplayName).ToList();
         if (_zones.All(z => z.Id != _tz)) _zones.Insert(0, Astronomy.Zone);
+        _horizonText = Astronomy.Horizon?.ToText() ?? "";
     }
 
     private static string Coords(AstroTool.Core.Models.ObserverLocation l) =>
@@ -123,6 +144,30 @@
         _error = false;
         _message = "Location updated.";
         _ = Task.Run(Alerts.Reschedule);
+    }
+
+    private string _horizonText = "";
+    private string? _horizonMessage;
+    private bool _horizonError;
+
+    private void ApplyHorizon()
+    {
+        try
+        {
+            var p = AstroTool.Core.Sky.HorizonProfile.Parse(_horizonText);
+            Places.SetHorizon(p);
+            _horizonError = false;
+            _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}.";
+        }
+        catch (Exception ex) { _horizonError = true; _horizonMessage = ex.Message; }
+    }
+
+    private void ClearHorizon()
+    {
+        Places.SetHorizon(null);
+        _horizonText = "";
+        _horizonError = false;
+        _horizonMessage = "Using a flat horizon.";
     }
 
     private void SetDouble(Action<double> set, ChangeEventArgs e)

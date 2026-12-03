@@ -47,3 +47,27 @@ public class ArchaeoTests
         Assert.Contains(lines, l => l.Id == "major-n" && l.Frame == "hor-moon");
     }
 }
+
+public class HorizonProfileTests
+{
+    [Fact]
+    public void Parses_columns_and_interpolates_across_north()
+    {
+        var p = HorizonProfile.Parse("# az, alt\nazimuth,altitude\n350, 2.0\n10, 4.0\n90 1.0\n180;0.5\n270\t-0.2\n");
+        Assert.Equal(5, p.Points.Count);
+        Assert.Equal(3.0, p.AltitudeAt(0), 6);     // halfway between 350 (2.0) and 10 (4.0)
+        Assert.Equal(0.75, p.AltitudeAt(135), 6);
+    }
+
+    [Fact]
+    public void A_raised_horizon_moves_the_solstice_sunrise_south_and_flat_matches_the_formula()
+    {
+        double lat = 51.1789, dec = 24.0;
+        var flat = Archaeo.RiseAzimuth(dec, lat, null, true, false)!.Value;
+        // Flat horizon: apparent altitude 0 means true altitude about -0.57°.
+        var formula = Archaeo.AzimuthAt(dec, lat, -0.57, true)!.Value;
+        Assert.InRange(flat - formula, -0.1, 0.1);
+        var hill = Archaeo.RiseAzimuth(dec, lat, HorizonProfile.Parse("0,2\n90,2\n180,2\n270,2"), true, false)!.Value;
+        Assert.True(hill > flat + 1.5, $"hill {hill} flat {flat}");
+    }
+}

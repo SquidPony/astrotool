@@ -18,10 +18,11 @@ public sealed class UiActions
     private readonly NavigationManager _nav;
     private readonly AstronomyService _astro;
     private readonly SkySettings _settings;
+    private readonly LocationService _places;
 
-    public UiActions(NavigationManager nav, AstronomyService astro, SkySettings settings)
+    public UiActions(NavigationManager nav, AstronomyService astro, SkySettings settings, LocationService places)
     {
-        _nav = nav; _astro = astro; _settings = settings;
+        _nav = nav; _astro = astro; _settings = settings; _places = places;
     }
 
     [JSInvokable]
@@ -37,14 +38,15 @@ public sealed class UiActions
                 "live" => Do(() => { _astro.StopRange(); _astro.GoLive(); }),
                 "setTime" => Do(() => { _astro.StopRange(); _astro.SetSimulatedTime(Core.Sky.SkyTime.Parse(Str(a, "utc")!)); }),
                 "setRate" => Do(() => _astro.SetRate(Num(a, "rate") ?? 1)),
-                "setLocation" => Do(() => _astro.Location = new ObserverLocation
+                "setLocation" => Do(() => _places.Set(new ObserverLocation
                 {
                     Latitude = Num(a, "lat") ?? 0, Longitude = Num(a, "lon") ?? 0, AltitudeMeters = Num(a, "height") ?? 0,
                     Name = Str(a, "name") ?? "Custom", TimeZoneId = Str(a, "tz"),
-                }),
+                })),
                 "select" => await Select(Str(a, "id")!, Bool(a, "center") ?? true, Num(a, "fov")),
                 "clearSelection" => await WithSky(async sky => { await sky.ClearSelection(); return true; }),
                 "setView" => await WithSky(async sky => { await sky.SetView(Num(a, "az") ?? 180, Num(a, "alt") ?? 30, Num(a, "fov") ?? 100, (int)(Num(a, "ms") ?? 0)); return true; }),
+                "setHorizon" => Do(() => _places.SetHorizon(string.IsNullOrWhiteSpace(Str(a, "text")) ? null : Core.Sky.HorizonProfile.Parse(Str(a, "text")!))),
                 "layer" => await Layer(Str(a, "name")!, a.TryGetProperty("value", out var v) ? v : default),
                 _ => throw new ArgumentException("Unknown action " + name),
             };

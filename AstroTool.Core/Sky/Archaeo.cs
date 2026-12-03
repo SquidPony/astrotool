@@ -97,7 +97,7 @@ public static class Archaeo
     /// Declination lines for the sky view: each target's diurnal circle as (azimuth, geometric altitude) pairs.
     /// Lunar lines include the Moon's horizontal parallax (as seen from the surface), as ArchaeoLines does.
     /// </summary>
-    public static List<ScenePath> Lines(SkyTime t, GeoLocation where)
+    public static List<ScenePath> Lines(SkyTime t, GeoLocation where, HorizonProfile? horizon = null)
     {
         var result = new List<ScenePath>();
         foreach (var target in Targets(t))
@@ -112,25 +112,50 @@ public static class Archaeo
                 pts.Add(Math.Round(alt, 3));
             }
             var ticks = new List<SceneTick>();
-            // Geocentric altitude at which the body appears on the (airless) horizon: the Moon must be ~0.95° up.
-            double horizon = moon ? LunarParallax : 0;
             foreach (bool rising in new[] { true, false })
             {
-                if (AzimuthAt(target.DeclinationDeg, where.LatitudeDeg, horizon, rising) is { } az)
+                if (RiseAzimuth(target.DeclinationDeg, where.LatitudeDeg, horizon, rising, moon) is not { } az) continue;
+                int best = 0; double bestD = 999;
+                for (int i = 0; i < pts.Count / 2; i++)
                 {
-                    // Index of the sample nearest that azimuth, for the label.
-                    int best = 0; double bestD = 999;
-                    for (int i = 0; i < pts.Count / 2; i++)
-                    {
-                        double dd = Math.Abs(((pts[2 * i] - az + 540) % 360) - 180);
-                        if (dd < bestD) { bestD = dd; best = i; }
-                    }
-                    ticks.Add(new SceneTick(best, $"{target.Name} {az:F1}°"));
+                    double dd = Math.Abs(((pts[2 * i] - az + 540) % 360) - 180);
+                    if (dd < bestD) { bestD = dd; best = i; }
                 }
+                ticks.Add(new SceneTick(best, $"{target.Name} {az:F1}°"));
             }
             result.Add(new ScenePath(target.Id, "hor-" + target.Group, pts.ToArray(), ticks));
         }
         return result;
+    }
+
+    /// <summary>
+    /// Azimuth where a declination's diurnal circle meets the horizon (flat, or a measured profile in apparent
+    /// altitude), rising or setting. Lunar circles include parallax. Null if it never does.
+    /// </summary>
+    public static double? RiseAzimuth(double decDeg, double latDeg, HorizonProfile? horizon, bool rising, bool moon)
+    {
+        // Walk the circle from lower culmination to upper culmination on the chosen side and find the first point
+        // whose apparent altitude reaches the horizon's.
+        double prevDiff = double.NaN, prevAz = 0;
+        for (double ha = 180; ha >= 0; ha -= 0.5)
+        {
+            double h = rising ? -ha : ha;
+            var (alt, az) = HorizonOf(decDeg, h, latDeg);
+            if (moon) alt -= Math.Asin(Math.Sin(LunarParallax * Deg) * Math.Cos(alt * Deg)) / Deg;
+            double apparent = alt + RefractionForTrue(alt);
+            double diff = apparent - (horizon?.AltitudeAt(az) ?? 0);
+            if (!double.IsNaN(prevDiff) && prevDiff < 0 && diff >= 0)
+                return prevAz + (az - prevAz + (Math.Abs(az - prevAz) > 180 ? (az > prevAz ? -360 : 360) : 0)) * (-prevDiff / (diff - prevDiff));
+            prevDiff = diff; prevAz = az;
+        }
+        return null;
+    }
+
+    /// <summary>Refraction (degrees) for a true altitude (Saemundsson 1986, standard atmosphere).</summary>
+    public static double RefractionForTrue(double trueAltDeg)
+    {
+        double h = Math.Max(trueAltDeg, -1.0);
+        return 1.02 / Math.Tan((h + 10.3 / (h + 5.11)) * Deg) / 60.0;
     }
 
     /// <summary>

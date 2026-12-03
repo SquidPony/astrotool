@@ -176,6 +176,15 @@ public class AstronomyService
     public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(Now);
 
     /// <summary>One render update. <paramref name="trackId"/> adds that body's path against the stars.</summary>
+    private HorizonProfile? _horizon;
+
+    /// <summary>Measured horizon for the current location (null = flat). Set by the app from saved profiles.</summary>
+    public HorizonProfile? Horizon
+    {
+        get { lock (_gate) return _horizon; }
+        set { lock (_gate) { _horizon = value; _archaeo = null; _archaeoKey = null; } Changed?.Invoke(); }
+    }
+
     private (double Year, GeoLocation Where)? _archaeoKey;
     private List<ScenePath>? _archaeo;
 
@@ -221,14 +230,16 @@ public class AstronomyService
             {
                 if (_archaeo == null || _archaeoKey is not { } ak || ak.Where != where || Math.Abs(ak.Year - now.Year) > 1)
                 {
-                    _archaeo = Sky.Archaeo.Lines(now, where);
+                    _archaeo = Sky.Archaeo.Lines(now, where, _horizon);
                     _archaeoKey = (now.Year, where);
                 }
                 lines = _archaeo;
             }
         }
         long t = now.UnixMilliseconds;
-        return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines);
+        var horizon = Horizon;
+        return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
+            horizon?.Sampled());
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

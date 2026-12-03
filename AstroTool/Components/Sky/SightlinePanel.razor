@@ -15,6 +15,10 @@
     </div>
     <div class="row">
         <button class="btn-astro" @onclick="UseView">Use view centre</button>
+        @if (Astronomy.Horizon is { } hp)
+        {
+            <button class="btn-astro" @onclick="() => { Alt = Math.Round(hp.AltitudeAt(Az), 2); Compute(); }">Horizon altitude here</button>
+        }
         <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((Az, Alt))">Look there</button>
     </div>
     @if (_result != null)

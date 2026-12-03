@@ -38,7 +38,7 @@
         if (!firstRender) return;
         try
         {
-            _actions = DotNetObjectReference.Create(new UiActions(Nav, Astronomy, Settings));
+            _actions = DotNetObjectReference.Create(new UiActions(Nav, Astronomy, Settings, Places));
             await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
 #if ANDROID
             // First run on a phone: use where the observer actually is.
