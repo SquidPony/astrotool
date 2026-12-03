@@ -30,7 +30,7 @@ $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 $package = 'com.squidpony.astrotool'
 
 & dotnet exec $sdk publish (Join-Path $repo 'AstroTool\AstroTool.csproj') -f net10.0-android36.1 -c $Configuration `
-    -p:AndroidPackageFormat=apk -p:RuntimeIdentifier=android-arm64 "-p:JavaSdkDirectory=$jdk" -o $out -v q
+    -p:EnableAndroidTarget=true -p:AndroidPackageFormat=apk -p:RuntimeIdentifier=android-arm64 "-p:JavaSdkDirectory=$jdk" -o $out -v q
 if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
 $apk = Join-Path $out "$package-Signed.apk"
 Write-Host "APK: $apk ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) MB)"

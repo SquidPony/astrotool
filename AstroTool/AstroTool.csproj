@@ -9,7 +9,8 @@
 
         <TargetFrameworks>net10.0-windows10.0.19041.0</TargetFrameworks>
         <EnableAndroidTarget Condition="'$(EnableAndroidTarget)' == '' and '$(CI)' == 'true'">false</EnableAndroidTarget>
-        <EnableAndroidTarget Condition="'$(EnableAndroidTarget)' == ''">true</EnableAndroidTarget>
+        <!-- Opt-in: the Android workload lives in SDK band 10.0.100 only (see scripts/android/build-apk.ps1). -->
+        <EnableAndroidTarget Condition="'$(EnableAndroidTarget)' == ''">false</EnableAndroidTarget>
         <TargetFrameworks Condition="'$(EnableAndroidTarget)' == 'true' and '$(AndroidSdkPath)' != '' and Exists('$(AndroidSdkPath)')">$(TargetFrameworks);net10.0-android36.1</TargetFrameworks>
         <EnableAppleTargets Condition="'$(EnableAppleTargets)' == '' and $([MSBuild]::IsOSPlatform('osx'))">true</EnableAppleTargets>
         <EnableAppleTargets Condition="'$(EnableAppleTargets)' == ''">false</EnableAppleTargets>
