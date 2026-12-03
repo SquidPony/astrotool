@@ -162,7 +162,10 @@
         for (const [i, name] of c.names) names.set(i, name);
         const hipIndex = new Map();
         for (let i = 0; i < n; i++) hipIndex.set(c.hip[i], i);
-        const deep = c.deep.map(d => ({ id: d[0], name: d[1], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] }));
+        const deep = c.deep.map(d => ({
+            id: d[0], name: d[1], ra: d[2], dec: d[3], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] || 1,
+            minor: d[7] || d[6] || 1, pa: d[8], messier: /^M\d+$/.test(d[0]),
+        }));
         S.cat = { n, xyz, mag: c.mag, hip: c.hip, colors, names, hipIndex, deep, epoch: c.epoch };
         S.starHit = new Float32Array(n * 3);
         resolveConstellations();
@@ -351,23 +354,43 @@
     }
 
     function drawDeepSky(ctx, limit) {
-        const show = S.view.fov < 70;
+        const fov = S.view.fov, ppd = pxPerDeg();
+        // Messier and naked-eye objects always; fainter NGC/IC objects as the view narrows.
+        const ngcLimit = fov > 60 ? 6 : fov > 30 ? 8.5 : fov > 12 ? 10.5 : 13;
         for (const d of S.cat.deep) {
-            if (!show && d.mag > 5.5) continue;
-            if (d.mag > limit + 3.5) continue;
-            const p = project(refract(toHor(d.v)));
-            if (!onScreen(p, 10)) continue;
-            const r = Math.max(3.5, Math.min(40, d.size / 60 * pxPerDeg() / 2));
-            ctx.strokeStyle = 'rgba(150,200,255,0.7)'; ctx.lineWidth = 1;
+            if (!d.messier && d.mag > ngcLimit) continue;
+            if (d.messier && fov > 70 && d.mag > 5.5) continue;
+            if (d.mag > limit + 4) continue;
+            const h = refract(toHor(d.v));
+            const p = project(h);
+            if (!onScreen(p, 30)) continue;
+            const rMaj = Math.max(3.5, Math.min(300, d.size / 60 * ppd / 2));
+            const rMin = Math.max(2.5, Math.min(300, d.minor / 60 * ppd / 2));
+            ctx.strokeStyle = d.messier ? 'rgba(150,200,255,0.75)' : 'rgba(150,190,240,0.5)'; ctx.lineWidth = 1;
             ctx.beginPath();
-            if (d.type === 's' || d.type === 'e' || d.type === 'i' || d.type === 'g') ctx.ellipse(p[0], p[1], r, r * 0.55, -0.5, 0, 2 * Math.PI);
-            else if (d.type === 'oc' || d.type === 'pos') { ctx.setLineDash([2, 2]); ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); }
-            else if (d.type === 'gc') { ctx.arc(p[0], p[1], r, 0, 2 * Math.PI); ctx.moveTo(p[0] - r, p[1]); ctx.lineTo(p[0] + r, p[1]); ctx.moveTo(p[0], p[1] - r); ctx.lineTo(p[0], p[1] + r); }
-            else ctx.rect(p[0] - r, p[1] - r, r * 2, r * 2);
+            if (d.type === 'g' || d.type === 's' || d.type === 'e' || d.type === 'i') {
+                // Orient by position angle: north through east, measured on screen from the local north direction.
+                let rot = 0;
+                if (d.pa >= 0) {
+                    const pn = project(refract(toHor(vec(d.ra, Math.min(89.9, d.dec + 0.05)))));
+                    const pe = project(refract(toHor(vec(d.ra + 0.05 / Math.max(0.05, Math.cos(d.dec * DEG)), d.dec))));
+                    if (pn && pe) {
+                        const an = Math.atan2(pn[1] - p[1], pn[0] - p[0]), ae = Math.atan2(pe[1] - p[1], pe[0] - p[0]);
+                        const pa = d.pa * DEG;
+                        rot = Math.atan2(Math.cos(pa) * Math.sin(an) + Math.sin(pa) * Math.sin(ae), Math.cos(pa) * Math.cos(an) + Math.sin(pa) * Math.cos(ae));
+                    }
+                }
+                ctx.ellipse(p[0], p[1], rMaj, Math.min(rMaj, rMin), rot, 0, 2 * Math.PI);
+            }
+            else if (d.type === 'oc' || d.type === 'pos' || d.type === 'as') { ctx.setLineDash([2, 2]); ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI); }
+            else if (d.type === 'gc') { ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI); ctx.moveTo(p[0] - rMaj, p[1]); ctx.lineTo(p[0] + rMaj, p[1]); ctx.moveTo(p[0], p[1] - rMaj); ctx.lineTo(p[0], p[1] + rMaj); }
+            else if (d.type === 'pn') { ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI); ctx.moveTo(p[0] + rMaj + 3, p[1]); ctx.arc(p[0], p[1], rMaj + 3, 0, 2 * Math.PI); }
+            else ctx.rect(p[0] - rMaj, p[1] - rMin, rMaj * 2, rMin * 2);
             ctx.stroke(); ctx.setLineDash([]);
-            S.hits.push({ id: d.id, name: d.name ? `${d.id} ${d.name}` : d.id, x: p[0], y: p[1], r: r + 2, pri: 4 });
-            if (S.opts.labels && (S.view.fov < 45 || d.mag < 4.5))
-                placeLabel(ctx, d.name ? `${d.id} ${d.name}` : d.id, p[0], p[1], r, 'rgba(160,205,255,0.8)', '10px system-ui, sans-serif');
+            const label = d.name ? `${d.id} ${d.name}` : d.id;
+            S.hits.push({ id: d.id, name: label, x: p[0], y: p[1], r: rMaj + 2, pri: 4 });
+            if (S.opts.labels && (fov < 45 || d.mag < 4.5))
+                placeLabel(ctx, label, p[0], p[1], rMaj, d.messier ? 'rgba(160,205,255,0.85)' : 'rgba(150,185,230,0.7)', '10px system-ui, sans-serif');
         }
     }
 

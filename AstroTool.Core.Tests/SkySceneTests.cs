@@ -59,7 +59,10 @@ public class SkySceneTests
         Assert.True(stars.Zip(stars.Skip(1)).All(p => p.First.VMag <= p.Second.VMag));
         var polaris = stars.Single(s => s.ProperName == "Polaris");
         Assert.InRange(polaris.DecDeg, 89.2, 89.3);
-        Assert.Equal(110, SkyCatalog.Messier.Count);
+        Assert.Equal(110, SkyCatalog.Messier.Count());
+        Assert.InRange(SkyCatalog.DeepSkyObjects.Count, 2000, 3000);
+        Assert.Equal("M31", SkyCatalog.DeepSky("NGC 224")!.Id);
+        Assert.NotNull(SkyCatalog.DeepSky("NGC 7000"));
         var payload = SkyScene.BuildCatalog(When);
         Assert.Equal(stars.Count, payload.Ra.Length);
         Assert.Contains(payload.Names, n => (string)n[1] == "Betelgeuse");

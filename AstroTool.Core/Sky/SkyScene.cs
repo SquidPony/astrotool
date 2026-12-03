@@ -51,8 +51,10 @@ public static class SkyScene
             ra[i] = (float)r; dec[i] = (float)d; mag[i] = (float)s.VMag; bv[i] = (float)(s.BV ?? 0.6); hip[i] = s.Hip;
             if (s.ProperName.Length > 0) names.Add(new object[] { i, s.ProperName });
         }
-        var deep = SkyCatalog.Messier
-            .Select(m => new object[] { m.Id, m.CommonName, Math.Round(m.RaDeg, 4), Math.Round(m.DecDeg, 4), m.Magnitude ?? 99, m.Type, ParseSize(m.SizeArcmin) })
+        // [id, common name, ra, dec, mag, type, major arcmin, minor arcmin, position angle]
+        var deep = SkyCatalog.DeepSkyObjects
+            .Select(m => new object[] { m.Id, m.CommonName, Math.Round(m.RaDeg, 4), Math.Round(m.DecDeg, 4), m.Magnitude ?? 99, m.Type,
+                m.MajorArcmin > 0 ? m.MajorArcmin : ParseSize(m.SizeArcmin), m.MinorArcmin, m.PositionAngle ?? -1 })
             .ToList();
         return new SceneCatalog(years, ra, dec, mag, bv, hip, names, deep);
     }

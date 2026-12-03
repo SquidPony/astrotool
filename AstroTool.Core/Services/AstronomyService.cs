@@ -262,10 +262,12 @@ public class AstronomyService
             if (s.Designation is { } d) Consider(d, s.Id, s.ProperName.Length > 0 ? s.ProperName : $"Star · mag {s.VMag:F1}");
             if (query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
         }
-        foreach (var m in SkyCatalog.Messier)
+        foreach (var m in SkyCatalog.DeepSkyObjects)
         {
-            Consider(m.Id, m.Id, m.CommonName.Length > 0 ? m.CommonName : m.TypeName, 15);
-            if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", 5);
+            bool messier = m.IsMessier;
+            Consider(m.Id, m.Id, m.CommonName.Length > 0 ? m.CommonName : m.TypeName, messier ? 15 : 0);
+            if (m.Ngc.Length > 0) Consider(m.Ngc, m.Id, $"{m.Id} · {m.TypeName}");
+            if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", messier ? 5 : 0);
         }
         return hits.OrderBy(h => h.Score).Select(h => h.R).DistinctBy(r => r.Id).Take(max).ToList();
     }

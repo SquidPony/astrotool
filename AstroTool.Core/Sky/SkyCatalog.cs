@@ -59,18 +59,25 @@ public static class StarMotion
     }
 }
 
-/// <summary>A deep-sky object (currently the Messier catalogue). J2000 coordinates in degrees.</summary>
+/// <summary>
+/// A deep-sky object (OpenNGC, CC BY-SA 4.0, plus Messier objects missing from it). <see cref="Id"/> is the Messier
+/// number when there is one ("M31"), else the NGC/IC designation ("NGC 7000"). J2000 coordinates in degrees; size in
+/// arcminutes (major × minor) with position angle in degrees from north through east.
+/// </summary>
 public sealed record DeepSkyObject(string Id, string Ngc, string CommonName, string Type, double? Magnitude,
-    string SizeArcmin, double RaDeg, double DecDeg)
+    string SizeArcmin, double RaDeg, double DecDeg, double MajorArcmin = 0, double MinorArcmin = 0, double? PositionAngle = null)
 {
     public string DisplayName => CommonName.Length > 0 ? $"{Id} {CommonName}" : Id;
+
+    public bool IsMessier => Id.Length > 1 && Id[0] == 'M' && Id.Skip(1).All(char.IsDigit);
 
     public string TypeName => Type switch
     {
         "gc" => "Globular cluster", "oc" => "Open cluster", "pn" => "Planetary nebula", "snr" => "Supernova remnant",
         "en" => "Emission nebula", "rn" => "Reflection nebula", "bn" => "Bright nebula", "sfr" => "Star-forming region",
         "s" or "sg" => "Spiral galaxy", "e" or "eg" => "Elliptical galaxy", "i" or "ig" => "Irregular galaxy",
-        "s0" or "lg" => "Lenticular galaxy", "ds" => "Double star", "as" => "Asterism", "pos" => "Star cloud",
+        "s0" or "lg" => "Lenticular galaxy", "ds" => "Double star", "as" => "Stellar association", "pos" => "Star cloud",
+        "nova" => "Nova remnant", "cln" => "Nebula with star cluster",
         "gx" or "g" => "Galaxy",
         _ => Type,
     };
@@ -80,17 +87,27 @@ public sealed record DeepSkyObject(string Id, string Ngc, string CommonName, str
 public static class SkyCatalog
 {
     private static readonly Lazy<IReadOnlyList<CatalogStar>> _stars = new(LoadStars);
-    private static readonly Lazy<IReadOnlyList<DeepSkyObject>> _messier = new(LoadMessier);
+    private static readonly Lazy<IReadOnlyList<DeepSkyObject>> _deep = new(LoadDeepSky);
+    private static readonly Lazy<Dictionary<string, DeepSkyObject>> _deepById = new(() =>
+    {
+        var d = new Dictionary<string, DeepSkyObject>(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in DeepSkyObjects) { d.TryAdd(o.Id, o); if (o.Ngc.Length > 0) d.TryAdd(o.Ngc, o); }
+        return d;
+    });
     private static readonly Lazy<Dictionary<string, CatalogStar>> _starById = new(() => Stars.ToDictionary(s => s.Id));
 
     /// <summary>All stars to V 6.5, brightest first.</summary>
     public static IReadOnlyList<CatalogStar> Stars => _stars.Value;
 
-    public static IReadOnlyList<DeepSkyObject> Messier => _messier.Value;
+    /// <summary>Deep-sky objects, Messier objects first.</summary>
+    public static IReadOnlyList<DeepSkyObject> DeepSkyObjects => _deep.Value;
+
+    public static IEnumerable<DeepSkyObject> Messier => DeepSkyObjects.Where(o => o.IsMessier);
 
     public static CatalogStar? Star(string id) => _starById.Value.GetValueOrDefault(id);
 
-    public static DeepSkyObject? DeepSky(string id) => Messier.FirstOrDefault(m => m.Id == id);
+    /// <summary>By id: "M31", "NGC 224", "IC 434".</summary>
+    public static DeepSkyObject? DeepSky(string id) => _deepById.Value.GetValueOrDefault(id);
 
     private static IEnumerable<string[]> ReadCsv(string resource)
     {
@@ -137,7 +154,25 @@ public static class SkyCatalog
             c[10], c[11], c[12], c[13]))
         .ToList();
 
-    private static IReadOnlyList<DeepSkyObject> LoadMessier() => ReadCsv("messier.csv")
-        .Select(c => new DeepSkyObject(c[0], c[1], c[2], c[3], DN(c[4]), c[5], D(c[6]), D(c[7])))
-        .ToList();
+    private static IReadOnlyList<DeepSkyObject> LoadDeepSky()
+    {
+        var list = new List<DeepSkyObject>();
+        foreach (var c in ReadCsv("deepsky.csv"))
+        {
+            // id,messier,common,type,mag,maj_arcmin,min_arcmin,pa_deg,ra_deg,dec_deg
+            double maj = DN(c[5]) ?? 0, min = DN(c[6]) ?? maj;
+            string size = maj > 0 ? (min > 0 && Math.Abs(min - maj) > 0.05 ? $"{maj:0.#}x{min:0.#}" : $"{maj:0.#}") : "";
+            string id = c[1].Length > 0 ? c[1] : c[0];
+            list.Add(new DeepSkyObject(id, c[1].Length > 0 ? c[0] : "", c[2], c[3], DN(c[4]), size, D(c[8]), D(c[9]), maj, min, DN(c[7])));
+        }
+        // Messier objects OpenNGC does not list as NGC/IC (e.g. M40, M45): take them from the Messier table.
+        var have = new HashSet<string>(list.Select(o => o.Id));
+        foreach (var c in ReadCsv("messier.csv"))
+        {
+            if (have.Contains(c[0])) continue;
+            double maj = double.TryParse(c[5].Split('x', 'X')[0], System.Globalization.NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m : 0;
+            list.Add(new DeepSkyObject(c[0], c[1], c[2], c[3], DN(c[4]), c[5], D(c[6]), D(c[7]), maj, maj));
+        }
+        return list.OrderBy(o => o.IsMessier ? 0 : 1).ThenBy(o => o.Magnitude ?? 99).ToList();
+    }
 }

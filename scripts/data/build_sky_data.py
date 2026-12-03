@@ -11,6 +11,7 @@ Usage: python -I scripts/data/build_sky_data.py <download-dir>
 Writes:
   AstroTool.Core/Data/stars.csv        one row per star (embedded resource; C# is the single source of truth)
   AstroTool.Core/Data/messier.csv      Messier objects
+  AstroTool.Core/Data/deepsky.csv      OpenNGC objects to magnitude 12.5 plus all Messier/named ones (CC BY-SA 4.0)
   AstroTool/wwwroot/data/constellations.json   lines, boundaries and label points (render-only data)
 """
 import csv
@@ -146,6 +147,53 @@ def main(src):
         json.dump({"source": "d3-celestial (BSD-3-Clause, (c) 2015 Olaf Frohn): IAU figures; boundaries Davenhall & Leggett 1989",
                    "constellations": cons}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"constellations: {len(cons)}")
+    build_deepsky(src)
+
+
+DSO_TYPES = {
+    "G": "g", "GPair": "g", "GTrpl": "g", "GGroup": "g", "OCl": "oc", "GCl": "gc", "Cl+N": "cln", "PN": "pn",
+    "HII": "en", "EmN": "en", "Neb": "bn", "RfN": "rn", "SNR": "snr", "*Ass": "as", "Nova": "nova",
+}
+
+
+def sexa(text, hours):
+    sign = -1 if text.strip().startswith("-") else 1
+    parts = [float(p) for p in text.strip().lstrip("+-").split(":")]
+    v = parts[0] + parts[1] / 60 + (parts[2] if len(parts) > 2 else 0) / 3600
+    return sign * v * (15 if hours else 1)
+
+
+def build_deepsky(src):
+    rows = []
+    for name in ("NGC.csv", "addendum.csv"):
+        path = os.path.join(src, name)
+        if not os.path.exists(path):
+            return
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f, delimiter=";"):
+                t = DSO_TYPES.get(r["Type"])
+                if not t or not r["RA"] or not r["Dec"]:
+                    continue
+                mag = r["V-Mag"] or r["B-Mag"]
+                messier = f"M{int(r['M'])}" if r["M"] else ""
+                common = (r["Common names"] or "").split(",")[0].strip()
+                magv = float(mag) if mag else None
+                if not (messier or common or (magv is not None and magv <= 12.5)):
+                    continue
+                ident = r["Name"]
+                if ident.startswith(("NGC", "IC")):
+                    prefix = "NGC" if ident.startswith("NGC") else "IC"
+                    ident = f"{prefix} {ident[len(prefix):].lstrip('0')}"
+                rows.append([ident, messier, common, t, mag, r["MajAx"], r["MinAx"], r["PosAng"],
+                             f"{sexa(r['RA'], True):.5f}", f"{sexa(r['Dec'], False):.5f}"])
+    data_dir = os.path.join(ROOT, "AstroTool.Core", "Data")
+    with open(os.path.join(data_dir, "deepsky.csv"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("# From OpenNGC by Mattia Verga (https://github.com/mattiaverga/OpenNGC), CC BY-SA 4.0.\n")
+        f.write("# Adapted (filtered, reformatted) by AstroTool; this file is shared under CC BY-SA 4.0.\n")
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["id", "messier", "common", "type", "mag", "maj_arcmin", "min_arcmin", "pa_deg", "ra_deg", "dec_deg"])
+        w.writerows(rows)
+    print(f"deepsky: {len(rows)} (messier {sum(1 for r in rows if r[1])})")
 
 
 if __name__ == "__main__":

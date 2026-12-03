@@ -179,7 +179,9 @@ public static class ObjectDescriber
         var rows = new List<InfoRow> { new("Type", d.TypeName) };
         if (d.Magnitude is { } m) rows.Add(new("Magnitude", Mag(m)));
         if (d.SizeArcmin.Length > 0) rows.Add(new("Size", d.SizeArcmin.Replace("x", "′ × ") + "′"));
+        if (d.PositionAngle is { } pa) rows.Add(new("Position angle", $"{pa:F0}°"));
         if (d.Ngc.Length > 0) rows.Add(new("Also", d.Ngc));
+        rows.Add(new("Source", d.Ngc.Length > 0 || d.Id.StartsWith("NGC") || d.Id.StartsWith("IC") ? "OpenNGC (Mattia Verga), CC BY-SA 4.0" : "Messier catalogue"));
         sections.Add(new InfoSection("Deep sky", rows));
         return new ObjectInfo(d.Id, d.DisplayName, $"{d.TypeName} in {r.Constellation}", "Deep sky", "#9fd0ff",
             r.AltDeg, r.AzDeg, d.RaDeg, d.DecDeg, sections);
