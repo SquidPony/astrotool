@@ -32,7 +32,9 @@ public sealed record SkyPlacement(
     double? PhaseAngleDeg,
     double? IlluminatedFraction,
     double AngularDiameterArcsec,
-    string Constellation);
+    string Constellation,
+    double RaJ2000Hours = 0,
+    double DecJ2000Deg = 0);
 
 /// <summary>
 /// Positions of solar-system bodies and catalog stars, built on Astronomy Engine (MIT,
@@ -95,7 +97,8 @@ public static class SkyEngine
             eqd.ra, eqd.dec, hor.altitude, hor.azimuth, airless.altitude,
             eqd.dist, mag, phase, frac,
             AngularDiameterArcsec(b.RadiusKm, eqd.dist),
-            AE.Constellation(eqj.ra, eqj.dec).Name);
+            AE.Constellation(eqj.ra, eqj.dec).Name,
+            eqj.ra, eqj.dec);
     }
 
     /// <summary>
@@ -131,7 +134,8 @@ public static class SkyEngine
             yield return new SkyPlacement(id, name, SkyObjectKind.PlanetMoon, "Jupiter",
                 ra, dec, alt, az, altAirless, dist,
                 Magnitude: mag, PhaseAngleDeg: jupiterIll.phase_angle, IlluminatedFraction: jupiterIll.phase_fraction,
-                AngularDiameterArcsec(radius, dist), AE.Constellation(eqj.ra, eqj.dec).Name);
+                AngularDiameterArcsec(radius, dist), AE.Constellation(eqj.ra, eqj.dec).Name,
+                eqj.ra, eqj.dec);
         }
     }
 

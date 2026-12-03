@@ -5,260 +5,222 @@ using AE = CosineKitty.Astronomy;
 
 namespace AstroTool.Core.Services;
 
+/// <summary>A search hit: enough to label it and select it.</summary>
+public sealed record SearchResult(string Id, string Name, string Detail);
+
 /// <summary>
-/// App-facing facade: observer location, real or simulated time, and the bodies/events the UI shows.
-/// All astronomy comes from <see cref="SkyEngine"/> and <see cref="EventEngine"/> (Astronomy Engine).
+/// App-facing facade: observer location, the simulation clock (live, set, paused or running at any rate),
+/// and the scene/events/details the UI shows. All astronomy comes from the Sky namespace (Astronomy Engine).
 /// Thread-safe: UI timers call in from background threads.
 /// </summary>
 public class AstronomyService
 {
     private readonly object _gate = new();
     private ObserverLocation _location = ObserverLocation.Default;
-    private DateTime _simulatedTime = DateTime.UtcNow;
-    private bool _useRealTime = true;
 
-    private DateTime _bodiesAt;
-    private GeoLocation _bodiesWhere;
-    private List<CelestialBody>? _bodies;
+    // Clock: simulated time = _anchorSim + (real now - _anchorReal) * _rate, unless live.
+    private bool _live = true;
+    private DateTime _anchorSim = DateTime.UtcNow;
+    private DateTime _anchorReal = DateTime.UtcNow;
+    private double _rate = 1;
 
     private (DateTime From, int Days, GeoLocation Where)? _eventsKey;
     private List<SkyEvent>? _events;
+    private (DateTime At, GeoLocation Where, string Zone)? _pathsKey;
+    private List<ScenePath>? _paths;
+    private (string Id, DateTime At, GeoLocation Where)? _trackKey;
+    private ScenePath? _track;
 
-    private static readonly Dictionary<string, string> Colors = new()
-    {
-        ["sun"] = "#fff3b0", ["moon"] = "#d8d8d0", ["mercury"] = "#b5a89a", ["venus"] = "#f5e6b8",
-        ["mars"] = "#e2683c", ["jupiter"] = "#e8c79a", ["saturn"] = "#e9d48a", ["uranus"] = "#9fe3e8",
-        ["neptune"] = "#6f8ff0", ["pluto"] = "#c9b8a6",
-        ["io"] = "#f2e07a", ["europa"] = "#e8dccb", ["ganymede"] = "#bfb3a3", ["callisto"] = "#8f8273",
-    };
+    /// <summary>Raised when location, time or rate change (not on every clock tick).</summary>
+    public event Action? Changed;
 
     public ObserverLocation Location
     {
         get { lock (_gate) return _location; }
-        set { lock (_gate) { _location = value; Invalidate(); } }
+        set { lock (_gate) { _location = value; Invalidate(); } Changed?.Invoke(); }
+    }
+
+    public GeoLocation Where
+    {
+        get { lock (_gate) return new(_location.Latitude, _location.Longitude, _location.AltitudeMeters); }
+    }
+
+    /// <summary>The observer's time zone: the location's own zone if known, else the device's.</summary>
+    public TimeZoneInfo Zone
+    {
+        get
+        {
+            var id = Location.TimeZoneId;
+            if (!string.IsNullOrEmpty(id))
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+                catch (Exception) { /* unknown on this platform: fall back */ }
+            }
+            return TimeZoneInfo.Local;
+        }
     }
 
     public DateTime CurrentTime
     {
-        get { lock (_gate) return _useRealTime ? DateTime.UtcNow : _simulatedTime; }
+        get { lock (_gate) return NowLocked(); }
     }
 
+    private DateTime NowLocked() => _live
+        ? DateTime.UtcNow
+        : _anchorSim + TimeSpan.FromTicks((long)((DateTime.UtcNow - _anchorReal).Ticks * _rate));
+
+    /// <summary>True while following the real clock.</summary>
+    public bool IsLive { get { lock (_gate) return _live; } }
+
+    /// <summary>Simulated seconds per real second (1 = real time, 0 = paused, negative = backwards).</summary>
+    public double Rate { get { lock (_gate) return _live ? 1 : _rate; } }
+
+    /// <summary>Kept for older callers: true = live.</summary>
     public bool UseRealTime
     {
-        get { lock (_gate) return _useRealTime; }
-        set { lock (_gate) { _useRealTime = value; if (value) _simulatedTime = DateTime.UtcNow; Invalidate(); } }
+        get => IsLive;
+        set { if (value) GoLive(); else SetRate(Rate); }
     }
 
+    public void GoLive()
+    {
+        lock (_gate) { _live = true; _rate = 1; _anchorSim = _anchorReal = DateTime.UtcNow; Invalidate(); }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Jump to an instant; the clock keeps its current rate (live becomes running at 1x from there).</summary>
     public void SetSimulatedTime(DateTime utc)
     {
-        lock (_gate) { _useRealTime = false; _simulatedTime = DateTime.SpecifyKind(utc, DateTimeKind.Utc); Invalidate(); }
-    }
-
-    public void AdvanceTime(TimeSpan delta)
-    {
         lock (_gate)
         {
-            if (_useRealTime) _simulatedTime = DateTime.UtcNow;
-            _simulatedTime += delta;
-            _useRealTime = false;
+            if (_live) _rate = 1;
+            _live = false;
+            _anchorSim = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+            _anchorReal = DateTime.UtcNow;
             Invalidate();
         }
+        Changed?.Invoke();
     }
 
-    private GeoLocation Where => new(_location.Latitude, _location.Longitude, _location.AltitudeMeters);
-
-    private void Invalidate() { _bodies = null; _events = null; _eventsKey = null; }
-
-    /// <summary>All tracked bodies for the current time, sorted by altitude (highest first).</summary>
-    public List<CelestialBody> GetVisibleBodies(
-        bool includeSun = true, bool includeMoon = true,
-        bool includePlanets = true, bool includeStars = true,
-        double minAlt = 0.0)
+    public void SetRate(double rate)
     {
-        List<CelestialBody> all;
         lock (_gate)
         {
-            var now = _useRealTime ? DateTime.UtcNow : _simulatedTime;
-            // Recompute at most once per second of simulated time (positions move < 15" per second).
-            if (_bodies == null || Math.Abs((now - _bodiesAt).TotalSeconds) >= 1 || _bodiesWhere != Where)
+            var now = NowLocked();
+            _live = false;
+            _anchorSim = now;
+            _anchorReal = DateTime.UtcNow;
+            _rate = rate;
+        }
+        Changed?.Invoke();
+    }
+
+    public void AdvanceTime(TimeSpan delta) => SetSimulatedTime(CurrentTime + delta);
+
+    private void Invalidate() { _events = null; _eventsKey = null; _paths = null; _pathsKey = null; _track = null; _trackKey = null; }
+
+    // ---------- scene ----------
+
+    public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(CurrentTime);
+
+    /// <summary>One render update. <paramref name="trackId"/> adds that body's path against the stars.</summary>
+    public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1)
+    {
+        DateTime now; double rate; GeoLocation where; ObserverLocation loc;
+        lock (_gate) { now = NowLocked(); rate = _live ? 1 : _rate; where = Where; loc = _location; }
+        var zone = Zone;
+
+        double dt1 = Math.Max(60, Math.Abs(rate) * updateSeconds * 1.5);
+        var m0 = SkyScene.HorizonMatrix(now, where);
+        var m1 = SkyScene.HorizonMatrix(now.AddSeconds(dt1 * (rate < 0 ? -1 : 1)), where);
+        var bodies = SkyScene.Bodies(now, where);
+        var sunHor = SunAltitude(now, where);
+
+        List<ScenePath> paths;
+        ScenePath? track = null;
+        lock (_gate)
+        {
+            if (_paths == null || _pathsKey is not { } pk || pk.Where != where || pk.Zone != zone.Id
+                || Math.Abs((now - pk.At).TotalMinutes) > 20)
             {
-                _bodies = Compute(now, Where);
-                _bodiesAt = now;
-                _bodiesWhere = Where;
+                _paths = SkyScene.DailyPaths(now, where, zone);
+                _pathsKey = (now, where, zone.Id);
             }
-            all = _bodies;
-        }
-
-        return all.Where(b => b.Position.Altitude >= minAlt && b.BodyType switch
-        {
-            CelestialBodyType.Sun => includeSun,
-            CelestialBodyType.Moon => includeMoon,
-            CelestialBodyType.Star => includeStars,
-            _ => includePlanets, // planets, dwarf planets and planetary moons
-        }).ToList();
-    }
-
-    private static List<CelestialBody> Compute(DateTime utc, GeoLocation where)
-    {
-        var list = new List<CelestialBody>();
-        foreach (var b in SkyEngine.Bodies)
-        {
-            var p = SkyEngine.Place(b, utc, where);
-            CelestialBody body = b.Kind switch
+            paths = _paths;
+            if (trackId != null)
             {
-                SkyObjectKind.Moon => MoonBody(p, utc),
-                SkyObjectKind.Sun => new CelestialBody(),
-                _ => new Planet(),
-            };
-            Fill(body, p, b.RadiusKm);
-            body.BodyType = b.Kind switch
-            {
-                SkyObjectKind.Sun => CelestialBodyType.Sun,
-                SkyObjectKind.Moon => CelestialBodyType.Moon,
-                SkyObjectKind.DwarfPlanet => CelestialBodyType.DwarfPlanet,
-                _ => CelestialBodyType.Planet,
-            };
-            list.Add(body);
-        }
-
-        var radii = SkyEngine.GalileanMoons.ToDictionary(m => m.Id, m => m.RadiusKm);
-        foreach (var p in SkyEngine.PlaceGalileanMoons(utc, where))
-        {
-            var m = new Moon { BodyType = CelestialBodyType.PlanetaryMoon, ParentBody = "Jupiter" };
-            Fill(m, p, radii[p.Id]);
-            list.Add(m);
-        }
-
-        var stars = new SkyEngine.StarProjector(utc, where);
-        foreach (var s in BrightStars.Entries)
-        {
-            var r = stars.Project(s.RAh, s.Dec, s.pmRA, s.pmDec);
-            list.Add(new Star
-            {
-                Name = s.Name,
-                BayerDesignation = s.Bayer,
-                BodyType = CelestialBodyType.Star,
-                SpectralType = s.SpType,
-                RA2000 = s.RAh,
-                Dec2000 = s.Dec,
-                ApparentMagnitude = s.Mag,
-                Parallax = s.Parallax / 1000.0,
-                ProperMotionRA = s.pmRA / 1000.0,
-                ProperMotionDec = s.pmDec / 1000.0,
-                DistanceLy = s.Parallax > 0 ? 3261.56 / s.Parallax : 0,
-                Constellation = r.Constellation,
-                Color = SpectralColor(s.SpType),
-                Position = new SkyPosition
+                if (_track == null || _trackKey is not { } tk || tk.Id != trackId || tk.Where != where
+                    || Math.Abs((now - tk.At).TotalHours) > 6)
                 {
-                    Altitude = r.AltDeg, Azimuth = r.AzDeg,
-                    RightAscension = r.RaHours, Declination = r.DecDeg,
-                    Magnitude = s.Mag,
-                },
-            });
+                    _track = SkyScene.Track(trackId, now, where, zone);
+                    _trackKey = (trackId, now, where);
+                }
+                track = _track;
+            }
         }
-
-        list.Sort((a, b) => b.Position.Altitude.CompareTo(a.Position.Altitude));
-        return list;
+        long t = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+        return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track);
     }
 
-    private static Moon MoonBody(SkyPlacement p, DateTime utc)
+    private static double SunAltitude(DateTime utc, GeoLocation where)
     {
-        double phaseDeg = AE.MoonPhase(new AstroTime(utc)); // 0 new, 90 first quarter, 180 full, 270 last quarter
-        return new Moon
+        var time = new AstroTime(utc);
+        var obs = new Observer(where.LatitudeDeg, where.LongitudeDeg, where.HeightM);
+        var eq = AE.Equator(Body.Sun, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
+        return AE.Horizon(time, obs, eq.ra, eq.dec, Refraction.None).altitude;
+    }
+
+    public ObjectInfo? Describe(string id) => ObjectDescriber.Describe(id, CurrentTime, Where, Zone);
+
+    /// <summary>Name search over planets, moons, named and designated stars, and Messier objects.</summary>
+    public List<SearchResult> Search(string query, int max = 12)
+    {
+        query = query.Trim();
+        if (query.Length == 0) return new();
+        var hits = new List<(int Score, SearchResult R)>();
+        void Consider(string name, string id, string detail, int bonus = 0)
         {
-            Phase = phaseDeg / 360.0,
-            PhaseName = PhaseName(phaseDeg),
-            Age = phaseDeg / 360.0 * 29.530588,
-        };
-    }
-
-    private static void Fill(CelestialBody body, SkyPlacement p, double radiusKm)
-    {
-        body.Name = p.Name;
-        body.RadiusKm = radiusKm;
-        body.ParentBody ??= p.Parent;
-        body.Constellation = p.Constellation;
-        body.Color = Colors.GetValueOrDefault(p.Id, "#ffffff");
-        body.Position = new SkyPosition
+            int i = name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+            if (i < 0) return;
+            int score = (i == 0 ? 0 : 50) + (name.Length - query.Length) - bonus;
+            hits.Add((score, new SearchResult(id, name, detail)));
+        }
+        foreach (var b in SkyEngine.Bodies) Consider(b.Name, b.Id, b.Kind == SkyObjectKind.DwarfPlanet ? "Dwarf planet" : b.Kind.ToString(), 30);
+        foreach (var m in SkyEngine.GalileanMoons) Consider(m.Name, m.Id, "Moon of Jupiter", 20);
+        foreach (var s in SkyCatalog.Stars)
         {
-            Altitude = p.AltitudeDeg,
-            Azimuth = p.AzimuthDeg,
-            RightAscension = p.RightAscensionHours,
-            Declination = p.DeclinationDeg,
-            Distance = p.DistanceAu,
-            Magnitude = p.Magnitude ?? 0,
-            AngularDiameter = p.AngularDiameterArcsec / 60.0,
-            PhaseAngle = p.PhaseAngleDeg ?? 0,
-            IlluminatedFraction = p.IlluminatedFraction ?? 1,
-        };
+            if (s.ProperName.Length > 0) Consider(s.ProperName, s.Id, $"Star · mag {s.VMag:F1}", 10);
+            if (s.Designation is { } d) Consider(d, s.Id, s.ProperName.Length > 0 ? s.ProperName : $"Star · mag {s.VMag:F1}");
+            if (query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
+        }
+        foreach (var m in SkyCatalog.Messier)
+        {
+            Consider(m.Id, m.Id, m.CommonName.Length > 0 ? m.CommonName : m.TypeName, 15);
+            if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", 5);
+        }
+        return hits.OrderBy(h => h.Score).Select(h => h.R).DistinctBy(r => r.Id).Take(max).ToList();
     }
 
-    public static string PhaseName(double phaseDeg) => phaseDeg switch
-    {
-        < 6 or >= 354 => "New Moon",
-        < 84 => "Waxing Crescent",
-        < 96 => "First Quarter",
-        < 174 => "Waxing Gibbous",
-        < 186 => "Full Moon",
-        < 264 => "Waning Gibbous",
-        < 276 => "Last Quarter",
-        _ => "Waning Crescent",
-    };
+    // ---------- events ----------
 
-    private static string SpectralColor(string sp) => (sp.Length > 0 ? sp[0] : 'G') switch
-    {
-        'O' => "#9bb0ff", 'B' => "#aabfff", 'A' => "#cad7ff", 'F' => "#f8f7ff",
-        'G' => "#fff4ea", 'K' => "#ffd2a1", 'M' => "#ffcc6f", _ => "#ffffff",
-    };
-
-    /// <summary>Upcoming events from the current (real or simulated) time.</summary>
+    /// <summary>Events from 12 h before the current (real or simulated) time to <paramref name="dayCount"/> days ahead.</summary>
     public List<SkyEvent> GetUpcomingEvents(int dayCount = 7)
     {
+        DateTime from; GeoLocation where;
+        lock (_gate) { from = NowLocked(); where = Where; }
         lock (_gate)
         {
-            var from = (_useRealTime ? DateTime.UtcNow : _simulatedTime);
-            var key = (From: from.Date, Days: dayCount, Where);
+            var key = (From: from.Date, Days: dayCount, Where: where);
             if (_events == null || _eventsKey != key)
             {
-                // Start a day early so an event that is happening "now" is still listed; the UI filters.
-                _events = EventEngine.Find(from.AddHours(-12), from.AddDays(dayCount), Where);
+                _events = EventEngine.Find(from.Date.AddHours(-12), from.Date.AddDays(dayCount + 1), where);
                 _eventsKey = key;
             }
             return _events;
         }
     }
 
-    /// <summary>Next rise, upper transit and set of a body after the current time (null if none within 2 days).</summary>
-    public (DateTime? Rise, DateTime? Transit, DateTime? Set) GetRiseTransitSet(CelestialBody body)
-    {
-        var time = new AstroTime(CurrentTime);
-        var obs = new Observer(Location.Latitude, Location.Longitude, Location.AltitudeMeters);
-        Body target;
-        var sb = SkyEngine.Bodies.FirstOrDefault(b => b.Name == body.Name);
-        if (sb != null) target = sb.Body;
-        else if (body is Star s)
-        {
-            // Star1 slot is global library state: guard against concurrent callers.
-            lock (StarSlotGate)
-            {
-                AE.DefineStar(Body.Star1, body.Position.RightAscension, body.Position.Declination,
-                    s.DistanceLy > 0 ? s.DistanceLy : 1000);
-                return Search(Body.Star1);
-            }
-        }
-        else return (null, null, null); // planetary moons: use the parent planet's times
-        return Search(target);
-
-        (DateTime?, DateTime?, DateTime?) Search(Body b)
-        {
-            var rise = AE.SearchRiseSet(b, obs, Direction.Rise, time, 2);
-            var set = AE.SearchRiseSet(b, obs, Direction.Set, time, 2);
-            var transit = AE.SearchHourAngle(b, obs, 0, time, +1);
-            return (rise?.ToUtcDateTime(), transit.time.ToUtcDateTime(), set?.ToUtcDateTime());
-        }
-    }
-
-    private static readonly object StarSlotGate = new();
+    // ---------- solar system (top-down) ----------
 
     /// <summary>Heliocentric ecliptic (J2000) X/Y in AU of each planet now, for the top-down view.</summary>
     public Dictionary<string, (double X, double Y)> GetCurrentPositions()

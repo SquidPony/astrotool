@@ -52,4 +52,8 @@ sun/moon/telescope glyphs.
 - GitHub Actions: both workflows made manual-only (workflow_dispatch) and disabled on GitHub (`gh workflow enable` to undo).
   Mac/iOS jobs were already removed in May. Mac builds: owner's MacBook Air when back, or a manual-only macOS job.
 - Pushing feat/make-functional to origin as a backup is OK (no PR, nothing on main).
-- Data licence: owner asked how viral CC BY-SA is; until they decide, use permissive data only (Yale BSC, d3-celestial).
+- Data licence: CC BY-SA catalogues are OK (owner, 2026-12-03): use OpenNGC for deep sky; keep such data files under
+  CC BY-SA with attribution (an in-app credits screen).
+- Main user: owner's mother, PhD in archaeoastronomy. Priorities: deep-time accuracy, rise/set azimuths, horizon
+  declinations, lunar standstills, heliacal risings, calendars. Live data sources are an optional extra.
+  Research reports: docs/research/live-data-sources.md, docs/research/archaeoastronomy-needs.md (background agents).
