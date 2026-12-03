@@ -100,6 +100,8 @@
     private bool _ar;
     private bool _ready;
 
+    [SupplyParameterFromQuery(Name = "select")] public string? SelectParam { get; set; }
+
     private SkyOptions O => Settings.Options;
     private string FovText => _view.Fov >= 10 ? $"{_view.Fov:F0}° wide" : _view.Fov >= 1 ? $"{_view.Fov:F1}° wide" : $"{_view.Fov * 60:F0}′ wide";
 
@@ -122,6 +124,7 @@
             Astronomy.Changed += OnClockChanged;
             Current = this;
             _ready = true;
+            if (!string.IsNullOrEmpty(SelectParam)) await Select(SelectParam, center: true);
             _ = RunLoop(_cts.Token);
         }
         catch (Exception ex) { AppLog.Error("Sky.Init", ex); }

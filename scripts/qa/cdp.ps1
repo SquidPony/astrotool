@@ -3,7 +3,7 @@
 $script:CdpWs = $null
 $script:CdpId = 0
 
-function Connect-Cdp([int]$Port = 9333, [string]$UrlMatch = '0.0.0.1', [int]$TimeoutSec = 30) {
+function Connect-Cdp([int]$Port = 9333, [string]$UrlMatch = '0.0.0.1', [int]$TimeoutSec = 90) {
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     $target = $null
     while (-not $target -and (Get-Date) -lt $deadline) {

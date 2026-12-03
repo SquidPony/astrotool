@@ -3,10 +3,11 @@
 @inject NavigationManager Nav
 @inject AstronomyService Astronomy
 @inject SkySettings Settings
+@inject LocationService Places
 @inject IJSRuntime JS
 @implements IDisposable
 
-<div class="astro-app">
+<div class="astro-app @(NightVision.Enabled ? "night" : "")">
     <main class="astro-main">
         @Body
     </main>
@@ -22,6 +23,14 @@
 @code {
     private DotNetObjectReference<UiActions>? _actions;
 
+    protected override void OnInitialized()
+    {
+        Places.Restore();
+        NightVision.Changed += OnNight;
+    }
+
+    private void OnNight() => InvokeAsync(StateHasChanged);
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -29,9 +38,13 @@
         {
             _actions = DotNetObjectReference.Create(new UiActions(Nav, Astronomy, Settings));
             await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
+#if ANDROID
+            // First run on a phone: use where the observer actually is.
+            if (!Places.HasSaved) _ = Places.UseGpsAsync();
+#endif
         }
         catch (Exception ex) { AppLog.Error("MainLayout.RegisterActions", ex); }
     }
 
-    public void Dispose() => _actions?.Dispose();
+    public void Dispose() { _actions?.Dispose(); NightVision.Changed -= OnNight; }
 }
