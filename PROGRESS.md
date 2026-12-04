@@ -43,12 +43,14 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Pluto deep-time crawl cached (was ~1.5 s per call before year 0). QA: one WebView2 profile per checkout.
 - QA scripts: look-sky.ps1, tour-system.ps1, tour-guides.ps1 [-Phone].
 
-## In flight: second batch (2026-12-03 late, agent worktrees off feat/make-functional)
+## Second batch (2026-12-03/04, all merged)
 - MERGED: Fable layout/label polish (scripts/qa/look-pages.ps1); Opus ecliptic + equator of date (Vondrak 2011,
   Precession.cs; the equator was J2000, ~24° off at 2500 BCE) and frame benchmark (deep time = present after Pluto fix);
   Pluto crawl now runs in the background (SkyEngine.DeferSlowPluto). 205 tests.
-- Still running: Opus horizon profile from DEM tiles (Settings).
-If the session died: `git worktree list`; merge committed work `--no-ff`, re-spawn the rest.
+- MERGED: Opus horizon profile from DEM tiles (Settings > Compute from terrain; docs/research/terrain-horizon.md:
+  HeyWhatsThat RMS 0.011°, Newgrange vs Ray 1989 within 0.03°). 228 tests.
+- Worker worktrees are kept under .claude/worktrees (their artifacts/qa hold before/after shots);
+  remove with `git worktree remove --force --force <path>` when no longer wanted.
 
 ## Owner questions (defaults applied, all reversible)
 1. ΔT default: SMH 2016/2020 (matches JPL at 2000 BCE to 103 s; Espenak-Meeus 578 s off). Keep?
@@ -57,11 +59,13 @@ If the session died: `git worktree list`; merge committed work `--no-ff`, re-spa
 3. Sun/Moon drawn at true angular size (small at wide fields). Ground near-black by day. OK?
 4. Solar system: one-finger drag turns/tilts (not pans); Galilean moons hidden until true scale shows them.
 5. Tours entry: Settings card only (a nav tab or first-run prompt would be more discoverable).
+6. Terrain: Fine far detail by default (~25 MB per 50 km site), refraction k=0.13, eye height 1.6 m.
+7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid not added yet.
 
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
 2. RA/Dec-of-date grid option; engine precession -> Vondrak too (0.5' at 3000 BCE, 3.6' at 5000 BCE; needs Moon refit).
-3. Horizon profile from DEM tiles (AWS Terrarium, verified in live-data doc), cached per site.
+3. Sesame/hips2fits (verified, CORS-open) for object details and survey cut-outs; retest SIMBAD/VizieR from the phone.
 4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
    right-hand button column; alignment-line labels on narrow screens.
 5. Polish: star RVs for space motion; Settings horizon textarea placeholder shows a literal "&#10;".
