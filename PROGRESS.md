@@ -21,7 +21,7 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
   (lunar extremes/standstills, heliacal rising/setting, epoch facts, field log with CSV), window-mode Record and
   Sun-sight compass calibration.
 - Solar system view (wwwroot/js/system.js). Events + Android notifications (alerts). Settings. Icon.
-- UiActions (`AstroTool.actions.run`) for QA/tutorials. 120 tests. APK on the phone (installed, not launched by me).
+- UiActions (`AstroTool.actions.run`) for QA/tutorials. 160+ tests. APK on the phone (installed, not launched by me).
 
 ## How to run things
 - Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
@@ -33,22 +33,31 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Refit long-term corrections: `python -I scripts/data/fetch_de441_samples.py <dir>` then
   `ASTROTOOL_DE441_DIR=<dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients`.
 
-## In flight (2026-12-03 evening, PR SquidPony/astrotool#12 open)
-Worker batch in agent worktrees (branches off 1a8c612), to be reviewed and merged `--no-ff` into feat/make-functional,
-then full tests + QA + push (pushing this branch is approved):
-- Fable: sky view visual pass (sky.js) | solar system view (system.js, SolarSystemView, SystemScene) | guided tours on
-  UiActions (new Components/Tour, TourService).
-- Opus: ΔT model choice SMH 2016 + Android boot receiver | Schaefer heliacal visibility option.
-- Sonnet: verify docs/research/live-data-sources.md endpoints.
-If the session died: `git worktree list` shows the worker branches; merge what's committed, re-spawn the rest.
+## Evening batch 2026-12-03 (merged into feat/make-functional; PR SquidPony/astrotool#12)
+- Fable: sky look (gradient, B-V star colours, skyline silhouette + azimuth scale, label priorities; projection maths
+  unchanged, checked) | solar system (labels with leaders, Moon/Galilean orbits, scale bar, ♈ J2000 + of-date axes,
+  apsides/nodes, zoom at pointer) | guided tours (/tours, 4 case-study tours, entry card in Settings).
+- Opus: ΔT model choice, SMH 2016/2020 default (Espenak-Meeus selectable), boot receiver | Schaefer physical heliacal
+  option (arcus visionis stays default; validation in docs/research/heliacal-visibility.md).
+- Sonnet: docs/research/live-data-sources.md verified against real endpoints.
+- Pluto deep-time crawl cached (was ~1.5 s per call before year 0). QA: one WebView2 profile per checkout.
+- QA scripts: look-sky.ps1, tour-system.ps1, tour-guides.ps1 [-Phone].
+
+## Owner questions (defaults applied, all reversible)
+1. ΔT default: SMH 2016/2020 (matches JPL at 2000 BCE to 103 s; Espenak-Meeus 578 s off). Keep?
+2. Heliacal: arcus visionis default; Schaefer runs 1.5-3° high for Venus/Mercury. Default observer 36 y, Snellen 1.0:
+   set your mother's values?
+3. Sun/Moon drawn at true angular size (small at wide fields). Ground near-black by day. OK?
+4. Solar system: one-finger drag turns/tilts (not pans); Galilean moons hidden until true scale shows them.
+5. Tours entry: Settings card only (a nav tab or first-run prompt would be more discoverable).
 
 ## Next (in order)
-1. On-device check by the owner (window mode, notifications, GPS) - can't be exercised on the desktop.
-2. Boot receiver to restore alarms after a reboot; heliacal model with extinction (Schaefer) as an option.
-3. ΔT model choice (Astronomy.SetDeltaTFunction exists; add Stephenson-Morrison-Hohenkerk 2016 + UI).
-4. Live data (optional): docs/research/live-data-sources.md (written from memory: verify endpoints first).
-5. Polish: solar-system label collisions, Moon orbit ring, tutorial layer on UiActions, star RVs for space motion.
-
+1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
+2. Ecliptic is drawn as J2000 (about 0.5° off the ecliptic of date at 2500 BCE): send the of-date ecliptic from Core.
+3. Horizon profile from DEM tiles (AWS Terrarium, verified in live-data doc), cached per site.
+4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
+   right-hand button column; alignment-line labels on narrow screens.
+5. Polish: star RVs for space motion; Settings horizon textarea placeholder shows a literal "&#10;".
 ## Owner decisions 2026-12-03
 - GitHub Actions: both workflows manual-only and disabled on GitHub (`gh workflow enable` to undo).
 - Pushing feat/make-functional to origin is OK (no PR, nothing on main). Remote uses SSH.
