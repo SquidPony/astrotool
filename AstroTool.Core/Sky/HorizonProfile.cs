@@ -23,15 +23,20 @@ public sealed class HorizonProfile
     {
         az = ((az % 360) + 360) % 360;
         var p = Points;
-        for (int i = 0; i < p.Count; i++)
+        // Points are sorted by azimuth: find the last point at or before az (binary search; profiles from a DEM have
+        // over a thousand points and the heliacal and alignment searches call this often), wrapping at north.
+        int lo = 0, hi = p.Count - 1, i = -1;
+        while (lo <= hi)
         {
-            var a = p[i];
-            var b = p[(i + 1) % p.Count];
-            double span = ((b.Az - a.Az) % 360 + 360) % 360;
-            double off = ((az - a.Az) % 360 + 360) % 360;
-            if (span > 0 && off <= span) return a.Alt + (b.Alt - a.Alt) * off / span;
+            int mid = (lo + hi) >> 1;
+            if (p[mid].Az <= az) { i = mid; lo = mid + 1; } else hi = mid - 1;
         }
-        return p[0].Alt;
+        if (i < 0) i = p.Count - 1;
+        var a = p[i];
+        var b = p[(i + 1) % p.Count];
+        double span = ((b.Az - a.Az) % 360 + 360) % 360;
+        double off = ((az - a.Az) % 360 + 360) % 360;
+        return span > 0 ? a.Alt + (b.Alt - a.Alt) * off / span : a.Alt;
     }
 
     /// <summary>
