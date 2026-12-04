@@ -5,6 +5,8 @@
 @inject SkySettings Settings
 @inject LocationService Places
 @inject AlertService Alerts
+@inject UiActions Actions
+@inject TourService Tours
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -13,6 +15,7 @@
         @Body
     </main>
     <NavMenu />
+    <AstroTool.Components.Tour.TourCard />
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
@@ -38,7 +41,7 @@
         if (!firstRender) return;
         try
         {
-            _actions = DotNetObjectReference.Create(new UiActions(Nav, Astronomy, Settings, Places));
+            _actions = DotNetObjectReference.Create(Actions);
             await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
 #if ANDROID
             // First run on a phone: use where the observer actually is.

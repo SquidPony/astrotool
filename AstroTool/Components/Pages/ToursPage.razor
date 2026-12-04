@@ -1,0 +1,37 @@
+@page "/tours"
+@using AstroTool.Services
+@inject TourService Tours
+@implements IDisposable
+
+<div class="page">
+    <h2 class="page-h">Guided tours</h2>
+    <p class="note-dim" style="margin:0 0 10px">
+        Worked case studies that drive the app for you, one step at a time, and say which control does what. A tour
+        borrows the app: your own place, date and layers come back when you close it, and nothing it does is saved
+        (the last step offers to stay and explore instead). You can use the app freely between steps.
+    </p>
+
+    @foreach (var t in Tours.Tours)
+    {
+        var tour = t;
+        <section class="card">
+            <div class="loc-name">@tour.Title</div>
+            <div class="note-dim">@tour.Summary</div>
+            <div class="row">
+                <button class="btn-astro" disabled="@Tours.Busy" @onclick="() => Tours.Start(tour.Id)">
+                    @(Tours.Active == tour ? "Restart" : "Start") · @tour.Steps.Count steps
+                </button>
+            </div>
+        </section>
+    }
+    @if (Tours.Tours.Count == 0)
+    {
+        <div class="note err">The tours could not be loaded.</div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Tours.Changed += OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Tours.Changed -= OnChanged;
+}

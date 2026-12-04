@@ -1,0 +1,260 @@
+{
+  // Guided tours (Services/TourService.cs). Each step: "do" = UiActions (Services/UiActions.cs) run in order, each an
+  // object with "action" plus that action's arguments; "text" = caption (*asterisks* mark control names);
+  // "highlight" = control(s) to ring ("css selector" or "css selector >> text it contains", several joined by ",,");
+  // "scroll" = title of the card to bring to the top of a scrolling page; "at" = "top" or "bottom" (caption position
+  // on the sky view). Place, time, calendar and layer actions carry forward through a tour; page, view, selection and
+  // panel belong to the step that states them. Every number in a caption was checked against the app (scripts/qa/
+  // tour-guides.ps1 screenshots each step): re-check them if the engine, the catalogue or a step's actions change.
+  "tours": [
+    {
+      "id": "stonehenge-solstice",
+      "title": "Stonehenge: midsummer sunrise, 2500 BCE",
+      "summary": "Set a site, an ancient date and its calendar; put the solstice lines on the sky; read declination at the crosshair; reduce a sightline to declination.",
+      "steps": [
+        {
+          "title": "Choose the site",
+          "text": "The observing place is shown top right. Places are set under *Settings › Observer*: presets (Stonehenge is one), GPS, or exact coordinates with height. The tour has moved you to Stonehenge, 51.179° N, 1.826° W.",
+          "highlight": ".sky-loc",
+          "do": [
+            { "action": "setLocation", "place": "Stonehenge" },
+            { "action": "clearSelection" },
+            { "action": "setView", "az": 50, "alt": 18, "fov": 90 }
+          ]
+        },
+        {
+          "title": "Set the epoch",
+          "text": "Tap the clock to open the *Time* panel. Any year can be entered, with BCE as its own field. Before 1582 dates are Julian unless you choose proleptic Gregorian here. The June solstice of 2500 BCE fell on 14 July (Julian). Clock times at this epoch are local mean time (LMT); the panel also gives ΔT and its uncertainty.",
+          "highlight": ".tb-time",
+          "do": [
+            { "action": "setCalendar", "kind": "Auto" },
+            { "action": "setLocalTime", "year": -2499, "month": 7, "day": 14, "hour": 3, "minute": 0, "calendar": "Julian" },
+            { "action": "setView", "az": 50, "alt": 18, "fov": 90 },
+            { "action": "panel", "name": "time" }
+          ]
+        },
+        {
+          "title": "Solstice lines and crosshair",
+          "text": "*Layers* (☰) has two switches for alignment work. *Solstice, equinox and lunar standstill lines* draws those declination circles for the date on the clock: the obliquity was 23.97° in 2500 BCE against 23.44° today. *Centre crosshair with declination* adds a measuring mark. Both are now on.",
+          "highlight": ".toggles label >> Solstice,,.toggles label >> crosshair,,.fab[title='Layers']",
+          "do": [
+            { "action": "layer", "name": "archaeo", "value": true },
+            { "action": "layer", "name": "crosshair", "value": true },
+            { "action": "setView", "az": 50, "alt": 18, "fov": 90 },
+            { "action": "panel", "name": "layers" }
+          ]
+        },
+        {
+          "title": "Sunrise, 14 July 2500 BCE",
+          "at": "top",
+          "text": "The clock is now at sunrise (upper limb on a flat horizon, standard refraction): 03:33 LMT at azimuth 48°. The Sun's path lies along the June solstice line, whose label gives the azimuth where it meets the horizon. Drag to look around, pinch or scroll to zoom; ⏪ ⏩ run time.",
+          "do": [
+            { "action": "setLocalTime", "year": -2499, "month": 7, "day": 14, "hour": 0, "minute": 0, "calendar": "Julian" },
+            { "action": "nextEvent", "body": "sun", "kind": "Rise" },
+            { "action": "clearSelection" },
+            { "action": "setView", "az": 50, "alt": 6, "fov": 40 }
+          ]
+        },
+        {
+          "title": "Declination at the crosshair",
+          "text": "The top line reads the crosshair: azimuth, apparent altitude, and the declination of that direction with refraction removed. It is centred on the Sun here, so δ is the Sun's declination at this solstice. Put it on a notch or a stone's top to read that direction's declination.",
+          "highlight": ".sky-heading",
+          "do": [
+            { "action": "select", "id": "sun", "center": true, "fov": 12 },
+            { "action": "wait", "ms": 800 },
+            { "action": "clearSelection" }
+          ]
+        },
+        {
+          "title": "The Sightline panel",
+          "text": "*Sightline* (∡) reduces a measured azimuth and horizon altitude, with their uncertainties, to a declination range and lists the solar, lunar and stellar targets inside it at this epoch. It opens on the crosshair's direction; type your survey values over them. The values here (az 49.9°, horizon 0.6°) are an illustration, not a survey.",
+          "highlight": ".fab[title^='Sightline']",
+          "do": [
+            { "action": "panel", "name": "sightline", "az": 49.9, "alt": 0.6 }
+          ]
+        },
+        {
+          "title": "Your own horizon",
+          "text": "Until a site has a measured skyline the horizon is flat. Under *Settings › Horizon profile* paste azimuth and apparent-altitude pairs from a theodolite survey or a HeyWhatsThat panorama: the sky view's skyline, the rise and set azimuths on the lines, and the Sightline panel then use it for that site.",
+          "scroll": "Horizon profile",
+          "do": [
+            { "action": "goto", "page": "/settings" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "callanish-standstill",
+      "title": "Callanish: the major lunar standstill",
+      "summary": "Scan the Moon's declination extremes with Tools, compare the 2025 standstill with the Bronze Age one, and see the southern Moon skim the horizon at 58° N.",
+      "steps": [
+        {
+          "title": "Scan the lunar extremes",
+          "text": "*Tools › Lunar extremes* finds every monthly northern and southern declination extreme in a span of years around the clock's date, here 1 March 2025 at Callanish. The span is yours to set; *Scan* then lists the envelope: the largest and smallest extremes in it, which are the major and minor standstills.",
+          "scroll": "Lunar extremes",
+          "highlight": ".card .btn-astro >> Scan",
+          "do": [
+            { "action": "setLocation", "place": "Callanish" },
+            { "action": "setCalendar", "kind": "Auto" },
+            { "action": "setTime", "utc": "2025-03-01T00:00:00Z" },
+            { "action": "setRate", "rate": 0 },
+            { "action": "toolsLunar", "back": 2, "ahead": 18 }
+          ]
+        },
+        {
+          "title": "Read the result",
+          "text": "The 2025 major standstill: +28.72° on 7 March and −28.73° on 22 March (geocentric, of date). Azimuths are for the Moon's centre on a flat horizon with parallax and refraction. *Next extremes* lists each coming one with its rising and setting azimuths; *Sky ›* jumps the sky view to it.",
+          "scroll": "Lunar extremes",
+          "highlight": ".ev-go >> Sky",
+          "do": [
+            { "action": "toolsLunar", "back": 2, "ahead": 18 }
+          ]
+        },
+        {
+          "title": "The southern Moon at 58° N",
+          "at": "top",
+          "text": "22 March 2025, the Moon on the meridian at its southern extreme. Its sheet gives altitude, declination (apparent, as seen from the site) and rise and set. With the Moon selected, its track among the stars is drawn; the dotted arc is its path across the sky today.",
+          "do": [
+            { "action": "setTime", "utc": "2025-03-21T18:00:00Z" },
+            { "action": "nextEvent", "body": "moon", "kind": "Culmination" },
+            { "action": "select", "id": "moon", "center": true, "fov": 70 }
+          ]
+        },
+        {
+          "title": "Standstill lines",
+          "text": "With the alignment lines on (*Layers*), the major and minor standstill circles are drawn with the Moon's parallax included, each labelled where it meets the horizon. At this latitude the southern major line barely clears a flat horizon.",
+          "do": [
+            { "action": "layer", "name": "archaeo", "value": true },
+            { "action": "clearSelection" },
+            { "action": "setView", "az": 180, "alt": 10, "fov": 75 }
+          ]
+        },
+        {
+          "title": "The same scan around 1800 BCE",
+          "text": "Only the clock changed: 1 January 1800 BCE (Julian), scanning 10 years each way. The standstill of 1792 BCE reached ±29.17°, about 0.45° beyond 2025's, because the obliquity was 23.90°.",
+          "scroll": "Lunar extremes",
+          "do": [
+            { "action": "setLocalTime", "year": -1799, "month": 1, "day": 1, "hour": 0, "minute": 0, "calendar": "Julian" },
+            { "action": "toolsLunar", "back": 10, "ahead": 10 }
+          ]
+        },
+        {
+          "title": "How far to trust deep time",
+          "text": "*Tools › Epoch* states the obliquity, ΔT with its uncertainty, and each target's declination and flat-horizon rising azimuth for the clock's date and site. ΔT uncertainty moves clock times, not declinations.",
+          "scroll": "Epoch",
+          "do": [
+            { "action": "goto", "page": "/tools" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sirius-memphis",
+      "title": "Sirius at Memphis: heliacal rising, 2000 BCE",
+      "summary": "Enter a site by coordinates, compute a star's heliacal rising and setting by arcus visionis, test its sensitivity, see the morning itself, and switch calendars.",
+      "steps": [
+        {
+          "title": "A site by coordinates",
+          "text": "Memphis is not among the presets, so the tour entered it as you would under *Settings › Observer › Enter coordinates*: 29.849° N, 31.255° E, 20 m, zone Africa/Cairo. The zone only matters for modern dates; ancient ones use local mean time from the longitude.",
+          "highlight": ".manual summary",
+          "do": [
+            { "action": "setLocation", "lat": 29.8494, "lon": 31.255, "height": 20, "name": "Memphis (Mit Rahina), Egypt", "tz": "Africa/Cairo" },
+            { "action": "setCalendar", "kind": "Auto" },
+            { "action": "setLocalTime", "year": -1999, "month": 1, "day": 1, "hour": 12, "minute": 0, "calendar": "Julian" },
+            { "action": "goto", "page": "/settings" }
+          ]
+        },
+        {
+          "title": "Heliacal rising and setting",
+          "text": "*Tools › Heliacal rising and setting*: type a star's name, pick it, *Compute*. The search covers the clock's year, 2000 BCE. Sirius is first seen on the morning of 19 July (Julian) and last seen on the evening of 6 May.",
+          "scroll": "Heliacal",
+          "do": [
+            { "action": "toolsHeliacal", "id": "hip:32349" }
+          ]
+        },
+        {
+          "title": "The arcus visionis",
+          "text": "The criterion: the Sun at least AV below the horizon when the star is 1° up. The default follows magnitude (10° for Sirius); set your own for the sky you assume. Now at 11°, the rising moves to 20 July; 9° gives 18 July. One degree is about one day here.",
+          "scroll": "Heliacal",
+          "highlight": ".card label.check >> AV",
+          "do": [
+            { "action": "toolsHeliacal", "id": "hip:32349", "av": 11 }
+          ]
+        },
+        {
+          "title": "See the morning",
+          "at": "top",
+          "text": "*See the rising in the sky* goes to the computed moment and selects the star: here the AV 10° rising, 04:03 LMT on 19 July 2000 BCE, nine days after the solstice of 10 July. Sirius is 1° up in the dawn; the sheet has its altitude, azimuth and declination of date.",
+          "do": [
+            { "action": "setTime", "utc": "-1999-07-19T01:57:58Z (Julian)" },
+            { "action": "setRate", "rate": 0 },
+            { "action": "select", "id": "hip:32349", "center": true, "fov": 60 }
+          ]
+        },
+        {
+          "title": "Julian or Gregorian",
+          "text": "The calendar box in the *Time* panel changes how every date is shown and entered. In proleptic Gregorian the same morning is 2 July 2000 BCE. The tour puts your own calendar setting back when it closes.",
+          "highlight": ".time-panel select[aria-label='Calendar']",
+          "do": [
+            { "action": "setCalendar", "kind": "Gregorian" },
+            { "action": "clearSelection" },
+            { "action": "panel", "name": "time" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "field-sightlines",
+      "title": "In the field: record, calibrate, export",
+      "summary": "Take a sightline at your own site, save it to the field log, calibrate the phone's compass on the Sun, and export the log as CSV.",
+      "steps": [
+        {
+          "title": "Point the crosshair",
+          "text": "This tour stays at your own site and the present time. With the crosshair on (*Layers*), drag the sky until the mark sits on a horizon feature; the top line gives its azimuth, apparent altitude and declination.",
+          "highlight": ".sky-heading",
+          "do": [
+            { "action": "live" },
+            { "action": "layer", "name": "crosshair", "value": true },
+            { "action": "clearSelection" },
+            { "action": "setView", "az": 120, "alt": 2, "fov": 40 }
+          ]
+        },
+        {
+          "title": "Reduce and save it",
+          "text": "*Sightline* (∡) opens on that direction. Correct the numbers from your instrument, set the ± uncertainties, and *Save to log* stores the reading with time, site and declination range. *Use view centre* re-reads the crosshair. The tour itself saves nothing.",
+          "highlight": ".fab[title^='Sightline'],,.sight-panel .btn-astro >> Save",
+          "do": [
+            { "action": "panel", "name": "sightline", "az": 120, "alt": 2 }
+          ]
+        },
+        {
+          "title": "Window mode on the phone",
+          "text": "On the phone a 📱 button joins this column: hold the phone up and the view follows its compass and tilt sensors. A ● button then records where the crosshair points as a sightline, logged with ±1° in azimuth and ±0.5° in altitude: a reconnaissance reading, not a theodolite's.",
+          "highlight": ".fab[title^='Window'],,.fab[title^='Record']",
+          "do": [
+            { "action": "setView", "az": 120, "alt": 2, "fov": 40 }
+          ]
+        },
+        {
+          "title": "Calibrate the compass on the Sun",
+          "text": "In window mode, bring the Sun's image on the screen to the crosshair (never sight the Sun by eye) and tap ☉. The app compares the compass reading with the Sun's computed azimuth and keeps the difference as a correction for later readings. A reading more than 30° off is refused.",
+          "highlight": ".fab[title^='Calibrate']",
+          "do": [
+            { "action": "select", "id": "sun", "center": true, "fov": 40 },
+            { "action": "wait", "ms": 800 },
+            { "action": "clearSelection" }
+          ]
+        },
+        {
+          "title": "The field log",
+          "text": "*Tools › Field log* keeps every saved sightline. *Copy as CSV* and *Share CSV file* export time (UT and JD), site, coordinates, azimuth and altitude with uncertainties, declination with its range, and the source of the reading.",
+          "scroll": "Field log",
+          "highlight": ".card .btn-astro >> CSV",
+          "do": [
+            { "action": "goto", "page": "/tools" }
+          ]
+        }
+      ]
+    }
+  ]
+}
