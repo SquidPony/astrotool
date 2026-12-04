@@ -12,8 +12,8 @@
     <section class="card">
         <div class="card-title">New to the app?</div>
         <div class="row" style="margin-top:0">
-            <span class="note-dim" style="flex:1;margin:0">Guided tours work through real cases (Stonehenge, Callanish, Sirius at Memphis, field sightlines) with the app's own tools.</span>
-            <a class="btn-astro" href="tours" style="text-decoration:none;flex:none">Tours</a>
+            <span class="note-dim grow" style="margin:0">Guided tours work through real cases (Stonehenge, Callanish, Sirius at Memphis, field sightlines) with the app's own tools.</span>
+            <a class="btn-astro" href="tours">Tours</a>
         </div>
     </section>
 
@@ -67,7 +67,7 @@
                 <span>Flat horizon. Paste azimuth and apparent altitude pairs (degrees, one per line) from a theodolite survey or a HeyWhatsThat panorama; any separator works and header lines are skipped.</span>
             }
         </div>
-        <textarea class="astro-input horizon-text" rows="5" placeholder="0, 1.2&#10;10, 1.5&#10;20, 0.9&#10;…" @bind="_horizonText"></textarea>
+        <textarea class="astro-input horizon-text" rows="5" placeholder="@HorizonPlaceholder" @bind="_horizonText"></textarea>
         <div class="row">
             <button class="btn-astro" @onclick="ApplyHorizon">Use this profile</button>
             <button class="btn-astro" @onclick="ClearHorizon">Flat horizon</button>
@@ -111,6 +111,8 @@
 </div>
 
 @code {
+    // A real line break: an HTML entity written in the attribute is shown literally.
+    private const string HorizonPlaceholder = "0, 1.2\n10, 1.5\n20, 0.9\n…";
     private string? _message;
     private bool _error;
     private double _lat, _lon, _h;

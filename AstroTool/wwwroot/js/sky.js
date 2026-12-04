@@ -450,12 +450,36 @@
         if (boxN >= 1024) return;
         const o = boxN * 4; boxes[o] = x0; boxes[o + 1] = y0; boxes[o + 2] = x1; boxes[o + 3] = y1; boxN++;
     }
-    function boxFree(x0, y0, x1, y1) {
-        for (let i = 0, o = 0; i < boxN; i++, o += 4)
+    function boxFree(x0, y0, x1, y1, count) {
+        const n = count === undefined ? boxN : count;
+        for (let i = 0, o = 0; i < n; i++, o += 4)
             if (boxes[o] < x1 && x0 < boxes[o + 2] && boxes[o + 1] < y1 && y0 < boxes[o + 3]) return false;
         return true;
     }
-    // mode: 0 = beside the mark (right, left, above, below); 1 = centred on the point; 2 = above the point only.
+    // The page's own overlays (header line, round-button column, time bar, open panel or sheet) cover parts of the canvas. Their
+    // rectangles, read from the DOM in canvas coordinates, go into the box list first each frame, so no label is
+    // placed under them. Re-read on resize and a couple of times a second (the header text changes with the view).
+    const uiRects = [];
+    let uiAt = -1e9, uiN = 0;
+    function refreshUiRects() {
+        uiRects.length = 0;
+        uiAt = performance.now();
+        const page = S.canvas && S.canvas.parentElement;
+        if (!page) return;
+        const c = S.canvas.getBoundingClientRect();
+        for (const el of page.querySelectorAll('.sky-heading, .sky-loc, .sky-fabs, .sky-bottom, .sheet, .panel, .toast')) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) uiRects.push(r.left - c.left - 5, r.top - c.top - 3, r.right - c.left + 5, r.bottom - c.top + 3);
+        }
+    }
+    function addUiBoxes() {
+        if (performance.now() - uiAt > 400) refreshUiRects();
+        for (let i = 0; i < uiRects.length; i += 4) addBox(uiRects[i], uiRects[i + 1], uiRects[i + 2], uiRects[i + 3]);
+        uiN = boxN;
+    }
+    // mode: 0 = beside the mark (right, left, above, below); 1 = centred on the point; 2 = above the point only
+    // (alignment lines: when there is no room next to the mark, further up on a short leader line, and slid
+    // sideways to stay on a narrow screen, rather than dropped).
     function queueLabel(pri, text, x, y, r, color, font, size, mode, force) {
         let L = labelPool[labelQ.length];
         if (!L) { L = {}; labelPool.push(L); }
@@ -464,7 +488,8 @@
         labelQ.push(L);
     }
     const byPri = (a, b) => a.pri - b.pri;
-    const cand = new Float32Array(12);
+    const LEADER_UP = [30, 46, 62, 80, 100];
+    const cand = new Float32Array(2 * (5 + 3 * LEADER_UP.length));
     function flushLabels(ctx, sky) {
         labelQ.sort(byPri);
         ctx.lineJoin = 'round';
@@ -484,20 +509,41 @@
                 cand[0] = x + 6; cand[1] = y - 7; cand[2] = x - w - 6; cand[3] = y - 7;
                 cand[4] = x + 6; cand[5] = y - 9 - h * 1.25; cand[6] = x - w - 6; cand[7] = y - 9 - h * 1.25;
                 cand[8] = x - w / 2; cand[9] = y - 11 - h * 2.5; n = 5;
+                const mid = Math.max(6, Math.min(S.w - w - 6, x - w / 2));
+                for (let u = 0; u < LEADER_UP.length; u++) {
+                    const ly = y - LEADER_UP[u];
+                    cand[n * 2] = x + 10; cand[n * 2 + 1] = ly; n++;
+                    cand[n * 2] = x - w - 10; cand[n * 2 + 1] = ly; n++;
+                    cand[n * 2] = mid; cand[n * 2 + 1] = ly; n++;
+                }
             } else {
                 cand[0] = x + r + 4; cand[1] = y + h * 0.35; cand[2] = x - r - 4 - w; cand[3] = y + h * 0.35;
                 cand[4] = x - w / 2; cand[5] = y - r - 5; cand[6] = x - w / 2; cand[7] = y + r + h + 2; n = 4;
             }
-            for (let k = 0; k < n; k++) {
-                const lx = cand[k * 2], ly = cand[k * 2 + 1];
-                const x0 = lx - 3, y0 = ly - h, x1 = lx + w + 3, y1 = ly + 4;
-                if (x0 < 0 || x1 > S.w || y0 < 0 || y1 > S.h) continue;
-                if (!boxFree(x0, y0, x1, y1) && !(L.force && k === n - 1)) continue;
-                addBox(x0, y0, x1, y1);
-                if (L.pri !== PRI.con) { ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeText(L.text, lx, ly); }
-                ctx.fillStyle = L.color;
-                ctx.fillText(L.text, lx, ly);
-                break;
+            // A forced label (Sun, Moon, planets) that finds no free spot may overlap other labels, but still not
+            // the page's overlays: second pass, last candidate first.
+            let placed = false;
+            for (let pass = 0; pass < (L.force ? 2 : 1) && !placed; pass++) {
+                for (let j = 0; j < n; j++) {
+                    const k = pass === 0 ? j : n - 1 - j;
+                    const lx = cand[k * 2], ly = cand[k * 2 + 1];
+                    const x0 = lx - 3, y0 = ly - h, x1 = lx + w + 3, y1 = ly + 4;
+                    if (x0 < 0 || x1 > S.w || y0 < 0 || y1 > S.h) continue;
+                    if (!(pass === 0 ? boxFree(x0, y0, x1, y1) : boxFree(x0, y0, x1, y1, uiN))) continue;
+                    addBox(x0, y0, x1, y1);
+                    if (L.mode === 2 && k >= 5) {
+                        // Leader from the mark to the nearest point under the text.
+                        const ax = Math.max(lx + 2, Math.min(lx + w - 2, x)), ay = ly + 3;
+                        ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(ax, ay);
+                        ctx.strokeStyle = halo; ctx.lineWidth = 2.2; ctx.stroke();
+                        ctx.globalAlpha = 0.9; ctx.strokeStyle = L.color; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+                    }
+                    if (L.pri !== PRI.con) { ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeText(L.text, lx, ly); }
+                    ctx.fillStyle = L.color;
+                    ctx.fillText(L.text, lx, ly);
+                    placed = true;
+                    break;
+                }
             }
         }
         if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
@@ -513,6 +559,7 @@
         updateHorizon();
         S.hits = [];
         labelQ.length = 0; boxN = 0;
+        addUiBoxes();
         const sky = skyState();
         const limit = Math.min(sky.limit, fovLimit(), S.opts.limitMag);
         const f = S.frame;
@@ -1174,6 +1221,7 @@
         S.w = r.width; S.h = r.height;
         S.canvas.width = Math.round(r.width * S.dpr);
         S.canvas.height = Math.round(r.height * S.dpr);
+        uiAt = -1e9; // the overlays moved with the window: read their rectangles again
         S.dirty = true;
     }
 
