@@ -34,6 +34,15 @@ public sealed class UiActions
         _nav = nav; _astro = astro; _settings = settings; _places = places;
     }
 
+    private readonly TerrainService? _terrain;
+
+    /// <summary>With the terrain service (DI picks the constructor with the most services it can supply).</summary>
+    public UiActions(NavigationManager nav, AstronomyService astro, SkySettings settings, LocationService places, TerrainService terrain)
+        : this(nav, astro, settings, places)
+    {
+        _terrain = terrain;
+    }
+
     [JSInvokable]
     public async Task<string> Run(string name, string? argsJson)
     {
@@ -61,6 +70,7 @@ public sealed class UiActions
                 "setView" => await WithSky(async sky => { await sky.SetView(Num(a, "az") ?? 180, Num(a, "alt") ?? 30, Num(a, "fov") ?? 100, (int)(Num(a, "ms") ?? 0)); return true; }),
                 "setHorizon" => Do(() => _places.SetHorizon(string.IsNullOrWhiteSpace(Str(a, "text")) ? null : Core.Sky.HorizonProfile.Parse(Str(a, "text")!))),
                 "layer" => await Layer(Str(a, "name")!, a.TryGetProperty("value", out var v) ? v : default),
+                "computeHorizon" => await ComputeHorizon(a),
                 _ => throw new ArgumentException("Unknown action " + name),
             };
             return JsonSerializer.Serialize(new { ok = true, result }, Json);
@@ -196,6 +206,40 @@ public sealed class UiActions
             await sky.ApplyOptions();
             return true;
         });
+    }
+
+    /// <summary>
+    /// Compute the current site's horizon from terrain tiles and (unless "save" is false) save it as the site's profile.
+    /// Args: distanceKm (50), eye (1.6 m), step (0.25°), k (0.13), detail ("fine" | "standard"), ground (m, optional).
+    /// </summary>
+    private async Task<object> ComputeHorizon(JsonElement a)
+    {
+        var terrain = _terrain ?? throw new InvalidOperationException("Terrain service not available");
+        var o = new Core.Sky.TerrainHorizonOptions
+        {
+            MaxDistanceM = (Num(a, "distanceKm") ?? 50) * 1000,
+            EyeHeightM = Num(a, "eye") ?? 1.6,
+            AzimuthStepDeg = Num(a, "step") ?? 0.25,
+            RefractionK = Num(a, "k") ?? 0.13,
+            FarAngularResolution = Str(a, "detail") == "standard" ? 0.003 : 0.0015,
+            GroundElevationM = Num(a, "ground"),
+        };
+        var r = await terrain.ComputeAsync(o) ?? throw new InvalidOperationException(terrain.Error ?? "Horizon computation failed");
+        if (Bool(a, "save") ?? true) terrain.Save();
+        return new
+        {
+            points = r.Points.Count,
+            minAlt = r.Points.Min(p => p.Alt),
+            maxAlt = r.Points.Max(p => p.Alt),
+            maxAltAz = r.Points.MaxBy(p => p.Alt)!.Az,
+            groundM = r.GroundElevationM,
+            demGroundM = r.DemGroundElevationM,
+            tiles = r.Tiles,
+            downloaded = terrain.Downloaded,
+            missingTiles = r.MissingTiles,
+            raysAtLimit = r.RaysAtLimit,
+            seconds = terrain.Elapsed.TotalSeconds,
+        };
     }
 
     private static string? Str(JsonElement a, string k) => a.ValueKind == JsonValueKind.Object && a.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

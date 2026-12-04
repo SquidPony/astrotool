@@ -27,6 +27,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<SkySettings>();
 		builder.Services.AddSingleton<AlertService>();
 		builder.Services.AddSingleton<MeasurementStore>();
+		builder.Services.AddSingleton<TerrainService>();
 		builder.Services.AddScoped<UiActions>();   // scoped: uses the web view's NavigationManager
 		builder.Services.AddScoped<TourService>();
 
