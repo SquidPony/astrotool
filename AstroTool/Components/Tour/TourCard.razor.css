@@ -1,0 +1,38 @@
+/* Guided-tour caption card: small, over any page, clear of the nav bar (and of the sky view's time bar and buttons). */
+.tour-card {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-width: 430px;
+    z-index: 150;
+    background: rgba(9, 16, 34, 0.96);
+    border: 1px solid #3a5f92;
+    border-left: 3px solid #ffb35c;
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    padding: 6px 8px 8px 10px;
+    color: #dbe7f5;
+    font-size: 13.5px;
+    line-height: 1.4;
+}
+.tour-card.on-sky { right: 60px; bottom: calc(114px + env(safe-area-inset-bottom, 0px)); }
+.tour-card.on-sky.at-top { top: 44px; bottom: auto; }
+.tour-card.folded { max-width: 300px; padding-bottom: 6px; }
+
+.tour-head { display: flex; align-items: center; gap: 6px; }
+.tour-fold { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; background: none; border: none; padding: 2px 0; color: inherit; text-align: left; cursor: pointer; }
+.tour-count { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: #ffb35c; letter-spacing: 0.04em; }
+.tour-title { flex: 0 1 auto; min-width: 0; font-weight: 700; font-size: 14.5px; color: #f0f5fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-chev { flex: none; color: #5f86b0; font-size: 11px; }
+.tour-btn { flex: none; width: 30px; height: 30px; border-radius: 8px; border: 1px solid #1e3352; background: #0a1426; color: #cfe0f5; cursor: pointer; font-size: 14px; }
+.tour-btn:disabled, .tour-nav:disabled { opacity: 0.4; cursor: default; }
+
+.tour-text { margin: 2px 2px 8px 0; max-height: 38vh; overflow-y: auto; }
+.tour-text ::deep b { color: #f3f8ff; font-weight: 600; }
+.tour-err { margin: 0 0 8px; font-size: 12px; color: #ff9c8a; }
+
+.tour-foot { display: flex; align-items: center; gap: 6px; }
+.tour-name { flex: 1; min-width: 0; font-size: 11px; color: #5f86b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-nav { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #1e3352; background: #0a1426; color: #cfe0f5; font-size: 13px; cursor: pointer; }
+.tour-nav.primary { background: #14406e; border-color: #4fa3e0; color: #fff; font-weight: 600; }

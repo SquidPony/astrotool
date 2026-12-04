@@ -37,6 +37,13 @@ public class LocationService
         LoadHorizon();
     }
 
+    /// <summary>Go to a place without saving it as the observer's own (guided tours).</summary>
+    public void Visit(ObserverLocation loc)
+    {
+        _astro.Location = loc;
+        LoadHorizon();
+    }
+
     // ---------- horizon profiles, one per site (keyed by position to ~100 m) ----------
 
     private string HorizonKey
