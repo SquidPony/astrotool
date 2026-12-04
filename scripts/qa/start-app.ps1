@@ -46,6 +46,9 @@ if (-not (Test-Path $exe)) { throw "No build at $exe (use -Build)" }
 
 Remove-Item (Join-Path $env:TEMP 'AstroTool.log') -ErrorAction SilentlyContinue
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
+# One WebView2 profile per checkout: instances sharing a profile share one browser process, so a second
+# worktree's app would ignore its own -Port. Lets parallel worktrees each run a QA instance.
+$env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $stateDir 'webview2'
 
 function Start-AppOnce {
     if ($Visible) { return (Start-Process $exe -WorkingDirectory (Split-Path $exe) -PassThru).Id }
