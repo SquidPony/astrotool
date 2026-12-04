@@ -13,6 +13,11 @@ Changes (all marked `AstroTool patch` in `astronomy.cs`):
 2. `Astronomy` made `partial`, so `AstronomyCorrections.cs` can extend it.
 3. `MoonContext.CalcMoon` applies `Astronomy.CorrectMoon` to the Moon's longitude and latitude of date.
 4. `CalcVsop` / `CalcVsopPosVel` apply `CorrectEarth` / `CorrectPlanet` to VSOP87 heliocentric coordinates.
+5. `CalcPluto` outside the engine's table (before year 0, after 4000) uses `CalcPlutoCrawl`: the same 146-day steps
+   from the table end as the stock `CalcPlutoOneWay`, but remembered. Stock repeats the crawl on every call (about a
+   second per Pluto position in 2500 BCE, which froze the solar-system view). Results are unchanged. The remembered
+   steps are computed with whichever planet corrections are active on first use, so `RawEngineOnThisThread`
+   comparisons of Pluto outside the table are not meaningful.
 
 `AstronomyCorrections.cs` (ours): correction formulas, `SetDeltaTFunction`, and `RawEngineOnThisThread` (to measure
 the stock engine). `LongTermFit.Coefficients.cs` is generated: see `scripts/data/fetch_de441_samples.py` and the

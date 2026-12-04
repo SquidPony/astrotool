@@ -4686,6 +4686,29 @@ namespace CosineKitty
             return calc;
         }
 
+        // AstroTool patch: whole PLUTO_DT steps already taken outward from each end of the table
+        // ([0] before year 0, [1] after year 4000); element 0 is the table's end state.
+        private static readonly List<body_grav_calc_t>[] pluto_crawl = { new List<body_grav_calc_t>(), new List<body_grav_calc_t>() };
+
+        // AstroTool patch: same arithmetic as CalcPlutoOneWay (n-1 whole steps from the table end, then one
+        // step landing on the target), with the whole steps remembered so they are computed once per run.
+        private static body_grav_calc_t CalcPlutoCrawl(out major_bodies_t bary, bool before, double target_tt)
+        {
+            double dt = before ? -PLUTO_DT : +PLUTO_DT;
+            List<body_grav_calc_t> steps = pluto_crawl[before ? 0 : 1];
+            body_grav_calc_t calc;
+            lock (steps)
+            {
+                if (steps.Count == 0)
+                    steps.Add(GravFromState(out bary, before ? PlutoStateTable[0] : PlutoStateTable[PLUTO_NUM_STATES-1]));
+                int n = Math.Max(1, (int) Math.Ceiling((target_tt - steps[0].tt) / dt));
+                while (steps.Count < n)
+                    steps.Add(GravSim(out bary, steps[steps.Count-1].tt + dt, steps[steps.Count-1]));
+                calc = steps[n-1];
+            }
+            return GravSim(out bary, target_tt, calc);
+        }
+
         private static StateVector CalcPluto(AstroTime time, bool helio)
         {
             body_grav_calc_t calc;
@@ -4695,11 +4718,9 @@ namespace CosineKitty
             {
                 // The target time is outside the year range 0000..4000.
                 // Calculate it by crawling backward from 0000 or forward from 4000.
-                // FIXFIXFIX - This is super slow. Could optimize this with extra caching if needed.
-                if (time.tt < PlutoStateTable[0].tt)
-                    calc = CalcPlutoOneWay(out bary, PlutoStateTable[0], time.tt, -PLUTO_DT);
-                else
-                    calc = CalcPlutoOneWay(out bary, PlutoStateTable[PLUTO_NUM_STATES-1], time.tt, +PLUTO_DT);
+                // AstroTool patch: the stock code (CalcPlutoOneWay) repeats the whole crawl on every call,
+                // about a second per position in 2500 BCE. CalcPlutoCrawl takes the same steps but keeps them.
+                calc = CalcPlutoCrawl(out bary, time.tt < PlutoStateTable[0].tt, time.tt);
             }
             else
             {

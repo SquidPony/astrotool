@@ -9,7 +9,7 @@
     <canvas id="systemCanvas" class="sky-canvas-full"></canvas>
 
     <div class="sky-top">
-        <div class="sky-heading"><span class="dir">Solar system</span><span>@(_compressed ? "compressed scale (√distance)" : "true scale") · drag to tilt, pinch or wheel to zoom</span></div>
+        <div class="sky-heading"><span class="dir">Solar system</span><span title="Heliocentric positions in the ecliptic and equinox of J2000. Drag to turn and tilt; pinch or wheel to zoom; two fingers, right-drag or Shift-drag to pan.">heliocentric · ecliptic J2000 · @(_compressed ? "compressed (√distance)" : "true distances")</span></div>
     </div>
 
     <div class="sky-fabs">
@@ -17,8 +17,9 @@
         <button class="fab" title="Out to Jupiter" @onclick="() => Fit(6)">○</button>
         <button class="fab" title="Whole system" @onclick="() => Fit(45)">◯</button>
         <button class="fab @(_compressed ? "on" : "")" title="Compressed scale" @onclick="ToggleCompressed">√</button>
-        <button class="fab" title="Top-down" @onclick="TopDown">⊙</button>
-        <button class="fab" title="Earth and Moon" @onclick="EarthMoon">⊕</button>
+        <button class="fab" title="Face-on from the north, March equinox (J2000) to the right" @onclick="TopDown">⊙</button>
+        <button class="fab" title="Earth and Moon, true scale" @onclick="EarthMoon">⊕</button>
+        <button class="fab" title="Jupiter and the Galilean moons, true scale" @onclick="JupiterMoons">♃</button>
     </div>
 
     <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="Follow" />
@@ -99,12 +100,18 @@
         await Fit(_compressed ? 45 : 2);
     }
 
-    private Task TopDown() => JS.InvokeVoidAsync("AstroTool.system.setView", new { pitch = 90, yaw = -90 }).AsTask();
+    private Task TopDown() => JS.InvokeVoidAsync("AstroTool.system.setView", new { pitch = 90, yaw = 0 }).AsTask();
 
     private async Task EarthMoon()
     {
         _compressed = false;
         await JS.InvokeVoidAsync("AstroTool.system.setView", new { compressed = false, follow = "earth", scale = 60000 });
+    }
+
+    private async Task JupiterMoons()
+    {
+        _compressed = false;
+        await JS.InvokeVoidAsync("AstroTool.system.setView", new { compressed = false, follow = "jupiter", scale = 12000 });
     }
 
     private Task Follow() => _selected == null ? Task.CompletedTask
