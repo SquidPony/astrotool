@@ -7,7 +7,7 @@
 .t-est { margin: 0; align-self: center; }
 .t-progress { height: 6px; background: #0f1a2c; border-radius: 3px; overflow: hidden; margin-top: 8px; }
 .t-bar { height: 100%; background: #4fa3e0; transition: width 0.2s; }
-.t-preview { width: 100%; height: auto; margin-top: 8px; background: #050c18; border: 1px solid #172742; border-radius: 6px; display: block; }
+.t-preview-box ::deep svg { width: 100%; height: auto; max-height: 260px; margin-top: 8px; background: #050c18; border: 1px solid #172742; border-radius: 6px; display: block; }
 .t-grid-line { stroke: #1a2c47; stroke-width: 0.5; vector-effect: non-scaling-stroke; }
 .t-zero { stroke: #3d5f86; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .t-lab { fill: #6f8db0; font-size: 7px; }
@@ -19,3 +19,4 @@
 .t-key-far { background: #8fd6a8; }
 .t-key-near { background: #ffb35c; }
 @media (max-width: 420px) { .t-grid { grid-template-columns: 1fr; } }
+.t-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }

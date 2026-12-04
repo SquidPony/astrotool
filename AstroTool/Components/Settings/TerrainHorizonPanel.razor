@@ -45,7 +45,7 @@
         </label>
         <label class="t-check"><input type="checkbox" @bind="_useSiteHeight" disabled="@Terrain.Busy" /> Ground = observer height (@Astronomy.Location.AltitudeMeters.ToString("F0") m) instead of the DEM</label>
     </div>
-    <div class="row">
+    <div class="t-row">
         @if (Terrain.Busy)
         {
             <button class="btn-astro" @onclick="Terrain.Cancel">Cancel</button>
@@ -68,7 +68,7 @@
 
     @if (Terrain.Result is { } r)
     {
-        @((MarkupString)Svg(r))
+        <div class="t-preview-box">@((MarkupString)Svg(r))</div>
         <div class="note-dim t-legend"><span class="t-key t-key-far"></span> skyline <span class="t-key t-key-near"></span> skyline closer than 1 km (DEM least reliable there). Vertical scale exaggerated.</div>
         <div class="note-dim">
             @r.Points.Count rays: apparent altitude @r.Points.Min(q => q.Alt).ToString("F2")° to @r.Points.Max(q => q.Alt).ToString("F2")°,
@@ -85,7 +85,7 @@
         {
             <div class="note err">@r.MissingTiles tiles were unavailable; those parts of the skyline stop short.</div>
         }
-        <div class="row">
+        <div class="t-row">
             <button class="btn-astro" disabled="@(!Terrain.ResultIsForCurrentSite)" @onclick="Save">Use as this site's horizon</button>
             <button class="btn-astro" @onclick="ShowCsv">Show as text</button>
         </div>
@@ -174,27 +174,36 @@
     private static string Km(double m) => m < 1000 ? $"{m:F0} m" : $"{m / 1000:F1} km";
     private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
+    // Inline presentation attributes: scoped CSS does not reach markup built as a string.
+    private const string Grid = "stroke=\"#1a2c47\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"";
+    private const string Zero = "stroke=\"#3d5f86\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"";
+    private const string Lab = "fill=\"#9fb8d4\" font-size=\"6\" paint-order=\"stroke\" stroke=\"#050c18\" stroke-width=\"1.5\"";
+
     /// <summary>The skyline preview as SVG (built here: Razor reserves the &lt;text&gt; tag).</summary>
     private static string Svg(TerrainHorizonResult r)
     {
         var (lo, hi) = Range(r);
         var sb = new System.Text.StringBuilder();
-        sb.Append($"<svg class=\"t-preview\" viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Computed skyline: apparent altitude against azimuth\">");
+        sb.Append($"<svg viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Computed skyline: apparent altitude against azimuth\">");
         double step = GridStep(lo, hi);
-        for (double a = Math.Ceiling(lo / step) * step; a <= hi; a += step)
+        var labels = new System.Text.StringBuilder();
+        for (double a = Math.Ceiling(lo / step) * step + 0.0; a <= hi; a += step)
         {
+            if (Math.Abs(a) < 1e-9) a = 0;
             string y = F(Y(a, lo, hi));
-            sb.Append($"<line x1=\"0\" x2=\"{W}\" y1=\"{y}\" y2=\"{y}\" class=\"{(Math.Abs(a) < 1e-9 ? "t-zero" : "t-grid-line")}\"/>");
-            sb.Append($"<text x=\"2\" y=\"{F(Y(a, lo, hi) - 2)}\" class=\"t-lab\">{a.ToString("0.#", CultureInfo.InvariantCulture)}°</text>");
+            sb.Append($"<line x1=\"0\" x2=\"{W}\" y1=\"{y}\" y2=\"{y}\" {(a == 0 ? Zero : Grid)}/>");
+            labels.Append($"<text x=\"2\" y=\"{F(Y(a, lo, hi) - 2)}\" {Lab}>{a.ToString("0.#", CultureInfo.InvariantCulture)}°</text>");
         }
         foreach (var (az, name) in Compass)
         {
-            sb.Append($"<line x1=\"{F(az)}\" x2=\"{F(az)}\" y1=\"0\" y2=\"{H}\" class=\"t-grid-line\"/>");
-            sb.Append($"<text x=\"{F(az + 2)}\" y=\"{H - 3}\" class=\"t-lab\">{name}</text>");
+            sb.Append($"<line x1=\"{F(az)}\" x2=\"{F(az)}\" y1=\"0\" y2=\"{H}\" {Grid}/>");
+            labels.Append($"<text x=\"{F(az > 0 ? az + 2 : W - 7)}\" y=\"{H - 3}\" {Lab}>{name}</text>"); // N at the right edge: the left one holds altitude labels
         }
-        sb.Append($"<path d=\"{Fill(r, lo, hi)}\" class=\"t-ground\"/>");
-        sb.Append($"<path d=\"{Line(r, lo, hi, _ => true)}\" class=\"t-sky\"/>");
-        sb.Append($"<path d=\"{Line(r, lo, hi, q => q.DistanceM < 1000)}\" class=\"t-near\"/>");
+        // Ground, then the skyline over it, then the labels on top.
+        sb.Append($"<path d=\"{Fill(r, lo, hi)}\" fill=\"#1b2a1d\" fill-opacity=\"0.85\"/>");
+        sb.Append($"<path d=\"{Line(r, lo, hi, _ => true)}\" fill=\"none\" stroke=\"#8fd6a8\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"/>");
+        sb.Append($"<path d=\"{Line(r, lo, hi, q => q.DistanceM < 1000)}\" fill=\"none\" stroke=\"#ffb35c\" stroke-width=\"2.5\" vector-effect=\"non-scaling-stroke\"/>");
+        sb.Append(labels);
         sb.Append("</svg>");
         return sb.ToString();
     }
