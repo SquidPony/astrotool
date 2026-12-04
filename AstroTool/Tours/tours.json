@@ -24,7 +24,7 @@
         },
         {
           "title": "Set the epoch",
-          "text": "Tap the clock to open the *Time* panel. Any year can be entered, with BCE as its own field. Before 1582 dates are Julian unless you choose proleptic Gregorian here. The June solstice of 2500 BCE fell on 14 July (Julian). Clock times at this epoch are local mean time (LMT); the panel also gives ΔT and its uncertainty.",
+          "text": "Tap the clock to open the *Time* panel. Any year can be entered, with BCE as its own field. Before 1582 dates are Julian unless you choose proleptic Gregorian here. The June solstice of 2500 BCE fell on 14 July (Julian). Clock times at this epoch are local mean time (LMT); the panel also gives ΔT and its uncertainty (16.57 h ± 25 min here).",
           "highlight": ".tb-time",
           "do": [
             { "action": "setCalendar", "kind": "Auto" },
@@ -47,7 +47,7 @@
         {
           "title": "Sunrise, 14 July 2500 BCE",
           "at": "top",
-          "text": "The clock is now at sunrise (upper limb on a flat horizon, standard refraction): 03:33 LMT at azimuth 48°. The Sun's path lies along the June solstice line, whose label gives the azimuth where it meets the horizon. Drag to look around, pinch or scroll to zoom; ⏪ ⏩ run time.",
+          "text": "The clock is now at sunrise (upper limb on a flat horizon, standard refraction): 03:33 LMT at azimuth 48°. The Sun's path lies along the June solstice line, labelled with the azimuth where it meets the horizon (48.7°). Drag to look around, pinch or scroll to zoom; ⏪ ⏩ run time.",
           "do": [
             { "action": "setLocalTime", "year": -2499, "month": 7, "day": 14, "hour": 0, "minute": 0, "calendar": "Julian" },
             { "action": "nextEvent", "body": "sun", "kind": "Rise" },
@@ -57,7 +57,7 @@
         },
         {
           "title": "Declination at the crosshair",
-          "text": "The top line reads the crosshair: azimuth, apparent altitude, and the declination of that direction with refraction removed. It is centred on the Sun here, so δ is the Sun's declination at this solstice. Put it on a notch or a stone's top to read that direction's declination.",
+          "text": "The top line reads the crosshair: azimuth, apparent altitude, and the declination of that direction with refraction removed. It is centred on the Sun here (az 48.23°, alt −0.21°), so δ +23.97° is the Sun's declination at this solstice. Put it on a notch or a stone's top to read that direction's declination.",
           "highlight": ".sky-heading",
           "do": [
             { "action": "select", "id": "sun", "center": true, "fov": 12 },
@@ -67,7 +67,7 @@
         },
         {
           "title": "The Sightline panel",
-          "text": "*Sightline* (∡) reduces a measured azimuth and horizon altitude, with their uncertainties, to a declination range and lists the solar, lunar and stellar targets inside it at this epoch. It opens on the crosshair's direction; type your survey values over them. The values here (az 49.9°, horizon 0.6°) are an illustration, not a survey.",
+          "text": "*Sightline* (∡) reduces a measured azimuth and horizon altitude, with their uncertainties, to a declination range and lists the solar, lunar and stellar targets inside it at this epoch. It opens on the crosshair's direction; type your survey values over them. Here az 49.9° ± 0.5° and horizon 0.6° ± 0.2° (an illustration, not a survey) give δ +23.93°, range +23.47° to +24.39°: the solstice Sun (+23.97°) fits, and so does Regulus at this epoch.",
           "highlight": ".fab[title^='Sightline']",
           "do": [
             { "action": "panel", "name": "sightline", "az": 49.9, "alt": 0.6 }
@@ -113,7 +113,7 @@
         {
           "title": "The southern Moon at 58° N",
           "at": "top",
-          "text": "22 March 2025, the Moon on the meridian at its southern extreme. Its sheet gives altitude, declination (apparent, as seen from the site) and rise and set. With the Moon selected, its track among the stars is drawn; the dotted arc is its path across the sky today.",
+          "text": "22 March 2025, 06:24 UTC: the Moon on the meridian at its southern extreme, 2.4° above a flat horizon. Its sheet gives the declination as seen from the site, −29.65°: parallax puts it nearly a degree south of the geocentric −28.73°. The dated dotted line is its track among the stars, the dashed arc its path across the sky today.",
           "do": [
             { "action": "setTime", "utc": "2025-03-21T18:00:00Z" },
             { "action": "nextEvent", "body": "moon", "kind": "Culmination" },
@@ -131,7 +131,7 @@
         },
         {
           "title": "The same scan around 1800 BCE",
-          "text": "Only the clock changed: 1 January 1800 BCE (Julian), scanning 10 years each way. The standstill of 1792 BCE reached ±29.17°, about 0.45° beyond 2025's, because the obliquity was 23.90°.",
+          "text": "Only the clock changed: 1 January 1800 BCE (Julian), scanning 10 years each way. The standstill of 1792 BCE reached ±29.17°, about 0.45° beyond 2025's, because the obliquity was 23.90°. The southern Moon then rose at azimuth 159.4°, two degrees nearer south than in 2025 (157.3°).",
           "scroll": "Lunar extremes",
           "do": [
             { "action": "setLocalTime", "year": -1799, "month": 1, "day": 1, "hour": 0, "minute": 0, "calendar": "Julian" },
@@ -140,7 +140,7 @@
         },
         {
           "title": "How far to trust deep time",
-          "text": "*Tools › Epoch* states the obliquity, ΔT with its uncertainty, and each target's declination and flat-horizon rising azimuth for the clock's date and site. ΔT uncertainty moves clock times, not declinations.",
+          "text": "*Tools › Epoch* states the obliquity, ΔT with its uncertainty, and each target's declination and flat-horizon rising azimuth for the clock's date and site. Here ΔT is 11.64 h ± 17 min: that uncertainty moves clock times, not declinations.",
           "scroll": "Epoch",
           "do": [
             { "action": "goto", "page": "/tools" }
@@ -166,7 +166,7 @@
         },
         {
           "title": "Heliacal rising and setting",
-          "text": "*Tools › Heliacal rising and setting*: type a star's name, pick it, *Compute*. The search covers the clock's year, 2000 BCE. Sirius is first seen on the morning of 19 July (Julian) and last seen on the evening of 6 May.",
+          "text": "*Tools › Heliacal rising and setting*: type a star's name, pick it, *Compute*. The search covers the clock's year, 2000 BCE. Sirius is first seen on the morning of 19 July (Julian), at 04:02 LMT, and last seen on the evening of 6 May.",
           "scroll": "Heliacal",
           "do": [
             { "action": "toolsHeliacal", "id": "hip:32349" }
@@ -184,7 +184,7 @@
         {
           "title": "See the morning",
           "at": "top",
-          "text": "*See the rising in the sky* goes to the computed moment and selects the star: here the AV 10° rising, 04:03 LMT on 19 July 2000 BCE, nine days after the solstice of 10 July. Sirius is 1° up in the dawn; the sheet has its altitude, azimuth and declination of date.",
+          "text": "*See the rising in the sky* goes to the computed moment and selects the star: here the AV 10° rising, 04:02 LMT on 19 July 2000 BCE, nine days after the solstice of 10 July. Sirius stands 1° up (1.4° with refraction) at azimuth 113.1°; the sheet also gives its declination of date, −19° 22′.",
           "do": [
             { "action": "setTime", "utc": "-1999-07-19T01:57:58Z (Julian)" },
             { "action": "setRate", "rate": 0 },
@@ -240,9 +240,7 @@
           "text": "In window mode, bring the Sun's image on the screen to the crosshair (never sight the Sun by eye) and tap ☉. The app compares the compass reading with the Sun's computed azimuth and keeps the difference as a correction for later readings. A reading more than 30° off is refused.",
           "highlight": ".fab[title^='Calibrate']",
           "do": [
-            { "action": "select", "id": "sun", "center": true, "fov": 40 },
-            { "action": "wait", "ms": 800 },
-            { "action": "clearSelection" }
+            { "action": "setView", "az": 120, "alt": 2, "fov": 40 }
           ]
         },
         {

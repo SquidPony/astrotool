@@ -20,6 +20,15 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Connect-Cdp -Port $Port | Out-Null
 Wait-AppReady
 
+# Tour steps at ancient epochs can take many seconds on a busy machine: allow more than cdp.ps1's 30 s.
+function Invoke-TourAction([hashtable]$ArgsTable) {
+    $json = ($ArgsTable | ConvertTo-Json -Compress -Depth 5)
+    $r = Invoke-Cdp 'Runtime.evaluate' @{ expression = "AstroTool.actions.run('tour', $json).then(r => JSON.stringify(r))"; awaitPromise = $true; returnByValue = $true } 240
+    $v = $r.result.value | ConvertFrom-Json
+    if (-not $v.ok) { throw "tour $json failed: $($v.error)" }
+    $v.result
+}
+
 $suffix = ''
 if ($Phone) {
     Invoke-Cdp 'Emulation.setDeviceMetricsOverride' @{ width = 390; height = 844; deviceScaleFactor = 2; mobile = $true } | Out-Null
@@ -31,19 +40,19 @@ $failed = 0
 
 try {
     # The tour list page itself.
-    Invoke-AppAction tour @{ cmd = 'close' } | Out-Null
+    Invoke-TourAction @{ cmd = 'close' } | Out-Null
     Invoke-AppAction goto @{ page = '/tours' } | Out-Null
     Start-Sleep -Milliseconds 600
     Save-CdpShot (Join-Path $Out "00-tour-list$suffix.png") | Out-Null
 
     $before = Invoke-AppAction state
-    $tours = Invoke-AppAction tour @{ cmd = 'list' }
+    $tours = Invoke-TourAction @{ cmd = 'list' }
     if ($Tour) { $tours = $tours | Where-Object { $_.id -eq $Tour } }
     $n = 0
     foreach ($t in $tours) {
         $n++
         for ($i = 0; $i -lt $t.steps; $i++) {
-            $s = if ($i -eq 0) { Invoke-AppAction tour @{ cmd = 'start'; id = $t.id } } else { Invoke-AppAction tour @{ cmd = 'next' } }
+            $s = if ($i -eq 0) { Invoke-TourAction @{ cmd = 'start'; id = $t.id } } else { Invoke-TourAction @{ cmd = 'next' } }
             Start-Sleep -Milliseconds 1500
             $name = '{0:00}-{1}-{2:00}{3}' -f $n, $t.id, ($i + 1), $suffix
             Save-CdpShot (Join-Path $Out "$name.png") | Out-Null
@@ -52,11 +61,11 @@ try {
             if ($s.error) { $failed++; Write-Host "FAIL $name : $($s.error)" } else { Write-Host "ok   $name : $($s.title)" }
         }
         # Going back must rebuild the earlier step's state (place, time, layers) from any later one.
-        $back = Invoke-AppAction tour @{ cmd = 'goto'; step = 1 }
+        $back = Invoke-TourAction @{ cmd = 'goto'; step = 1 }
         Start-Sleep -Milliseconds 1200
         Save-CdpShot (Join-Path $Out ('{0:00}-{1}-back-to-02{2}.png' -f $n, $t.id, $suffix)) | Out-Null
         if ($back.error) { $failed++; Write-Host "FAIL $($t.id) back: $($back.error)" }
-        Invoke-AppAction tour @{ cmd = 'close' } | Out-Null
+        Invoke-TourAction @{ cmd = 'close' } | Out-Null
     }
 
     # Closing a tour must put the user's place, clock and calendar back.
