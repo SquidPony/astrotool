@@ -29,13 +29,14 @@ public partial class ToolsPage
     });
 
     /// <summary>Heliacal rising and setting: pick a star by id, optionally set the arcus visionis, compute.</summary>
-    public Task TourHeliacal(string starId, double? arcusVisionis) => InvokeAsync(() =>
+    public Task TourHeliacal(string starId, double? arcusVisionis) => InvokeAsync(async () =>
     {
         TourRefresh();
         PickStar(starId);
         if (_star == null) throw new ArgumentException("Unknown star " + starId);
+        SetMethod(false);  // the tour teaches the arcus visionis method; the physical option may be left on
         if (arcusVisionis is { } av) _av = av;
-        ComputeHeliacal();
+        await ComputeHeliacal();
         StateHasChanged();
     });
 }
