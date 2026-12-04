@@ -44,8 +44,10 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - QA scripts: look-sky.ps1, tour-system.ps1, tour-guides.ps1 [-Phone].
 
 ## In flight: second batch (2026-12-03 late, agent worktrees off feat/make-functional)
-- Fable: app-wide layout/label polish (sky labels vs header/buttons, Tools rows, Settings layout, styles).
-- Opus: ecliptic of date (Vondrak 2011) + deep-time frame performance | horizon profile from DEM tiles (Settings).
+- MERGED: Fable layout/label polish (scripts/qa/look-pages.ps1); Opus ecliptic + equator of date (Vondrak 2011,
+  Precession.cs; the equator was J2000, ~24° off at 2500 BCE) and frame benchmark (deep time = present after Pluto fix);
+  Pluto crawl now runs in the background (SkyEngine.DeferSlowPluto). 205 tests.
+- Still running: Opus horizon profile from DEM tiles (Settings).
 If the session died: `git worktree list`; merge committed work `--no-ff`, re-spawn the rest.
 
 ## Owner questions (defaults applied, all reversible)
@@ -58,7 +60,7 @@ If the session died: `git worktree list`; merge committed work `--no-ff`, re-spa
 
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
-2. Ecliptic is drawn as J2000 (about 0.5° off the ecliptic of date at 2500 BCE): send the of-date ecliptic from Core.
+2. RA/Dec-of-date grid option; engine precession -> Vondrak too (0.5' at 3000 BCE, 3.6' at 5000 BCE; needs Moon refit).
 3. Horizon profile from DEM tiles (AWS Terrarium, verified in live-data doc), cached per site.
 4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
    right-hand button column; alignment-line labels on narrow screens.
