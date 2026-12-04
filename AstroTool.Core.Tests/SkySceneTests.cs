@@ -138,4 +138,22 @@ public class SkySceneTests
         Assert.Equal("eqj", f.Track!.Frame);
         Assert.Equal(14, f.Bodies.Count); // Sun, Moon, 7 planets, Pluto, 4 Galilean moons
     }
+
+    [Theory]
+    [InlineData(2026, 0.0, 0.01)]
+    [InlineData(-2499, 0.55, 0.65)] // 2500 BCE: the ecliptic has tilted ~0.6° away from J2000's
+    public void Frame_carries_the_ecliptic_of_date_and_the_Sun_lies_on_it(int year, double minDeg, double maxDeg)
+    {
+        var svc = new AstronomyService();
+        svc.SetSimulatedTime(SkyTime.FromCalendar(new CalendarDate(year, 3, 1)));
+        svc.SetRate(0);
+        var f = svc.BuildFrame();
+        var p = f.EclipticPole!;
+        double eps = 84381.406 / 3600 * Math.PI / 180;
+        double fromJ2000 = Math.Acos(Math.Min(1, -p[1] * Math.Sin(eps) + p[2] * Math.Cos(eps))) * 180 / Math.PI;
+        Assert.InRange(fromJ2000, minDeg, maxDeg);
+        var sun = f.Bodies.Single(b => b.Id == "sun").V;
+        double sunLat = Math.Asin(sun[0] * p[0] + sun[1] * p[1] + sun[2] * p[2]) * 180 / Math.PI * 3600;
+        Assert.InRange(Math.Abs(sunLat), 0, 15); // ecliptic latitude of the Sun < 1" geocentric; parallax adds < 9"
+    }
 }

@@ -27,15 +27,12 @@ public static class Archaeo
     /// <summary>Mean lunar horizontal parallax (degrees), used for lunar lines seen from the Earth's surface.</summary>
     public const double LunarParallax = 0.9507;
 
-    /// <summary>Mean obliquity of the ecliptic in degrees (Laskar 1986, valid ±10,000 years from J2000).</summary>
-    public static double MeanObliquity(SkyTime t)
-    {
-        double u = t.Astro.tt / 3_652_500.0; // units of 10,000 Julian years
-        double[] c = { 84381.448, -4680.93, -1.55, 1999.25, -51.38, -249.67, -39.05, 7.12, 27.87, 5.79, 2.45 };
-        double s = 0, p = 1;
-        foreach (double k in c) { s += k * p; p *= u; }
-        return s / 3600.0;
-    }
+    /// <summary>
+    /// Mean obliquity of the ecliptic in degrees: the angle between the mean equator and ecliptic poles of Vondrák,
+    /// Capitaine &amp; Wallace 2011 (the same model as the ecliptic drawn in the sky view). Laskar 1986, used here
+    /// before, agrees within 6″ back to 3000 BCE and 11″ at 4000 BCE.
+    /// </summary>
+    public static double MeanObliquity(SkyTime t) => Precession.MeanObliquityDeg(Precession.JulianEpoch(t.Astro.tt));
 
     /// <summary>The classic alignment declinations at an epoch.</summary>
     public static List<ArchaeoTarget> Targets(SkyTime t)
