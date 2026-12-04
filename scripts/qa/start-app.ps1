@@ -58,13 +58,15 @@ function Start-AppOnce {
 
 # A launch straight after a build sometimes exits before logging anything (seen 2026-12-03); retry once.
 $log = Join-Path $env:TEMP 'AstroTool.log'
+# Retry only when the process has exited: a slow start on a busy machine is still running, and relaunching it
+# left an orphan that locked the next build. The log is shared by parallel instances, so it's no start signal.
 for ($attempt = 1; $attempt -le 2; $attempt++) {
     $appPid = Start-AppOnce
+    $appPid | Set-Content $pidFile
     $deadline = (Get-Date).AddSeconds(20)
-    while ((Get-Date) -lt $deadline -and -not (Test-Path $log)) { Start-Sleep -Milliseconds 500 }
-    if ((Test-Path $log) -and (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { break }
-    Write-Host "Launch attempt $attempt did not start; retrying"
+    while ((Get-Date) -lt $deadline -and -not (Test-Path $log) -and (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 500 }
+    if (Get-Process -Id $appPid -ErrorAction SilentlyContinue) { break }
+    Write-Host "Launch attempt $attempt exited early; retrying"
     Start-Sleep -Seconds 2
 }
-$appPid | Set-Content $pidFile
 "AstroTool pid $appPid, DevTools port $Port"
