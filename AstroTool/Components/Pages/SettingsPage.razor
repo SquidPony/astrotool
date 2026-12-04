@@ -80,7 +80,7 @@
 
     <section class="card">
         <div class="card-title">ΔT (TT − UT) model</div>
-        <select class="astro-input" value="@Astronomy.DeltaTModel" @onchange="SetDeltaT" aria-label="ΔT model">
+        <select class="astro-input" style="width:100%" value="@Astronomy.DeltaTModel" @onchange="SetDeltaT" aria-label="ΔT model">
             @foreach (var m in Enum.GetValues<DeltaTModel>())
             {
                 <option value="@m">@DeltaT.Name(m)@(m == DeltaT.DefaultModel ? " (default)" : "")</option>
