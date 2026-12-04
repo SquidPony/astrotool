@@ -259,7 +259,7 @@ public class AstronomyService
         long t = now.UnixMilliseconds;
         var horizon = Horizon;
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            horizon?.Sampled());
+            horizon?.Sampled(), SkyScene.EclipticPole(now));
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

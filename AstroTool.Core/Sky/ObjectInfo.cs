@@ -200,11 +200,19 @@ public static class ObjectDescriber
             new("Azimuth", $"{Dms(az, false, unsigned: true)} {Compass(az)}"),
             new("RA / Dec (of date)", $"{Hms(raHoursDate)}  {Dms(decDate, true)}"),
             new("RA / Dec (J2000)", $"{Hms(raHoursJ2000)}  {Dms(decJ2000, true)}"),
+            EclipticRow(raHoursJ2000, decJ2000, utc),
             new("Hour angle", $"{(ha < 0 ? "−" : "+")}{Hms(Math.Abs(ha))}"),
             new("Constellation", ConstellationName(constellation)),
         };
         if (alt > 0) rows.Add(new("Air mass", $"{AirMass(alt):F2}"));
         return new InfoSection("Position now", rows);
+    }
+
+    /// <summary>Ecliptic longitude/latitude on the mean ecliptic and equinox of date (Vondrák et al. 2011 precession).</summary>
+    private static InfoRow EclipticRow(double raHoursJ2000, double decJ2000, SkyTime utc)
+    {
+        var (lon, lat) = Precession.EclipticOfDate(SkyScene.UnitVector(raHoursJ2000 * 15, decJ2000), Precession.JulianEpoch(utc.Astro.tt));
+        return new("Ecliptic λ / β (of date)", $"{Dms(lon, false, unsigned: true)}  {Dms(lat, true)}");
     }
 
     private static InfoSection VisibilitySection(Body body, SkyTime utc, Observer obs, ObserverClock zone, bool isSun)

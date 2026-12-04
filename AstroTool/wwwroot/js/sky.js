@@ -350,12 +350,36 @@
         }));
         S.dirty = true;
     }
-    const ECLIPTIC = [], EQUATOR = [], HORIZON0 = [];
-    for (let i = 0; i <= 360; i += 2) {
-        const l = i * DEG;
-        ECLIPTIC.push([Math.cos(l), Math.sin(l) * Math.cos(OBLIQUITY_J2000), Math.sin(l) * Math.sin(OBLIQUITY_J2000)]);
-        EQUATOR.push([Math.cos(l), Math.sin(l), 0]);
-        HORIZON0.push([Math.cos(l), Math.sin(l), 0]);
+    const HORIZON0 = [];
+    for (let i = 0; i <= 360; i += 2) HORIZON0.push([Math.cos(i * DEG), Math.sin(i * DEG), 0]);
+    // Great circle (J2000 or horizon vectors, 2° steps) whose pole is the unit vector p.
+    function circleAbout(p) {
+        const a = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+        let u = [a[1] * p[2] - a[2] * p[1], a[2] * p[0] - a[0] * p[2], a[0] * p[1] - a[1] * p[0]];
+        const n = Math.hypot(u[0], u[1], u[2]); u = u.map(x => x / n);
+        const w = [p[1] * u[2] - p[2] * u[1], p[2] * u[0] - p[0] * u[2], p[0] * u[1] - p[1] * u[0]];
+        const pts = [];
+        for (let i = 0; i <= 360; i += 2) {
+            const c = Math.cos(i * DEG), s = Math.sin(i * DEG);
+            pts.push([c * u[0] + s * w[0], c * u[1] + s * w[1], c * u[2] + s * w[2]]);
+        }
+        return pts;
+    }
+    // Ecliptic of date: C# sends its pole (J2000 vector, Vondrák et al. 2011); J2000's until the first frame.
+    const ECL = { key: '', pts: null };
+    function eclipticOfDate() {
+        const p = S.frame && S.frame.eclipticPole ? S.frame.eclipticPole : [0, -Math.sin(OBLIQUITY_J2000), Math.cos(OBLIQUITY_J2000)];
+        const key = p.join(',');
+        if (key !== ECL.key) { ECL.key = key; ECL.pts = circleAbout(p); }
+        return ECL.pts;
+    }
+    // Celestial equator of date, drawn in the horizon frame: the circle 90° from the rotation pole that the
+    // horizon matrices turn the sky about (north, altitude = latitude), so it always matches the diurnal motion.
+    const EQU = { lat: NaN, pts: null };
+    function equatorOfDate() {
+        const lat = (S.frame ? S.frame.lat : 0) * DEG;
+        if (lat !== EQU.lat) { EQU.lat = lat; EQU.pts = circleAbout([Math.cos(lat), 0, Math.sin(lat)]); }
+        return EQU.pts.map(refract);
     }
 
     // The visible horizon as apparent altitude at each whole degree of azimuth: zero, or the site's measured profile.
@@ -537,12 +561,12 @@
         }
         if (S.opts.equator) {
             ctx.strokeStyle = 'rgba(120,200,255,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
-            strokeHorLine(ctx, eqLine(EQUATOR), false); ctx.setLineDash([]);
+            strokeHorLine(ctx, equatorOfDate(), false); ctx.setLineDash([]);
         }
         if (S.opts.ecliptic) {
             // Dash-dot, thinner and cooler than the Sun's daily path and the solstice lines it runs near.
             ctx.strokeStyle = dayInk ? 'rgba(255,236,170,0.6)' : 'rgba(214,178,104,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([10, 4, 2, 4]);
-            strokeHorLine(ctx, eqLine(ECLIPTIC), false); ctx.setLineDash([]);
+            strokeHorLine(ctx, eqLine(eclipticOfDate()), false); ctx.setLineDash([]);
         }
         if (S.cons && S.opts.conNames && S.opts.labels && S.view.fov < 170) {
             const color = dayInk ? 'rgba(235,242,255,0.55)' : 'rgba(132,162,226,0.62)';

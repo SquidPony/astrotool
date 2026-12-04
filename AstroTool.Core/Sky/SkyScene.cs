@@ -18,10 +18,12 @@ public sealed record SceneTick(int I, string Label);
 /// horizon frame with <see cref="M0"/> (3x3 row-major, J2000 equatorial to north/east/zenith, airless) and
 /// interpolates towards <see cref="M1"/> (the same at T + Dt1 simulated seconds) so the sky turns smoothly
 /// between updates. Refraction is applied by the renderer (same formula as Astronomy Engine).
+/// <see cref="EclipticPole"/> is the pole of the mean ecliptic of date as a J2000 unit vector (Vondrák et al. 2011
+/// precession), so the renderer draws the ecliptic of date, not J2000's (about 0.5° apart in 2500 BCE).
 /// </summary>
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
-    List<ScenePath>? Archaeo = null, double[]? Horizon = null);
+    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null);
 
 /// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
@@ -77,6 +79,10 @@ public static class SkyScene
             r[0, 2], r[1, 2], r[2, 2],
         };
     }
+
+    /// <summary>Pole of the mean ecliptic of date, J2000 equatorial unit vector (rounded to ~0.02″).</summary>
+    public static double[] EclipticPole(SkyTime when) =>
+        Precession.EclipticPole(Precession.JulianEpoch(when.Astro.tt)).Select(x => Math.Round(x, 7)).ToArray();
 
     public static double[] UnitVector(double raDeg, double decDeg)
     {
