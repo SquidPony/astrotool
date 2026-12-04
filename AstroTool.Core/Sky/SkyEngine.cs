@@ -63,6 +63,35 @@ public static class SkyEngine
     };
 
     /// <summary>
+    /// When true (the app sets it), scene builders skip Pluto at an epoch whose numerical integration hasn't been
+    /// done yet and start it in the background, so the first frame before year 0 doesn't stall (about 1 s on a desktop
+    /// at 5000 BCE, several on a phone). Pluto appears on a later frame. Off by default so library callers and tests
+    /// always get every body.
+    /// </summary>
+    public static bool DeferSlowPluto { get; set; }
+
+    private static int _plutoWarming;
+
+    /// <summary>
+    /// False only when <see cref="DeferSlowPluto"/> is on and Pluto at these times still needs its first-time
+    /// integration; that integration is then started on a background thread.
+    /// </summary>
+    public static bool PlutoReady(params SkyTime[] times)
+    {
+        if (!DeferSlowPluto) return true;
+        var pending = times.Select(t => t.Astro.tt).Where(tt => !AE.PlutoReadyAt(tt)).ToArray();
+        if (pending.Length == 0) return true;
+        if (Interlocked.CompareExchange(ref _plutoWarming, 1, 0) == 0)
+            Task.Run(() =>
+            {
+                try { foreach (var tt in pending) AE.WarmPluto(tt); }
+                catch { /* the next frame retries */ }
+                finally { Volatile.Write(ref _plutoWarming, 0); }
+            });
+        return false;
+    }
+
+    /// <summary>
     /// Jupiter's Galilean moons (Astronomy Engine's L1.2 theory). Radii in km; H = absolute magnitude V(1,0)
     /// (Explanatory Supplement 3rd ed. / JPL satellite physical parameters).
     /// </summary>

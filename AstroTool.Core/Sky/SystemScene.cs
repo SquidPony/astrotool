@@ -43,8 +43,9 @@ public static class SystemScene
     {
         var t = when.Astro;
         var list = new List<SystemBody> { new("sun", "Sun", "sun", new double[] { 0, 0, 0 }, 695_700, SkyScene.Colors["sun"], null) };
+        bool plutoReady = SkyEngine.PlutoReady(when);
         foreach (var b in SkyEngine.Bodies.Where(b => b.Kind is SkyObjectKind.Planet or SkyObjectKind.DwarfPlanet))
-            list.Add(new SystemBody(b.Id, b.Name, b.Kind == SkyObjectKind.DwarfPlanet ? "dwarf" : "planet", Ecl(Helio(b.Body, t)),
+            if (b.Body != Body.Pluto || plutoReady) list.Add(new SystemBody(b.Id, b.Name, b.Kind == SkyObjectKind.DwarfPlanet ? "dwarf" : "planet", Ecl(Helio(b.Body, t)),
                 b.RadiusKm, SkyScene.Colors.GetValueOrDefault(b.Id, "#fff"), null));
 
         var earth = AE.HelioVector(Body.Earth, t);
@@ -85,6 +86,8 @@ public static class SystemScene
         foreach (var (id, body) in bodies)
         {
             double period = AE.PlanetOrbitalPeriod(body);
+            if (body == Body.Pluto && !SkyEngine.PlutoReady(new SkyTime(when.Ut - period / 2), new SkyTime(when.Ut + period / 2)))
+                continue;
             int n = body is Body.Pluto or Body.Neptune or Body.Uranus ? 240 : 180;
             double step = period / n;
             AstroVector At(double days) => EclVec(Helio(body, t0.AddDays(days)));

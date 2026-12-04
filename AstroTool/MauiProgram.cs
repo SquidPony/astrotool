@@ -36,6 +36,7 @@ public static class MauiProgram
 #endif
 
 		SkySettings.RestoreDeltaTModel(); // process-wide; before anything computes a position
+		AstroTool.Core.Sky.SkyEngine.DeferSlowPluto = true; // first frame before year 0 doesn't wait for Pluto's integration
 		var app = builder.Build();
 		AppLog.Info("MauiProgram.CreateMauiApp: built");
 		return app;

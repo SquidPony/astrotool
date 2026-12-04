@@ -47,6 +47,18 @@ public class PlutoDeepTimeTests
     }
 
     [Fact]
+    public void ReadyCheckReportsTheCrawlWithoutDoingIt()
+    {
+        // Further back than any other test asks for, so nothing has crawled this far yet.
+        double tt = -3_700_000.5;
+        Assert.True(Astronomy.PlutoReadyAt(0));                 // inside the state table
+        Assert.False(Astronomy.PlutoReadyAt(tt));
+        Astronomy.WarmPluto(tt);
+        Assert.True(Astronomy.PlutoReadyAt(tt));
+        Assert.True(Astronomy.PlutoReadyAt(tt + 10_000));       // nearer the table: covered by the same crawl
+    }
+
+    [Fact]
     public void ContinuousAcrossSegmentEdges()
     {
         // Segment edges sit every 29200 days from tt -730000; check position steps stay smooth across a few of them.

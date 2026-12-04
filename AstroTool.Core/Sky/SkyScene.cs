@@ -93,8 +93,10 @@ public static class SkyScene
     public static List<SceneBody> Bodies(SkyTime utc, GeoLocation where)
     {
         var list = new List<SceneBody>();
+        bool plutoReady = SkyEngine.PlutoReady(utc);
         foreach (var b in SkyEngine.Bodies)
         {
+            if (b.Body == Body.Pluto && !plutoReady) continue;
             var p = SkyEngine.Place(b, utc, where);
             list.Add(ToScene(p));
         }

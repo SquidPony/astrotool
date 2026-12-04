@@ -4713,6 +4713,32 @@ namespace CosineKitty
             return GravSim(out bary, target_tt, calc);
         }
 
+        /// <summary>
+        /// AstroTool patch: true when Pluto at <paramref name="tt"/> needs no first-time crawl (inside the table, or the
+        /// crawl already reaches it). Never blocks: false while another thread is crawling.
+        /// </summary>
+        public static bool PlutoReadyAt(double tt)
+        {
+            if (tt >= PlutoStateTable[0].tt && tt <= PlutoStateTable[PLUTO_NUM_STATES-1].tt) return true;
+            bool before = tt < PlutoStateTable[0].tt;
+            List<body_grav_calc_t> steps = pluto_crawl[before ? 0 : 1];
+            if (!System.Threading.Monitor.TryEnter(steps)) return false;
+            try
+            {
+                if (steps.Count == 0) return false;
+                double dt = before ? -PLUTO_DT : +PLUTO_DT;
+                return steps.Count >= Math.Max(1, (int) Math.Ceiling((tt - steps[0].tt) / dt));
+            }
+            finally { System.Threading.Monitor.Exit(steps); }
+        }
+
+        /// <summary>AstroTool patch: run Pluto's crawl out to <paramref name="tt"/> now (e.g. on a background thread).</summary>
+        public static void WarmPluto(double tt)
+        {
+            if (tt >= PlutoStateTable[0].tt && tt <= PlutoStateTable[PLUTO_NUM_STATES-1].tt) return;
+            CalcPlutoCrawl(out _, tt < PlutoStateTable[0].tt, tt);
+        }
+
         private static StateVector CalcPluto(AstroTime time, bool helio)
         {
             body_grav_calc_t calc;
