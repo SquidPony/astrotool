@@ -14,7 +14,8 @@ public sealed class AlertSettings
 /// <summary>
 /// Local notifications for sky events at the observer's saved location, in real time (not the simulated clock).
 /// Android: AlarmManager + a BroadcastReceiver posting the notification; the next 14 days are scheduled whenever the
-/// app starts or the choices/location change (alarms do not survive a reboot until the app is opened again).
+/// app starts or the choices/location change. The scheduled list is stored, and after a reboot or an app update
+/// <c>BootReceiver</c> sets the still-future alarms again without opening the app.
 /// Other platforms: settings are kept but nothing is scheduled.
 /// </summary>
 public sealed class AlertService
