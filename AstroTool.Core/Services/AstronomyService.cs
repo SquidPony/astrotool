@@ -322,6 +322,7 @@ public class AstronomyService
                 orbits = _orbits;
             }
         }
-        return new SystemFrame(now.UnixMilliseconds, SystemScene.Bodies(now), orbits ?? (forceOrbits ? _orbits : null));
+        return new SystemFrame(now.UnixMilliseconds, SystemScene.Bodies(now), orbits ?? (forceOrbits ? _orbits : null),
+            SystemScene.MoonOrbits(now), SystemScene.EquinoxOfDate(now));
     }
 }
