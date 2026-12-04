@@ -109,5 +109,10 @@ public class SystemSceneTests
         var mid = Sample(pluto.Pts, n / 2);
         for (int k = 0; k < 3; k++) Assert.InRange(mid[k] - bodies["pluto"].P[k], -1e-6, 1e-6);
         Assert.InRange(Len(orbits["earth"].Peri!), 0.980, 0.985);   // e was ~0.019 then
+
+        // The ecliptic of 2500 BCE is tilted about 0.6 degrees to that of J2000, so the Earth's orbit leaves the plane.
+        var earth = orbits["earth"].Pts;
+        double zMax = Enumerable.Range(0, earth.Length / 3).Max(i => Math.Abs(earth[i * 3 + 2]));
+        Assert.InRange(zMax, 0.006, 0.014);
     }
 }
