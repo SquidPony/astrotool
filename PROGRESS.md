@@ -33,6 +33,15 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Refit long-term corrections: `python -I scripts/data/fetch_de441_samples.py <dir>` then
   `ASTROTOOL_DE441_DIR=<dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients`.
 
+## In flight (2026-12-03 evening, PR SquidPony/astrotool#12 open)
+Worker batch in agent worktrees (branches off 1a8c612), to be reviewed and merged `--no-ff` into feat/make-functional,
+then full tests + QA + push (pushing this branch is approved):
+- Fable: sky view visual pass (sky.js) | solar system view (system.js, SolarSystemView, SystemScene) | guided tours on
+  UiActions (new Components/Tour, TourService).
+- Opus: ΔT model choice SMH 2016 + Android boot receiver | Schaefer heliacal visibility option.
+- Sonnet: verify docs/research/live-data-sources.md endpoints.
+If the session died: `git worktree list` shows the worker branches; merge what's committed, re-spawn the rest.
+
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS) - can't be exercised on the desktop.
 2. Boot receiver to restore alarms after a reboot; heliacal model with extinction (Schaefer) as an option.
