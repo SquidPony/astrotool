@@ -34,7 +34,9 @@ when the object is at true altitude 0 on that date), so the two methods can be c
 Known simplifications: V band only; point sources only (the Pleiades are treated as one star of the given
 magnitude); no "search" penalty for an observer who does not know where to look (Schaefer's model assumes one who
 does); the twilight term uses the Sun's geometric altitude even when a mountain hides it; acronychal/cosmical
-phenomena are not reported because they are fixed by the darkness boundary, not by the sky (Schaefer 1987).
+phenomena are not reported because they are fixed by the darkness boundary, not by the sky (Schaefer 1987); for the
+same reason a star so faint (fainter than about magnitude 5) that it is only seen at the very end of astronomical
+twilight gets no event.
 
 ## Validation cases
 

@@ -197,7 +197,7 @@ public static class HeliacalPhysical
                     // the object rising (setting) in full night, e.g. an outer planet's evening appearance before
                     // opposition. Such acronychal/cosmical dates hang on definitions, not on the sky (Schaefer 1987): skipped.
                     var decisive = b.Visible ? b.Best : a.Best;
-                    if (decisive != null && decisive.SunAltDeg <= -17.5) continue;
+                    if (decisive != null && decisive.SunAltDeg <= -17.8) continue; // the window's first/last sample
                     if (!a.Visible && b.Visible && b.SunEvent >= yearStart && b.SunEvent < yearEnd)
                         events.Add(Event(morning ? HeliacalEventKind.FirstMorning : HeliacalEventKind.FirstEvening, b, body, obs));
                     else if (a.Visible && !b.Visible && a.SunEvent >= yearStart && a.SunEvent < yearEnd)

@@ -4,6 +4,23 @@
 @inject NavigationManager Nav
 @inject AstroTool.Services.MeasurementStore Log
 
+
+<style>
+    /* Own row class: Bootstrap's .row > * { width: 100% } would stack these controls. */
+    .hv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+    .hv-row > * { width: auto; flex: 0 0 auto; }
+    .hv-row > input.astro-input:first-child { flex: 1 1 16em; }
+    .hv-row .field-label { margin: 0; }
+    .hv-wrap { overflow-x: auto; max-width: 100%; }
+    .hv-table { border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; width: 100%; }
+    .hv-table th, .hv-table td { color: #cfe0f5; background: transparent; padding: 3px 6px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(127,127,127,0.2); }
+    .hv-table th:first-child, .hv-table td:first-child { text-align: left; }
+    .hv-table th { font-weight: 600; color: #7f9cbc; }
+    .hv-table td.note-dim { color: #7f9cbc; text-align: left; }
+    .hv-table tr.hv-event td { font-weight: 700; color: #ffe9a8; background: rgba(255, 196, 0, 0.14); }
+    .ev.hv-sel { outline: 1px solid rgba(255, 196, 0, 0.55); border-radius: 6px; }
+</style>
+
 <div class="page">
     <h2 class="page-h">Tools <small class="sub">@Astronomy.Location.Name · epoch @AstroCalendar.YearText(_clock.Local(_now).Year)</small></h2>
 
@@ -39,31 +56,120 @@
 
     <section class="card">
         <div class="card-title">Heliacal rising and setting</div>
-        <p class="note-dim">First morning a star is seen rising before sunrise, and last evening it is seen setting after sunset,
-            by the arcus visionis criterion (Sun at least that far below the horizon when the star is @_visAlt.ToString("F1")° up).
-            Haze and eyesight shift these by days: adjust the arcus visionis to match your sky.</p>
-        <div class="row">
+        <p class="note-dim">First morning an object is seen rising before sunrise, and last evening it is seen setting after sunset.
+            <b>Arcus visionis</b> (default): the Sun at least that far below the horizon when the star is @_visAlt.ToString("F1")° up;
+            adjust it to match your sky. <b>Physical (Schaefer)</b>: extinction, twilight and moonlight sky brightness and the eye's
+            threshold, minute by minute through each twilight, for stars and planets; the day-by-day table shows why a date is or isn't
+            the first sighting.</p>
+        <div class="hv-row">
+            <label class="check"><input type="radio" name="helmethod" checked="@(!_physical)" @onchange="() => SetMethod(false)" disabled="@(_planet != null)" /> Arcus visionis</label>
+            <label class="check"><input type="radio" name="helmethod" checked="@_physical" @onchange="() => SetMethod(true)" /> Physical (Schaefer)</label>
+        </div>
+        <div class="hv-row">
             <input class="astro-input" placeholder="Star (Sirius, Pleiades: Alcyone…)" @bind="_starQuery" @bind:event="oninput" @bind:after="FindStars" />
+        </div>
+        <div class="hv-row">
+            <span class="field-label">or a planet</span>
+            @foreach (var b in HelPlanets)
+            {
+                var bb = b;
+                <button class="chip @(_planet == bb ? "on" : "")" @onclick="() => PickPlanet(bb)">@bb</button>
+            }
         </div>
         @foreach (var r in _starHits)
         {
             <button class="result" @onclick="() => PickStar(r.Id)"><b>@r.Name</b><small>@r.Detail</small></button>
         }
-        @if (_star != null)
+        @if (_physical && (_star != null || _planet != null))
         {
-            <div class="row">
-                <span class="field-label">@_star.DisplayName (mag @_star.VMag.ToString("F2"))</span>
-                <label class="check">AV <input class="astro-input" type="number" step="0.5" style="width:5em" @bind="_av" />°</label>
-                <button class="btn-astro" @onclick="ComputeHeliacal">Compute</button>
+            <div class="hv-row">
+                <label class="check" title="Zenith extinction, V magnitudes per air mass. Blank: derive from temperature, humidity, site height, latitude and season (Schaefer).">k <input class="astro-input" type="number" step="0.01" min="0.05" max="1.5" placeholder="auto" style="width:5em" @bind="_k" /></label>
+                <label class="check" title="Air temperature. Blank: 15 °C less 6.5 °C per km of site height.">T <input class="astro-input" type="number" step="1" placeholder="auto" style="width:5.5em" @bind="_tempC" />°C</label>
+                <label class="check">RH <input class="astro-input" type="number" step="5" min="1" max="99" style="width:4.5em" @bind="_rh" />%</label>
+                <label class="check">Age <input class="astro-input" type="number" step="1" min="10" max="100" style="width:4.5em" @bind="_age" /></label>
+                <label class="check" title="Snellen ratio: 1 = 20/20, 1.5 = 20/13, 0.5 = 20/40">Acuity <input class="astro-input" type="number" step="0.1" min="0.2" max="2.5" style="width:4.5em" @bind="_snellen" /></label>
+                <label class="check" title="@(Astronomy.Horizon == null ? "No skyline is set for this site (Settings → horizon profile)" : "Count the object only once it clears this site's measured skyline")"><input type="checkbox" @bind="_useHorizon" disabled="@(Astronomy.Horizon == null)" /> Site skyline</label>
             </div>
-            @if (_heliacal != null)
+        }
+        @if (_star != null || _planet != null)
+        {
+            <div class="hv-row">
+                <span class="field-label">@TargetLabel</span>
+                @if (!_physical)
+                {
+                    <label class="check">AV <input class="astro-input" type="number" step="0.5" style="width:5em" @bind="_av" />°</label>
+                }
+                <button class="btn-astro" @onclick="ComputeHeliacal" disabled="@_busy">@(_busy ? "Computing…" : "Compute")</button>
+            </div>
+            @if (_phys != null && _physical)
+            {
+                @if (_phys.Events.Count == 0)
+                {
+                    <div class="note">No first or last visibility in this year: the object is either always or never seen in twilight here.</div>
+                }
+                @for (int i = 0; i < _phys.Events.Count; i++)
+                {
+                    var ix = i;
+                    var e = _phys.Events[i];
+                    <div class="ev @(ix == _eventIx ? "hv-sel" : "")">
+                        <div class="ev-main" @onclick="() => _eventIx = ix" style="cursor:pointer">
+                            <div class="ev-title">@e.Label</div>
+                            <div class="ev-detail">@When(e.Moment.Time) · alt @e.Moment.ObjectAltDeg.ToString("F1")°, Sun @e.Moment.SunAltDeg.ToString("F1")° · implied arcus visionis @(e.ArcusVisionisDeg is { } av ? av.ToString("F1") + "°" : "–")</div>
+                        </div>
+                        <button class="ev-go" @onclick="() => Show(e.Moment.Time, _phys.Id)">Sky ›</button>
+                    </div>
+                }
+                <div class="note-dim">@_phys.Method. Dates on the observer's calendar (@CalName).</div>
+                @if (_eventIx < _phys.Events.Count)
+                {
+                    var ev = _phys.Events[_eventIx];
+                    bool morning = ev.Kind is HeliacalEventKind.FirstMorning or HeliacalEventKind.LastMorning;
+                    var days = morning ? _phys.Mornings : _phys.Evenings;
+                    int at = days.ToList().FindIndex(d => d.Best?.Time == ev.Moment.Time);
+                    <div class="card-title" style="margin-top:10px">@(morning ? "Mornings" : "Evenings") around the @ev.Label.ToLowerInvariant()</div>
+                    <p class="note-dim">Best moment of each twilight: object and Sun altitude, sky brightness toward the object, extinction,
+                        the object's magnitude at the eye and the faintest magnitude the eye can see against that sky. Seen when the margin is ≥ 0.</p>
+                    <div class="hv-wrap">
+                        <table class="hv-table">
+                            <thead><tr><th>Date</th><th>Time</th><th>Alt</th><th>Sun</th><th>Sky mag/″²</th><th>Ext.</th><th>Object</th><th>Limit</th><th>Margin</th><th></th></tr></thead>
+                            <tbody>
+                                @for (int j = Math.Max(0, at - 7); j <= Math.Min(days.Count - 1, at + 3) && at >= 0; j++)
+                                {
+                                    var d = days[j];
+                                    <tr class="@(j == at ? "hv-event" : "")">
+                                        <td>@TimeText.DateLine(_clock.Local(d.SunEvent))</td>
+                                        @if (d.Best is { } m)
+                                        {
+                                            <td>@TimeText.Clock(_clock.Local(m.Time))</td>
+                                            <td>@m.ObjectAltDeg.ToString("F1")°</td>
+                                            <td>@m.SunAltDeg.ToString("F1")°</td>
+                                            <td>@m.SkyMagPerArcsec2.ToString("F1")</td>
+                                            <td>@m.ExtinctionMag.ToString("F2")</td>
+                                            <td>@m.ObjectMagAtEye.ToString("F2")</td>
+                                            <td>@m.LimitingMagAtEye.ToString("F2")</td>
+                                            <td>@m.Margin.ToString("+0.00;−0.00")</td>
+                                            <td>@(d.Visible ? "seen" : "–")</td>
+                                        }
+                                        else
+                                        {
+                                            <td colspan="9" class="note-dim">@d.Note</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="note-dim">Magnitudes are V; the object column includes extinction (×1.2 when the eye is dark-adapted). Altitudes apparent, Sun's geometric.</div>
+                }
+            }
+            @if (_heliacal != null && !_physical && _star != null)
             {
                 <div class="sheet-row"><span class="k">Heliacal rising</span><span class="v">@(_heliacal.Rising is { } hr ? When(hr) : "none this year")</span></div>
                 <div class="sheet-row"><span class="k">Heliacal setting</span><span class="v">@(_heliacal.Setting is { } hs ? When(hs) : "none this year")</span></div>
                 <div class="note-dim">@_heliacal.Method. Dates on the observer's calendar (@CalName).</div>
                 @if (_heliacal.Rising is { } rise)
                 {
-                    <div class="row"><button class="btn-astro" @onclick="() => Show(rise, _star.Id)">See the rising in the sky</button></div>
+                    <div class="hv-row"><button class="btn-astro" @onclick="() => Show(rise, _star.Id)">See the rising in the sky</button></div>
                 }
             }
         }
@@ -149,19 +255,78 @@
     private void PickStar(string id)
     {
         _star = SkyCatalog.Star(id);
+        _planet = null;
         _starHits = new();
         _starQuery = _star?.DisplayName ?? "";
         _av = _star == null ? 11 : Math.Round(Heliacal.DefaultArcusVisionis(_star.VMag) * 2) / 2;
         _heliacal = null;
+        _phys = null;
     }
 
-    private void ComputeHeliacal()
+    // Physical (Schaefer) model state. Planets need it: the arcus visionis method here is for fixed stars.
+    private static readonly CosineKitty.Body[] HelPlanets = { CosineKitty.Body.Mercury, CosineKitty.Body.Venus, CosineKitty.Body.Mars, CosineKitty.Body.Jupiter, CosineKitty.Body.Saturn };
+    private bool _physical;
+    private CosineKitty.Body? _planet;
+    private double? _k, _tempC;
+    private double _rh = 40, _age = 36, _snellen = 1.0;
+    private bool _useHorizon = true;
+    private bool _busy;
+    private int _eventIx;
+    private PhysicalHeliacalResult? _phys;
+
+    private string TargetLabel => _planet is { } p ? p.ToString()
+        : _star == null ? "" : $"{_star.DisplayName} (mag {_star.VMag:F2}{(_star.BV is { } bv ? $", B−V {bv:F2}" : "")})";
+
+    private void PickPlanet(CosineKitty.Body b)
     {
-        if (_star == null) return;
+        _planet = b;
+        _star = null;
+        _starQuery = "";
+        _starHits = new();
+        _physical = true;
+        _heliacal = null;
+        _phys = null;
+    }
+
+    private void SetMethod(bool physical)
+    {
+        _physical = physical || _planet != null;
+        _heliacal = null;
+        _phys = null;
+    }
+
+    private async Task ComputeHeliacal()
+    {
+        if (_star == null && _planet == null) return;
         // The observer's year containing "now".
         var local = _clock.Local(_now);
         var yearStart = _clock.FromLocal(new CalendarDate(local.Year, 1, 1, 0, 0, 0, Astronomy.Calendar));
-        _heliacal = Heliacal.Find(_star, yearStart, Astronomy.Where, _av, _visAlt);
+        if (!_physical && _star != null)
+        {
+            _heliacal = Heliacal.Find(_star, yearStart, Astronomy.Where, _av, _visAlt);
+            return;
+        }
+        var target = _planet is { } p ? HeliacalTarget.Of(p) : HeliacalTarget.Of(_star!);
+        var cond = new VisibilityConditions
+        {
+            ExtinctionV = _k is > 0 ? _k : null,
+            TemperatureC = _tempC,
+            RelativeHumidityPct = Math.Clamp(_rh, 1, 99),
+            ObserverAgeYears = Math.Clamp(_age, 10, 100),
+            Snellen = Math.Clamp(_snellen, 0.2, 2.5),
+            Horizon = _useHorizon ? Astronomy.Horizon : null,
+        };
+        var where = Astronomy.Where;
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            _phys = await Task.Run(() => HeliacalPhysical.Find(target, yearStart, where, cond));
+            int rising = _phys.Events.ToList().FindIndex(e => e.Kind == HeliacalEventKind.FirstMorning);
+            _eventIx = Math.Max(0, rising);
+        }
+        catch (Exception ex) { AppLog.Error("Tools.HeliacalPhysical", ex); _phys = null; }
+        finally { _busy = false; }
     }
 
     private string? _logMessage;
