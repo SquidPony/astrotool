@@ -78,6 +78,18 @@
         <label class="check"><input type="checkbox" checked="@NightVision.Enabled" @onchange="ToggleNight" /> Night vision (red screen, keeps your eyes dark-adapted)</label>
     </section>
 
+    <section class="card">
+        <div class="card-title">ΔT (TT − UT) model</div>
+        <select class="astro-input" value="@Astronomy.DeltaTModel" @onchange="SetDeltaT" aria-label="ΔT model">
+            @foreach (var m in Enum.GetValues<DeltaTModel>())
+            {
+                <option value="@m">@DeltaT.Name(m)@(m == DeltaT.DefaultModel ? " (default)" : "")</option>
+            }
+        </select>
+        <div class="note-dim">@DeltaT.Description(Astronomy.DeltaTModel)</div>
+        <div class="note-dim">ΔT turns the ephemeris (on TT) into clock time and the Earth's rotation angle. It moves rise and set times, azimuths at a given clock time and the start and end of eclipse visibility; it does not move positions among the stars.</div>
+    </section>
+
     <section class="card credits">
         <div class="card-title">Data and accuracy</div>
         <p>Positions and events: <b>Astronomy Engine</b> (Don Cross, MIT licence), checked in this app's tests against NASA JPL Horizons: planets, Sun and Moon within 1 arcminute, rise and set within 90 seconds.</p>
@@ -180,4 +192,12 @@
     }
 
     private void ToggleNight(ChangeEventArgs e) => NightVision.Set((bool)e.Value!);
+
+    private void SetDeltaT(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<DeltaTModel>(e.Value?.ToString(), out var m) || !Enum.IsDefined(m)) return;
+        Astronomy.DeltaTModel = m;
+        SkySettings.StoreDeltaTModel(m);
+        _ = Task.Run(Alerts.Reschedule); // event times shift by the difference (seconds today)
+    }
 }

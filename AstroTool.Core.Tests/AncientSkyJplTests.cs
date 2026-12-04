@@ -12,6 +12,9 @@ namespace AstroTool.Core.Tests;
 /// Comparing at the same TT isolates the ephemeris and 4,000 years of precession from the ΔT model
 /// (Horizons: TDB−UT = 46064.6 s for this instant). Without the long-term corrections in Vendor/AstronomyEngine the
 /// engine was off by Sun 4.4', Moon 53', Venus 14', Mars 4.7', Jupiter 21' here.
+/// Only the Moon depends on the ΔT model, through its diurnal parallax (the observer's position follows UT):
+/// 0.50' with Stephenson-Morrison-Hohenkerk (ΔT 45,962 s), 0.62' with Espenak-Meeus (46,642 s); both pass.
+/// Run the suite under the other model with ASTROTOOL_DELTAT=EspenakMeeus.
 /// </summary>
 public class AncientSkyJplTests
 {

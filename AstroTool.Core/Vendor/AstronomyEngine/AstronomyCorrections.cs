@@ -19,8 +19,9 @@ namespace CosineKitty
         /// </summary>
         [ThreadStatic] public static bool RawEngineOnThisThread;
 
-        /// <summary>Use a different ΔT model (TT − UT in seconds as a function of UT days since J2000); null restores the default.</summary>
-        public static void SetDeltaTFunction(DeltaTimeFunc func) => DeltaT = func ?? DeltaT_EspenakMeeus;
+        // ΔT: the engine's DeltaT delegate is fixed to AstroTool.Core.Sky.DeltaT.Seconds (patch in astronomy.cs).
+        // Choose the model with DeltaT.Model (process-wide) or DeltaT.Use (scoped to the calling context). The
+        // long-term corrections below are functions of TT only (T = time.tt centuries), so they hold under any ΔT model.
 
         private const double ArcminToRad = Math.PI / (180.0 * 60.0);
 

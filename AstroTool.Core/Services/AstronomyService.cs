@@ -62,6 +62,26 @@ public class AstronomyService
         }
     }
 
+    /// <summary>
+    /// ΔT model for every calculation (process-wide, see <see cref="DeltaT"/>). Changing it drops cached events and
+    /// paths, which were computed with the old model.
+    /// </summary>
+    public DeltaTModel DeltaTModel
+    {
+        get => DeltaT.Model;
+        set
+        {
+            lock (_gate)
+            {
+                if (DeltaT.Model == value) return;
+                DeltaT.Model = value;
+                Invalidate();
+                _archaeo = null; _archaeoKey = null;
+            }
+            Changed?.Invoke();
+        }
+    }
+
     /// <summary>Calendar used to show and enter dates (Auto = Julian before 1582-10-15).</summary>
     public CalendarKind Calendar { get; set; } = CalendarKind.Auto;
 
