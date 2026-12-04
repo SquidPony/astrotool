@@ -43,6 +43,11 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Pluto deep-time crawl cached (was ~1.5 s per call before year 0). QA: one WebView2 profile per checkout.
 - QA scripts: look-sky.ps1, tour-system.ps1, tour-guides.ps1 [-Phone].
 
+## In flight: second batch (2026-12-03 late, agent worktrees off feat/make-functional)
+- Fable: app-wide layout/label polish (sky labels vs header/buttons, Tools rows, Settings layout, styles).
+- Opus: ecliptic of date (Vondrak 2011) + deep-time frame performance | horizon profile from DEM tiles (Settings).
+If the session died: `git worktree list`; merge committed work `--no-ff`, re-spawn the rest.
+
 ## Owner questions (defaults applied, all reversible)
 1. ΔT default: SMH 2016/2020 (matches JPL at 2000 BCE to 103 s; Espenak-Meeus 578 s off). Keep?
 2. Heliacal: arcus visionis default; Schaefer runs 1.5-3° high for Venus/Mercury. Default observer 36 y, Snellen 1.0:
