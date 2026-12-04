@@ -39,6 +39,18 @@ public sealed class SkySettings
 
     public void Save() => Store(Key, Options);
 
+    private const string DeltaTKey = "deltat.model.v1";
+
+    /// <summary>Apply the saved ΔT model (process-wide). Call once at startup, before any calculation.</summary>
+    public static void RestoreDeltaTModel()
+    {
+        var s = Load<string>(DeltaTKey);
+        if (Enum.TryParse<AstroTool.Core.Sky.DeltaTModel>(s, out var m) && Enum.IsDefined(m))
+            AstroTool.Core.Sky.DeltaT.Model = m;
+    }
+
+    public static void StoreDeltaTModel(AstroTool.Core.Sky.DeltaTModel model) => Store(DeltaTKey, model.ToString());
+
     public static T? Load<T>(string key) where T : class
     {
         try

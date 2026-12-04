@@ -85,9 +85,10 @@
         _from = _when with { Hour = 18, Minute = 0 };
         _to = clock.Local(clock.FromLocal(_from).AddHours(12));
         double dt = AstroCalendar.DeltaTSeconds(now.Ut), sigma = AstroCalendar.DeltaTSigmaSeconds(now.Ut);
+        string model = DeltaT.ShortName(DeltaT.Current);
         _deltaT = sigma >= 60
-            ? $"ΔT = {dt / 3600:F2} h ± {sigma / 60:F0} min (Espenak–Meeus). Clock times are uncertain by that much; positions among the stars are not."
-            : $"ΔT = {dt:F1} s";
+            ? $"ΔT = {dt / 3600:F2} h ± {sigma / 60:F0} min ({model}). Clock times are uncertain by that much; positions among the stars are not."
+            : $"ΔT = {dt:F1} s ± {(sigma < 1 ? sigma.ToString("0.0#") : sigma.ToString("F0"))} s ({model})";
         var wanted = new[] { SkyEventKind.Rise, SkyEventKind.Set, SkyEventKind.Culmination, SkyEventKind.NewMoon,
             SkyEventKind.FirstQuarter, SkyEventKind.FullMoon, SkyEventKind.LastQuarter, SkyEventKind.AstronomicalDusk };
         _jumps = Astronomy.GetUpcomingEvents(30)

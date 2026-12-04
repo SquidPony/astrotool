@@ -35,6 +35,7 @@ public static class MauiProgram
 		builder.Logging.AddDebug();
 #endif
 
+		SkySettings.RestoreDeltaTModel(); // process-wide; before anything computes a position
 		var app = builder.Build();
 		AppLog.Info("MauiProgram.CreateMauiApp: built");
 		return app;

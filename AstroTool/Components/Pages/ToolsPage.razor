@@ -235,7 +235,8 @@
         get
         {
             double dt = AstroCalendar.DeltaTSeconds(_now.Ut), sig = AstroCalendar.DeltaTSigmaSeconds(_now.Ut);
-            return sig >= 60 ? $"{dt / 3600:F2} h ± {sig / 60:F0} min" : $"{dt:F1} s ± {sig:F1} s";
+            string model = AstroTool.Core.Sky.DeltaT.ShortName(AstroTool.Core.Sky.DeltaT.Current);
+            return (sig >= 60 ? $"{dt / 3600:F2} h ± {sig / 60:F0} min" : $"{dt:F1} s ± {sig:F1} s") + $" ({model})";
         }
     }
 

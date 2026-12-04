@@ -4280,7 +4280,9 @@ namespace CosineKitty
             return -20 + (32 * u*u);
         }
 
-        private static DeltaTimeFunc DeltaT = DeltaT_EspenakMeeus;
+        // AstroTool patch: ΔT comes from AstroTool.Core.Sky.DeltaT (model chosen there, thread-safe); readonly so
+        // nothing can swap the function process-wide behind its back.
+        private static readonly DeltaTimeFunc DeltaT = AstroTool.Core.Sky.DeltaT.Seconds;
 
         internal static double TerrestrialTime(double ut)
         {
@@ -4296,12 +4298,14 @@ namespace CosineKitty
 
             // dt = tt - ut
             double dt = TerrestrialTime(tt) - tt;
-            for(;;)
+            // AstroTool patch: bounded. A ΔT model with a tiny jump (Espenak-Meeus segment ends) has no exact
+            // inverse inside the jump, and the unbounded loop would spin forever there.
+            for (int iter = 0; ; iter++)
             {
                 double ut = tt - dt;
                 double tt_check = TerrestrialTime(ut);
                 double err = tt_check - tt;
-                if (Math.Abs(err) < 1.0e-12)
+                if (Math.Abs(err) < 1.0e-12 || iter >= 20)
                     return ut;
                 dt += err;
             }

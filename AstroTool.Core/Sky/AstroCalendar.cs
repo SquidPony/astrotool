@@ -1,5 +1,4 @@
 using System.Globalization;
-using AE = CosineKitty.Astronomy;
 
 namespace AstroTool.Core.Sky;
 
@@ -117,20 +116,9 @@ public static class AstroCalendar
     public static string WeekdayText(double jdLocal) =>
         CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedDayNames[(int)(((Math.Floor(jdLocal + 1.5) % 7) + 7) % 7)];
 
-    /// <summary>ΔT = TT − UT in seconds, as used by Astronomy Engine (Espenak &amp; Meeus 2006 polynomials).</summary>
-    public static double DeltaTSeconds(double ut) => AE.DeltaT_EspenakMeeus(ut);
+    /// <summary>ΔT = TT − UT in seconds, as used by Astronomy Engine, for the current model (<see cref="DeltaT"/>).</summary>
+    public static double DeltaTSeconds(double ut) => DeltaT.Seconds(ut);
 
-    /// <summary>
-    /// Approximate 1-sigma uncertainty of ΔT in seconds: Morrison &amp; Stephenson's 0.8·t² (t in centuries from
-    /// 1820) for ancient dates, about a second in the telescopic era, growing again into the unknown future.
-    /// </summary>
-    public static double DeltaTSigmaSeconds(double ut)
-    {
-        double year = 2000 + ut / 365.25;
-        if (year >= 1955 && year <= 2030) return 0.1;
-        if (year > 2030) { double tf = (year - 2030) / 100; return Math.Max(1, 30 * tf * tf + 10 * tf); }
-        if (year >= 1600) return Math.Max(0.5, (1955 - year) / 30);
-        double t = (year - 1820) / 100;
-        return Math.Max(20, 0.8 * t * t);
-    }
+    /// <summary>Approximate 1-sigma uncertainty of ΔT in seconds for the current model (<see cref="DeltaT"/>).</summary>
+    public static double DeltaTSigmaSeconds(double ut) => DeltaT.SigmaSeconds(ut);
 }

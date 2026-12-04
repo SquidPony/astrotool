@@ -18,8 +18,10 @@ Changes (all marked `AstroTool patch` in `astronomy.cs`):
    second per Pluto position in 2500 BCE, which froze the solar-system view). Results are unchanged. The remembered
    steps are computed with whichever planet corrections are active on first use, so `RawEngineOnThisThread`
    comparisons of Pluto outside the table are not meaningful.
+6. The `DeltaT` delegate is `readonly` and points at `AstroTool.Core.Sky.DeltaT.Seconds` (model choice: Stephenson,
+   Morrison & Hohenkerk 2016/2020 by default, or Espenak & Meeus; see `Sky/DeltaT.cs`).
 
-`AstronomyCorrections.cs` (ours): correction formulas, `SetDeltaTFunction`, and `RawEngineOnThisThread` (to measure
+`AstronomyCorrections.cs` (ours): correction formulas and `RawEngineOnThisThread` (to measure
 the stock engine). `LongTermFit.Coefficients.cs` is generated: see `scripts/data/fetch_de441_samples.py` and the
 `DeepTimeDiagnostics.WriteCoefficients` test. Accuracy after correction on 400 held-out random epochs, 3000 BCE to
 3000 CE (geocentric Sun and Moon, heliocentric planets; RMS / worst):
@@ -37,4 +39,5 @@ the stock engine). `LongTermFit.Coefficients.cs` is generated: see `scripts/data
 | Neptune | 0.13' / 0.33' | 0.04' / 0.12' |
 
 Outside 3000 BCE – 3000 CE the corrections are held at their edge values; accuracy there is not established.
-Not corrected: Pluto (its own integrator), the Galilean moons, ΔT (still Espenak & Meeus; uncertainty is shown in the app).
+Not corrected: Pluto (its own integrator), the Galilean moons. The corrections are functions of TT, fitted to DE441
+at TT instants, so they do not depend on the ΔT model (ΔT only maps UT to TT before they are applied).
