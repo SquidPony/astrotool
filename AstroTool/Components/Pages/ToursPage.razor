@@ -18,7 +18,7 @@
             <div class="loc-name">@tour.Title</div>
             <div class="note-dim">@tour.Summary</div>
             <div class="row">
-                <button class="btn-astro" style="flex:none;width:auto;padding:6px 16px" disabled="@Tours.Busy" @onclick="() => Tours.Start(tour.Id)">
+                <button class="btn-astro primary" disabled="@Tours.Busy" @onclick="() => Tours.Start(tour.Id)">
                     @(Tours.Active == tour ? "Restart" : "Start") · @tour.Steps.Count steps
                 </button>
             </div>
