@@ -1,0 +1,185 @@
+using CosineKitty;
+using AE = CosineKitty.Astronomy;
+
+namespace AstroTool.Core.Sky;
+
+/// <summary>A solar-system body for the renderer. <see cref="V"/> is its topocentric apparent J2000 unit vector.</summary>
+public sealed record SceneBody(string Id, string Name, string Kind, double[] V, double Mag, double DiamDeg,
+    double Illum, string Color, string? Parent);
+
+/// <summary>A polyline. Horizon paths are flattened (azimuth, airless altitude) pairs in degrees;
+/// sky tracks are flattened (RA, Dec) J2000 pairs in degrees. Ticks label individual points.</summary>
+public sealed record ScenePath(string Id, string Frame, double[] Pts, List<SceneTick> Ticks);
+
+public sealed record SceneTick(int I, string Label);
+
+/// <summary>
+/// Everything that changes with time, for one render update. The renderer turns J2000 directions into the
+/// horizon frame with <see cref="M0"/> (3x3 row-major, J2000 equatorial to north/east/zenith, airless) and
+/// interpolates towards <see cref="M1"/> (the same at T + Dt1 simulated seconds) so the sky turns smoothly
+/// between updates. Refraction is applied by the renderer (same formula as Astronomy Engine).
+/// <see cref="EclipticPole"/> is the pole of the mean ecliptic of date as a J2000 unit vector (Vondrák et al. 2011
+/// precession), so the renderer draws the ecliptic of date, not J2000's (about 0.5° apart in 2500 BCE).
+/// </summary>
+public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
+    double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
+    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null);
+
+/// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
+public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
+    List<object[]> Names, List<object[]> Deep);
+
+public static class SkyScene
+{
+    public static readonly IReadOnlyDictionary<string, string> Colors = new Dictionary<string, string>
+    {
+        ["sun"] = "#fff3b0", ["moon"] = "#e8e6dc", ["mercury"] = "#c9b8a6", ["venus"] = "#fbf0c8",
+        ["mars"] = "#ff7a45", ["jupiter"] = "#f2d3a2", ["saturn"] = "#f0db96", ["uranus"] = "#a8eef2",
+        ["neptune"] = "#7e9bff", ["pluto"] = "#d4c3b0",
+        ["io"] = "#f6e58d", ["europa"] = "#efe4d4", ["ganymede"] = "#cfc2b0", ["callisto"] = "#a39380",
+    };
+
+    public static SceneCatalog BuildCatalog(SkyTime when)
+    {
+        double years = Math.Round(when.YearsSinceJ2000, 1);
+        var stars = SkyCatalog.Stars;
+        int n = stars.Count;
+        var ra = new float[n]; var dec = new float[n]; var mag = new float[n]; var bv = new float[n]; var hip = new int[n];
+        var names = new List<object[]>();
+        for (int i = 0; i < n; i++)
+        {
+            var s = stars[i];
+            var (r, d) = s.PositionAt(years);
+            ra[i] = (float)r; dec[i] = (float)d; mag[i] = (float)s.VMag; bv[i] = (float)(s.BV ?? 0.6); hip[i] = s.Hip;
+            if (s.ProperName.Length > 0) names.Add(new object[] { i, s.ProperName });
+        }
+        // [id, common name, ra, dec, mag, type, major arcmin, minor arcmin, position angle]
+        var deep = SkyCatalog.DeepSkyObjects
+            .Select(m => new object[] { m.Id, m.CommonName, Math.Round(m.RaDeg, 4), Math.Round(m.DecDeg, 4), m.Magnitude ?? 99, m.Type,
+                m.MajorArcmin > 0 ? m.MajorArcmin : ParseSize(m.SizeArcmin), m.MinorArcmin, m.PositionAngle ?? -1 })
+            .ToList();
+        return new SceneCatalog(years, ra, dec, mag, bv, hip, names, deep);
+    }
+
+    private static double ParseSize(string s)
+    {
+        var first = s.Split('x', 'X', '×')[0];
+        return double.TryParse(first, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 5;
+    }
+
+    /// <summary>Row-major matrix taking J2000 equatorial vectors to (north, east, zenith), without refraction.</summary>
+    public static double[] HorizonMatrix(SkyTime when, GeoLocation where)
+    {
+        var r = AE.Rotation_EQJ_HOR(when.Astro, where.ToObserver()).rot;
+        // Astronomy Engine: out[i] = sum_j rot[j][i] * in[j], horizon axes (north, west, zenith). Flip west to east.
+        return new[]
+        {
+            r[0, 0], r[1, 0], r[2, 0],
+            -r[0, 1], -r[1, 1], -r[2, 1],
+            r[0, 2], r[1, 2], r[2, 2],
+        };
+    }
+
+    /// <summary>Pole of the mean ecliptic of date, J2000 equatorial unit vector (rounded to ~0.02″).</summary>
+    public static double[] EclipticPole(SkyTime when) =>
+        Precession.EclipticPole(Precession.JulianEpoch(when.Astro.tt)).Select(x => Math.Round(x, 7)).ToArray();
+
+    public static double[] UnitVector(double raDeg, double decDeg)
+    {
+        double ra = raDeg * Math.PI / 180, dec = decDeg * Math.PI / 180;
+        return new[] { Math.Cos(dec) * Math.Cos(ra), Math.Cos(dec) * Math.Sin(ra), Math.Sin(dec) };
+    }
+
+    public static List<SceneBody> Bodies(SkyTime utc, GeoLocation where)
+    {
+        var list = new List<SceneBody>();
+        bool plutoReady = SkyEngine.PlutoReady(utc);
+        foreach (var b in SkyEngine.Bodies)
+        {
+            if (b.Body == Body.Pluto && !plutoReady) continue;
+            var p = SkyEngine.Place(b, utc, where);
+            list.Add(ToScene(p));
+        }
+        foreach (var p in SkyEngine.PlaceGalileanMoons(utc, where))
+            list.Add(ToScene(p));
+        return list;
+    }
+
+    private static SceneBody ToScene(SkyPlacement p) => new(
+        p.Id, p.Name, p.Kind switch
+        {
+            SkyObjectKind.Sun => "sun", SkyObjectKind.Moon => "moon", SkyObjectKind.PlanetMoon => "satellite",
+            SkyObjectKind.DwarfPlanet => "dwarf", _ => "planet",
+        },
+        UnitVector(p.RaJ2000Hours * 15, p.DecJ2000Deg),
+        Math.Round(p.Magnitude ?? 0, 2), p.AngularDiameterArcsec / 3600.0, Math.Round(p.IlluminatedFraction ?? 1, 4),
+        Colors.GetValueOrDefault(p.Id, "#ffffff"), p.Parent);
+
+    /// <summary>
+    /// The Sun's and Moon's paths across the local sky for 24 h starting 12 h before <paramref name="when"/>,
+    /// sampled every 10 minutes, with a tick at each whole hour of the observer's clock.
+    /// </summary>
+    public static List<ScenePath> DailyPaths(SkyTime when, GeoLocation where, ObserverClock clock)
+    {
+        const int stepMin = 10;
+        var local = clock.Local(when);
+        var start = clock.FromLocal(local with { Minute = 0, Second = 0 }).AddHours(-12);
+        var obs = where.ToObserver();
+        var result = new List<ScenePath>();
+        foreach (var (id, body) in new[] { ("sun", Body.Sun), ("moon", Body.Moon) })
+        {
+            var pts = new List<double>();
+            var ticks = new List<SceneTick>();
+            for (int i = 0; i < 24 * 60 / stepMin; i++)
+            {
+                var t = start.AddMinutes(i * stepMin);
+                var at = t.Astro;
+                var eq = AE.Equator(body, at, obs, EquatorEpoch.OfDate, Aberration.Corrected);
+                var hor = AE.Horizon(at, obs, eq.ra, eq.dec, Refraction.None);
+                var lt = clock.Local(t.AddSeconds(1));
+                if (lt.Minute == 0) ticks.Add(new SceneTick(pts.Count / 2, TimeText.Clock(lt)));
+                pts.Add(Math.Round(hor.azimuth, 3));
+                pts.Add(Math.Round(hor.altitude, 3));
+            }
+            result.Add(new ScenePath(id, "hor", pts.ToArray(), ticks));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// A planet's or the Moon's track against the stars (J2000 RA/Dec, topocentric) around <paramref name="utc"/>:
+    /// shows retrograde loops. Ticks are dates on the observer's calendar.
+    /// </summary>
+    public static ScenePath? Track(string id, SkyTime utc, GeoLocation where, ObserverClock clock)
+    {
+        var b = SkyEngine.Bodies.FirstOrDefault(x => x.Id == id);
+        if (b == null) return null;
+        // Span and step tuned per body so the track shows the interesting motion without clutter.
+        (double spanDays, double stepDays, int tickEvery) = b.Body switch
+        {
+            Body.Moon => (14.0, 0.25, 4),
+            Body.Sun => (183.0, 3.0, 10),
+            Body.Mercury or Body.Venus => (90.0, 1.0, 10),
+            Body.Mars => (120.0, 2.0, 10),
+            Body.Jupiter or Body.Saturn => (120.0, 3.0, 10),
+            _ => (120.0, 4.0, 10),
+        };
+        var obs = where.ToObserver();
+        var pts = new List<double>();
+        var ticks = new List<SceneTick>();
+        int i = 0;
+        for (double d = -spanDays; d <= spanDays + 1e-9; d += stepDays, i++)
+        {
+            var at = utc.AddDays(d);
+            var eq = AE.Equator(b.Body, at.Astro, obs, EquatorEpoch.J2000, Aberration.Corrected);
+            if (i % tickEvery == 0)
+            {
+                var ld = clock.Local(at);
+                ticks.Add(new SceneTick(pts.Count / 2, $"{ld.Day} {TimeText.MonthName(ld.Month)}"));
+            }
+            pts.Add(Math.Round(eq.ra * 15, 4));
+            pts.Add(Math.Round(eq.dec, 4));
+        }
+        return new ScenePath(id, "eqj", pts.ToArray(), ticks);
+    }
+}

@@ -1,0 +1,1374 @@
+// AstroTool sky renderer.
+// One camera model for every view: the observer faces azimuth `az`, looks up at elevation `alt`, and sees a
+// stereographic projection `fov` degrees across the shorter screen side. All-sky = alt 90, fov 180; the phone
+// "window" mode drives az/alt/roll from the device's attitude. Horizon frame axes are (north, east, zenith).
+// C# (AstronomyService.BuildFrame) sends J2000->horizon matrices; this file applies them, adds refraction
+// (Astronomy Engine's formula), projects and draws. Positions shown in the details sheet come from C#.
+(function () {
+    'use strict';
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+    const OBLIQUITY_J2000 = 23.4392911 * DEG;
+
+    const S = {
+        canvas: null, ctx: null, w: 0, h: 0, dpr: 1,
+        view: { az: 180, alt: 35, fov: 110, roll: 0 },
+        anim: null,
+        opts: {
+            constellations: true, bounds: false, conNames: true, grid: 'none', ecliptic: true, equator: false,
+            paths: true, track: true, labels: true, daylight: true, ground: true, deep: true, refraction: true,
+            archaeo: false, crosshair: false,
+            limitMag: 6.5, starScale: 1,
+        },
+        cat: null, cons: null, frame: null, recvReal: 0,
+        dotnet: null, selected: null,
+        dirty: true, lastDraw: 0, raf: 0,
+        hits: [], starHit: null,
+        pointers: new Map(), gesture: null,
+        viewCb: 0, arMode: false, sizeK: 1,
+    };
+
+    // ---------- math ----------
+    function vec(raDeg, decDeg) {
+        const ra = raDeg * DEG, dec = decDeg * DEG, c = Math.cos(dec);
+        return [c * Math.cos(ra), c * Math.sin(ra), Math.sin(dec)];
+    }
+    function horVec(azDeg, altDeg) {
+        const az = azDeg * DEG, alt = altDeg * DEG, c = Math.cos(alt);
+        return [c * Math.cos(az), c * Math.sin(az), Math.sin(alt)];
+    }
+    // Astronomy Engine RefractionAngle (Refraction.Normal), degrees.
+    function refraction(altDeg) {
+        if (altDeg < -90 || altDeg > 90) return 0;
+        let hd = altDeg < -1 ? -1 : altDeg;
+        let r = (1.02 / Math.tan((hd + 10.3 / (hd + 5.11)) * DEG)) / 60;
+        if (altDeg < -1) r *= (altDeg + 90) / 89;
+        return r;
+    }
+    function refract(h) {
+        if (!S.opts.refraction) return h;
+        const horiz = Math.hypot(h[0], h[1]);
+        if (horiz < 1e-9) return h;
+        const alt = Math.atan2(h[2], horiz) * RAD;
+        const a2 = (alt + refraction(alt)) * DEG;
+        const k = Math.cos(a2) / horiz;
+        return [h[0] * k, h[1] * k, Math.sin(a2)];
+    }
+
+    // Current J2000 -> horizon matrix, interpolated between the two C# samples.
+    let M = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    function simNowMs() {
+        const f = S.frame;
+        if (!f) return Date.now();
+        return f.t + (performance.now() - S.recvReal) * f.rate;
+    }
+    function updateMatrix() {
+        const f = S.frame;
+        if (!f) return;
+        let frac = (simNowMs() - f.t) / (f.dt1 * 1000);
+        if (!isFinite(frac)) frac = 0;
+        frac = Math.max(-0.5, Math.min(3, frac));
+        for (let i = 0; i < 9; i++) M[i] = f.m0[i] + frac * (f.m1[i] - f.m0[i]);
+    }
+    function toHor(v) {
+        const x = M[0] * v[0] + M[1] * v[1] + M[2] * v[2];
+        const y = M[3] * v[0] + M[4] * v[1] + M[5] * v[2];
+        const z = M[6] * v[0] + M[7] * v[1] + M[8] * v[2];
+        const n = Math.hypot(x, y, z) || 1;
+        return [x / n, y / n, z / n];
+    }
+
+    // ---------- camera ----------
+    let cam = null;
+    function setupCamera() {
+        const v = S.view;
+        const az = v.az * DEG, alt = v.alt * DEG;
+        const f = [Math.cos(alt) * Math.cos(az), Math.cos(alt) * Math.sin(az), Math.sin(alt)];
+        const r = [-Math.sin(az), Math.cos(az), 0];
+        const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+        const scale = (Math.min(S.w, S.h) / 2) / (2 * Math.tan(v.fov / 4 * DEG));
+        // Marks grow a little on large windows so a big monitor does not look sparse.
+        S.sizeK = Math.max(1, Math.min(1.4, Math.sqrt(Math.min(S.w, S.h) / 800)));
+        cam = { f, r, u, scale, cx: S.w / 2, cy: S.h / 2, cosR: Math.cos(v.roll * DEG), sinR: Math.sin(v.roll * DEG) };
+    }
+    // Horizon vector -> [x, y, cz] screen (CSS px); null when behind the viewer.
+    function project(h) {
+        const cz = h[0] * cam.f[0] + h[1] * cam.f[1] + h[2] * cam.f[2];
+        if (cz < -0.9) return null;
+        const cx = h[0] * cam.r[0] + h[1] * cam.r[1];
+        const cy = h[0] * cam.u[0] + h[1] * cam.u[1] + h[2] * cam.u[2];
+        const k = 2 / (1 + cz) * cam.scale;
+        const X = k * cx, Y = k * cy;
+        return [cam.cx + X * cam.cosR - Y * cam.sinR, cam.cy - (X * cam.sinR + Y * cam.cosR), cz];
+    }
+    function unproject(sx, sy) {
+        let X = (sx - cam.cx), Y = -(sy - cam.cy);
+        const x = X * cam.cosR + Y * cam.sinR, y = -X * cam.sinR + Y * cam.cosR;
+        X = x / cam.scale; Y = y / cam.scale;
+        const rho2 = X * X + Y * Y;
+        const cz = (4 - rho2) / (4 + rho2);
+        const cx = X * (1 + cz) / 2, cy = Y * (1 + cz) / 2;
+        return [
+            cx * cam.r[0] + cy * cam.u[0] + cz * cam.f[0],
+            cx * cam.r[1] + cy * cam.u[1] + cz * cam.f[1],
+            cy * cam.u[2] + cz * cam.f[2],
+        ];
+    }
+    function onScreen(p, m) { m = m || 0; return p && p[0] > -m && p[0] < S.w + m && p[1] > -m && p[1] < S.h + m; }
+    function pxPerDeg() { return cam.scale * DEG; } // at the centre of the view
+
+    // Allocation-free projection for the hot loops. Same maths as toHor + refract + project; results in P.
+    const P = { x: 0, y: 0, cz: 0, hx: 0, hy: 0, hz: 0 };
+    function projHor(x, y, z) {
+        const f = cam.f, r = cam.r, u = cam.u;
+        const cz = x * f[0] + y * f[1] + z * f[2];
+        if (cz < -0.9) return false;
+        const cx = x * r[0] + y * r[1];
+        const cy = x * u[0] + y * u[1] + z * u[2];
+        const k = 2 / (1 + cz) * cam.scale;
+        const X = k * cx, Y = k * cy;
+        P.x = cam.cx + X * cam.cosR - Y * cam.sinR;
+        P.y = cam.cy - (X * cam.sinR + Y * cam.cosR);
+        P.cz = cz; P.hx = x; P.hy = y; P.hz = z;
+        return true;
+    }
+    function projEq(v0, v1, v2) {
+        let x = M[0] * v0 + M[1] * v1 + M[2] * v2;
+        let y = M[3] * v0 + M[4] * v1 + M[5] * v2;
+        let z = M[6] * v0 + M[7] * v1 + M[8] * v2;
+        const n = Math.hypot(x, y, z) || 1;
+        x /= n; y /= n; z /= n;
+        if (S.opts.refraction) {
+            const horiz = Math.hypot(x, y);
+            if (horiz >= 1e-9) {
+                const alt = Math.atan2(z, horiz) * RAD;
+                const a2 = (alt + refraction(alt)) * DEG;
+                const k = Math.cos(a2) / horiz;
+                x *= k; y *= k; z = Math.sin(a2);
+            }
+        }
+        return projHor(x, y, z);
+    }
+    function projAzAlt(azDeg, altDeg) {
+        const az = azDeg * DEG, alt = altDeg * DEG, c = Math.cos(alt);
+        return projHor(c * Math.cos(az), c * Math.sin(az), Math.sin(alt));
+    }
+
+    // ---------- appearance ----------
+    const FONT = "system-ui, 'Segoe UI', Roboto, sans-serif";
+    const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+
+    // Sky colour at the zenith and at the horizon, and the faintest naked-eye star the sky allows, by Sun altitude.
+    // The colours are a depiction (not photometry); the star limits are the ones the view has always used.
+    const SKY_STOPS = [
+        // sunAlt, zenith r g b, horizon r g b, limiting magnitude
+        [-18, 2, 4, 10, 8, 11, 22, 6.5],
+        [-12, 5, 9, 24, 17, 25, 50, 4.6],
+        [-6, 13, 25, 58, 60, 76, 114, 2.2],
+        [-0.8, 36, 68, 128, 152, 160, 176, -0.6],
+        [5, 58, 110, 188, 160, 194, 226, -2.5],
+        [90, 60, 122, 208, 152, 198, 238, -3.5],
+    ];
+    const SKY = { z: [2, 4, 10], h: [8, 11, 22], limit: 6.5, day: 0, sunAlt: -30, glow: 0, warm: [255, 170, 90], sun: [0, 0, -1], ground: '' };
+    function skyState() {
+        let sunAlt = S.frame ? S.frame.sunAlt : -30;
+        const lit = S.opts.daylight;
+        if (!lit) sunAlt = -30;
+        const st = SKY_STOPS;
+        let a = st[0], b = st[0], t = 0;
+        if (sunAlt >= st[st.length - 1][0]) { a = b = st[st.length - 1]; }
+        else if (sunAlt > st[0][0]) {
+            for (let i = 1; i < st.length; i++) if (sunAlt <= st[i][0]) { a = st[i - 1]; b = st[i]; t = (sunAlt - a[0]) / (b[0] - a[0]); break; }
+        }
+        for (let j = 0; j < 3; j++) {
+            SKY.z[j] = a[1 + j] + t * (b[1 + j] - a[1 + j]);
+            SKY.h[j] = a[4 + j] + t * (b[4 + j] - a[4 + j]);
+        }
+        SKY.limit = lit ? a[7] + t * (b[7] - a[7]) : 99;
+        SKY.day = lit ? clamp01((sunAlt + 6) / 6) : 0;
+        SKY.sunAlt = sunAlt;
+        // Twilight arch: strongest with the Sun a few degrees down, gone by the end of astronomical twilight.
+        SKY.glow = sunAlt <= -16 || sunAlt >= 12 ? 0 : sunAlt < -3 ? (sunAlt + 16) / 13 : 1 - 0.8 * (sunAlt + 3) / 15;
+        const k = clamp01((sunAlt + 8) / 12);
+        SKY.warm[0] = 214 + 41 * k; SKY.warm[1] = 96 + 116 * k; SKY.warm[2] = 52 + 110 * k;
+        const sun = S.frame && lit ? S.frame.bodies.find(x => x.kind === 'sun') : null;
+        if (sun) { const h = refract(toHor(sun.v)); SKY.sun[0] = h[0]; SKY.sun[1] = h[1]; SKY.sun[2] = h[2]; }
+        else { SKY.sun[0] = 0; SKY.sun[1] = 0; SKY.sun[2] = -1; SKY.glow = 0; }
+        const g = SKY.day;
+        SKY.ground = `rgba(${Math.round(9 + 9 * g)},${Math.round(12 + 12 * g)},${Math.round(10 + 8 * g)},0.96)`;
+        return SKY;
+    }
+
+    // The sky is painted into a small texture (one texel per ~8 px, each unprojected to a direction) and scaled up:
+    // a zenith-to-horizon gradient that follows the true horizon in any projection, plus the twilight arch and
+    // the daytime aureole around the Sun. Repainted only when the view or the Sun has moved.
+    const TEX = { cv: null, ctx: null, img: null, w: 0, h: 0, key: [] };
+    function paintSky(ctx, sky) {
+        const cell = Math.max(8, Math.sqrt(S.w * S.h / 14000));
+        const tw = Math.max(8, Math.round(S.w / cell)), th = Math.max(8, Math.round(S.h / cell));
+        if (!TEX.cv || TEX.w !== tw || TEX.h !== th) {
+            TEX.cv = document.createElement('canvas'); TEX.cv.width = tw; TEX.cv.height = th;
+            TEX.ctx = TEX.cv.getContext('2d'); TEX.img = TEX.ctx.createImageData(tw, th);
+            TEX.w = tw; TEX.h = th; TEX.key.length = 0;
+        }
+        const v = S.view, key = TEX.key;
+        const sig = [v.az, v.alt, v.fov, v.roll, S.w, S.h, sky.sunAlt, sky.sun[0], sky.sun[1], sky.sun[2]];
+        let same = key.length === sig.length;
+        for (let i = 0; same && i < sig.length; i++) if (Math.abs(key[i] - sig[i]) > 1e-4) same = false;
+        if (!same) {
+            for (let i = 0; i < sig.length; i++) key[i] = sig[i];
+            const d = TEX.img.data, f = cam.f, r = cam.r, u = cam.u, sc = cam.scale;
+            const zr = sky.z[0], zg = sky.z[1], zb = sky.z[2], hr = sky.h[0], hg = sky.h[1], hb = sky.h[2];
+            const wr = sky.warm[0], wg = sky.warm[1], wb = sky.warm[2];
+            const sx = sky.sun[0], sy = sky.sun[1], sz = sky.sun[2], glow = sky.glow, day = sky.day;
+            let o = 0;
+            for (let j = 0; j < th; j++) {
+                const py = -((j + 0.5) * S.h / th - cam.cy);
+                for (let i = 0; i < tw; i++) {
+                    const px = (i + 0.5) * S.w / tw - cam.cx;
+                    const X = (px * cam.cosR + py * cam.sinR) / sc, Y = (-px * cam.sinR + py * cam.cosR) / sc;
+                    const rho2 = X * X + Y * Y;
+                    const cz = (4 - rho2) / (4 + rho2);
+                    const cx = X * (1 + cz) / 2, cy = Y * (1 + cz) / 2;
+                    const x = cx * r[0] + cy * u[0] + cz * f[0];
+                    const y = cx * r[1] + cy * u[1] + cz * f[1];
+                    const z = cy * u[2] + cz * f[2];
+                    const up = 1 - Math.abs(z);              // 0 at the zenith, 1 on the horizon
+                    let t = up * up; t *= t;                 // haze hugs the horizon
+                    t = 0.25 * up + 0.75 * t;
+                    let R = zr + (hr - zr) * t, G = zg + (hg - zg) * t, B = zb + (hb - zb) * t;
+                    if (glow > 0 || day > 0) {
+                        const a = 0.5 + 0.5 * (x * sx + y * sy + z * sz); // 1 towards the Sun, 0 opposite
+                        if (glow > 0) {
+                            const u2 = up * up * up;
+                            const a2 = a * a, a4 = a2 * a2;
+                            const w = Math.min(0.9, glow * (0.3 * a2 + 0.7 * a4 * a4) * u2 * u2 * 1.2);
+                            R += (wr - R) * w; G += (wg - G) * w; B += (wb - B) * w;
+                        }
+                        if (day > 0 && a > 0.8) {
+                            const w = day * 0.5 * Math.pow(a, 60);
+                            R += (255 - R) * w; G += (250 - G) * w; B += (238 - B) * w;
+                        }
+                    }
+                    d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255; o += 4;
+                }
+            }
+            TEX.ctx.putImageData(TEX.img, 0, 0);
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(TEX.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
+    }
+
+    function fovLimit() { return Math.min(6.6, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
+    // Disc radius (CSS px) for a point source `limit - mag` magnitudes above the faintest shown: grows gently so
+    // first-magnitude stars stand out without swallowing their neighbours at any field of view.
+    function starRadius(mag, limit) {
+        const d = Math.max(0, limit - mag);
+        return Math.min(7, (0.62 + 0.42 * d + 0.032 * d * d) * S.opts.starScale * S.sizeK);
+    }
+
+    // Star colour from the catalogue's B-V index, in a small palette so glow sprites can be shared.
+    const BV_TABLE = [[-0.4, 150, 176, 255], [0.0, 196, 212, 255], [0.3, 236, 238, 255], [0.6, 255, 244, 228],
+        [1.0, 255, 220, 176], [1.5, 255, 192, 128], [2.0, 255, 166, 92]];
+    const PALETTE_N = 24;
+    const PALETTE = { css: [], rgb: [], sprite: [] };
+    function bvRgb(bv) {
+        const t = BV_TABLE;
+        if (bv <= t[0][0]) return [t[0][1], t[0][2], t[0][3]];
+        for (let i = 1; i < t.length; i++) if (bv <= t[i][0]) {
+            const a = t[i - 1], b = t[i], k = (bv - a[0]) / (b[0] - a[0]);
+            return [Math.round(a[1] + k * (b[1] - a[1])), Math.round(a[2] + k * (b[2] - a[2])), Math.round(a[3] + k * (b[3] - a[3]))];
+        }
+        const l = t[t.length - 1];
+        return [l[1], l[2], l[3]];
+    }
+    function bvIndex(bv) { return Math.max(0, Math.min(PALETTE_N - 1, Math.round((bv + 0.4) / 2.4 * (PALETTE_N - 1)))); }
+    function glowSprite(rgb) {
+        const n = 64, cv = document.createElement('canvas');
+        cv.width = cv.height = n;
+        const g = cv.getContext('2d');
+        const c = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+        const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+        gr.addColorStop(0, `rgba(${c},0.85)`); gr.addColorStop(0.12, `rgba(${c},0.42)`);
+        gr.addColorStop(0.35, `rgba(${c},0.12)`); gr.addColorStop(0.7, `rgba(${c},0.025)`); gr.addColorStop(1, `rgba(${c},0)`);
+        g.fillStyle = gr; g.fillRect(0, 0, n, n);
+        return cv;
+    }
+    for (let i = 0; i < PALETTE_N; i++) {
+        const rgb = bvRgb(-0.4 + 2.4 * i / (PALETTE_N - 1));
+        PALETTE.rgb.push(rgb); PALETTE.css.push(`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`); PALETTE.sprite.push(null);
+    }
+    function spriteFor(ci) { return PALETTE.sprite[ci] || (PALETTE.sprite[ci] = glowSprite(PALETTE.rgb[ci])); }
+    const MAX_GLOWS = 160; // brightest stars only: keeps the per-frame sprite work bounded on phones
+
+    // ---------- data ----------
+    function setCatalog(c) {
+        const n = c.ra.length;
+        const xyz = new Float32Array(n * 3);
+        const color = new Uint8Array(n);
+        for (let i = 0; i < n; i++) {
+            const v = vec(c.ra[i], c.dec[i]);
+            xyz[i * 3] = v[0]; xyz[i * 3 + 1] = v[1]; xyz[i * 3 + 2] = v[2];
+            color[i] = bvIndex(c.bv[i]);
+        }
+        const names = new Map();
+        for (const [i, name] of c.names) names.set(i, name);
+        const hipIndex = new Map();
+        for (let i = 0; i < n; i++) hipIndex.set(c.hip[i], i);
+        const deep = c.deep.map(d => ({
+            id: d[0], name: d[1], ra: d[2], dec: d[3], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] || 1,
+            minor: d[7] || d[6] || 1, pa: d[8], messier: /^M\d+$/.test(d[0]),
+            label: d[1] ? `${d[0]} ${d[1]}` : d[0],
+        }));
+        S.cat = { n, xyz, mag: c.mag, hip: c.hip, color, names, hipIndex, deep, epoch: c.epoch };
+        S.starHit = new Float32Array(n * 3);
+        resolveConstellations();
+        S.dirty = true;
+    }
+    async function loadConstellations() {
+        try {
+            const res = await fetch('data/constellations.json');
+            S.consRaw = (await res.json()).constellations;
+            resolveConstellations();
+        } catch (e) { console.error('constellations', e); }
+    }
+    // Figure vertices tied to a star (third element = HIP) follow that star's position at the catalogue epoch.
+    function resolveConstellations() {
+        if (!S.consRaw) return;
+        const starVec = p => {
+            if (p.length > 2 && S.cat) {
+                const i = S.cat.hipIndex.get(p[2]);
+                if (i !== undefined) return [S.cat.xyz[i * 3], S.cat.xyz[i * 3 + 1], S.cat.xyz[i * 3 + 2]];
+            }
+            return vec(p[0], p[1]);
+        };
+        S.cons = S.consRaw.map(c => ({
+            id: c.id, name: c.name, upper: c.name.toUpperCase(), rank: c.rank, label: vec(c.label[0], c.label[1]),
+            lines: c.lines.map(l => l.map(starVec)),
+            bounds: c.bounds.map(l => l.map(p => vec(p[0], p[1]))),
+        }));
+        S.dirty = true;
+    }
+    const HORIZON0 = [];
+    for (let i = 0; i <= 360; i += 2) HORIZON0.push([Math.cos(i * DEG), Math.sin(i * DEG), 0]);
+    // Great circle (J2000 or horizon vectors, 2° steps) whose pole is the unit vector p.
+    function circleAbout(p) {
+        const a = Math.abs(p[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+        let u = [a[1] * p[2] - a[2] * p[1], a[2] * p[0] - a[0] * p[2], a[0] * p[1] - a[1] * p[0]];
+        const n = Math.hypot(u[0], u[1], u[2]); u = u.map(x => x / n);
+        const w = [p[1] * u[2] - p[2] * u[1], p[2] * u[0] - p[0] * u[2], p[0] * u[1] - p[1] * u[0]];
+        const pts = [];
+        for (let i = 0; i <= 360; i += 2) {
+            const c = Math.cos(i * DEG), s = Math.sin(i * DEG);
+            pts.push([c * u[0] + s * w[0], c * u[1] + s * w[1], c * u[2] + s * w[2]]);
+        }
+        return pts;
+    }
+    // Ecliptic of date: C# sends its pole (J2000 vector, Vondrák et al. 2011); J2000's until the first frame.
+    const ECL = { key: '', pts: null };
+    function eclipticOfDate() {
+        const p = S.frame && S.frame.eclipticPole ? S.frame.eclipticPole : [0, -Math.sin(OBLIQUITY_J2000), Math.cos(OBLIQUITY_J2000)];
+        const key = p.join(',');
+        if (key !== ECL.key) { ECL.key = key; ECL.pts = circleAbout(p); }
+        return ECL.pts;
+    }
+    // Celestial equator of date, drawn in the horizon frame: the circle 90° from the rotation pole that the
+    // horizon matrices turn the sky about (north, altitude = latitude), so it always matches the diurnal motion.
+    const EQU = { lat: NaN, pts: null };
+    function equatorOfDate() {
+        const lat = (S.frame ? S.frame.lat : 0) * DEG;
+        if (lat !== EQU.lat) { EQU.lat = lat; EQU.pts = circleAbout([Math.cos(lat), 0, Math.sin(lat)]); }
+        return EQU.pts.map(refract);
+    }
+
+    // The visible horizon as apparent altitude at each whole degree of azimuth: zero, or the site's measured profile.
+    const HZ = { alt: new Float32Array(361), src: undefined, profile: false, max: 0 };
+    function updateHorizon() {
+        const prof = S.frame && S.frame.horizon ? S.frame.horizon : null;
+        if (prof === HZ.src) return;
+        HZ.src = prof; HZ.profile = !!prof; HZ.max = 0;
+        if (!prof) { HZ.alt.fill(0); return; }
+        const n = prof.length >> 1;
+        for (let a = 0, k = 0; a <= 360; a++) {
+            while (k < n - 2 && prof[(k + 1) * 2] < a) k++;
+            const a1 = prof[k * 2], h1 = prof[k * 2 + 1], a2 = prof[k * 2 + 2], h2 = prof[k * 2 + 3];
+            const t = a2 > a1 ? clamp01((a - a1) / (a2 - a1)) : 0;
+            HZ.alt[a] = h1 + t * (h2 - h1);
+            if (HZ.alt[a] > HZ.max) HZ.max = HZ.alt[a];
+        }
+    }
+    function horizonAltAt(azDeg) {
+        const a = ((azDeg % 360) + 360) % 360, i = Math.floor(a), t = a - i;
+        return HZ.alt[i] + t * (HZ.alt[i + 1 > 360 ? 0 : i + 1] - HZ.alt[i]);
+    }
+    // True when a (refracted) horizon-frame direction is hidden by the ground that is being drawn.
+    function hidden(hx, hy, hz) {
+        if (!S.opts.ground) return false;
+        const alt = Math.asin(Math.max(-1, Math.min(1, hz))) * RAD;
+        if (alt > HZ.max) return false;
+        if (alt < 0 && !HZ.profile) return true;
+        return alt < horizonAltAt(Math.atan2(hy, hx) * RAD);
+    }
+
+    // ---------- drawing helpers ----------
+    // Draw a polyline of horizon vectors, breaking where points are behind or jump across the screen.
+    function strokeHorLine(ctx, hs, closed) {
+        let px = 0, py = 0, prev = false, started = false;
+        const maxJump = Math.max(S.w, S.h) * 0.75;
+        ctx.beginPath();
+        const n = hs.length + (closed ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+            const h = hs[i % hs.length];
+            if (!projHor(h[0], h[1], h[2])) { prev = false; continue; }
+            if (prev && Math.hypot(P.x - px, P.y - py) < maxJump) ctx.lineTo(P.x, P.y);
+            else ctx.moveTo(P.x, P.y);
+            started = true; prev = true; px = P.x; py = P.y;
+        }
+        if (started) ctx.stroke();
+    }
+    function eqLine(vs) { return vs.map(v => refract(toHor(v))); }
+    // Add a polyline of J2000 vectors to the current path (no allocation; many lines can share one stroke).
+    function traceEqLine(ctx, vs, closed) {
+        let px = 0, py = 0, prev = false;
+        const maxJump = Math.max(S.w, S.h) * 0.75;
+        const n = vs.length + (closed ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+            const v = vs[i % vs.length];
+            if (!projEq(v[0], v[1], v[2])) { prev = false; continue; }
+            if (prev && Math.hypot(P.x - px, P.y - py) < maxJump) ctx.lineTo(P.x, P.y);
+            else ctx.moveTo(P.x, P.y);
+            prev = true; px = P.x; py = P.y;
+        }
+    }
+    // A line with a faint dark casing so it stays readable over a bright sky as well as a dark one.
+    function strokeCased(ctx, hs, color, width, dash, sky) {
+        if (sky.day > 0.15) {
+            ctx.setLineDash([]); ctx.strokeStyle = `rgba(10,20,40,${(0.28 * sky.day).toFixed(3)})`; ctx.lineWidth = width + 2;
+            strokeHorLine(ctx, hs, false);
+        }
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        strokeHorLine(ctx, hs, false);
+        ctx.setLineDash([]);
+    }
+
+    // ---------- labels ----------
+    // Marks are drawn first; labels are queued with a priority and placed afterwards, most important first
+    // (Sun, Moon and planets > alignment lines > bright stars > tracks > other stars > hours > constellations > deep
+    // sky), so a planet's name is never dropped in favour of a faint cluster's.
+    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, messier: 7, deep: 8 };
+    const labelPool = [], labelQ = [];
+    const boxes = new Float32Array(4 * 1024);
+    let boxN = 0;
+    const widths = new Map();
+    function textWidth(ctx, text, font) {
+        const key = font + '|' + text;
+        let w = widths.get(key);
+        if (w === undefined) {
+            if (widths.size > 4000) widths.clear();
+            w = ctx.measureText(text).width; widths.set(key, w);
+        }
+        return w;
+    }
+    function addBox(x0, y0, x1, y1) {
+        if (boxN >= 1024) return;
+        const o = boxN * 4; boxes[o] = x0; boxes[o + 1] = y0; boxes[o + 2] = x1; boxes[o + 3] = y1; boxN++;
+    }
+    function boxFree(x0, y0, x1, y1, count) {
+        const n = count === undefined ? boxN : count;
+        for (let i = 0, o = 0; i < n; i++, o += 4)
+            if (boxes[o] < x1 && x0 < boxes[o + 2] && boxes[o + 1] < y1 && y0 < boxes[o + 3]) return false;
+        return true;
+    }
+    // The page's own overlays (header line, round-button column, time bar, open panel or sheet) cover parts of the canvas. Their
+    // rectangles, read from the DOM in canvas coordinates, go into the box list first each frame, so no label is
+    // placed under them. Re-read on resize and a couple of times a second (the header text changes with the view).
+    const uiRects = [];
+    let uiAt = -1e9, uiN = 0;
+    function refreshUiRects() {
+        uiRects.length = 0;
+        uiAt = performance.now();
+        const page = S.canvas && S.canvas.parentElement;
+        if (!page) return;
+        const c = S.canvas.getBoundingClientRect();
+        for (const el of page.querySelectorAll('.sky-heading, .sky-loc, .sky-fabs, .sky-bottom, .sheet, .panel, .toast')) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) uiRects.push(r.left - c.left - 5, r.top - c.top - 3, r.right - c.left + 5, r.bottom - c.top + 3);
+        }
+    }
+    function addUiBoxes() {
+        if (performance.now() - uiAt > 400) refreshUiRects();
+        for (let i = 0; i < uiRects.length; i += 4) addBox(uiRects[i], uiRects[i + 1], uiRects[i + 2], uiRects[i + 3]);
+        uiN = boxN;
+    }
+    // mode: 0 = beside the mark (right, left, above, below); 1 = centred on the point; 2 = above the point only
+    // (alignment lines: when there is no room next to the mark, further up on a short leader line, and slid
+    // sideways to stay on a narrow screen, rather than dropped).
+    function queueLabel(pri, text, x, y, r, color, font, size, mode, force) {
+        let L = labelPool[labelQ.length];
+        if (!L) { L = {}; labelPool.push(L); }
+        L.pri = pri; L.text = text; L.x = x; L.y = y; L.r = r; L.color = color; L.font = font; L.size = size;
+        L.mode = mode || 0; L.force = !!force;
+        labelQ.push(L);
+    }
+    const byPri = (a, b) => a.pri - b.pri;
+    const LEADER_UP = [30, 46, 62, 80, 100];
+    const cand = new Float32Array(2 * (5 + 3 * LEADER_UP.length));
+    function flushLabels(ctx, sky) {
+        labelQ.sort(byPri);
+        ctx.lineJoin = 'round';
+        ctx.textBaseline = 'alphabetic';
+        const halo = sky.day > 0.5 ? 'rgba(8,20,46,0.78)' : 'rgba(2,4,10,0.72)';
+        let font = '';
+        for (let i = 0; i < labelQ.length; i++) {
+            const L = labelQ[i];
+            if (L.font !== font) {
+                font = L.font; ctx.font = font;
+                if ('letterSpacing' in ctx) ctx.letterSpacing = L.pri === PRI.con ? '1.5px' : '0px';
+            }
+            const w = textWidth(ctx, L.text, font), h = L.size, x = L.x, y = L.y, r = L.r;
+            let n = 0;
+            if (L.mode === 1) { cand[0] = x - w / 2; cand[1] = y + h * 0.35; n = 1; }
+            else if (L.mode === 2) {
+                cand[0] = x + 6; cand[1] = y - 7; cand[2] = x - w - 6; cand[3] = y - 7;
+                cand[4] = x + 6; cand[5] = y - 9 - h * 1.25; cand[6] = x - w - 6; cand[7] = y - 9 - h * 1.25;
+                cand[8] = x - w / 2; cand[9] = y - 11 - h * 2.5; n = 5;
+                const mid = Math.max(6, Math.min(S.w - w - 6, x - w / 2));
+                for (let u = 0; u < LEADER_UP.length; u++) {
+                    const ly = y - LEADER_UP[u];
+                    cand[n * 2] = x + 10; cand[n * 2 + 1] = ly; n++;
+                    cand[n * 2] = x - w - 10; cand[n * 2 + 1] = ly; n++;
+                    cand[n * 2] = mid; cand[n * 2 + 1] = ly; n++;
+                }
+            } else {
+                cand[0] = x + r + 4; cand[1] = y + h * 0.35; cand[2] = x - r - 4 - w; cand[3] = y + h * 0.35;
+                cand[4] = x - w / 2; cand[5] = y - r - 5; cand[6] = x - w / 2; cand[7] = y + r + h + 2; n = 4;
+            }
+            // A forced label (Sun, Moon, planets) that finds no free spot may overlap other labels, but still not
+            // the page's overlays: second pass, last candidate first.
+            let placed = false;
+            for (let pass = 0; pass < (L.force ? 2 : 1) && !placed; pass++) {
+                for (let j = 0; j < n; j++) {
+                    const k = pass === 0 ? j : n - 1 - j;
+                    const lx = cand[k * 2], ly = cand[k * 2 + 1];
+                    const x0 = lx - 3, y0 = ly - h, x1 = lx + w + 3, y1 = ly + 4;
+                    if (x0 < 0 || x1 > S.w || y0 < 0 || y1 > S.h) continue;
+                    if (!(pass === 0 ? boxFree(x0, y0, x1, y1) : boxFree(x0, y0, x1, y1, uiN))) continue;
+                    addBox(x0, y0, x1, y1);
+                    if (L.mode === 2 && k >= 5) {
+                        // Leader from the mark to the nearest point under the text.
+                        const ax = Math.max(lx + 2, Math.min(lx + w - 2, x)), ay = ly + 3;
+                        ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(ax, ay);
+                        ctx.strokeStyle = halo; ctx.lineWidth = 2.2; ctx.stroke();
+                        ctx.globalAlpha = 0.9; ctx.strokeStyle = L.color; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+                    }
+                    if (L.pri !== PRI.con) { ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeText(L.text, lx, ly); }
+                    ctx.fillStyle = L.color;
+                    ctx.fillText(L.text, lx, ly);
+                    placed = true;
+                    break;
+                }
+            }
+        }
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+        labelQ.length = 0;
+    }
+
+    // ---------- main render ----------
+    function draw() {
+        const ctx = S.ctx;
+        if (!ctx || !S.w) return;
+        updateMatrix();
+        setupCamera();
+        updateHorizon();
+        S.hits = [];
+        labelQ.length = 0; boxN = 0;
+        addUiBoxes();
+        const sky = skyState();
+        const limit = Math.min(sky.limit, fovLimit(), S.opts.limitMag);
+        const f = S.frame;
+
+        ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+        ctx.globalAlpha = 1;
+        paintSky(ctx, sky);
+        const dayInk = sky.day > 0.5;
+
+        drawGrid(ctx);
+        if (S.cons && S.opts.bounds) {
+            ctx.strokeStyle = dayInk ? 'rgba(225,235,255,0.2)' : 'rgba(120,140,200,0.24)'; ctx.lineWidth = 0.7; ctx.setLineDash([3, 4]);
+            ctx.beginPath();
+            for (const c of S.cons) for (const ring of c.bounds) traceEqLine(ctx, ring, true);
+            ctx.stroke(); ctx.setLineDash([]);
+        }
+        if (S.cons && S.opts.constellations) {
+            ctx.strokeStyle = dayInk ? 'rgba(235,242,255,0.26)' : 'rgba(104,140,214,0.42)'; ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            for (const c of S.cons) for (const l of c.lines) traceEqLine(ctx, l, false);
+            ctx.stroke();
+        }
+        if (S.opts.equator) {
+            ctx.strokeStyle = 'rgba(120,200,255,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
+            strokeHorLine(ctx, equatorOfDate(), false); ctx.setLineDash([]);
+        }
+        if (S.opts.ecliptic) {
+            // Dash-dot, thinner and cooler than the Sun's daily path and the solstice lines it runs near.
+            ctx.strokeStyle = dayInk ? 'rgba(255,236,170,0.6)' : 'rgba(214,178,104,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([10, 4, 2, 4]);
+            strokeHorLine(ctx, eqLine(eclipticOfDate()), false); ctx.setLineDash([]);
+        }
+        if (S.cons && S.opts.conNames && S.opts.labels && S.view.fov < 170) {
+            const color = dayInk ? 'rgba(235,242,255,0.55)' : 'rgba(132,162,226,0.62)';
+            const font = '600 10px ' + FONT;
+            for (const c of S.cons) {
+                if (S.view.fov > 120 && c.rank > 1) continue;
+                if (!projEq(c.label[0], c.label[1], c.label[2]) || P.cz < 0.05) continue;
+                if (P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) continue;
+                queueLabel(PRI.con, c.upper, P.x, P.y, 0, color, font, 10, 1);
+            }
+        }
+        if (S.cat && S.opts.deep) drawDeepSky(ctx, limit, sky);
+        if (S.cat) drawStars(ctx, limit);
+        if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo, sky);
+        if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
+        if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
+        if (f) drawBodies(ctx, f, sky);
+        if (S.opts.ground) drawGround(ctx, sky);
+        drawAzimuthScale(ctx, sky);
+        flushLabels(ctx, sky);
+        drawSelection(ctx);
+        if (S.opts.crosshair) drawCrosshair(ctx);
+        S.lastDraw = performance.now();
+        S.dirty = false;
+    }
+
+    function drawGrid(ctx) {
+        const g = S.opts.grid;
+        if (g === 'altaz') {
+            ctx.strokeStyle = 'rgba(90,200,140,0.28)'; ctx.lineWidth = 0.8;
+            for (let alt = -60; alt <= 80; alt += 10) {
+                const pts = []; for (let az = 0; az <= 360; az += 3) pts.push(horVec(az, alt));
+                strokeHorLine(ctx, pts, false);
+            }
+            for (let az = 0; az < 360; az += 15) {
+                const pts = []; for (let alt = -88; alt <= 88; alt += 2) pts.push(horVec(az, alt));
+                strokeHorLine(ctx, pts, false);
+            }
+        } else if (g === 'eq') {
+            ctx.strokeStyle = 'rgba(90,160,255,0.28)'; ctx.lineWidth = 0.8;
+            for (let dec = -80; dec <= 80; dec += 10) {
+                const pts = []; for (let ra = 0; ra <= 360; ra += 3) pts.push(vec(ra, dec));
+                strokeHorLine(ctx, eqLine(pts), false);
+            }
+            for (let ra = 0; ra < 360; ra += 15) {
+                const pts = []; for (let dec = -88; dec <= 88; dec += 2) pts.push(vec(ra, dec));
+                strokeHorLine(ctx, eqLine(pts), false);
+            }
+        }
+    }
+
+    // Stars are bucketed by (colour, opacity step) and each bucket is filled as one path: a handful of fills per
+    // frame instead of one per star.
+    const ALPHA_STEPS = 4, BUCKETS = PALETTE_N * (ALPHA_STEPS + 1);
+    const bucketHead = new Int32Array(BUCKETS);
+    let bucketNext = new Int32Array(0);
+    function drawStars(ctx, limit) {
+        const c = S.cat, xyz = c.xyz, hit = S.starHit, mags = c.mag, col = c.color;
+        if (bucketNext.length < c.n) bucketNext = new Int32Array(c.n);
+        bucketHead.fill(-1);
+        let shown = 0, glows = 0;
+        const labelLimit = S.opts.labels ? Math.min(limit - 1.2, 1.0 + 1.6 * Math.log2(Math.max(1, 120 / S.view.fov))) : -99;
+        const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI;
+        const nameFont = '11px ' + FONT, brightFont = '500 12px ' + FONT;
+        for (let i = 0; i < c.n; i++) {
+            const mag = mags[i];
+            if (mag > limit) break; // brightest first
+            hit[i * 3 + 2] = 0;
+            if (!projEq(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])) continue;
+            const x = P.x, y = P.y;
+            if (x < -4 || x > W || y < -4 || y > H) continue;
+            const d = limit - mag;
+            const r = starRadius(mag, limit);
+            const ci = col[i];
+            if (d > 2.4 && glows < MAX_GLOWS) {
+                // Soft halo for the brightest stars, in the star's own colour.
+                const gr = Math.min(36, r * (2.8 + 0.6 * (d - 2.4)));
+                ctx.globalAlpha = Math.min(0.9, 0.32 + 0.14 * (d - 2.4));
+                ctx.drawImage(spriteFor(ci), x - gr, y - gr, gr * 2, gr * 2);
+                glows++;
+            }
+            // Stars within 1.25 mag of the limit fade out rather than popping in.
+            const level = d > 1.25 ? ALPHA_STEPS : Math.min(ALPHA_STEPS - 1, Math.floor((d / 1.25) * ALPHA_STEPS));
+            const bk = ci * (ALPHA_STEPS + 1) + level;
+            bucketNext[i] = bucketHead[bk]; bucketHead[bk] = i;
+            hit[i * 3] = x; hit[i * 3 + 1] = y; hit[i * 3 + 2] = r + 1;
+            shown = i + 1;
+            if (mag < labelLimit) {
+                const name = c.names.get(i);
+                if (name && !hidden(P.hx, P.hy, P.hz)) {
+                    if (mag < 1.5) queueLabel(PRI.star1, name, x, y, r, 'rgba(236,240,250,0.92)', brightFont, 12, 0);
+                    else queueLabel(PRI.star, name, x, y, r, 'rgba(214,222,240,0.74)', nameFont, 11, 0);
+                }
+            }
+        }
+        let anyCore = false;
+        for (let bk = 0; bk < BUCKETS; bk++) {
+            let i = bucketHead[bk];
+            if (i < 0) continue;
+            const level = bk % (ALPHA_STEPS + 1);
+            ctx.globalAlpha = level === ALPHA_STEPS ? 1 : 0.22 + 0.78 * (level + 0.5) / ALPHA_STEPS;
+            ctx.fillStyle = PALETTE.css[(bk - level) / (ALPHA_STEPS + 1)];
+            ctx.beginPath();
+            for (; i >= 0; i = bucketNext[i]) {
+                const x = hit[i * 3], y = hit[i * 3 + 1], r = hit[i * 3 + 2] - 1;
+                if (r < 1.05) ctx.rect(x - r, y - r, r * 2, r * 2);
+                else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); if (r > 2.3) anyCore = true; }
+            }
+            ctx.fill();
+        }
+        if (anyCore) { // bright stars burn out to white at the centre; the colour stays at the rim and in the halo
+            ctx.globalAlpha = 0.8; ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            for (let i = 0; i < shown; i++) {
+                const r = hit[i * 3 + 2] - 1;
+                if (r <= 2.3) { if (r > 0) break; continue; } // off screen, or (brightest first) no more big ones
+                const x = hit[i * 3], y = hit[i * 3 + 1];
+                ctx.moveTo(x + r * 0.58, y); ctx.arc(x, y, r * 0.58, 0, TAU);
+            }
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        S.starShown = shown;
+    }
+
+    // Atlas conventions: galaxies as oriented ellipses (rose), open clusters dashed and globulars crossed circles
+    // (yellow), planetary nebulae a circle with four ticks (teal), other nebulae a box (green).
+    const DEEP_RGB = { gal: '236,150,164', clu: '238,214,128', pn: '120,214,222', neb: '128,216,170' };
+    function drawDeepSky(ctx, limit, sky) {
+        const fov = S.view.fov, ppd = pxPerDeg();
+        // Messier and naked-eye objects always; fainter NGC/IC objects as the view narrows.
+        const ngcLimit = fov > 60 ? 6 : fov > 30 ? 8.5 : fov > 12 ? 10.5 : 13;
+        const font = '10px ' + FONT, mFont = '500 10.5px ' + FONT;
+        ctx.lineWidth = 1;
+        for (const d of S.cat.deep) {
+            if (!d.messier && d.mag > ngcLimit) continue;
+            if (d.messier && fov > 70 && d.mag > 5.5) continue;
+            if (d.mag > limit + 4) continue;
+            if (!projEq(d.v[0], d.v[1], d.v[2]) || P.x < -30 || P.x > S.w + 30 || P.y < -30 || P.y > S.h + 30) continue;
+            const p = [P.x, P.y], h = [P.hx, P.hy, P.hz];
+            const rMaj = Math.max(3.5, Math.min(300, d.size / 60 * ppd / 2));
+            const rMin = Math.max(2.5, Math.min(300, d.minor / 60 * ppd / 2));
+            const t = d.type;
+            const galaxy = t === 'g' || t === 's' || t === 'e' || t === 'i';
+            const rgb = galaxy ? DEEP_RGB.gal : t === 'oc' || t === 'pos' || t === 'as' || t === 'gc' ? DEEP_RGB.clu : t === 'pn' ? DEEP_RGB.pn : DEEP_RGB.neb;
+            ctx.strokeStyle = `rgba(${rgb},${d.messier ? 0.8 : 0.5})`;
+            ctx.beginPath();
+            if (galaxy) {
+                // Orient by position angle: north through east, measured on screen from the local north direction.
+                let rot = 0;
+                if (d.pa >= 0) {
+                    const pn = project(refract(toHor(vec(d.ra, Math.min(89.9, d.dec + 0.05)))));
+                    const pe = project(refract(toHor(vec(d.ra + 0.05 / Math.max(0.05, Math.cos(d.dec * DEG)), d.dec))));
+                    if (pn && pe) {
+                        const an = Math.atan2(pn[1] - p[1], pn[0] - p[0]), ae = Math.atan2(pe[1] - p[1], pe[0] - p[0]);
+                        const pa = d.pa * DEG;
+                        rot = Math.atan2(Math.cos(pa) * Math.sin(an) + Math.sin(pa) * Math.sin(ae), Math.cos(pa) * Math.cos(an) + Math.sin(pa) * Math.cos(ae));
+                    }
+                }
+                ctx.ellipse(p[0], p[1], rMaj, Math.min(rMaj, rMin), rot, 0, 2 * Math.PI);
+            }
+            else if (t === 'oc' || t === 'pos' || t === 'as') { ctx.setLineDash([2, 2]); ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI); }
+            else if (t === 'gc') { ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI); ctx.moveTo(p[0] - rMaj, p[1]); ctx.lineTo(p[0] + rMaj, p[1]); ctx.moveTo(p[0], p[1] - rMaj); ctx.lineTo(p[0], p[1] + rMaj); }
+            else if (t === 'pn') {
+                const k = Math.max(3, rMaj * 0.6);
+                ctx.arc(p[0], p[1], rMaj, 0, 2 * Math.PI);
+                ctx.moveTo(p[0] + rMaj, p[1]); ctx.lineTo(p[0] + rMaj + k, p[1]); ctx.moveTo(p[0] - rMaj, p[1]); ctx.lineTo(p[0] - rMaj - k, p[1]);
+                ctx.moveTo(p[0], p[1] + rMaj); ctx.lineTo(p[0], p[1] + rMaj + k); ctx.moveTo(p[0], p[1] - rMaj); ctx.lineTo(p[0], p[1] - rMaj - k);
+            }
+            else ctx.rect(p[0] - rMaj, p[1] - rMin, rMaj * 2, rMin * 2);
+            ctx.stroke(); ctx.setLineDash([]);
+            S.hits.push({ id: d.id, name: d.label, x: p[0], y: p[1], r: rMaj + 2, pri: 4 });
+            if (S.opts.labels && (fov < 45 || d.mag < (fov > 120 && !d.messier ? 3.5 : 4.5)) && !hidden(h[0], h[1], h[2]))
+                queueLabel(d.messier ? PRI.messier : PRI.deep, d.label, p[0], p[1], Math.min(rMaj, 40), `rgba(${rgb},${d.messier ? 0.9 : 0.7})`, d.messier ? mFont : font, 10, 0);
+        }
+    }
+
+    function drawDailyPaths(ctx, f, sky) {
+        const font = '10px ' + FONT;
+        for (const path of f.paths) {
+            const isSun = path.id === 'sun';
+            const pts = [];
+            for (let i = 0; i < path.pts.length; i += 2) pts.push(refract(horVec(path.pts[i], path.pts[i + 1])));
+            const color = isSun ? 'rgba(255,214,110,0.6)' : 'rgba(214,220,238,0.5)';
+            strokeCased(ctx, pts, color, 1.1, isSun ? [] : [4, 4], sky);
+            const every = S.view.fov > 120 ? 3 : S.view.fov > 60 ? 2 : 1;
+            ctx.fillStyle = isSun ? 'rgba(255,220,130,0.9)' : 'rgba(222,226,242,0.8)';
+            for (let k = 0; k < path.ticks.length; k++) {
+                const t = path.ticks[k], h = pts[t.i];
+                if (path.pts[t.i * 2 + 1] < -2 || !projHor(h[0], h[1], h[2])) continue;
+                if (P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
+                const x = P.x, y = P.y;
+                ctx.beginPath(); ctx.arc(x, y, 2, 0, 2 * Math.PI); ctx.fill();
+                if (S.opts.labels && k % every === 0 && !hidden(h[0], h[1], h[2]))
+                    queueLabel(PRI.hour, t.label, x, y, 2, isSun ? 'rgba(255,222,140,0.9)' : 'rgba(220,225,242,0.8)', font, 10, 0);
+            }
+        }
+    }
+
+    // Declination lines (ArchaeoLines style): solstices, equinox, cross-quarters (gold), lunar standstills (silver),
+    // labelled with their azimuth where they meet the horizon.
+    function drawArchaeo(ctx, lines, sky) {
+        const font = '500 11px ' + FONT;
+        for (const line of lines) {
+            const moon = line.frame === 'hor-moon';
+            const pts = [];
+            for (let i = 0; i < line.pts.length; i += 2) pts.push(refract(horVec(line.pts[i], line.pts[i + 1])));
+            const color = moon ? 'rgba(206,216,240,0.85)' : 'rgba(255,186,64,0.9)';
+            strokeCased(ctx, pts, color, 1.4, moon ? [6, 3] : [], sky);
+            for (const t of line.ticks) {
+                const h = pts[t.i];
+                if (!projHor(h[0], h[1], h[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
+                const x = P.x, y = P.y;
+                // Ring marker: the crossing point itself stays visible at its centre.
+                ctx.fillStyle = 'rgba(8,10,16,0.75)'; ctx.strokeStyle = moon ? 'rgba(222,230,248,1)' : 'rgba(255,200,90,1)'; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+                if (S.opts.labels && S.view.fov < 150)
+                    queueLabel(PRI.archaeo, t.label, x, y, 4, moon ? 'rgba(226,232,248,0.96)' : 'rgba(255,212,120,0.98)', font, 11, 2);
+            }
+        }
+    }
+
+    function drawCrosshair(ctx) {
+        const x = cam.cx, y = cam.cy;
+        ctx.strokeStyle = 'rgba(127,212,255,0.85)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - 14, y); ctx.lineTo(x - 4, y); ctx.moveTo(x + 4, y); ctx.lineTo(x + 14, y);
+        ctx.moveTo(x, y - 14); ctx.lineTo(x, y - 4); ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 14);
+        ctx.stroke();
+    }
+
+    function drawTrack(ctx, track) {
+        const pts = [];
+        for (let i = 0; i < track.pts.length; i += 2) pts.push(refract(toHor(vec(track.pts[i], track.pts[i + 1]))));
+        ctx.strokeStyle = 'rgba(255,140,200,0.6)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+        strokeHorLine(ctx, pts, false); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(255,160,210,0.85)';
+        const font = '10px ' + FONT;
+        for (const t of track.ticks) {
+            const h = pts[t.i];
+            if (!projHor(h[0], h[1], h[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
+            const x = P.x, y = P.y;
+            ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 2 * Math.PI); ctx.fill();
+            if (S.opts.labels && !hidden(h[0], h[1], h[2])) queueLabel(PRI.track, t.label, x, y, 2, 'rgba(255,176,218,0.9)', font, 10, 0);
+        }
+    }
+
+    // Disc centred on the current origin: lit part towards +x, terminator an ellipse.
+    function phasedDisc(ctx, r, illum, lit, dark) {
+        ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.fill();
+        const k = 2 * illum - 1;
+        ctx.fillStyle = lit; ctx.beginPath();
+        ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+        ctx.ellipse(0, 0, Math.max(0.01, Math.abs(k) * r), r, 0, Math.PI / 2, 3 * Math.PI / 2, k < 0);
+        ctx.fill();
+    }
+    function shade(hex, k) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgb(${Math.round((n >> 16 & 255) * k)},${Math.round((n >> 8 & 255) * k)},${Math.round((n & 255) * k)})`;
+    }
+
+    // Shape of the Sun's or Moon's disc near the horizon: refraction lifts the lower limb more than the upper,
+    // so the disc is squashed vertically. Returns false when the effect is below a pixel or refraction is off.
+    const SQ = { x: 0, y: 0, ry: 0, rot: 0 };
+    function squash(h0, radDeg, r) {
+        if (!S.opts.refraction || r < 5) return false;
+        const horiz = Math.hypot(h0[0], h0[1]);
+        const alt = Math.atan2(h0[2], horiz) * RAD;
+        if (alt > 20 || alt < -3 || horiz < 1e-6) return false;
+        const az = Math.atan2(h0[1], h0[0]) * RAD;
+        const up = alt + radDeg + refraction(alt + radDeg), lo = alt - radDeg + refraction(alt - radDeg);
+        if (!projAzAlt(az, up)) return false;
+        const ux = P.x, uy = P.y;
+        if (!projAzAlt(az, lo)) return false;
+        const ry = Math.hypot(ux - P.x, uy - P.y) / 2;
+        if (r - ry < 0.4) return false;
+        SQ.x = (ux + P.x) / 2; SQ.y = (uy + P.y) / 2; SQ.ry = ry;
+        SQ.rot = Math.atan2(P.y - uy, P.x - ux) - Math.PI / 2; // rotation taking screen-down to "towards the nadir"
+        return true;
+    }
+
+    function drawBodies(ctx, f, sky) {
+        const ppd = pxPerDeg();
+        const hor = {};
+        for (const b of f.bodies) hor[b.id] = toHor(b.v);
+        const sunH = hor.sun;
+        const jup = f.bodies.find(b => b.id === 'jupiter');
+        const jupP = jup ? project(refract(hor.jupiter)) : null;
+        const jupR = jup ? Math.max(2, jup.diamDeg / 2 * ppd) : 0;
+        const font = '600 12.5px ' + FONT, moonFont = '11px ' + FONT;
+        // Draw far-to-near so the Moon covers planets behind it.
+        const order = f.bodies.slice().sort((a, b) => (a.kind === 'moon') - (b.kind === 'moon') || (a.kind === 'sun') - (b.kind === 'sun'));
+        for (const b of order) {
+            const h = refract(hor[b.id]);
+            const p = project(h);
+            if (!onScreen(p, 60)) continue;
+            // Discs are drawn at their true angular size; below a few pixels a marker of minimum size stands in.
+            const trueR = b.diamDeg / 2 * ppd * 2 / (1 + p[2]);
+            const x = p[0], y = p[1];
+            let r, pri = 2;
+            if (b.kind === 'sun') { r = Math.max(3.5, trueR); pri = 1; }
+            else if (b.kind === 'moon') { r = Math.max(4, trueR); pri = 1; }
+            else if (b.kind === 'satellite') {
+                if (!jupP || Math.hypot(x - jupP[0], y - jupP[1]) < jupR + 3) continue; // hidden in Jupiter's glare at this scale
+                r = Math.max(1.2, trueR); pri = 3;
+            } else {
+                if (sky.day > 0.5 && b.mag > -3.5 && b.mag > sky.limit) continue;
+                r = Math.max(starRadius(b.mag, 6) * 0.9, trueR);
+            }
+            const sq = (b.kind === 'sun' || b.kind === 'moon') && squash(hor[b.id], b.diamDeg / 2, trueR);
+            if (b.kind === 'sun') {
+                // Reddened and dimmed by the atmosphere near the horizon.
+                const alt = Math.asin(Math.max(-1, Math.min(1, h[2]))) * RAD;
+                const k = Math.pow(clamp01((alt + 1) / 14), 0.6);
+                const cr = 255, cg = Math.round(150 + 96 * k), cb = Math.round(72 + 142 * k);
+                const gr = Math.max(r * 3.2, 20);
+                const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, gr);
+                g.addColorStop(0, `rgba(${cr},${cg},${cb},0.55)`); g.addColorStop(0.35, `rgba(${cr},${cg},${cb},0.16)`); g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, 2 * Math.PI); ctx.fill();
+                ctx.save();
+                if (sq) { ctx.translate(SQ.x, SQ.y); ctx.rotate(SQ.rot); ctx.scale(1, SQ.ry / trueR); } else ctx.translate(x, y);
+                if (r > 7) { // limb darkening
+                    const lg = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+                    lg.addColorStop(0, `rgb(${cr},${Math.min(255, cg + 8)},${Math.min(255, cb + 20)})`); lg.addColorStop(0.7, `rgb(${cr},${cg},${cb})`);
+                    lg.addColorStop(1, `rgb(${Math.round(cr * 0.97)},${Math.round(cg * 0.84)},${Math.round(cb * 0.7)})`);
+                    ctx.fillStyle = lg;
+                } else ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+                ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * Math.PI); ctx.fill();
+                ctx.restore();
+            } else if (b.kind === 'moon' || (trueR > 4 && b.illum < 0.995)) { // a phase only on a disc that is really resolved
+                const h0 = hor[b.id];
+                const q = [h0[0] + 0.02 * (sunH[0] - h0[0]), h0[1] + 0.02 * (sunH[1] - h0[1]), h0[2] + 0.02 * (sunH[2] - h0[2])];
+                const pq = project(refract(q));
+                const ang = pq ? Math.atan2(pq[1] - y, pq[0] - x) : 0;
+                const isMoon = b.kind === 'moon';
+                if (isMoon && sky.day < 0.6 && r < 60) { // moonlight glow, stronger for a fuller Moon
+                    const gr = Math.max(r * 2.6, 14);
+                    const g = ctx.createRadialGradient(x, y, r * 0.8, x, y, gr);
+                    g.addColorStop(0, `rgba(226,230,240,${(0.3 * b.illum * (1 - sky.day)).toFixed(3)})`); g.addColorStop(1, 'rgba(226,230,240,0)');
+                    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, 2 * Math.PI); ctx.fill();
+                }
+                ctx.save();
+                if (sq) { ctx.translate(SQ.x, SQ.y); ctx.rotate(SQ.rot); ctx.scale(1, SQ.ry / trueR); ctx.rotate(ang - SQ.rot); }
+                else { ctx.translate(x, y); ctx.rotate(ang); }
+                // The unlit part takes the sky's colour by day (it is not darker than the sky in front of it).
+                const dark = isMoon ? (sky.day > 0.5 ? 'rgba(120,150,190,0.35)' : '#262a33') : 'rgba(40,40,46,0.9)';
+                phasedDisc(ctx, r, b.illum, isMoon ? '#efeee6' : b.color, dark);
+                ctx.restore();
+            } else {
+                if (r > 4.5 && b.kind !== 'satellite') { // limb darkening on a resolved planet disc
+                    const lg = ctx.createRadialGradient(x, y, 0, x, y, r);
+                    lg.addColorStop(0, b.color); lg.addColorStop(0.6, b.color); lg.addColorStop(1, shade(b.color, 0.62));
+                    ctx.fillStyle = lg;
+                } else {
+                    if (b.kind !== 'satellite' && trueR < r && b.mag < 1.5 && sky.day < 0.8) { // unresolved bright planet: same halo as a star
+                        const d = 6 - b.mag, gr = Math.min(30, r * (2.6 + 0.5 * (d - 2.4)));
+                        const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, gr);
+                        g.addColorStop(0, 'rgba(255,246,224,0.4)'); g.addColorStop(0.4, 'rgba(255,246,224,0.1)'); g.addColorStop(1, 'rgba(255,246,224,0)');
+                        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, gr, 0, 2 * Math.PI); ctx.fill();
+                    }
+                    ctx.fillStyle = b.color;
+                }
+                ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+            }
+            S.hits.push({ id: b.id, name: b.name, x, y, r: r + 2, pri });
+            const rr = Math.min(r, 80);
+            if (b.kind !== 'satellite' || S.view.fov < 4) addBox(x - rr, y - rr, x + rr, y + rr);
+            if (S.opts.labels && !hidden(h[0], h[1], h[2])) {
+                if (b.kind === 'satellite') { if (S.view.fov < 4) queueLabel(PRI.moonlet, b.name, x, y, r, 'rgba(232,230,220,0.9)', moonFont, 11, 0); }
+                else queueLabel(PRI.body, b.name, x, y, S.selected === b.id ? Math.max(11, rr + 7) + 1 : rr, b.kind === 'sun' ? '#ffe9a0' : '#f6f2e6', font, 12.5, 0, true);
+            }
+        }
+    }
+
+    // ---------- ground and horizon ----------
+    // One horizon point -> screen, valid all the way round (points far behind the viewer are pulled in radially,
+    // which keeps their direction, so the outline stays a proper closed curve). False only at the exact antipode.
+    const RMAX = 2e5;
+    function horizonXY(azDeg, altDeg) {
+        const az = azDeg * DEG, alt = altDeg * DEG, c = Math.cos(alt);
+        const x = c * Math.cos(az), y = c * Math.sin(az), z = Math.sin(alt);
+        const f = cam.f, r = cam.r, u = cam.u;
+        const cz = x * f[0] + y * f[1] + z * f[2];
+        if (cz < -0.9999999) return false;
+        const k = 2 / (1 + cz) * cam.scale;
+        let X = k * (x * r[0] + y * r[1]), Y = k * (x * u[0] + y * u[1] + z * u[2]);
+        const rad = Math.hypot(X, Y);
+        if (rad > RMAX) { X *= RMAX / rad; Y *= RMAX / rad; }
+        P.x = cam.cx + X * cam.cosR - Y * cam.sinR;
+        P.y = cam.cy - (X * cam.sinR + Y * cam.cosR);
+        return true;
+    }
+    // Trace the visible horizon once round, starting behind the viewer. Segments that cross the screen are
+    // subdivided so the curve is exact at any zoom. Returns true when the ground is the outside of the curve.
+    function traceHorizon(ctx) {
+        const az0 = Math.round(S.view.az + 180) % 360;
+        const anti = -S.view.alt;
+        let a0 = HZ.alt[az0];
+        // If the curve passes (nearly) through the point directly behind the viewer, route it just below that point.
+        if (Math.abs(a0 - anti) < 1.5) a0 = anti - 3;
+        const outside = a0 > anti;
+        let px = 0, py = 0, pa = a0, started = false;
+        const m = 60, W = S.w + m, H = S.h + m;
+        for (let i = 0; i <= 360; i++) {
+            const az = az0 + i, alt = i === 0 || i === 360 ? a0 : HZ.alt[az % 360];
+            if (!horizonXY(az, alt)) continue;
+            const x = P.x, y = P.y;
+            if (!started) { ctx.moveTo(x, y); started = true; }
+            else {
+                const len = Math.hypot(x - px, y - py);
+                if (len > 50 && Math.max(x, px) > -m && Math.min(x, px) < W && Math.max(y, py) > -m && Math.min(y, py) < H) {
+                    const n = Math.min(64, Math.ceil(len / 40));
+                    for (let j = 1; j < n; j++) {
+                        const t = j / n;
+                        if (horizonXY(az - 1 + t, pa + t * (alt - pa))) ctx.lineTo(P.x, P.y);
+                    }
+                }
+                ctx.lineTo(x, y);
+            }
+            px = x; py = y; pa = alt;
+        }
+        ctx.closePath();
+        return outside;
+    }
+    function drawGround(ctx, sky) {
+        ctx.beginPath();
+        const outside = traceHorizon(ctx);
+        if (outside) { const big = RMAX * 2; ctx.rect(-big, -big, 2 * big, 2 * big); }
+        ctx.fillStyle = sky.ground;
+        ctx.fill('evenodd');
+        if (HZ.profile) {
+            // The astronomical horizon (altitude 0) under a measured skyline, for reference.
+            ctx.strokeStyle = 'rgba(255,196,128,0.45)'; ctx.lineWidth = 1;
+            strokeHorLine(ctx, HORIZON0, false);
+        }
+        ctx.beginPath();
+        traceHorizon(ctx);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = sky.day > 0.5 ? 'rgba(214,226,190,0.95)' : 'rgba(168,192,140,0.9)'; ctx.lineWidth = HZ.profile ? 1.5 : 1.2;
+        ctx.stroke();
+    }
+
+    // Azimuth scale along the astronomical horizon: ticks into the ground, spacing chosen from the zoom
+    // (down to 0.1 deg), cardinal points named, degrees from north through east.
+    const MINOR_STEPS = [0.1, 0.5, 1, 5, 15], LABEL_STEPS = [0.5, 1, 5, 15, 45]; // every step divides 45
+    const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    function drawAzimuthScale(ctx, sky) {
+        const v = S.view;
+        const ppd = pxPerDeg() * 2 / (1 + Math.cos(v.alt * DEG)); // along the horizon where it is nearest the view centre
+        let minor = 45, label = 45;
+        for (const s of MINOR_STEPS) if (s * ppd >= 7) { minor = s; break; }
+        for (const s of LABEL_STEPS) if (s * ppd >= 68 && s >= minor) { label = s; break; }
+        const mid = minor === 1 ? 5 : minor === 0.1 ? 0.5 : minor === 5 ? 15 : 0;
+        let from = 0, count = Math.round(360 / minor);
+        if (minor < 1) { // zoomed in: only the stretch near the view
+            const span = Math.min(180, v.fov * 3);
+            from = Math.floor((v.az - span) / minor); count = Math.ceil(2 * span / minor);
+        }
+        const dAlt = Math.min(0.5, v.fov / 60);
+        const tick = 'rgba(255,196,128,0.75)';
+        const numFont = '10.5px ' + FONT, cardFont = '700 13px ' + FONT, interFont = '600 11.5px ' + FONT;
+        const perLabel = Math.round(label / minor), perMid = mid ? Math.round(mid / minor) : 0, per45 = Math.round(45 / minor);
+        ctx.strokeStyle = tick; ctx.lineWidth = 1; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        let font = '';
+        for (let i = 0; i < count; i++) {
+            const k = from + i;
+            const az = k * minor;
+            if (!projAzAlt(az, 0) || P.cz < -0.5) continue;
+            const x = P.x, y = P.y;
+            if (x < -2 || x > S.w + 2 || y < -2 || y > S.h + 2) continue;
+            if (!projAzAlt(az, -dAlt)) continue;
+            let nx = P.x - x, ny = P.y - y;
+            const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+            const isCard = k % per45 === 0;
+            const isLabel = k % perLabel === 0 || isCard;
+            const len = isLabel ? 9 : perMid && k % perMid === 0 ? 6 : 3.5;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + nx * len, y + ny * len); ctx.stroke();
+            if (!isLabel) continue;
+            const a = ((az % 360) + 360) % 360;
+            const deg = (label < 1 ? a.toFixed(1) : String(Math.round(a))) + '°';
+            let text = deg, f = numFont, color = 'rgba(255,208,150,0.82)', size = 10.5;
+            if (isCard) {
+                const ci = Math.round(a / 45) % 8;
+                text = label <= 15 ? CARDINALS[ci] + ' ' + deg : CARDINALS[ci];
+                if (ci % 2 === 0) { f = cardFont; color = '#ffb35c'; size = 13; } else { f = interFont; color = 'rgba(255,190,120,0.85)'; size = 11.5; }
+            }
+            if (f !== font) { font = f; ctx.font = f; }
+            const w = textWidth(ctx, text, f);
+            const half = Math.abs(nx) * w / 2 + Math.abs(ny) * size / 2;
+            let cx = 0, cy = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0, ok = false, inside = false;
+            for (let side = 0; side < 2 && !ok; side++) { // below the horizon if it fits on screen, else just above it
+                const off = side === 0 ? len + 5 + half : -(4 + half);
+                cx = x + nx * off; cy = y + ny * off;
+                x0 = cx - w / 2 - 3; y0 = cy - size / 2 - 2; x1 = cx + w / 2 + 3; y1 = cy + size / 2 + 2;
+                ok = x0 >= 0 && x1 <= S.w && y0 >= 0 && y1 <= S.h;
+                inside = side === 1;
+            }
+            if (!ok || !boxFree(x0, y0, x1, y1)) continue;
+            addBox(x0, y0, x1, y1);
+            if (!S.opts.ground || inside) { ctx.strokeStyle = 'rgba(2,4,10,0.7)'; ctx.lineWidth = 3; ctx.strokeText(text, cx - w / 2, cy); ctx.strokeStyle = tick; ctx.lineWidth = 1; }
+            ctx.fillStyle = color;
+            ctx.fillText(text, cx - w / 2, cy);
+        }
+        ctx.textBaseline = 'alphabetic';
+    }
+
+    function selectedScreenPos() {
+        const id = S.selected;
+        if (!id) return null;
+        const h = S.hits.find(x => x.id === id);
+        if (h) return [h.x, h.y, h.r];
+        if (id.startsWith('hip:') && S.cat) {
+            const i = S.cat.hipIndex.get(+id.slice(4));
+            if (i === undefined) return null;
+            const v = [S.cat.xyz[i * 3], S.cat.xyz[i * 3 + 1], S.cat.xyz[i * 3 + 2]];
+            const p = project(refract(toHor(v)));
+            return p ? [p[0], p[1], 4] : null;
+        }
+        return null;
+    }
+    function drawSelection(ctx) {
+        const s = selectedScreenPos();
+        if (!s || !onScreen(s, 20)) return;
+        const r = Math.max(11, s[2] + 7);
+        ctx.lineCap = 'round';
+        for (let pass = 0; pass < 2; pass++) {
+            ctx.strokeStyle = pass ? '#7fd4ff' : 'rgba(2,6,14,0.6)'; ctx.lineWidth = pass ? 1.8 : 3.6;
+            for (let k = 0; k < 4; k++) {
+                ctx.beginPath(); ctx.arc(s[0], s[1], r, k * Math.PI / 2 + 0.3, (k + 1) * Math.PI / 2 - 0.3); ctx.stroke();
+            }
+        }
+        ctx.lineCap = 'butt';
+    }
+
+    // ---------- hit testing ----------
+    function hitTest(x, y) {
+        let best = null, bestScore = 1e9;
+        const tol = 22;
+        for (const h of S.hits) {
+            const d = Math.hypot(h.x - x, h.y - y) - h.r;
+            if (d > tol) continue;
+            const score = Math.max(d, 0) + h.pri * 3;
+            if (score < bestScore) { bestScore = score; best = h.id; }
+        }
+        if (S.cat) {
+            const hit = S.starHit;
+            for (let i = 0; i < S.starShown; i++) {
+                if (hit[i * 3 + 2] === 0) continue;
+                const d = Math.hypot(hit[i * 3] - x, hit[i * 3 + 1] - y) - hit[i * 3 + 2];
+                if (d > tol) continue;
+                const score = Math.max(d, 0) + 6 + S.cat.mag[i] * 0.8;
+                if (score < bestScore) { bestScore = score; best = 'hip:' + S.cat.hip[i]; }
+            }
+        }
+        return best;
+    }
+
+    // ---------- interaction ----------
+    function clampView() {
+        const v = S.view;
+        v.fov = Math.max(0.3, Math.min(200, v.fov));
+        v.alt = Math.max(-90, Math.min(90, v.alt));
+        v.az = ((v.az % 360) + 360) % 360;
+    }
+    function notifyView() {
+        if (!S.dotnet) return;
+        const now = performance.now();
+        if (now - S.viewCb < 150) return;
+        S.viewCb = now;
+        S.dotnet.invokeMethodAsync('OnSkyView', S.view.az, S.view.alt, S.view.fov).catch(() => { });
+    }
+    function onPointerDown(e) {
+        S.canvas.setPointerCapture(e.pointerId);
+        S.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        S.anim = null;
+        if (S.pointers.size === 1) S.gesture = { x0: e.offsetX, y0: e.offsetY, t0: performance.now(), moved: false, lastX: e.offsetX, lastY: e.offsetY };
+        else if (S.pointers.size === 2) {
+            const [a, b] = [...S.pointers.values()];
+            S.gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov0: S.view.fov, moved: true };
+        }
+    }
+    function onPointerMove(e) {
+        if (!S.pointers.has(e.pointerId)) return;
+        S.pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+        const g = S.gesture;
+        if (!g) return;
+        if (g.pinch && S.pointers.size === 2) {
+            const [a, b] = [...S.pointers.values()];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d > 10) { S.view.fov = g.fov0 * g.pinch / d; clampView(); S.dirty = true; notifyView(); }
+            return;
+        }
+        if (S.arMode) return;
+        const dx = e.offsetX - g.lastX, dy = e.offsetY - g.lastY;
+        if (Math.hypot(e.offsetX - g.x0, e.offsetY - g.y0) > 6) g.moved = true;
+        if (!g.moved) return;
+        g.lastX = e.offsetX; g.lastY = e.offsetY;
+        const degPerPx = 1 / pxPerDeg();
+        S.view.az -= dx * degPerPx / Math.max(Math.cos(S.view.alt * DEG), 0.25);
+        S.view.alt += dy * degPerPx;
+        clampView(); S.dirty = true; notifyView();
+    }
+    function onPointerUp(e) {
+        const g = S.gesture;
+        S.pointers.delete(e.pointerId);
+        if (S.pointers.size > 0) { if (S.pointers.size === 1) { const p = [...S.pointers.values()][0]; S.gesture = { x0: p.x, y0: p.y, lastX: p.x, lastY: p.y, moved: true }; } return; }
+        S.gesture = null;
+        if (g && !g.moved && !g.pinch && performance.now() - g.t0 < 600) {
+            const id = hitTest(e.offsetX, e.offsetY);
+            tapped(id);
+        }
+    }
+    function tapped(id) {
+        S.selected = id;
+        S.dirty = true;
+        if (S.dotnet) S.dotnet.invokeMethodAsync('OnSkyTap', id).catch(err => console.error(err));
+    }
+    function onWheel(e) {
+        e.preventDefault();
+        S.anim = null;
+        const factor = Math.pow(1.0015, e.deltaY);
+        S.view.fov *= factor; clampView(); S.dirty = true; notifyView();
+    }
+    function onResize() {
+        if (!S.canvas) return;
+        const r = S.canvas.getBoundingClientRect();
+        S.dpr = window.devicePixelRatio || 1;
+        S.w = r.width; S.h = r.height;
+        S.canvas.width = Math.round(r.width * S.dpr);
+        S.canvas.height = Math.round(r.height * S.dpr);
+        uiAt = -1e9; // the overlays moved with the window: read their rectangles again
+        S.dirty = true;
+    }
+
+    function loop() {
+        S.raf = requestAnimationFrame(loop);
+        const now = performance.now();
+        if (S.anim) {
+            const a = S.anim, t = Math.min(1, (now - a.t0) / a.ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            let daz = ((a.to.az - a.from.az + 540) % 360) - 180;
+            S.view.az = a.from.az + daz * e;
+            S.view.alt = a.from.alt + (a.to.alt - a.from.alt) * e;
+            S.view.fov = a.from.fov * Math.pow(a.to.fov / a.from.fov, e);
+            clampView(); S.dirty = true;
+            if (t >= 1) { S.anim = null; notifyView(); }
+        }
+        const rate = S.frame ? Math.abs(S.frame.rate) : 0;
+        // Redraw when something changed, or as the sky turns: often when time runs fast or the view is zoomed in.
+        const interval = rate === 0 ? 1e9 : rate > 30 || S.view.fov < 5 ? 33 : 500;
+        if (S.dirty || now - S.lastDraw > interval) {
+            try { draw(); } catch (err) { console.error('sky draw', err); S.dirty = false; }
+        }
+    }
+
+    // ---------- public API ----------
+    const api = {
+        init(canvasId, dotnetRef, opts) {
+            api.dispose();
+            S.canvas = document.getElementById(canvasId);
+            if (!S.canvas) return false;
+            S.ctx = S.canvas.getContext('2d');
+            S.dotnet = dotnetRef;
+            if (opts) Object.assign(S.opts, opts);
+            S.canvas.addEventListener('pointerdown', onPointerDown);
+            S.canvas.addEventListener('pointermove', onPointerMove);
+            S.canvas.addEventListener('pointerup', onPointerUp);
+            S.canvas.addEventListener('pointercancel', onPointerUp);
+            S.canvas.addEventListener('wheel', onWheel, { passive: false });
+            S._ro = new ResizeObserver(onResize); S._ro.observe(S.canvas);
+            onResize();
+            if (!S.consRaw) loadConstellations();
+            S.raf = requestAnimationFrame(loop);
+            return true;
+        },
+        dispose() {
+            if (S.raf) cancelAnimationFrame(S.raf);
+            S.raf = 0;
+            if (S._ro) { S._ro.disconnect(); S._ro = null; }
+            if (S.canvas) {
+                S.canvas.removeEventListener('pointerdown', onPointerDown);
+                S.canvas.removeEventListener('pointermove', onPointerMove);
+                S.canvas.removeEventListener('pointerup', onPointerUp);
+                S.canvas.removeEventListener('pointercancel', onPointerUp);
+                S.canvas.removeEventListener('wheel', onWheel);
+            }
+            S.canvas = null; S.ctx = null; S.dotnet = null; S.pointers.clear();
+        },
+        hasCatalog() { return !!S.cat; },
+        catalogEpoch() { return S.cat ? S.cat.epoch : null; },
+        setCatalog,
+        setFrame(f) { S.frame = f; S.recvReal = performance.now(); S.dirty = true; },
+        setOptions(o) { Object.assign(S.opts, o); S.dirty = true; },
+        getOptions() { return Object.assign({}, S.opts); },
+        setView(v, ms) {
+            const to = Object.assign({}, S.view, v);
+            if (ms) S.anim = { from: Object.assign({}, S.view), to, t0: performance.now(), ms };
+            else { S.view = to; clampView(); notifyView(); }
+            S.dirty = true;
+        },
+        getView() { return Object.assign({}, S.view); },
+        setArMode(on) { S.arMode = !!on; if (!on) S.view.roll = 0; S.dirty = true; },
+        // Device attitude for window mode: where the back camera points, and screen roll (degrees).
+        setAttitude(az, alt, roll) { S.view.az = az; S.view.alt = alt; S.view.roll = roll || 0; clampView(); S.dirty = true; },
+        select(id) { S.selected = id || null; S.dirty = true; },
+        // Turn the view to an object (keeps the zoom unless fov is given). Returns false if unknown.
+        centerOn(id, fov, ms) {
+            const h = api.horizonOf(id);
+            if (!h) return false;
+            const az = Math.atan2(h[1], h[0]) * RAD, alt = Math.asin(h[2]) * RAD;
+            api.setView({ az: (az + 360) % 360, alt, fov: fov || S.view.fov }, ms === undefined ? 600 : ms);
+            return true;
+        },
+        horizonOf(id) {
+            if (!id) return null;
+            updateMatrix();
+            if (S.frame) { const b = S.frame.bodies.find(x => x.id === id); if (b) return refract(toHor(b.v)); }
+            if (S.cat && id.startsWith('hip:')) {
+                const i = S.cat.hipIndex.get(+id.slice(4));
+                if (i !== undefined) return refract(toHor([S.cat.xyz[i * 3], S.cat.xyz[i * 3 + 1], S.cat.xyz[i * 3 + 2]]));
+            }
+            if (S.cat) { const d = S.cat.deep.find(x => x.id === id); if (d) return refract(toHor(d.v)); }
+            return null;
+        },
+        // Screen position (CSS px) of an object if drawn: for QA scripts and tutorials.
+        screenOf(id) {
+            const h = api.horizonOf(id);
+            if (!h || !cam) return null;
+            const p = project(h);
+            return onScreen(p) ? { x: p[0], y: p[1] } : null;
+        },
+        tapAt(x, y) { const id = hitTest(x, y); tapped(id); return id; },
+        getState() {
+            return {
+                view: api.getView(), opts: api.getOptions(), selected: S.selected, size: [S.w, S.h],
+                hasCatalog: !!S.cat, hasConstellations: !!S.cons, frameT: S.frame ? S.frame.t : null,
+                starsDrawn: S.starShown || 0,
+                objects: S.hits.filter(h => h.pri <= 3).map(h => ({ id: h.id, name: h.name, x: Math.round(h.x), y: Math.round(h.y) })),
+            };
+        },
+        redraw() { S.dirty = true; },
+        // Draw synchronously (QA timing).
+        _drawNow() { draw(); },
+    };
+
+    window.AstroTool = window.AstroTool || {};
+    window.AstroTool.sky = api;
+
+    // Goal-based UI actions (QA scripts, tutorials): see AstroTool/Services/UiActions.cs.
+    window.AstroTool.actions = {
+        _ref: null,
+        register(ref) { this._ref = ref; },
+        async run(name, args) {
+            if (!this._ref) throw new Error('actions not ready');
+            return JSON.parse(await this._ref.invokeMethodAsync('Run', name, args ? JSON.stringify(args) : null));
+        },
+    };
+})();

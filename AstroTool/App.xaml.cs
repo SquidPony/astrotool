@@ -4,22 +4,22 @@ public partial class App : Application
 {
 	public App()
 	{
-		StartupDiagnostics.Write("AstroTool.App: ctor");
+		AppLog.Info("AstroTool.App: ctor");
 		InitializeComponent();
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		StartupDiagnostics.Write("AstroTool.App: CreateWindow start");
+		AppLog.Info("AstroTool.App: CreateWindow start");
 		try
 		{
 			var window = new Window(new MainPage()) { Title = "AstroTool" };
-			StartupDiagnostics.Write("AstroTool.App: CreateWindow success");
+			AppLog.Info("AstroTool.App: CreateWindow success");
 			return window;
 		}
 		catch (Exception ex)
 		{
-			StartupDiagnostics.Write($"AstroTool.App: CreateWindow failed: {ex.GetType().Name} {ex.Message}");
+			AppLog.Info($"AstroTool.App: CreateWindow failed: {ex.GetType().Name} {ex.Message}");
 			return new Window(CreateStartupErrorPage(ex)) { Title = "AstroTool" };
 		}
 	}

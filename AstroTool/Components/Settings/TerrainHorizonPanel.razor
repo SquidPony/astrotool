@@ -1,0 +1,238 @@
+@using AstroTool.Services
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject TerrainService Terrain
+@implements IDisposable
+
+@* Horizon from a digital elevation model, inside Settings' horizon-profile card. *@
+<details class="terrain" open="@(Terrain.Busy || Terrain.Result != null)">
+    <summary>Compute from terrain (elevation model)</summary>
+    <div class="note-dim">
+        Traces the skyline from AWS Terrain Tiles around @Astronomy.Location.Name. This is model data: the elevation
+        models are bare ground (SRTM, EU-DEM, national LiDAR and others, about 10-30 m pixels near the site and coarser far
+        away), so <b>trees, buildings, walls, banks and other near-field features are missing</b>, and ground within a few
+        hundred metres is only as good as the DEM there. Check it against a survey or photographs before relying on a
+        horizon feature closer than about 1 km.
+    </div>
+    <div class="t-grid">
+        <label>Trace to
+            <select class="astro-input" @bind="_distanceKm" disabled="@Terrain.Busy">
+                <option value="25">25 km</option>
+                <option value="50">50 km</option>
+                <option value="100">100 km (hills)</option>
+                <option value="150">150 km (mountains)</option>
+                <option value="250">250 km (high mountains)</option>
+            </select>
+        </label>
+        <label>Detail far away
+            <select class="astro-input" @bind="_detail" disabled="@Terrain.Busy">
+                <option value="fine">Fine (pixel ≤ 0.09°)</option>
+                <option value="standard">Standard (pixel ≤ 0.17°)</option>
+            </select>
+        </label>
+        <label>Eye height above ground (m)
+            <input class="astro-input" type="number" step="0.1" min="0" @bind="_eye" disabled="@Terrain.Busy" />
+        </label>
+        <label>Azimuth step
+            <select class="astro-input" @bind="_step" disabled="@Terrain.Busy">
+                <option value="0.5">0.5°</option>
+                <option value="0.25">0.25°</option>
+                <option value="0.1">0.1°</option>
+            </select>
+        </label>
+        <label title="Coefficient of terrestrial refraction: 0.13 is the classical geodetic value (Gauss; Brunner 1984). Near the ground it changes a lot with the temperature gradient (Hirt et al. 2010); HeyWhatsThat uses 0.14.">Refraction k
+            <input class="astro-input" type="number" step="0.01" @bind="_k" disabled="@Terrain.Busy" />
+        </label>
+        <label class="t-check"><input type="checkbox" @bind="_useSiteHeight" disabled="@Terrain.Busy" /> Ground = observer height (@Astronomy.Location.AltitudeMeters.ToString("F0") m) instead of the DEM</label>
+    </div>
+    <div class="t-row">
+        @if (Terrain.Busy)
+        {
+            <button class="btn-astro" @onclick="Terrain.Cancel">Cancel</button>
+        }
+        else
+        {
+            <button class="btn-astro" @onclick="Compute">Compute from terrain</button>
+        }
+        <span class="note-dim t-est">@EstimateText</span>
+    </div>
+
+    @if (Terrain.Busy && Terrain.Progress is { } p)
+    {
+        <div class="t-progress" role="progressbar" aria-valuenow="@p.Done" aria-valuemax="@p.Total">
+            <div class="t-bar" style="width:@Pct(p)%"></div>
+        </div>
+        <div class="note-dim">@p.Stage: @p.Done / @p.Total</div>
+    }
+    @if (Terrain.Error is { } err) { <div class="note err">@err</div> }
+
+    @if (Terrain.Result is { } r)
+    {
+        <div class="t-preview-box">@((MarkupString)Svg(r))</div>
+        <div class="note-dim t-legend"><span class="t-key t-key-far"></span> skyline <span class="t-key t-key-near"></span> skyline closer than 1 km (DEM least reliable there). Vertical scale exaggerated.</div>
+        <div class="note-dim">
+            @r.Points.Count rays: apparent altitude @r.Points.Min(q => q.Alt).ToString("F2")° to @r.Points.Max(q => q.Alt).ToString("F2")°,
+            skyline @Km(r.Points.Min(q => q.DistanceM)) to @Km(r.Points.Max(q => q.DistanceM)) away.
+            Ground @r.GroundElevationM.ToString("F1") m @(r.Options.GroundElevationM != null ? $"(DEM says {r.DemGroundElevationM:F1} m)" : "from the DEM") + eye @r.Options.EyeHeightM.ToString("0.0#") m;
+            k = @r.Options.RefractionK.ToString(CultureInfo.InvariantCulture);
+            @r.Tiles tiles (@Terrain.Downloaded downloaded) in @Terrain.Elapsed.TotalSeconds.ToString("F1") s.
+        </div>
+        @if (r.RaysAtLimit > 0)
+        {
+            <div class="note err">@r.RaysAtLimit rays reach their highest point at the @Km(r.Options.MaxDistanceM) limit: more distant terrain may be higher there. Trace further to check.</div>
+        }
+        @if (r.MissingTiles > 0)
+        {
+            <div class="note err">@r.MissingTiles tiles were unavailable; those parts of the skyline stop short.</div>
+        }
+        <div class="t-row">
+            <button class="btn-astro" disabled="@(!Terrain.ResultIsForCurrentSite)" @onclick="Save">Use as this site's horizon</button>
+            <button class="btn-astro" @onclick="ShowCsv">Show as text</button>
+        </div>
+        @if (!Terrain.ResultIsForCurrentSite)
+        {
+            <div class="note err">This skyline was computed for @r.Latitude.ToString("F4"), @r.Longitude.ToString("F4"), not the current place.</div>
+        }
+    }
+    @if (_message != null) { <div class="note">@_message</div> }
+    <div class="note-dim">Tile cache: @_cache.Files tiles, @((_cache.Bytes / 1048576.0).ToString("F1")) MB (sites already computed work offline).</div>
+</details>
+
+@code {
+    /// <summary>Called after a save (the parent card refreshes its summary) or with CSV text to show.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+    [Parameter] public EventCallback<string> ShowText { get; set; }
+
+    private const int W = 360, H = 120;
+    private static readonly (double, string)[] Compass = [(0, "N"), (45, "NE"), (90, "E"), (135, "SE"), (180, "S"), (225, "SW"), (270, "W"), (315, "NW")];
+    private string _distanceKm = "50", _detail = "fine", _step = "0.25";
+    private double _eye = 1.6, _k = 0.13;
+    private bool _useSiteHeight;
+    private string? _message;
+    private (int Files, long Bytes) _cache;
+
+    protected override void OnInitialized()
+    {
+        Terrain.Changed += OnChanged;
+        _cache = TerrainService.CacheSize();
+    }
+
+    public void Dispose() => Terrain.Changed -= OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        if (!Terrain.Busy) _cache = TerrainService.CacheSize();
+        StateHasChanged();
+    });
+
+    private TerrainHorizonOptions Options() => new()
+    {
+        MaxDistanceM = double.Parse(_distanceKm, CultureInfo.InvariantCulture) * 1000,
+        FarAngularResolution = _detail == "fine" ? 0.0015 : 0.003,
+        AzimuthStepDeg = double.Parse(_step, CultureInfo.InvariantCulture),
+        EyeHeightM = Math.Max(0, _eye),
+        RefractionK = _k,
+        GroundElevationM = _useSiteHeight ? Astronomy.Location.AltitudeMeters : null,
+    };
+
+    private string EstimateText
+    {
+        get
+        {
+            if (Terrain.Busy) return "";
+            try
+            {
+                var l = Astronomy.Location;
+                var (tiles, cached) = Terrain.Estimate(l.Latitude, l.Longitude, Options());
+                int need = tiles - cached;
+                return need == 0 ? $"{tiles} tiles, all cached (works offline)" : $"{tiles} tiles, {need} to download (about {need * 0.1:F0} MB)";
+            }
+            catch (Exception) { return ""; }
+        }
+    }
+
+    private async Task Compute()
+    {
+        _message = null;
+        await Terrain.ComputeAsync(Options());
+    }
+
+    private async Task Save()
+    {
+        try
+        {
+            Terrain.Save();
+            _message = $"Saved {Terrain.Result!.Profile.Points.Count} points as the horizon for {Astronomy.Location.Name}.";
+            await Saved.InvokeAsync();
+        }
+        catch (Exception ex) { _message = ex.Message; }
+    }
+
+    private Task ShowCsv() => ShowText.InvokeAsync(Terrain.Result!.ToCsv());
+
+    private static double Pct(TerrainHorizonProgress p) => p.Total == 0 ? 0 : Math.Round(100.0 * p.Done / p.Total, 1);
+    private static string Km(double m) => m < 1000 ? $"{m:F0} m" : $"{m / 1000:F1} km";
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // Inline presentation attributes: scoped CSS does not reach markup built as a string.
+    private const string Grid = "stroke=\"#1a2c47\" stroke-width=\"1\" vector-effect=\"non-scaling-stroke\"";
+    private const string Zero = "stroke=\"#3d5f86\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"";
+    private const string Lab = "fill=\"#9fb8d4\" font-size=\"6\" paint-order=\"stroke\" stroke=\"#050c18\" stroke-width=\"1.5\"";
+
+    /// <summary>The skyline preview as SVG (built here: Razor reserves the &lt;text&gt; tag).</summary>
+    private static string Svg(TerrainHorizonResult r)
+    {
+        var (lo, hi) = Range(r);
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"<svg viewBox=\"0 0 {W} {H}\" role=\"img\" aria-label=\"Computed skyline: apparent altitude against azimuth\">");
+        double step = GridStep(lo, hi);
+        var labels = new System.Text.StringBuilder();
+        for (double a = Math.Ceiling(lo / step) * step + 0.0; a <= hi; a += step)
+        {
+            if (Math.Abs(a) < 1e-9) a = 0;
+            string y = F(Y(a, lo, hi));
+            sb.Append($"<line x1=\"0\" x2=\"{W}\" y1=\"{y}\" y2=\"{y}\" {(a == 0 ? Zero : Grid)}/>");
+            labels.Append($"<text x=\"2\" y=\"{F(Y(a, lo, hi) - 2)}\" {Lab}>{a.ToString("0.#", CultureInfo.InvariantCulture)}°</text>");
+        }
+        foreach (var (az, name) in Compass)
+        {
+            sb.Append($"<line x1=\"{F(az)}\" x2=\"{F(az)}\" y1=\"0\" y2=\"{H}\" {Grid}/>");
+            labels.Append($"<text x=\"{F(az > 0 ? az + 2 : W - 7)}\" y=\"{H - 3}\" {Lab}>{name}</text>"); // N at the right edge: the left one holds altitude labels
+        }
+        // Ground, then the skyline over it, then the labels on top.
+        sb.Append($"<path d=\"{Fill(r, lo, hi)}\" fill=\"#1b2a1d\" fill-opacity=\"0.85\"/>");
+        sb.Append($"<path d=\"{Line(r, lo, hi, _ => true)}\" fill=\"none\" stroke=\"#8fd6a8\" stroke-width=\"1.5\" vector-effect=\"non-scaling-stroke\"/>");
+        sb.Append($"<path d=\"{Line(r, lo, hi, q => q.DistanceM < 1000)}\" fill=\"none\" stroke=\"#ffb35c\" stroke-width=\"2.5\" vector-effect=\"non-scaling-stroke\"/>");
+        sb.Append(labels);
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    private static (double Lo, double Hi) Range(TerrainHorizonResult r)
+    {
+        double lo = Math.Min(-0.5, Math.Floor(r.Points.Min(p => p.Alt) * 2) / 2);
+        double hi = Math.Max(1, Math.Ceiling(r.Points.Max(p => p.Alt) * 2) / 2 + 0.5);
+        return (lo, hi);
+    }
+
+    private static double GridStep(double lo, double hi) => (hi - lo) switch { <= 3 => 0.5, <= 8 => 1, <= 20 => 5, _ => 10 };
+    private static double Y(double alt, double lo, double hi) => H - (alt - lo) / (hi - lo) * H;
+
+    private static string Line(TerrainHorizonResult r, double lo, double hi, Func<TerrainSkylinePoint, bool> keep)
+    {
+        var sb = new System.Text.StringBuilder();
+        bool pen = false;
+        foreach (var p in r.Points)
+        {
+            if (!keep(p)) { pen = false; continue; }
+            sb.Append(pen ? 'L' : 'M').Append(F(p.Az)).Append(',').Append(F(Y(p.Alt, lo, hi))).Append(' ');
+            pen = true;
+        }
+        if (keep(r.Points[0]) && keep(r.Points[^1])) sb.Append('L').Append(W).Append(',').Append(F(Y(r.Points[0].Alt, lo, hi)));
+        return sb.ToString();
+    }
+
+    private static string Fill(TerrainHorizonResult r, double lo, double hi) =>
+        "M0," + H + " " + string.Join(" ", r.Points.Select(p => "L" + F(p.Az) + "," + F(Y(p.Alt, lo, hi))))
+        + " L" + W + "," + F(Y(r.Points[0].Alt, lo, hi)) + " L" + W + "," + H + " Z";
+}

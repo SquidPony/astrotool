@@ -6,12 +6,12 @@ public partial class MainPage : ContentPage
 {
 	public MainPage()
 	{
-		StartupDiagnostics.Write("MainPage: ctor start");
+		AppLog.Info("MainPage: ctor start");
 		InitializeComponent();
 
 		try
 		{
-			StartupDiagnostics.Write("MainPage: creating BlazorWebView");
+			AppLog.Info("MainPage: creating BlazorWebView");
 			var blazorWebView = new BlazorWebView
 			{
 				HostPage = "wwwroot/index.html"
@@ -24,11 +24,11 @@ public partial class MainPage : ContentPage
 			});
 
 			Content = blazorWebView;
-			StartupDiagnostics.Write("MainPage: content assigned");
+			AppLog.Info("MainPage: content assigned");
 		}
 		catch (Exception ex)
 		{
-			StartupDiagnostics.Write($"MainPage: failed {ex.GetType().Name} {ex.Message}");
+			AppLog.Info($"MainPage: failed {ex.GetType().Name} {ex.Message}");
 			var hresult = $"0x{ex.HResult:X8}";
 			Content = new ScrollView
 			{

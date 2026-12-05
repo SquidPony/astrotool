@@ -1,0 +1,77 @@
+# PROGRESS (remove when finished)
+
+## Goal
+Make AstroTool meet its original brief (Copilot PR #1 "Original prompt": phone-first MAUI Blazor Hybrid app with
+desktop build; all planets and moons, stars and deep-sky objects; live sky view + planar solar-system view +
+"hold the phone up" window mode; time travel/animation over a range; GPS-based alerts incl. solar/lunar noon,
+rise/set; orbit + ecliptic projections with Sun and Moon paths on by default; tap any object for full stats;
+scientific accuracy above all). Owner (2026-12-03): old code/UI may be discarded freely; run with it, they steer.
+Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, horizon/azimuth work.
+
+## Done (branch feat/make-functional, pushed to origin; no PR)
+- Engines: SkyEngine/EventEngine on a vendored, DE441-corrected Astronomy Engine (Vendor/AstronomyEngine/README.md):
+  present-day JPL checks pass (bodies < 1', rise/set < 90 s); 3000 BCE-3000 CE worst cases Sun 0.1', Moon 1.1'.
+- Time: SkyTime (UT days) everywhere, BCE dates, proleptic Julian/Gregorian, ΔT +- sigma, LMT for historical dates.
+- Data: Hipparcos V<6.6 (9,827 stars, 3D space motion), constellation figures tied to stars, OpenNGC deep sky
+  (2,375 objects, CC BY-SA 4.0) + Messier.
+- Sky view (wwwroot/js/sky.js + Components/Sky/*): dome/horizon/window camera, refraction, daylight, Sun/Moon
+  paths, planet tracks, phases, Galilean moons, details sheet, search, layers, time bar/panel (any era, ranges),
+  measured skylines (horizon profiles per site).
+- Archaeo: solstice/equinox/cross-quarter/standstill lines, centre declination readout, Sightline panel, Tools page
+  (lunar extremes/standstills, heliacal rising/setting, epoch facts, field log with CSV), window-mode Record and
+  Sun-sight compass calibration.
+- Solar system view (wwwroot/js/system.js). Events + Android notifications (alerts). Settings. Icon.
+- UiActions (`AstroTool.actions.run`) for QA/tutorials. 160+ tests. APK on the phone: build of 31af7a9 (both batches)
+  installed 2026-12-04 07:59, not launched by me. Paused here at the owner's request; next is their on-phone check.
+
+## How to run things
+- Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
+  (screenshots in artifacts/qa/tour). Helpers in scripts/qa/cdp.ps1 (Connect-Cdp, Wait-AppReady, Invoke-AppAction).
+- APK: `pwsh -NoProfile -File scripts/android/build-apk.ps1 [-Install] [-Device ip:port]` (SDK 10.0.100 + JDK 21,
+  android36.1, debug keystore). Don't edit sources while it builds (a build collided with edits once).
+- Phone: Wi-Fi adb, `adb mdns services` for the port; StudioKit tools/android-and-adb.md (message other sessions
+  before launch/screencap). Not yet launched on the phone by me (it was in use).
+- Refit long-term corrections: `python -I scripts/data/fetch_de441_samples.py <dir>` then
+  `ASTROTOOL_DE441_DIR=<dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients`.
+
+## Evening batch 2026-12-03 (merged into feat/make-functional; PR SquidPony/astrotool#12)
+- Fable: sky look (gradient, B-V star colours, skyline silhouette + azimuth scale, label priorities; projection maths
+  unchanged, checked) | solar system (labels with leaders, Moon/Galilean orbits, scale bar, ♈ J2000 + of-date axes,
+  apsides/nodes, zoom at pointer) | guided tours (/tours, 4 case-study tours, entry card in Settings).
+- Opus: ΔT model choice, SMH 2016/2020 default (Espenak-Meeus selectable), boot receiver | Schaefer physical heliacal
+  option (arcus visionis stays default; validation in docs/research/heliacal-visibility.md).
+- Sonnet: docs/research/live-data-sources.md verified against real endpoints.
+- Pluto deep-time crawl cached (was ~1.5 s per call before year 0). QA: one WebView2 profile per checkout.
+- QA scripts: look-sky.ps1, tour-system.ps1, tour-guides.ps1 [-Phone].
+
+## Second batch (2026-12-03/04, all merged)
+- MERGED: Fable layout/label polish (scripts/qa/look-pages.ps1); Opus ecliptic + equator of date (Vondrak 2011,
+  Precession.cs; the equator was J2000, ~24° off at 2500 BCE) and frame benchmark (deep time = present after Pluto fix);
+  Pluto crawl now runs in the background (SkyEngine.DeferSlowPluto). 205 tests.
+- MERGED: Opus horizon profile from DEM tiles (Settings > Compute from terrain; docs/research/terrain-horizon.md:
+  HeyWhatsThat RMS 0.011°, Newgrange vs Ray 1989 within 0.03°). 228 tests.
+- Worker worktrees are kept under .claude/worktrees (their artifacts/qa hold before/after shots);
+  remove with `git worktree remove --force --force <path>` when no longer wanted.
+
+## Owner questions (defaults applied, all reversible)
+1. ΔT default: SMH 2016/2020 (matches JPL at 2000 BCE to 103 s; Espenak-Meeus 578 s off). Keep?
+2. Heliacal: arcus visionis default; Schaefer runs 1.5-3° high for Venus/Mercury. Default observer 36 y, Snellen 1.0:
+   set your mother's values?
+3. Sun/Moon drawn at true angular size (small at wide fields). Ground near-black by day. OK?
+4. Solar system: one-finger drag turns/tilts (not pans); Galilean moons hidden until true scale shows them.
+5. Tours entry: Settings card only (a nav tab or first-run prompt would be more discoverable).
+6. Terrain: Fine far detail by default (~25 MB per 50 km site), refraction k=0.13, eye height 1.6 m.
+7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid not added yet.
+
+## Next (in order)
+1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
+2. RA/Dec-of-date grid option; engine precession -> Vondrak too (0.5' at 3000 BCE, 3.6' at 5000 BCE; needs Moon refit).
+3. Sesame/hips2fits (verified, CORS-open) for object details and survey cut-outs; retest SIMBAD/VizieR from the phone.
+4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
+   right-hand button column; alignment-line labels on narrow screens.
+5. Polish: star RVs for space motion; Settings horizon textarea placeholder shows a literal "&#10;".
+## Owner decisions 2026-12-03
+- GitHub Actions: both workflows manual-only and disabled on GitHub (`gh workflow enable` to undo).
+- Pushing feat/make-functional to origin is OK (no PR, nothing on main). Remote uses SSH.
+- CC BY-SA data OK (OpenNGC); keep such files under CC BY-SA with attribution.
+- Android SDK platform 36 install needs licence acceptance: not done (owner's call); using installed 36.1.

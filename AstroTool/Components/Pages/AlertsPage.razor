@@ -1,59 +1,147 @@
 @page "/alerts"
-@using AstroTool.Core.Models
-@using AstroTool.Core.Services
+@using AstroTool.Core.Sky
 @inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@inject AstroTool.Services.AlertService Alerts
 
-<div class="page-header">
-    <span class="page-title">🔔 Upcoming Events</span>
-    <select class="btn-astro" @bind="_dayCount" @bind:after="Refresh">
-        <option value="1">Today</option>
-        <option value="3">3 days</option>
-        <option value="7">7 days</option>
-        <option value="14">14 days</option>
-    </select>
-</div>
+<div class="page">
+    <h2 class="page-h">Events <small class="sub">@Astronomy.Location.Name · @_clock.Offset(_now).Label</small></h2>
 
-<div class="event-list">
-    @foreach (var evt in _events)
-    {
-        <div class="event-item">
-            <span class="event-icon">@evt.Icon</span>
-            <div class="event-info">
-                <div class="event-name">@evt.Description</div>
-                <div class="event-time">@evt.Time.ToLocalTime().ToString("ddd dd MMM HH:mm")</div>
-                @if (!string.IsNullOrEmpty(evt.BodyName) && evt.BodyName != "Sun" && evt.BodyName != "Moon")
-                {
-                    <div class="event-time" style="color:#6a9aba">@evt.BodyName</div>
-                }
-            </div>
-            <div>
-                @{
-                    bool upcoming = evt.Time > DateTime.UtcNow && evt.Time < DateTime.UtcNow.AddHours(2);
-                }
-                @if (upcoming)
-                {
-                    <span class="event-badge">Soon</span>
-                }
-            </div>
+    <details class="card alerts-card">
+        <summary class="card-title">Alerts @(Alerts.Settings.Enabled.Count > 0 ? $"· {Alerts.Settings.Enabled.Count} on" : "")</summary>
+        @if (Alerts.IsSupported && !Alerts.NotificationsAllowed)
+        {
+            <div class="note err">Notifications are blocked for AstroTool. Allow them in the phone's app settings to receive alerts.</div>
+        }
+        @if (!Alerts.IsSupported)
+        {
+            <div class="note-dim">Notifications are delivered on Android. Choices made here are saved.</div>
+        }
+        <div class="toggles alert-toggles">
+            @foreach (var (key, label) in AstroTool.Services.AlertService.Choices)
+            {
+                var k = key;
+                <label><input type="checkbox" checked="@Alerts.Settings.Enabled.Contains(k)" @onchange="e => ToggleAlert(k, (bool)e.Value!)" /> @label</label>
+            }
         </div>
+        <div class="row">
+            <span class="field-label">Notify</span>
+            <select class="astro-input" value="@Alerts.Settings.LeadMinutes" @onchange="SetLead">
+                <option value="0">at the time</option>
+                <option value="5">5 min before</option>
+                <option value="10">10 min before</option>
+                <option value="30">30 min before</option>
+                <option value="60">1 hour before</option>
+            </select>
+        </div>
+        <div class="note-dim">Uses your saved location and the real clock. The next 14 days are scheduled each time the app opens.</div>
+    </details>
+
+    <div class="filters">
+        @foreach (var c in Enum.GetValues<SkyEventCategory>())
+        {
+            var cat = c;
+            <button class="chip @(_shown.Contains(cat) ? "on" : "")" @onclick="() => ToggleCat(cat)">@CatName(cat)</button>
+        }
+        <select class="chip" @bind="_days" @bind:after="Refresh">
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+            <option value="365">1 year</option>
+        </select>
+    </div>
+
+    @foreach (var day in _events.Where(e => _shown.Contains(e.Category)).GroupBy(e => DayKey(_clock.Local(e.Time))))
+    {
+        <div class="day-head">@DayTitle(_clock.Local(day.First().Time))</div>
+        @foreach (var e in day)
+        {
+            <div class="ev @(e.Time < _now ? "past" : "")">
+                <span class="ev-time">@TimeText.Clock(_clock.Local(e.Time))</span>
+                <span class="ev-icon">@Icon(e)</span>
+                <div class="ev-main">
+                    <div class="ev-title">@e.Title</div>
+                    @if (!string.IsNullOrEmpty(e.Detail)) { <div class="ev-detail">@e.Detail</div> }
+                </div>
+                <button class="ev-go" title="See the sky at this moment" @onclick="() => ShowInSky(e)">Sky ›</button>
+            </div>
+        }
     }
-
-    @if (!_events.Any())
+    @if (_events.Count == 0)
     {
-        <div style="padding:24px;text-align:center;color:#4a6a8a">
-            No events found for this period.
-        </div>
+        <div class="note">No events in this period.</div>
     }
 </div>
 
 @code {
-    private List<AstronomicalEvent> _events = new();
-    private int _dayCount = 7;
+    private List<SkyEvent> _events = new();
+    private int _days = 7;
+    private SkyTime _now;
+    private ObserverClock _clock = new(null, 0);
+    private static HashSet<SkyEventCategory> _shown = new(Enum.GetValues<SkyEventCategory>());
 
     protected override void OnInitialized() => Refresh();
 
     private void Refresh()
     {
-        _events = Astronomy.GetUpcomingEvents(_dayCount);
+        _now = Astronomy.Now;
+        _clock = Astronomy.Clock;
+        // From the start of the observer's day, so this morning's events are still listed.
+        var from = _clock.FromLocal(_clock.Local(_now) with { Hour = 0, Minute = 0, Second = 0 });
+        _events = _days <= 7 ? Astronomy.GetUpcomingEvents(_days).Where(e => e.Time >= from && e.Time <= from.AddDays(_days)).ToList()
+                             : EventEngine.Find(from, from.AddDays(_days), Astronomy.Where, includePlanets: true);
     }
+
+    private static (int, int, int) DayKey(CalendarDate d) => (d.Year, d.Month, d.Day);
+
+    private Task ToggleAlert(string key, bool on) => Alerts.SetAsync(key, on);
+
+    private void SetLead(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var m)) Alerts.SetLead(m);
+    }
+
+    private void ToggleCat(SkyEventCategory c) { if (!_shown.Remove(c)) _shown.Add(c); }
+
+    private string DayTitle(CalendarDate d)
+    {
+        var today = _clock.Local(_now);
+        double diff = Math.Floor(AstroCalendar.JulianDay(d with { Hour = 12, Minute = 0, Second = 0 }) + 0.5)
+                    - Math.Floor(AstroCalendar.JulianDay(today with { Hour = 12, Minute = 0, Second = 0 }) + 0.5);
+        string rel = diff switch { 0 => "Today · ", 1 => "Tomorrow · ", -1 => "Yesterday · ", _ => "" };
+        return rel + TimeText.DateLine(d);
+    }
+
+    private void ShowInSky(SkyEvent e)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(e.Time);
+        Astronomy.SetRate(0);
+        Nav.NavigateTo("/?select=" + Uri.EscapeDataString(e.BodyId));
+    }
+
+    private static string CatName(SkyEventCategory c) => c switch
+    {
+        SkyEventCategory.MoonPhase => "Phases",
+        SkyEventCategory.Planet => "Planets",
+        SkyEventCategory.Eclipse => "Eclipses",
+        SkyEventCategory.Season => "Seasons",
+        _ => c.ToString(),
+    };
+
+    private static string Icon(SkyEvent e) => e.Category switch
+    {
+        SkyEventCategory.Sun => e.Kind == SkyEventKind.Culmination ? "☀" : e.Kind == SkyEventKind.Rise ? "↑" : "↓",
+        SkyEventCategory.Twilight => "◐",
+        SkyEventCategory.Moon => e.Kind switch { SkyEventKind.Rise => "☾↑", SkyEventKind.Set => "☾↓", _ => "☾" },
+        SkyEventCategory.MoonPhase => e.Kind switch
+        {
+            SkyEventKind.NewMoon => "🌑", SkyEventKind.FirstQuarter => "🌓", SkyEventKind.FullMoon => "🌕", _ => "🌗",
+        },
+        SkyEventCategory.Planet => "●",
+        SkyEventCategory.Eclipse => "◑",
+        SkyEventCategory.Season => "✶",
+        _ => "·",
+    };
 }

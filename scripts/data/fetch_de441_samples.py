@@ -1,0 +1,77 @@
+"""Fetch JPL Horizons (DE441) reference samples used to fit and check AstroTool's long-term ephemeris corrections.
+
+Usage: python -I scripts/data/fetch_de441_samples.py <out-dir>
+
+Writes, for random epochs between 3000 BCE and 3000 CE (seeded, reproducible):
+  fit-<id>.txt / check-<id>.txt   geocentric astrometric RA/Dec (Sun 10, Moon 301) as Horizons CSV
+  fit-h<id>.txt / check-h<id>.txt heliocentric ICRF position vectors (Mercury 199, Venus 299, Mars 4,
+                                  Jupiter 5, Saturn 6, Uranus 7, Neptune 8 barycentres) as Horizons CSV
+Then: ASTROTOOL_DE441_DIR=<out-dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients
+Uses the public Horizons file API (no account). Be gentle: about 40 requests in total.
+"""
+import os
+import random
+import sys
+import urllib.request
+import uuid
+
+API = "https://ssd.jpl.nasa.gov/api/horizons_file.api"
+JD_MIN, JD_MAX = 625673.7, 2817152.3  # 3000 BCE .. 3000 CE (TT)
+CHUNK = 400
+
+
+def epochs(seed, n):
+    r = random.Random(seed)
+    return sorted(r.uniform(JD_MIN, JD_MAX) for _ in range(n))
+
+
+def request(lines):
+    boundary = uuid.uuid4().hex
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"format\"\r\n\r\ntext\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"input\"; filename=\"in.txt\"\r\n"
+            f"Content-Type: text/plain\r\n\r\n" + "\n".join(lines) + f"\r\n--{boundary}--\r\n").encode()
+    req = urllib.request.Request(API, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    with urllib.request.urlopen(req, timeout=300) as resp:
+        return resp.read().decode()
+
+
+def fetch(body_id, jds, vectors):
+    head = ["!$$SOF", f"COMMAND='{body_id}'", "OBJ_DATA='NO'", "MAKE_EPHEM='YES'", "TLIST_TYPE='JD'", "TIME_TYPE='TT'",
+            "CSV_FORMAT='YES'"]
+    if vectors:
+        head += ["EPHEM_TYPE='VECTORS'", "CENTER='500@10'", "REF_PLANE='FRAME'", "VEC_TABLE='1'", "VEC_CORR='NONE'",
+                 "OUT_UNITS='AU-D'"]
+    else:
+        head += ["EPHEM_TYPE='OBSERVER'", "CENTER='500@399'", "QUANTITIES='1'", "ANG_FORMAT='DEG'", "EXTRA_PREC='YES'",
+                 "CAL_FORMAT='JD'"]
+    rows = []
+    for i in range(0, len(jds), CHUNK):
+        text = request(head + ["TLIST="] + [f"'{j:.5f}'" for j in jds[i:i + CHUNK]] + ["!$$EOF"])
+        inside = False
+        for line in text.splitlines():
+            if line.startswith("$$SOE"):
+                inside = True
+            elif line.startswith("$$EOE"):
+                inside = False
+            elif inside:
+                rows.append(line)
+    return "$$SOE\n" + "\n".join(rows) + "\n$$EOE\n"
+
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    sets = {"fit": epochs(1, 2400), "check": epochs(2, 400)}
+    targets = [("10", False), ("301", False)] + [(b, True) for b in ("199", "299", "4", "5", "6", "7", "8")]
+    for name, jds in sets.items():
+        for body_id, vectors in targets:
+            path = os.path.join(out, f"{name}-{'h' if vectors else ''}{body_id}.txt")
+            if os.path.exists(path):
+                continue
+            data = fetch(body_id, jds, vectors)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(data)
+            print(path, data.count("\n") - 2, "rows")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

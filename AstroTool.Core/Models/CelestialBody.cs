@@ -9,7 +9,8 @@ public enum CelestialBodyType
     Moon,
     Comet,
     Asteroid,
-    DeepSkyObject
+    DeepSkyObject,
+    PlanetaryMoon
 }
 
 public class CelestialBody

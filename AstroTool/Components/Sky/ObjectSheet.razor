@@ -1,0 +1,42 @@
+@using AstroTool.Core.Sky
+
+@* Bottom sheet with an object's full statistics for the current observer and (real or simulated) time. *@
+@if (Info != null)
+{
+    <div class="sheet @(_expanded ? "expanded" : "")" data-id="@Info.Id">
+        <div class="sheet-grip" @onclick="() => _expanded = !_expanded"></div>
+        <div class="sheet-head">
+            <span class="sheet-swatch" style="background:@Info.Color"></span>
+            <div class="sheet-titles" @onclick="() => _expanded = !_expanded">
+                <div class="sheet-title">@Info.Name</div>
+                <div class="sheet-sub">@Info.Subtitle</div>
+            </div>
+            <button class="sheet-btn" title="Centre in view" @onclick="() => OnCenter.InvokeAsync()">◎</button>
+            <button class="sheet-btn" title="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+        </div>
+        <div class="sheet-quick">
+            <span>Alt <b>@Info.AltitudeDeg.ToString("F1")°</b></span>
+            <span>Az <b>@Info.AzimuthDeg.ToString("F1")° @ObjectDescriber.Compass(Info.AzimuthDeg)</b></span>
+            @if (Info.AltitudeDeg < 0) { <span class="below">below horizon</span> }
+        </div>
+        <div class="sheet-body">
+            @foreach (var sec in Info.Sections)
+            {
+                <div class="sheet-section">
+                    <div class="sheet-section-title">@sec.Title</div>
+                    @foreach (var row in sec.Rows)
+                    {
+                        <div class="sheet-row"><span class="k">@row.Label</span><span class="v">@row.Value</span></div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ObjectInfo? Info { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnCenter { get; set; }
+    private bool _expanded;
+}
