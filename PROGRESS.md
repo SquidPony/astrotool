@@ -21,7 +21,8 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
   (lunar extremes/standstills, heliacal rising/setting, epoch facts, field log with CSV), window-mode Record and
   Sun-sight compass calibration.
 - Solar system view (wwwroot/js/system.js). Events + Android notifications (alerts). Settings. Icon.
-- UiActions (`AstroTool.actions.run`) for QA/tutorials. 160+ tests. APK on the phone (installed, not launched by me).
+- UiActions (`AstroTool.actions.run`) for QA/tutorials. 160+ tests. APK on the phone: build of 31af7a9 (both batches)
+  installed 2026-12-04 07:59, not launched by me. Paused here at the owner's request; next is their on-phone check.
 
 ## How to run things
 - Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
