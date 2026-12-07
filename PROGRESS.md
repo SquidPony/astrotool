@@ -33,7 +33,8 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
   scale (Camera2 focal length + sensor size, CameraSupport.cs); pinch fine-tunes the scale (camera.scale).
   Skyline outline = the saved horizon profile (or level line). Match horizon: freeze outline, user moves the phone
   to line up, then heading/tilt/roll corrections are saved (heading only when a real skyline exists).
-- Built for Android and Windows; NOT yet tried on the phone (sensors and camera can't be tested on the PC).
+- Built for Android and Windows; build of 587e7c7 installed on the phone 2026-12-07 11:12 (not launched by me);
+  waiting on the owner's on-phone try (sensors and camera can't be tested on the PC).
 - Owner question 8: the flat chart is the mirror of a chart held overhead (east on the right when the top
   points north), so each object lies in its real direction. Keep it?
 
