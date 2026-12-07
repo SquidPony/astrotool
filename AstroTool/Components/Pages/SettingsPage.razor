@@ -5,6 +5,7 @@
 @inject LocationService Places
 @inject SkySettings Sky
 @inject AlertService Alerts
+@inject SensorService Sensors
 
 <div class="page">
     <h2 class="page-h">Settings</h2>
@@ -15,6 +16,37 @@
             <span class="note-dim grow" style="margin:0">Guided tours work through real cases (Stonehenge, Callanish, Sirius at Memphis, field sightlines) with the app's own tools.</span>
             <a class="btn-astro" href="tours">Tours</a>
         </div>
+    </section>
+
+    <section class="card">
+        <div class="card-title">Live sky: point the phone</div>
+        @if (Sensors.IsSupported)
+        {
+            <div class="note-dim" style="margin-top:0">The sky view follows the phone's compass and tilt sensors. <b>Hold up</b>: look through the phone like a window.
+                <b>Flat</b>: lay it on a table for an all-sky chart turned to the real north, seen from above (each object lies in its real direction from the centre; the zenith is in the middle).
+                <b>Auto</b> switches between the two as you lift or lay down the phone. <b>Camera</b> shows the camera picture with this place's skyline drawn on it;
+                <b>Match horizon</b> then corrects the compass and tilt from the real skyline. In the sky view, the 📱 button turns it on.</div>
+            <div class="row">
+                <select class="astro-input" value="@Sensors.LiveMode" @onchange="SetLiveMode" aria-label="Live sky mode">
+                    <option value="auto">Auto (flat = chart, held up = window)</option>
+                    <option value="window">Always hold up (window)</option>
+                    <option value="table">Always flat (table chart)</option>
+                </select>
+                <a class="btn-astro" href="sky?live=1">Open live sky</a>
+            </div>
+            <div class="note-dim">Corrections in use: compass @Signed(Sensors.HeadingCorrection), tilt @Signed(Sensors.AltitudeCorrection), roll @Signed(Sensors.RollCorrection)
+                (from ☉ Sun sights and horizon matches; the magnetic declination for your place is applied automatically).
+                Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
+            <div class="row">
+                <button class="btn-astro" @onclick="ResetSensors">Reset corrections</button>
+            </div>
+            @if (_sensorMessage != null) { <div class="note">@_sensorMessage</div> }
+        }
+        else
+        {
+            <div class="note-dim" style="margin-top:0">This device has no orientation sensor, so the sky view cannot follow it. On a phone, the 📱 button in the sky view
+                (or this card) turns on the live sky: hold the phone up like a window, lay it flat for a chart turned to north, or use the camera with the skyline drawn on it.</div>
+        }
     </section>
 
     <section class="card">
@@ -215,6 +247,21 @@
             set(v);
             Sky.Save();
         }
+    }
+
+    private string? _sensorMessage;
+    private static string Signed(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.0") + "°";
+
+    private void SetLiveMode(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is "auto" or "window" or "table") Sensors.LiveMode = e.Value!.ToString()!;
+    }
+
+    private void ResetSensors()
+    {
+        Sensors.ResetCorrections();
+        Preferences.Default.Set("camera.scale", 1.0);
+        _sensorMessage = "Corrections cleared: the compass uses the magnetic sensor and the declination model only.";
     }
 
     private void ToggleNight(ChangeEventArgs e) => NightVision.Set((bool)e.Value!);

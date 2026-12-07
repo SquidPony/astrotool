@@ -17,6 +17,10 @@ public partial class MainPage : ContentPage
 				HostPage = "wwwroot/index.html"
 			};
 
+#if ANDROID
+			// The live sky's camera view: let the page open the back camera (after the Android permission is granted).
+			blazorWebView.BlazorWebViewInitialized += (_, e) => CameraSupport.Attach(e.WebView);
+#endif
 			blazorWebView.RootComponents.Add(new RootComponent
 			{
 				Selector = "#app",

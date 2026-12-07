@@ -24,6 +24,19 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - UiActions (`AstroTool.actions.run`) for QA/tutorials. 160+ tests. APK on the phone: build of 31af7a9 (both batches)
   installed 2026-12-04 07:59, not launched by me. Paused here at the owner's request; next is their on-phone check.
 
+## Live sky (2026-12-07, owner request: "AR viewfinder", flat table chart, camera + horizon match)
+- Sky page: 📱 turns on the live sky; a labelled bar above the time bar picks Auto / Hold up / Flat / Camera.
+  Settings has a "Live sky: point the phone" card (mode, Open live sky = /sky?live=1, corrections, reset).
+- Flat = all-sky chart mirrored to be seen from above, top of screen = where the phone's top edge points
+  (SensorService.TopAzimuth). Auto switches by tilt (back camera below -65°, back above -50°).
+- Camera (Android): back camera in a <video> behind a transparent canvas; gnomonic projection at the lens
+  scale (Camera2 focal length + sensor size, CameraSupport.cs); pinch fine-tunes the scale (camera.scale).
+  Skyline outline = the saved horizon profile (or level line). Match horizon: freeze outline, user moves the phone
+  to line up, then heading/tilt/roll corrections are saved (heading only when a real skyline exists).
+- Built for Android and Windows; NOT yet tried on the phone (sensors and camera can't be tested on the PC).
+- Owner question 8: the flat chart is the mirror of a chart held overhead (east on the right when the top
+  points north), so each object lies in its real direction. Keep it?
+
 ## How to run things
 - Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
   (screenshots in artifacts/qa/tour). Helpers in scripts/qa/cdp.ps1 (Connect-Cdp, Wait-AppReady, Invoke-AppAction).

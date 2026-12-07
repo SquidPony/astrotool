@@ -10,11 +10,19 @@
 @inject MeasurementStore Log
 @implements IAsyncDisposable
 
-<div class="sky-page">
+<div class="sky-page @(_ar ? "live" : "") @(_camera ? "camera" : "")">
+    <video id="skyVideo" class="sky-video" playsinline muted></video>
     <canvas id="skyCanvas" class="sky-canvas-full"></canvas>
 
     <div class="sky-top">
         <div class="sky-heading">
+            @if (_ar && _flat)
+            {
+                <span class="dir">Flat</span>
+                <span>top of phone → @ObjectDescriber.Compass(TopAz) @TopAz.ToString("F0")° · chart seen from above · @FovText</span>
+            }
+            else
+            {
             <span class="dir">@ObjectDescriber.Compass(_view.Az)</span>
             @if (O.Crosshair)
             {
@@ -24,6 +32,7 @@
             {
                 <span>@_view.Az.ToString("F0")° · alt @_view.Alt.ToString("F0")° · @FovText</span>
             }
+            }
         </div>
         <div class="sky-loc">@Astronomy.Location.Name</div>
     </div>
@@ -32,14 +41,20 @@
         <button class="fab" title="Search" @onclick="() => Toggle(Panel.Search)">⌕</button>
         <button class="fab" title="Layers" @onclick="() => Toggle(Panel.Layers)">☰</button>
         <button class="fab" title="Sightline: azimuth and horizon altitude to declination" @onclick="() => Toggle(Panel.Sightline)">∡</button>
-        <button class="fab" title="Whole sky" @onclick="AllSky">◯</button>
-        <button class="fab" title="Look at the horizon" @onclick="Horizon">⌒</button>
-        <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
-        <button class="fab" title="Zoom out" @onclick="() => Zoom(2)">－</button>
+        @if (!_ar)
+        {
+            <button class="fab" title="Whole sky" @onclick="AllSky">◯</button>
+            <button class="fab" title="Look at the horizon" @onclick="Horizon">⌒</button>
+        }
+        @if (!_camera)
+        {
+            <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
+            <button class="fab" title="Zoom out" @onclick="() => Zoom(2)">－</button>
+        }
         @if (Sensors.IsSupported)
         {
-            <button class="fab @(_ar ? "on" : "")" title="Window mode: hold the phone up" @onclick="ToggleAr">📱</button>
-            @if (_ar)
+            <button class="fab @(_ar ? "on" : "")" title="Live sky: follows the phone (hold it up, lay it flat, or use the camera)" @onclick="ToggleAr">📱</button>
+            @if (_ar && !_flat)
             {
                 <button class="fab" title="Record this sightline in the field log" @onclick="RecordSightline">●</button>
                 <button class="fab" title="Calibrate the compass: put the Sun in the crosshair, then tap" @onclick="CalibrateOnSun">☉</button>
@@ -99,6 +114,36 @@
         <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
     }
 
+    @if (_ar)
+    {
+        <div class="live-bar">
+            @if (_matching)
+            {
+                <div class="live-note">Move the phone until the real skyline sits on the yellow outline, then tap <b>Lined up</b>.</div>
+                <div class="seg">
+                    <button class="seg-btn on" @onclick="() => FinishMatch(true)">Lined up</button>
+                    <button class="seg-btn" @onclick="() => FinishMatch(false)">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="seg" role="group" aria-label="Live sky mode">
+                    <button class="seg-btn @(Mode == "auto" && !_camera ? "on" : "")" title="Flat on a table: chart; held up: window" @onclick='() => SetLiveMode("auto")'>Auto</button>
+                    <button class="seg-btn @(Mode == "window" && !_camera ? "on" : "")" title="Hold the phone up and look through it" @onclick='() => SetLiveMode("window")'>Hold up</button>
+                    <button class="seg-btn @(Mode == "table" && !_camera ? "on" : "")" title="Lay the phone flat: an all-sky chart turned to the real north" @onclick='() => SetLiveMode("table")'>Flat</button>
+                    @if (CameraSupported)
+                    {
+                        <button class="seg-btn @(_camera ? "on" : "")" title="Camera picture behind the sky, with the skyline outline" @onclick="ToggleCamera">Camera</button>
+                    }
+                </div>
+                @if (_camera)
+                {
+                    <button class="seg-btn act" title="Freeze the outline, line the real skyline up with it, and correct the compass and tilt" @onclick="StartMatch">Match horizon</button>
+                }
+            }
+        </div>
+    }
+
     @if (_toast != null)
     {
         <div class="toast" @onclick="() => _toast = null">@_toast</div>
@@ -126,6 +171,7 @@
     private bool _ready;
 
     [SupplyParameterFromQuery(Name = "select")] public string? SelectParam { get; set; }
+    [SupplyParameterFromQuery(Name = "live")] public string? LiveParam { get; set; }
 
     private SkyOptions O => Settings.Options;
     private string FovText => _view.Fov >= 10 ? $"{_view.Fov:F0}° wide" : _view.Fov >= 1 ? $"{_view.Fov:F1}° wide" : $"{_view.Fov * 60:F0}′ wide";
@@ -151,6 +197,7 @@
             Current = this;
             _ready = true;
             if (!string.IsNullOrEmpty(SelectParam)) await Select(SelectParam, center: true);
+            if (LiveParam == "1" && Sensors.IsSupported && !_ar) { await ToggleAr(); StateHasChanged(); }
             _ = RunLoop(_cts.Token);
         }
         catch (Exception ex) { AppLog.Error("Sky.Init", ex); }
@@ -305,13 +352,69 @@
     private string? _toast;
     private int _attitudePending;
 
+    // ---------- live sky: the view follows the phone ----------
+    private bool _flat;      // showing the table chart (phone lying flat)
+    private bool _camera;    // camera picture behind the sky
+    private bool _matching;  // skyline outline frozen while the user lines the real one up with it
+    private (double Az, double Alt, double Roll) _frozen;
+    private static bool _liveHintShown;
+#if ANDROID
+    private (string Id, double LongSideFovDeg)? _camInfo;
+    private bool _camInfoRead;
+#endif
+
+    private string Mode => Sensors.LiveMode;
+    private static bool CameraSupported => DeviceInfo.Current.Platform == DevicePlatform.Android;
+    private double TopAz => ((_view.Az + 180) % 360 + 360) % 360; // table chart: view azimuth = top of phone + 180
+
+    /// <summary>Fine-tune of the camera's scale (pinch in camera mode), persisted.</summary>
+    private static double CameraScale
+    {
+        get => Preferences.Default.Get("camera.scale", 1.0);
+        set => Preferences.Default.Set("camera.scale", value);
+    }
+
     private async Task ToggleAr()
     {
         _ar = !_ar;
         await JS.InvokeVoidAsync("AstroTool.sky.setArMode", _ar);
-        if (_ar && !O.Crosshair) { O.Crosshair = true; await ApplyOptions(); }
-        if (_ar) { var l = Astronomy.Location; Sensors.OnOrientationChanged += OnAttitude; Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters); }
-        else { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); }
+        if (_ar)
+        {
+            if (!O.Crosshair) { O.Crosshair = true; await ApplyOptions(); }
+            var l = Astronomy.Location;
+            Sensors.OnOrientationChanged += OnAttitude;
+            Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters);
+            if (!_liveHintShown)
+            {
+                _liveHintShown = true;
+                _toast = "Live sky: hold the phone up to look through it, or lay it flat for a chart turned to the real north. Auto switches between the two.";
+            }
+        }
+        else
+        {
+            Sensors.OnOrientationChanged -= OnAttitude;
+            Sensors.Stop();
+            if (_camera) await StopCamera();
+            _flat = _matching = false;
+        }
+    }
+
+    private void SetLiveMode(string mode)
+    {
+        Sensors.LiveMode = mode;
+        if (_camera) _ = StopCamera(); // the next reading applies the chosen mode
+    }
+
+    /// <summary>Table chart or window: forced by the mode, or (Auto) by how the phone lies, with some hysteresis.</summary>
+    private bool WantFlat()
+    {
+        if (_camera) return false;
+        return Mode switch
+        {
+            "table" => true,
+            "window" => false,
+            _ => _flat ? Sensors.RawAltitude < -50 : Sensors.RawAltitude < -65, // back camera pointing at the floor
+        };
     }
 
     // Sensor events arrive at ~50 Hz: forward only the latest reading, one interop call at a time.
@@ -323,12 +426,104 @@
             try
             {
                 await Task.Delay(30);
-                if (_ar) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+                if (!_ar) return;
+                bool flat = WantFlat();
+                if (flat != _flat)
+                {
+                    _flat = flat;
+                    await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", flat);
+                    StateHasChanged();
+                }
+                if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
+                else if (!_matching) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
             }
             catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
             finally { Interlocked.Exchange(ref _attitudePending, 0); }
         });
     }
+
+    private sealed record CameraStart(bool Ok, string? Error, string? Label, int Width, int Height);
+
+    private async Task ToggleCamera()
+    {
+        if (_camera) { await StopCamera(); return; }
+        try
+        {
+            var status = await Permissions.RequestAsync<Permissions.Camera>();
+            if (status != PermissionStatus.Granted) { _toast = "The camera view needs the camera permission (Android Settings › Apps › AstroTool › Permissions)."; return; }
+            string? id = null;
+            double fov = 70; // a typical main camera, if the phone does not report its lens
+#if ANDROID
+            if (!_camInfoRead) { _camInfo = CameraSupport.BackCamera(); _camInfoRead = true; }
+            if (_camInfo is { } ci) { id = ci.Id; fov = ci.LongSideFovDeg; }
+#endif
+            var r = await JS.InvokeAsync<CameraStart>("AstroTool.sky.startCamera", "skyVideo", id);
+            if (!r.Ok) { _toast = $"Could not open the camera: {r.Error}"; AppLog.Info($"Camera view failed: {r.Error}"); return; }
+            AppLog.Info($"Camera view: '{r.Label}' {r.Width}x{r.Height}, long-side FOV {fov:F1}° (camera2 {id ?? "?"}), scale {CameraScale:F3}");
+            _camera = true;
+            _matching = false;
+            if (_flat) { _flat = false; await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", false); }
+            await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", true, fov, CameraScale);
+            _toast = Astronomy.Horizon == null
+                ? "Camera: the yellow line is the level horizon (no skyline is saved for this place; Settings › Horizon profile can compute one from terrain). Pinch to match the picture's scale."
+                : "Camera: the yellow line is this place's skyline. Use Match horizon to correct the compass and tilt. Pinch to match the picture's scale.";
+        }
+        catch (Exception ex) { AppLog.Error("Sky.ToggleCamera", ex); _toast = "Could not open the camera."; }
+    }
+
+    private async Task StopCamera()
+    {
+        _camera = false;
+        _matching = false;
+        try
+        {
+            await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", false);
+            await JS.InvokeVoidAsync("AstroTool.sky.stopCamera");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnCameraScale(double scale)
+    {
+        if (double.IsFinite(scale) && scale is > 0.5 and < 2) CameraScale = scale;
+    }
+
+    // Horizon match: freeze the outline where the sensors put it, let the user move the phone until the real skyline
+    // in the picture sits on it, then the difference between the frozen and the new reading is the sensors' error.
+    private async Task StartMatch()
+    {
+        _frozen = (Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+        _matching = true;
+        await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", _frozen.Az, _frozen.Alt, _frozen.Roll);
+        await JS.InvokeVoidAsync("AstroTool.sky.setMatching", true);
+    }
+
+    private async Task FinishMatch(bool apply)
+    {
+        _matching = false;
+        await JS.InvokeVoidAsync("AstroTool.sky.setMatching", false);
+        if (!apply) return;
+        double heading = Wrap180(_frozen.Az - Sensors.UncorrectedAzimuth);
+        double tilt = _frozen.Alt - Sensors.RawAltitude;
+        double roll = Wrap180(_frozen.Roll - Sensors.RawRoll);
+        // A level horizon has no features along it: it fixes tilt and roll but says nothing about the compass.
+        bool flatHorizon = Astronomy.Horizon == null;
+        if (flatHorizon) heading = Sensors.HeadingCorrection;
+        if (Math.Abs(tilt) > 15 || Math.Abs(roll) > 20 || Math.Abs(heading) > 60)
+        {
+            _toast = $"That is too far from the sensors' reading (compass {heading:+0;−0}°, tilt {tilt:+0;−0}°, roll {roll:+0;−0}°). Nothing changed: try again, matching the same part of the skyline.";
+            return;
+        }
+        double was = Sensors.HeadingCorrection;
+        Sensors.SetCorrections(heading, tilt, roll);
+        _toast = flatHorizon
+            ? $"Tilt corrected by {tilt:+0.0;−0.0}° and roll by {roll:+0.0;−0.0}° (saved). A level horizon cannot correct the compass: use ☉ on the Sun, or a terrain skyline."
+            : $"Lined up (saved): compass {heading:+0.0;−0.0}° (was {was:+0.0;−0.0}°), tilt {tilt:+0.0;−0.0}°, roll {roll:+0.0;−0.0}°.";
+    }
+
+    private static double Wrap180(double d) => ((d + 180) % 360 + 360) % 360 - 180;
 
     private void RecordSightline()
     {

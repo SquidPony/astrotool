@@ -14,10 +14,21 @@ namespace AstroTool.Services;
 public class SensorService : IDisposable
 {
     private bool _running;
-    private double _correction;
+    private double _correction, _altCorrection, _rollCorrection;
 
     /// <summary>Set the Sun-sight correction (degrees) and apply it from the next reading.</summary>
     public void SetHeadingCorrection(double degrees) { HeadingCorrection = degrees; _correction = degrees; }
+
+    /// <summary>Set all three corrections (from a horizon match) and apply them from the next reading.</summary>
+    public void SetCorrections(double heading, double altitude, double roll)
+    {
+        SetHeadingCorrection(heading);
+        AltitudeCorrection = _altCorrection = altitude;
+        RollCorrection = _rollCorrection = roll;
+    }
+
+    public void ResetCorrections() => SetCorrections(0, 0, 0);
+
     private Vector3 _dir, _up; // smoothed world vectors (east, north, up)
 
     public double Azimuth { get; private set; }   // degrees from true north, through east
@@ -25,15 +36,43 @@ public class SensorService : IDisposable
     public double Roll { get; private set; }      // degrees; rotates the sky on screen
     public double MagneticDeclination { get; private set; }
 
-    /// <summary>Extra heading correction (degrees, added to the azimuth) from a Sun sight; persisted.</summary>
+    /// <summary>Lying flat, screen up: true azimuth that the top edge of the screen points to (corrected).</summary>
+    public double TopAzimuth { get; private set; }
+
+    /// <summary>Extra heading correction (degrees, added to the azimuth) from a Sun sight or horizon match; persisted.</summary>
     public double HeadingCorrection
     {
         get => Preferences.Default.Get("sensor.headingCorrection", 0.0);
         set => Preferences.Default.Set("sensor.headingCorrection", value);
     }
 
+    /// <summary>Tilt correction (degrees, added to the altitude) from a horizon match; persisted.</summary>
+    public double AltitudeCorrection
+    {
+        get => Preferences.Default.Get("sensor.altitudeCorrection", 0.0);
+        set => Preferences.Default.Set("sensor.altitudeCorrection", value);
+    }
+
+    /// <summary>Roll correction (degrees) from a horizon match; persisted.</summary>
+    public double RollCorrection
+    {
+        get => Preferences.Default.Get("sensor.rollCorrection", 0.0);
+        set => Preferences.Default.Set("sensor.rollCorrection", value);
+    }
+
+    /// <summary>How the live sky follows the phone: "auto" (flat = table chart, raised = window), "window" or "table".</summary>
+    public string LiveMode
+    {
+        get => Preferences.Default.Get("sensor.liveMode", "auto");
+        set => Preferences.Default.Set("sensor.liveMode", value);
+    }
+
     /// <summary>Azimuth before the Sun-sight correction (true north from the magnetic model only).</summary>
     public double UncorrectedAzimuth { get; private set; }
+
+    /// <summary>Altitude and roll straight from the sensor, before the horizon-match corrections.</summary>
+    public double RawAltitude { get; private set; }
+    public double RawRoll { get; private set; }
 
     public event Action? OnOrientationChanged;
 
@@ -44,6 +83,8 @@ public class SensorService : IDisposable
         if (_running || !IsSupported) return;
         MagneticDeclination = Declination(latitude, longitude, heightM);
         _correction = HeadingCorrection;
+        _altCorrection = AltitudeCorrection;
+        _rollCorrection = RollCorrection;
         try
         {
             OrientationSensor.Default.ReadingChanged += OnReading;
@@ -87,14 +128,20 @@ public class SensorService : IDisposable
         UncorrectedAzimuth = (az % 360 + 360) % 360;
         az += _correction;
         Azimuth = (az % 360 + 360) % 360;
-        Altitude = Math.Asin(Math.Clamp(_dir.Z, -1, 1)) * 180 / Math.PI;
+        RawAltitude = Math.Asin(Math.Clamp(_dir.Z, -1, 1)) * 180 / Math.PI;
+        Altitude = Math.Clamp(RawAltitude + _altCorrection, -90, 90);
+
+        // Flat on a table the camera looks at the floor: the useful direction is where the screen's top edge points.
+        double top = Math.Atan2(_up.X, _up.Y) * 180 / Math.PI + MagneticDeclination + _correction;
+        TopAzimuth = (top % 360 + 360) % 360;
 
         // Roll: angle between the screen's up and "towards the zenith" in the plane facing the camera.
         var right = Vector3.Cross(_dir, Vector3.UnitZ);
         if (right.LengthSquared() < 1e-6) right = Vector3.Cross(_dir, Vector3.UnitY); // looking straight up/down
         right = Vector3.Normalize(right);
         var camUp = Vector3.Cross(right, _dir);
-        Roll = Math.Atan2(Vector3.Dot(_up, right), Vector3.Dot(_up, camUp)) * 180 / Math.PI;
+        RawRoll = Math.Atan2(Vector3.Dot(_up, right), Vector3.Dot(_up, camUp)) * 180 / Math.PI;
+        Roll = RawRoll + _rollCorrection;
 
         OnOrientationChanged?.Invoke();
     }

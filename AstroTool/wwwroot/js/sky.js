@@ -26,6 +26,10 @@
         hits: [], starHit: null,
         pointers: new Map(), gesture: null,
         viewCb: 0, arMode: false, sizeK: 1,
+        // Live sky: `mirror` = phone flat on a table (chart seen from above, so each object lies in its real compass
+        // direction from the centre); `camMode` = camera picture behind a transparent sky drawn at the lens's scale.
+        mirror: false, tableFov: 0, camMode: false, camFovLong: 0, camScale: 1, video: null, stream: null,
+        matching: false,
     };
 
     // ---------- math ----------
@@ -80,24 +84,41 @@
 
     // ---------- camera ----------
     let cam = null;
+    // Camera mode: the lens's focal length in CSS px, from its field of view across the long side of the picture and
+    // how the <video> (object-fit: cover, same box as the canvas) scales the picture. 0 until the video has a size.
+    function cameraFocalPx() {
+        const vid = S.video;
+        if (!vid || !vid.videoWidth || !vid.videoHeight || !S.camFovLong) return 0;
+        const vw = vid.videoWidth, vh = vid.videoHeight;
+        const s = Math.max(S.w / vw, S.h / vh);
+        return Math.max(vw, vh) * s / 2 / Math.tan(S.camFovLong / 2 * DEG) * S.camScale;
+    }
     function setupCamera() {
         const v = S.view;
+        // Camera mode uses the lens's own (gnomonic) projection so the skyline overlays the picture edge to edge.
+        const fp = S.camMode ? cameraFocalPx() : 0;
+        if (fp) v.fov = 2 * Math.atan(Math.min(S.w, S.h) / 2 / fp) * RAD;
         const az = v.az * DEG, alt = v.alt * DEG;
         const f = [Math.cos(alt) * Math.cos(az), Math.cos(alt) * Math.sin(az), Math.sin(alt)];
         const r = [-Math.sin(az), Math.cos(az), 0];
         const u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
-        const scale = (Math.min(S.w, S.h) / 2) / (2 * Math.tan(v.fov / 4 * DEG));
+        // Table mode: mirror left-right (a chart looked down on, not up at); screen up stays the same.
+        if (S.mirror) { r[0] = -r[0]; r[1] = -r[1]; }
+        const scale = fp || (Math.min(S.w, S.h) / 2) / (2 * Math.tan(v.fov / 4 * DEG));
         // Marks grow a little on large windows so a big monitor does not look sparse.
         S.sizeK = Math.max(1, Math.min(1.4, Math.sqrt(Math.min(S.w, S.h) / 800)));
-        cam = { f, r, u, scale, cx: S.w / 2, cy: S.h / 2, cosR: Math.cos(v.roll * DEG), sinR: Math.sin(v.roll * DEG) };
+        cam = { f, r, u, scale, gn: !!fp, cx: S.w / 2, cy: S.h / 2, cosR: Math.cos(v.roll * DEG), sinR: Math.sin(v.roll * DEG) };
     }
+    // Projection radius factor: stereographic normally, gnomonic (a real lens) in camera mode.
+    const GN_MIN = 0.1; // gnomonic: nothing more than ~84 degrees off the axis
+    function radial(cz) { return cam.gn ? cam.scale / cz : 2 / (1 + cz) * cam.scale; }
     // Horizon vector -> [x, y, cz] screen (CSS px); null when behind the viewer.
     function project(h) {
         const cz = h[0] * cam.f[0] + h[1] * cam.f[1] + h[2] * cam.f[2];
-        if (cz < -0.9) return null;
+        if (cz < (cam.gn ? GN_MIN : -0.9)) return null;
         const cx = h[0] * cam.r[0] + h[1] * cam.r[1];
         const cy = h[0] * cam.u[0] + h[1] * cam.u[1] + h[2] * cam.u[2];
-        const k = 2 / (1 + cz) * cam.scale;
+        const k = radial(cz);
         const X = k * cx, Y = k * cy;
         return [cam.cx + X * cam.cosR - Y * cam.sinR, cam.cy - (X * cam.sinR + Y * cam.cosR), cz];
     }
@@ -105,9 +126,13 @@
         let X = (sx - cam.cx), Y = -(sy - cam.cy);
         const x = X * cam.cosR + Y * cam.sinR, y = -X * cam.sinR + Y * cam.cosR;
         X = x / cam.scale; Y = y / cam.scale;
-        const rho2 = X * X + Y * Y;
-        const cz = (4 - rho2) / (4 + rho2);
-        const cx = X * (1 + cz) / 2, cy = Y * (1 + cz) / 2;
+        let cx, cy, cz;
+        if (cam.gn) { const n = Math.hypot(X, Y, 1); cx = X / n; cy = Y / n; cz = 1 / n; }
+        else {
+            const rho2 = X * X + Y * Y;
+            cz = (4 - rho2) / (4 + rho2);
+            cx = X * (1 + cz) / 2; cy = Y * (1 + cz) / 2;
+        }
         return [
             cx * cam.r[0] + cy * cam.u[0] + cz * cam.f[0],
             cx * cam.r[1] + cy * cam.u[1] + cz * cam.f[1],
@@ -122,10 +147,10 @@
     function projHor(x, y, z) {
         const f = cam.f, r = cam.r, u = cam.u;
         const cz = x * f[0] + y * f[1] + z * f[2];
-        if (cz < -0.9) return false;
+        if (cz < (cam.gn ? GN_MIN : -0.9)) return false;
         const cx = x * r[0] + y * r[1];
         const cy = x * u[0] + y * u[1] + z * u[2];
-        const k = 2 / (1 + cz) * cam.scale;
+        const k = radial(cz);
         const X = k * cx, Y = k * cy;
         P.x = cam.cx + X * cam.cosR - Y * cam.sinR;
         P.y = cam.cy - (X * cam.sinR + Y * cam.cosR);
@@ -590,7 +615,8 @@
 
         ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
         ctx.globalAlpha = 1;
-        paintSky(ctx, sky);
+        if (S.camMode) ctx.clearRect(0, 0, S.w, S.h); // the camera picture shows through
+        else paintSky(ctx, sky);
         const dayInk = sky.day > 0.5;
 
         drawGrid(ctx);
@@ -631,7 +657,8 @@
         if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
         if (f) drawBodies(ctx, f, sky);
-        if (S.opts.ground) drawGround(ctx, sky);
+        if (S.camMode) drawSkylineOutline(ctx);
+        else if (S.opts.ground) drawGround(ctx, sky);
         drawAzimuthScale(ctx, sky);
         flushLabels(ctx, sky);
         drawSelection(ctx);
@@ -1056,6 +1083,25 @@
         ctx.stroke();
     }
 
+    // Camera mode: the site's skyline as a bright outline to hold against the real one in the picture. Uses the
+    // profile's own points (a computed terrain skyline is finer than the 1-degree table used for the ground).
+    const OUTLINE = { src: undefined, pts: [] };
+    function drawSkylineOutline(ctx) {
+        const prof = S.frame && S.frame.horizon ? S.frame.horizon : null;
+        if (prof !== OUTLINE.src) {
+            OUTLINE.src = prof; OUTLINE.pts = [];
+            const n = prof ? prof.length >> 1 : 0;
+            if (n >= 2) for (let i = 0; i < n; i++) OUTLINE.pts.push(horVec(prof[i * 2], prof[i * 2 + 1]));
+            else for (let a = 0; a < 360; a += 0.5) OUTLINE.pts.push(horVec(a, 0));
+        }
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 5;
+        strokeHorLine(ctx, OUTLINE.pts, true);
+        ctx.strokeStyle = S.matching ? 'rgba(255,224,90,1)' : 'rgba(255,214,80,0.85)'; ctx.lineWidth = S.matching ? 2.5 : 2;
+        strokeHorLine(ctx, OUTLINE.pts, true);
+        ctx.lineCap = 'butt';
+    }
+
     // Azimuth scale along the astronomical horizon: ticks into the ground, spacing chosen from the zoom
     // (down to 0.1 deg), cardinal points named, degrees from north through east.
     const MINOR_STEPS = [0.1, 0.5, 1, 5, 15], LABEL_STEPS = [0.5, 1, 5, 15, 45]; // every step divides 45
@@ -1193,7 +1239,7 @@
         if (S.pointers.size === 1) S.gesture = { x0: e.offsetX, y0: e.offsetY, t0: performance.now(), moved: false, lastX: e.offsetX, lastY: e.offsetY };
         else if (S.pointers.size === 2) {
             const [a, b] = [...S.pointers.values()];
-            S.gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov0: S.view.fov, moved: true };
+            S.gesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov0: S.view.fov, scale0: S.camScale, moved: true };
         }
     }
     function onPointerMove(e) {
@@ -1204,7 +1250,8 @@
         if (g.pinch && S.pointers.size === 2) {
             const [a, b] = [...S.pointers.values()];
             const d = Math.hypot(a.x - b.x, a.y - b.y);
-            if (d > 10) { S.view.fov = g.fov0 * g.pinch / d; clampView(); S.dirty = true; notifyView(); }
+            if (d > 10 && S.camMode) { S.camScale = Math.max(0.7, Math.min(1.4, g.scale0 * d / g.pinch)); S.dirty = true; }
+            else if (d > 10) { S.view.fov = g.fov0 * g.pinch / d; clampView(); S.dirty = true; notifyView(); }
             return;
         }
         if (S.arMode) return;
@@ -1222,6 +1269,7 @@
         S.pointers.delete(e.pointerId);
         if (S.pointers.size > 0) { if (S.pointers.size === 1) { const p = [...S.pointers.values()][0]; S.gesture = { x0: p.x, y0: p.y, lastX: p.x, lastY: p.y, moved: true }; } return; }
         S.gesture = null;
+        if (g && g.pinch && S.camMode && S.dotnet) S.dotnet.invokeMethodAsync('OnCameraScale', S.camScale).catch(() => { });
         if (g && !g.moved && !g.pinch && performance.now() - g.t0 < 600) {
             const id = hitTest(e.offsetX, e.offsetY);
             tapped(id);
@@ -1236,6 +1284,7 @@
         e.preventDefault();
         S.anim = null;
         const factor = Math.pow(1.0015, e.deltaY);
+        if (S.camMode) { S.camScale = Math.max(0.7, Math.min(1.4, S.camScale / factor)); S.dirty = true; return; }
         S.view.fov *= factor; clampView(); S.dirty = true; notifyView();
     }
     function onResize() {
@@ -1300,6 +1349,8 @@
                 S.canvas.removeEventListener('pointercancel', onPointerUp);
                 S.canvas.removeEventListener('wheel', onWheel);
             }
+            api.stopCamera();
+            S.mirror = false; S.camMode = false; S.matching = false;
             S.canvas = null; S.ctx = null; S.dotnet = null; S.pointers.clear();
         },
         hasCatalog() { return !!S.cat; },
@@ -1315,9 +1366,76 @@
             S.dirty = true;
         },
         getView() { return Object.assign({}, S.view); },
-        setArMode(on) { S.arMode = !!on; if (!on) S.view.roll = 0; S.dirty = true; },
+        setArMode(on) {
+            S.arMode = !!on;
+            if (!on) { api.setTableMode(false); api.setCameraMode(false); S.matching = false; S.view.roll = 0; }
+            S.dirty = true;
+        },
         // Device attitude for window mode: where the back camera points, and screen roll (degrees).
-        setAttitude(az, alt, roll) { S.view.az = az; S.view.alt = alt; S.view.roll = roll || 0; clampView(); S.dirty = true; },
+        setAttitude(az, alt, roll) { S.view.az = az; S.view.alt = alt; S.view.roll = roll || 0; clampView(); S.dirty = true; notifyView(); },
+        // Phone flat on a table: an all-sky chart seen from above, its top edge towards `topAz` (true azimuth).
+        setTableMode(on) {
+            on = !!on;
+            if (on === S.mirror) return;
+            S.mirror = on; S.anim = null;
+            if (on) { S.tableFov = S.view.fov; S.view.fov = 185; S.view.alt = 90; S.view.roll = 0; }
+            else if (S.tableFov) { S.view.fov = S.tableFov; S.view.alt = 20; }
+            clampView(); S.dirty = true; notifyView();
+        },
+        setTableHeading(topAz) {
+            // Looking at the zenith with the view azimuth A, the top of the screen is azimuth A + 180.
+            S.view.az = topAz + 180; S.view.alt = 90; S.view.roll = 0; clampView(); S.dirty = true; notifyView();
+        },
+        // Camera mode: fovLong = degrees across the long side of the camera picture; scale = fine-tune factor.
+        setCameraMode(on, fovLong, scale) {
+            S.camMode = !!on;
+            if (fovLong) S.camFovLong = fovLong;
+            if (scale) S.camScale = scale;
+            if (!on) S.matching = false;
+            S.dirty = true;
+        },
+        // While matching the skyline the outline is frozen on screen (C# stops sending the attitude) and drawn bolder.
+        setMatching(on) { S.matching = !!on; S.dirty = true; },
+        getCameraScale() { return S.camScale; },
+        // Open the back camera into a <video>. On phones with several back cameras, prefer the Camera2 id whose
+        // field of view was measured. Returns { ok, error, label, width, height }.
+        async startCamera(videoId, cameraId) {
+            const vid = document.getElementById(videoId);
+            if (!vid || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return { ok: false, error: 'This web view cannot open the camera.' };
+            api.stopCamera();
+            const size = { width: { ideal: 1920 }, height: { ideal: 1440 } };
+            try {
+                let stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ facingMode: { ideal: 'environment' } }, size) });
+                if (cameraId != null) {
+                    const tag = 'camera2 ' + cameraId + ',';
+                    const t0 = stream.getVideoTracks()[0];
+                    if (t0 && !t0.label.includes(tag)) {
+                        const devs = await navigator.mediaDevices.enumerateDevices();
+                        const d = devs.find(x => x.kind === 'videoinput' && x.label.includes(tag));
+                        if (d) {
+                            stream.getTracks().forEach(t => t.stop());
+                            stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({ deviceId: { exact: d.deviceId } }, size) });
+                        }
+                    }
+                }
+                S.stream = stream; S.video = vid;
+                vid.muted = true; vid.setAttribute('playsinline', '');
+                vid.onloadedmetadata = vid.onresize = () => { S.dirty = true; };
+                vid.srcObject = stream;
+                await vid.play().catch(() => { });
+                const t = stream.getVideoTracks()[0], st = t && t.getSettings ? t.getSettings() : {};
+                S.dirty = true;
+                return { ok: true, error: null, label: t ? t.label : '', width: st.width || 0, height: st.height || 0 };
+            } catch (err) {
+                return { ok: false, error: (err && err.name ? err.name + ': ' : '') + (err && err.message ? err.message : String(err)), label: null, width: 0, height: 0 };
+            }
+        },
+        stopCamera() {
+            if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+            S.stream = null;
+            if (S.video) { S.video.srcObject = null; S.video.onloadedmetadata = S.video.onresize = null; }
+            S.video = null; S.dirty = true;
+        },
         select(id) { S.selected = id || null; S.dirty = true; },
         // Turn the view to an object (keeps the zoom unless fov is given). Returns false if unknown.
         centerOn(id, fov, ms) {
