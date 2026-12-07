@@ -18,8 +18,8 @@
         <div class="sky-heading">
             @if (_ar && _flat)
             {
-                <span class="dir">Flat</span>
-                <span>top of phone → @ObjectDescriber.Compass(TopAz) @TopAz.ToString("F0")° · chart seen from above · @FovText</span>
+                <span class="dir">@(_chart == Chart.Table ? "Flat" : "Overhead")</span>
+                <span>top of phone → @ObjectDescriber.Compass(TopAz) @TopAz.ToString("F0")° · @(_chart == Chart.Table ? "chart seen from above" : "chart seen from below") · @FovText</span>
             }
             else
             {
@@ -128,9 +128,9 @@
             else
             {
                 <div class="seg" role="group" aria-label="Live sky mode">
-                    <button class="seg-btn @(Mode == "auto" && !_camera ? "on" : "")" title="Flat on a table: chart; held up: window" @onclick='() => SetLiveMode("auto")'>Auto</button>
+                    <button class="seg-btn @(Mode == "auto" && !_camera ? "on" : "")" title="Flat on a table or held flat overhead: chart; held up: window" @onclick='() => SetLiveMode("auto")'>Auto</button>
                     <button class="seg-btn @(Mode == "window" && !_camera ? "on" : "")" title="Hold the phone up and look through it" @onclick='() => SetLiveMode("window")'>Hold up</button>
-                    <button class="seg-btn @(Mode == "table" && !_camera ? "on" : "")" title="Lay the phone flat: an all-sky chart turned to the real north" @onclick='() => SetLiveMode("table")'>Flat</button>
+                    <button class="seg-btn @(Mode == "table" && !_camera ? "on" : "")" title="Hold the phone flat, on a table or above your head: an all-sky chart turned to the real north" @onclick='() => SetLiveMode("table")'>Flat</button>
                     @if (CameraSupported)
                     {
                         <button class="seg-btn @(_camera ? "on" : "")" title="Camera picture behind the sky, with the skyline outline" @onclick="ToggleCamera">Camera</button>
@@ -353,7 +353,10 @@
     private int _attitudePending;
 
     // ---------- live sky: the view follows the phone ----------
-    private bool _flat;      // showing the table chart (phone lying flat)
+    // Phone held flat: on a table (screen up, chart seen from above, mirrored) or overhead (screen down, seen from below).
+    private enum Chart { None, Table, Overhead }
+    private Chart _chart;
+    private bool _flat => _chart != Chart.None;
     private bool _camera;    // camera picture behind the sky
     private bool _matching;  // skyline outline frozen while the user lines the real one up with it
     private (double Az, double Alt, double Roll) _frozen;
@@ -387,7 +390,7 @@
             if (!_liveHintShown)
             {
                 _liveHintShown = true;
-                _toast = "Live sky: hold the phone up to look through it, or lay it flat for a chart turned to the real north. Auto switches between the two.";
+                _toast = "Live sky: hold the phone up to look through it; lay it flat on a table, or hold it flat above your head, for a chart turned to the real north. Auto switches as you move it.";
             }
         }
         else
@@ -395,7 +398,8 @@
             Sensors.OnOrientationChanged -= OnAttitude;
             Sensors.Stop();
             if (_camera) await StopCamera();
-            _flat = _matching = false;
+            _chart = Chart.None;
+            _matching = false;
         }
     }
 
@@ -405,15 +409,22 @@
         if (_camera) _ = StopCamera(); // the next reading applies the chosen mode
     }
 
-    /// <summary>Table chart or window: forced by the mode, or (Auto) by how the phone lies, with some hysteresis.</summary>
-    private bool WantFlat()
+    /// <summary>
+    /// Chart or window, from the mode and how the phone lies (with hysteresis). The back camera pointing at the floor
+    /// means flat on a table; pointing at the sky means held flat overhead. Auto keeps the window for most of the sky
+    /// and only turns to the overhead chart within about 18° of the zenith.
+    /// </summary>
+    private Chart WantChart()
     {
-        if (_camera) return false;
-        return Mode switch
+        if (_camera || Mode == "window") return Chart.None;
+        double alt = Sensors.RawAltitude;
+        if (Mode == "table")
+            return _chart != Chart.None && Math.Abs(alt) < 20 ? _chart : alt < 0 ? Chart.Table : Chart.Overhead;
+        return _chart switch
         {
-            "table" => true,
-            "window" => false,
-            _ => _flat ? Sensors.RawAltitude < -50 : Sensors.RawAltitude < -65, // back camera pointing at the floor
+            Chart.Table when alt < -50 => Chart.Table,
+            Chart.Overhead when alt > 60 => Chart.Overhead,
+            _ => alt < -65 ? Chart.Table : alt > 72 ? Chart.Overhead : Chart.None,
         };
     }
 
@@ -427,11 +438,11 @@
             {
                 await Task.Delay(30);
                 if (!_ar) return;
-                bool flat = WantFlat();
-                if (flat != _flat)
+                var chart = WantChart();
+                if (chart != _chart)
                 {
-                    _flat = flat;
-                    await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", flat);
+                    _chart = chart;
+                    await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", chart != Chart.None, chart == Chart.Table);
                     StateHasChanged();
                 }
                 if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
@@ -462,7 +473,7 @@
             AppLog.Info($"Camera view: '{r.Label}' {r.Width}x{r.Height}, long-side FOV {fov:F1}° (camera2 {id ?? "?"}), scale {CameraScale:F3}");
             _camera = true;
             _matching = false;
-            if (_flat) { _flat = false; await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", false); }
+            if (_flat) { _chart = Chart.None; await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", false, false); }
             await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", true, fov, CameraScale);
             _toast = Astronomy.Horizon == null
                 ? "Camera: the yellow line is the level horizon (no skyline is saved for this place; Settings › Horizon profile can compute one from terrain). Pinch to match the picture's scale."

@@ -5,16 +5,16 @@ namespace AstroTool.Services;
 /// <summary>Sky view layer options. Property names match the renderer's option keys (camelCase over interop).</summary>
 public sealed class SkyOptions
 {
-    public bool Constellations { get; set; } = true;
+    public bool Constellations { get; set; }  // off by default (owner, 2026-12-07), like names and daylight
     public bool Bounds { get; set; }
-    public bool ConNames { get; set; } = true;
+    public bool ConNames { get; set; }
     public string Grid { get; set; } = "none"; // none | altaz | eq
     public bool Ecliptic { get; set; } = true;
     public bool Equator { get; set; }
     public bool Paths { get; set; } = true;   // Sun and Moon daily paths (on by default per the brief)
     public bool Track { get; set; } = true;   // selected body's path among the stars
     public bool Labels { get; set; } = true;
-    public bool Daylight { get; set; } = true;
+    public bool Daylight { get; set; }        // off: the stars as at night, at any hour
     public bool Ground { get; set; } = true;
     public bool Deep { get; set; } = true;
     public bool Refraction { get; set; } = true;
@@ -35,7 +35,17 @@ public sealed class SkySettings
     public SkySettings()
     {
         Options = Load<SkyOptions>(Key) ?? new SkyOptions();
+        // 2026-12-07 the defaults for daylight, constellation lines and names changed to off: apply that once to
+        // options saved under the old defaults, then leave the user's own choices alone.
+        if (!Preferences.Default.Get(DefaultsV2Key, false))
+        {
+            Options.Daylight = Options.Constellations = Options.ConNames = false;
+            Preferences.Default.Set(DefaultsV2Key, true);
+            Save();
+        }
     }
+
+    private const string DefaultsV2Key = "sky.defaults.v2";
 
     public void Save() => Store(Key, Options);
 

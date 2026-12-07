@@ -15,8 +15,8 @@
         view: { az: 180, alt: 35, fov: 110, roll: 0 },
         anim: null,
         opts: {
-            constellations: true, bounds: false, conNames: true, grid: 'none', ecliptic: true, equator: false,
-            paths: true, track: true, labels: true, daylight: true, ground: true, deep: true, refraction: true,
+            constellations: false, bounds: false, conNames: false, grid: 'none', ecliptic: true, equator: false,
+            paths: true, track: true, labels: true, daylight: false, ground: true, deep: true, refraction: true,
             archaeo: false, crosshair: false,
             limitMag: 6.5, starScale: 1,
         },
@@ -28,7 +28,7 @@
         viewCb: 0, arMode: false, sizeK: 1,
         // Live sky: `mirror` = phone flat on a table (chart seen from above, so each object lies in its real compass
         // direction from the centre); `camMode` = camera picture behind a transparent sky drawn at the lens's scale.
-        mirror: false, tableFov: 0, camMode: false, camFovLong: 0, camScale: 1, video: null, stream: null,
+        mirror: false, chart: false, tableFov: 0, camMode: false, camFovLong: 0, camScale: 1, video: null, stream: null,
         matching: false,
     };
 
@@ -1350,7 +1350,7 @@
                 S.canvas.removeEventListener('wheel', onWheel);
             }
             api.stopCamera();
-            S.mirror = false; S.camMode = false; S.matching = false;
+            S.mirror = false; S.chart = false; S.camMode = false; S.matching = false;
             S.canvas = null; S.ctx = null; S.dotnet = null; S.pointers.clear();
         },
         hasCatalog() { return !!S.cat; },
@@ -1373,13 +1373,15 @@
         },
         // Device attitude for window mode: where the back camera points, and screen roll (degrees).
         setAttitude(az, alt, roll) { S.view.az = az; S.view.alt = alt; S.view.roll = roll || 0; clampView(); S.dirty = true; notifyView(); },
-        // Phone flat on a table: an all-sky chart seen from above, its top edge towards `topAz` (true azimuth).
-        setTableMode(on) {
+        // Phone lying flat: an all-sky chart, its top edge towards `topAz` (setTableHeading). mirror = true: on a
+        // table, seen from above (each object in its real direction from the centre); false: held overhead,
+        // screen down, seen from below like an ordinary star chart (east to the left of north).
+        setTableMode(on, mirror) {
             on = !!on;
-            if (on === S.mirror) return;
-            S.mirror = on; S.anim = null;
-            if (on) { S.tableFov = S.view.fov; S.view.fov = 185; S.view.alt = 90; S.view.roll = 0; }
-            else if (S.tableFov) { S.view.fov = S.tableFov; S.view.alt = 20; }
+            const was = S.chart;
+            S.chart = on; S.mirror = on && mirror !== false;
+            if (on && !was) { S.anim = null; S.tableFov = S.view.fov; S.view.fov = 185; S.view.alt = 90; S.view.roll = 0; }
+            else if (!on && was && S.tableFov) { S.view.fov = S.tableFov; S.view.alt = 20; }
             clampView(); S.dirty = true; notifyView();
         },
         setTableHeading(topAz) {

@@ -35,12 +35,19 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
   to line up, then heading/tilt/roll corrections are saved (heading only when a real skyline exists).
 - Built for Android and Windows; build of 587e7c7 installed on the phone 2026-12-07 11:12 (not launched by me);
   waiting on the owner's on-phone try (sensors and camera can't be tested on the PC).
-- Owner question 8: the flat chart is the mirror of a chart held overhead (east on the right when the top
+- Flat has two poses: on a table (screen up, mirrored, seen from above) and held overhead (screen down, ordinary
+  chart seen from below). Auto: window for most of the sky; chart when flat on a table or within ~18° of the zenith.
+- Owner question 8: the table chart is the mirror of a chart held overhead (east on the right when the top
   points north), so each object lies in its real direction. Keep it?
 
 ## Bottom tabs under Android's navigation bar (fixed 2026-12-07)
 - Android 15+ / MAUI 10 pages are edge to edge by default; MainPage now sets SafeAreaEdges = Container (bars and
-  notch padded, keyboard left to the web view). Installed 11:14; owner to confirm, including hiding the nav bar.
+  notch padded, keyboard left to the web view). Owner confirmed it works.
+
+## Owner decisions 2026-12-07
+- Daylight and twilight, constellation lines and constellation names: off by default (applied once to saved
+  options via sky.defaults.v2). Layers (☰) turns any of them back on.
+- Standing permission to install the APK whenever wireless adb reaches the phone; port changes, use mdns each time.
 
 ## How to run things
 - Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`

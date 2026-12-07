@@ -23,14 +23,15 @@
         @if (Sensors.IsSupported)
         {
             <div class="note-dim" style="margin-top:0">The sky view follows the phone's compass and tilt sensors. <b>Hold up</b>: look through the phone like a window.
-                <b>Flat</b>: lay it on a table for an all-sky chart turned to the real north, seen from above (each object lies in its real direction from the centre; the zenith is in the middle).
-                <b>Auto</b> switches between the two as you lift or lay down the phone. <b>Camera</b> shows the camera picture with this place's skyline drawn on it;
+                <b>Flat</b>: an all-sky chart turned to the real north, zenith in the middle. On a table, screen up, it is seen from above (each object lies in its real direction from the centre);
+                held flat above your head, screen down, it is the ordinary star chart seen from below.
+                <b>Auto</b> switches as you move the phone: window for most of the sky, chart when it lies flat or points within about 18° of the zenith. <b>Camera</b> shows the camera picture with this place's skyline drawn on it;
                 <b>Match horizon</b> then corrects the compass and tilt from the real skyline. In the sky view, the 📱 button turns it on.</div>
             <div class="row">
                 <select class="astro-input" value="@Sensors.LiveMode" @onchange="SetLiveMode" aria-label="Live sky mode">
                     <option value="auto">Auto (flat = chart, held up = window)</option>
                     <option value="window">Always hold up (window)</option>
-                    <option value="table">Always flat (table chart)</option>
+                    <option value="table">Always flat (chart: on a table or overhead)</option>
                 </select>
                 <a class="btn-astro" href="sky?live=1">Open live sky</a>
             </div>
