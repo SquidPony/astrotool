@@ -38,6 +38,10 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Owner question 8: the flat chart is the mirror of a chart held overhead (east on the right when the top
   points north), so each object lies in its real direction. Keep it?
 
+## Bottom tabs under Android's navigation bar (fixed 2026-12-07)
+- Android 15+ / MAUI 10 pages are edge to edge by default; MainPage now sets SafeAreaEdges = Container (bars and
+  notch padded, keyboard left to the web view). Installed 11:14; owner to confirm, including hiding the nav bar.
+
 ## How to run things
 - Windows QA: `pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build` then `scripts/qa/tour-sky.ps1`
   (screenshots in artifacts/qa/tour). Helpers in scripts/qa/cdp.ps1 (Connect-Cdp, Wait-AppReady, Invoke-AppAction).

@@ -8,6 +8,11 @@ public partial class MainPage : ContentPage
 	{
 		AppLog.Info("MainPage: ctor start");
 		InitializeComponent();
+		// Android 15+ draws apps edge to edge and MAUI 10 pages default to that: the web view ran under the status
+		// and navigation bars, hiding the bottom tabs behind the back/home buttons. Keep the page inside the bars
+		// (and the notch); the keyboard is left to the web view as before. The padding shows the nav bar colour.
+		SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
+		BackgroundColor = Color.FromArgb("#070d1a");
 
 		try
 		{
