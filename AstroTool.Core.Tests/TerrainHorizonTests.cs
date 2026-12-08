@@ -157,6 +157,33 @@ public class TerrainHorizonTests
     }
 
     /// <summary>
+    /// A site height 10 m below the DEM (a GPS height, or a DEM error): the nearby ground is re-levelled to it, so the
+    /// skyline is the unshifted ground past the blend distance (a fraction of a degree), not the ground next to the eye.
+    /// Without the shift the eye sits under the modelled ground and the nearest sample becomes the skyline.
+    /// </summary>
+    [Fact]
+    public async Task SiteHeightBelowTheDemIsBlendedIn()
+    {
+        var src = new SyntheticSource((_, _) => 100);
+        var o = new TerrainHorizonOptions
+        {
+            GroundElevationM = 90, EyeHeightM = 1.6, AzimuthStepDeg = 30, MaxDistanceM = 20_000,
+            Bands = [new TerrainBand(0, 20_000, 12)],
+        };
+        var r = await TerrainHorizon.ComputeAsync(45, 7, o, src);
+        // Ground 8.4 m above the eye from 3 km out, less the curvature drop: highest at the blend's end.
+        double expected = Math.Atan((8.4 - 3000.0 * 3000 * (1 - 0.13) / (2 * 6371000)) / 3000) / Deg;
+        _out.WriteLine($"shifted: {r.Points.Min(p => p.Alt):F3}..{r.Points.Max(p => p.Alt):F3}° at {r.Points.Min(p => p.DistanceM):F0} m (expected about {expected:F3}°)");
+        Assert.Equal(-10, r.GroundShiftM, 6);
+        Assert.All(r.Points, p => Assert.Equal(expected, p.Alt, 0.02));
+        Assert.All(r.Points, p => Assert.InRange(p.DistanceM, 2500, 3500));
+
+        var raw = await TerrainHorizon.ComputeAsync(45, 7, o with { GroundBlendM = 0 }, src);
+        _out.WriteLine($"unshifted: {raw.Points.Min(p => p.Alt):F2}° at {raw.Points.Min(p => p.DistanceM):F0} m");
+        Assert.All(raw.Points, p => Assert.True(p.Alt > 5 && p.DistanceM < 100));
+    }
+
+    /// <summary>
     /// A 500 m plateau whose edge runs east-west 10 km north of the site: due north the skyline is the plateau edge,
     /// at atan(Δh/d − d/2R) + k·d/2R; due south the flat ground gives the eye-height dip.
     /// </summary>

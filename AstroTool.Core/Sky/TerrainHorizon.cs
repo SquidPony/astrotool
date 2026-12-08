@@ -13,6 +13,14 @@ public sealed record TerrainHorizonOptions
     /// <summary>Ground elevation to use instead of the DEM value at the site (m above sea level), e.g. a surveyed height.</summary>
     public double? GroundElevationM { get; init; }
 
+    /// <summary>
+    /// With <see cref="GroundElevationM"/>: the DEM near the site is shifted by (given ground − DEM ground), in full out
+    /// to a third of this distance and fading to nothing at it (m). DEM errors are spatially correlated, so ground next
+    /// to a surveyed point is off by about as much as the point itself; without this, a site height a few metres below
+    /// the DEM puts the eye under the modelled ground and the nearest ground becomes the skyline. 0 = no shift.
+    /// </summary>
+    public double GroundBlendM { get; init; } = 3000;
+
     /// <summary>How far each ray is traced (m). 50 km suits most sites; mountain views need 100-200 km.</summary>
     public double MaxDistanceM { get; init; } = 50_000;
 
@@ -63,6 +71,8 @@ public sealed class TerrainHorizonResult
     public required double GroundElevationM { get; init; }
     public required double DemGroundElevationM { get; init; }
     public required double ObserverElevationM { get; init; }
+    /// <summary>Shift applied to the DEM at the site (given ground − DEM ground), fading out by <see cref="TerrainHorizonOptions.GroundBlendM"/>.</summary>
+    public double GroundShiftM { get; init; }
     public required TerrainHorizonOptions Options { get; init; }
     public required IReadOnlyList<TerrainBand> Bands { get; init; }
     public required int Tiles { get; init; }
@@ -77,6 +87,8 @@ public sealed class TerrainHorizonResult
         var sb = new StringBuilder();
         sb.AppendLine(string.Create(c, $"# Horizon computed from a digital elevation model (AWS Terrain Tiles, Terrarium) at {Latitude:F5}, {Longitude:F5}"));
         sb.AppendLine(string.Create(c, $"# ground {GroundElevationM:F1} m (DEM {DemGroundElevationM:F1} m) + eye {Options.EyeHeightM:F1} m; refraction k = {Options.RefractionK}; traced to {Options.MaxDistanceM / 1000:F0} km"));
+        if (GroundShiftM != 0)
+            sb.AppendLine(string.Create(c, $"# DEM near the site shifted by {GroundShiftM:+0.0;-0.0} m to the given ground, fading to 0 at {Options.GroundBlendM / 1000:0.#} km (skyline_elev_m includes it)"));
         sb.AppendLine("# Model data: no trees, buildings or other near-field features. Altitudes are apparent (terrestrial refraction included).");
         sb.AppendLine("azimuth_deg,altitude_deg,distance_m,skyline_lat,skyline_lon,skyline_elev_m");
         foreach (var p in Points)
@@ -267,6 +279,12 @@ public static class TerrainHorizon
             throw new InvalidOperationException("No elevation data at the site (tile missing).");
         double ground = o.GroundElevationM ?? demGround;
         double hObs = ground + o.EyeHeightM;
+        // Re-level the DEM around the site to the given ground height (see GroundBlendM).
+        double shift = o.GroundElevationM != null && !double.IsNaN(demGround) && o.GroundBlendM > 0 ? ground - demGround : 0;
+        double blendFull = o.GroundBlendM / 3, blendEnd = o.GroundBlendM;
+        double ShiftAt(double d) => shift == 0 || d >= blendEnd ? 0
+            : d <= blendFull ? shift
+            : shift * 0.5 * (1 + Math.Cos(Math.PI * (d - blendFull) / (blendEnd - blendFull)));
         // Sea and lakes: ETOPO1 gives sea-floor depths, so ground below sea level is read as sea level, unless the
         // site itself lies below it (Dead Sea, polders), where the site's level is the floor instead.
         double floor = Math.Min(0, ground);
@@ -310,6 +328,7 @@ public static class TerrainHorizon
                 double sp = Math.Sin(pl), cp = Math.Cos(pl);
                 double h = sampler.AtOrCoarser(z, pm / Deg, sp);
                 if (double.IsNaN(h)) continue;
+                h += ShiftAt(d);
                 if (h < floor) h = floor;
                 double n = A / Math.Sqrt(1 - E2 * sp * sp);
                 double vx = (n + h) * cp * Math.Cos(pm) - ox, vy = (n + h) * cp * Math.Sin(pm) - oy, vz = (n * (1 - E2) + h) * sp - oz;
@@ -333,6 +352,7 @@ public static class TerrainHorizon
             GroundElevationM = ground,
             DemGroundElevationM = demGround,
             ObserverElevationM = hObs,
+            GroundShiftM = shift,
             Options = o,
             Bands = bands,
             Tiles = tileCount,
