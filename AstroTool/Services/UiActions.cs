@@ -234,6 +234,7 @@ public sealed class UiActions
             maxAltAz = r.Points.MaxBy(p => p.Alt)!.Az,
             groundM = r.GroundElevationM,
             demGroundM = r.DemGroundElevationM,
+            groundShiftM = r.GroundShiftM,
             tiles = r.Tiles,
             downloaded = terrain.Downloaded,
             missingTiles = r.MissingTiles,

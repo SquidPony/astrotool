@@ -87,11 +87,18 @@ public class LocationService
                       ?? await Geolocation.Default.GetLastKnownLocationAsync();
             if (fix == null) { ErrorMessage = "No GPS fix yet. Try again outdoors."; return false; }
 
+            double? height = fix.Altitude;
+#if ANDROID
+            // Android's GPS height is above the WGS84 ellipsoid; site heights (and the elevation models) are above sea
+            // level, which differs by the geoid height (-106 to +85 m, typically 20-50 m). Android 14+ converts it.
+            if (height is { } hE && fix.AltitudeReferenceSystem == AltitudeReferenceSystem.Ellipsoid)
+                height = await SeaLevelHeightAsync(fix.Latitude, fix.Longitude, hE);
+#endif
             Set(new ObserverLocation
             {
                 Latitude = fix.Latitude,
                 Longitude = fix.Longitude,
-                AltitudeMeters = fix.Altitude ?? 0,
+                AltitudeMeters = height ?? 0,
                 Name = $"GPS {fix.Latitude:F4}°, {fix.Longitude:F4}°" + (fix.Accuracy is { } a ? $" (±{a:F0} m)" : ""),
                 TimeZoneId = TimeZoneInfo.Local.Id,
             });
@@ -103,4 +110,25 @@ public class LocationService
         catch (Exception ex) { AppLog.Error("LocationService.UseGps", ex); ErrorMessage = "Location error: " + ex.Message; return false; }
         finally { IsLoading = false; }
     }
+
+#if ANDROID
+    /// <summary>Height above sea level (EGM2008 geoid, via Android's AltitudeConverter) from an ellipsoidal one; the
+    /// ellipsoidal height unchanged before Android 14 or if the conversion fails.</summary>
+    private static Task<double> SeaLevelHeightAsync(double lat, double lon, double ellipsoidal) => Task.Run(() =>
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(34)) return ellipsoidal;
+        try
+        {
+            var loc = new Android.Locations.Location("gps") { Latitude = lat, Longitude = lon, Altitude = ellipsoidal };
+            new Android.Locations.Altitude.AltitudeConverter().AddMslAltitudeToLocation(Android.App.Application.Context, loc); // disk I/O: off the UI thread
+            if (loc.HasMslAltitude)
+            {
+                AppLog.Info($"GPS height {ellipsoidal:F1} m (ellipsoid) = {loc.MslAltitudeMeters:F1} m above sea level");
+                return loc.MslAltitudeMeters;
+            }
+        }
+        catch (Exception ex) { AppLog.Error("LocationService.SeaLevelHeight", ex); }
+        return ellipsoidal;
+    });
+#endif
 }

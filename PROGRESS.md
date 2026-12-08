@@ -44,6 +44,13 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Android 15+ / MAUI 10 pages are edge to edge by default; MainPage now sets SafeAreaEdges = Container (bars and
   notch padded, keyboard left to the web view). Owner confirmed it works.
 
+## Terrain horizon with the site's own height (fixed 2026-12-08)
+Owner: works with the DEM ground, not with "use site height". Cause: a site height even 10 m below the DEM put the eye
+under the modelled ground, so the nearest ground became the skyline (10-40 degrees all round). Fix: nearby DEM is
+shifted by (site height - DEM ground), fully to 1 km, fading out by 3 km (`GroundBlendM`); a warning shows when the gap
+is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now converts them to sea level (AltitudeConverter).
+Installed on the phone for the owner to retry.
+
 ## Owner decisions 2026-12-07
 - Daylight and twilight, constellation lines and constellation names: off by default (applied once to saved
   options via sky.defaults.v2). Layers (☰) turns any of them back on.
