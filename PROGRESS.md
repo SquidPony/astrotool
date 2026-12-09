@@ -84,7 +84,9 @@ First run (2026-12-09 01:07-01:10, S24 Ultra, 411x755 CSS px at dpr 3.5, match o
 - Catalogue (Fable subagent, merged d092505): naked-eye stars (V < 6.6) as bytes before the first frame; deep-sky
   list and fainter stars on a background thread after the first paint (`SendCatalogRest`, `afterNextPaint`).
   Windows estimate: critical path ~80 ms -> ~8 ms. Watch `catalogBuild/Send` and `catalogRest*` in perf.log.
-Next: install 1.7.3 (measuring), three cold starts with the screen on, owner pans/zooms/live sky; compare.
+1.7.3 on the phone (01:47). Cold starts, screen on, 3 runs: first frame at 0.78-0.88 s after process start (was
+1.08-1.10): catalogBuild 37 ms (was 180), catalogSend 29-135 ms (was 240); rest (31,230) built in ~100 ms off the UI
+thread and sent in ~30 ms, complete at ~1.03-1.12 s. Next: owner pans/zooms/live sky on 1.7.3; compare frameSend, fps.
 Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
 
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)

@@ -30,7 +30,7 @@
                 <option value="standard">Standard (pixel ≤ 0.17°)</option>
             </select>
         </label>
-        <label>Eye height above ground (m)
+        <label title="On a roof, tower or hill-top platform, add its height: a fourth-floor roof is about 13 m, so 13 + 1.6. Leave the box below unticked then: it would lift the nearby ground with you and cancel the roof. Buildings and trees are not in the elevation model, so nearby ones never block the computed skyline.">Eye height above ground (m)
             <input class="astro-input" type="number" step="0.1" min="0" @bind="_eye" disabled="@Terrain.Busy" />
         </label>
         <label>Azimuth step
@@ -43,7 +43,7 @@
         <label title="Coefficient of terrestrial refraction: 0.13 is the classical geodetic value (Gauss; Brunner 1984). Near the ground it changes a lot with the temperature gradient (Hirt et al. 2010); HeyWhatsThat uses 0.14.">Refraction k
             <input class="astro-input" type="number" step="0.01" @bind="_k" disabled="@Terrain.Busy" />
         </label>
-        <label class="t-check" title="For a surveyed height. The elevation model around the site is shifted to agree with it (fully to 1 km, fading out by 3 km), so a DEM a few metres off does not bury the eye; farther terrain is seen from this height."><input type="checkbox" @bind="_useSiteHeight" disabled="@Terrain.Busy" /> Ground = the site's height (@Astronomy.Location.AltitudeMeters.ToString("F0") m) instead of the DEM</label>
+        <label class="t-check" title="For a surveyed height of the ground at the site (not of a roof: use eye height for that). The elevation model around the site is shifted to agree with it (fully to 1 km, fading out by 3 km), so a DEM a few metres off does not bury the eye; farther terrain is seen from this height."><input type="checkbox" @bind="_useSiteHeight" disabled="@Terrain.Busy" /> Ground = the site's height (@Astronomy.Location.AltitudeMeters.ToString("F0") m) instead of the DEM</label>
     </div>
     <div class="t-row">
         @if (Terrain.Busy)
