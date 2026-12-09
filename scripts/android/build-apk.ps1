@@ -28,17 +28,25 @@ $jdk = 'C:\Program Files\Android\Android Studio\jbr'
 $out = Join-Path $repo 'artifacts\android'
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 $package = 'com.squidpony.astrotool'
-# Sign with the machine's standard Android debug key (well-known passwords, not a secret) so every build can
-# update the installed app. A store/release key would be the owner's to create.
-$keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
+# Signing key: Android only installs an update signed with the same key as the installed app, so every build (the
+# owner's phone and the GitHub releases) must use one key. It is a copy of this machine's original debug key (its
+# well-known passwords are not a secret; the file is) kept apart so tools regenerating debug.keystore cannot change it.
+# Keep a backup of astrotool-signing.keystore: without it, installed copies can't be updated, only replaced.
+$keystore = Join-Path $env:USERPROFILE '.android\astrotool-signing.keystore'
+if (-not (Test-Path $keystore)) { throw "Signing key $keystore is missing (restore it from the backup)" }
+# Version from version.txt: name 1.6.0, code 10600 (Android refuses to install a lower code over a higher one).
+$version = (Get-Content (Join-Path $repo 'version.txt') -Raw).Trim()
+$v = $version.Split('.') | ForEach-Object { [int]$_ }
+$versionCode = $v[0] * 10000 + $v[1] * 100 + $v[2]
 $signing = @('-p:AndroidKeyStore=true', "-p:AndroidSigningKeyStore=$keystore", '-p:AndroidSigningKeyAlias=androiddebugkey',
     '-p:AndroidSigningKeyPass=android', '-p:AndroidSigningStorePass=android')
 
 & dotnet exec $sdk publish (Join-Path $repo 'AstroTool\AstroTool.csproj') -f net10.0-android36.1 -c $Configuration `
-    -p:EnableAndroidTarget=true -p:AndroidPackageFormat=apk -p:RuntimeIdentifier=android-arm64 "-p:JavaSdkDirectory=$jdk" @signing -o $out -v q
+    -p:EnableAndroidTarget=true -p:AndroidPackageFormat=apk "-p:JavaSdkDirectory=$jdk" `
+    "-p:ApplicationDisplayVersion=$version" "-p:ApplicationVersion=$versionCode" @signing -o $out -v q
 if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
 $apk = Join-Path $out "$package-Signed.apk"
-Write-Host "APK: $apk ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) MB)"
+Write-Host "APK $version ($versionCode, arm64 + arm): $apk ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) MB)"
 
 if ($Install -or $Launch) {
     if (-not $Device) {
