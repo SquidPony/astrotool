@@ -1,0 +1,26 @@
+# Tests to write and run after the Friday 2026-12-11 reset
+
+Owner's rule until then: build, don't test. Each change logs the tests it needs here, one line each. Work through the
+list after the reset and delete lines as they are done.
+
+## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
+- Rerun the whole Core suite (248 tests at 1.6.0): the star catalogue grew from 9,827 to 41,057 rows.
+- Catalogue file: brightest first, no duplicate HIP, every V < 8.0, 8,870 stars at V <= 6.5 as before, names only on the old rows.
+- `SkyScene.ExtinctionByAltitude`: 91 values, 0 at the zenith, rising steadily to the horizon, about 0.2-0.4 mag at 30 deg.
+- `SkyQuality.BortleClass` and `Describe` at the class edges (8.0, 7.5, 6.0, 4.0, 2.5).
+- Sky view, match on: number of stars above the horizon at limit 3, 5, 6.5 and 8 against the catalogue's own count.
+- Sky view, match on: a star at 5 deg altitude disappears before the same star overhead as the limit slider falls.
+- Sky view, match on, reach 2: stars between the eye limit and limit + 2 are rings, can be tapped, and open their info.
+- Sky view, match on: Uranus hidden at limit 5, a ring with reach 1, and kept when it is the selected object.
+- Sky view, match on: deep-sky markers hide and dim by the same limit (M31 stays at 5, M33 goes).
+- Sky view, match off: the same stars as 1.6.0 at fields of 110 and 30 degrees with the chart limit at 6.5.
+- Names-and-lines slider at 0, 50 and 100 %: labels, constellation lines, grid, ecliptic, paths, deep-sky markers and the
+  azimuth scale fade; stars, planets, Sun, Moon and the selection mark do not.
+- Skyline slider: only the skyline (and the camera-mode outline) fades; the ground still hides what is below it.
+- Sliders: moving redraws without saving; letting go saves; options saved by 1.6.0 load with both opacities at 100 %.
+- Phone: time to draw one frame with match on at limit 8 in the whole-sky view (41,057 stars).
+- Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger.
+- Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button.
+
+## Earlier, still not seen on screen
+- Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.

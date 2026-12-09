@@ -22,6 +22,11 @@ public sealed class SkyOptions
     public bool Crosshair { get; set; }       // centre mark with azimuth/altitude/declination readout
     public double LimitMag { get; set; } = 6.5;
     public double StarScale { get; set; } = 1;
+    public bool SkyMatch { get; set; }        // show only what an eye under this sky sees (with extinction)
+    public double Nelm { get; set; } = 6.0;   // faintest star at the zenith, the sky's own limit
+    public double Reach { get; set; }         // magnitudes binoculars or a telescope add, drawn as rings
+    public double InkAlpha { get; set; } = 1;     // opacity of names, lines and markers
+    public double TerrainAlpha { get; set; } = 1; // opacity of the skyline
 }
 
 /// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform).</summary>

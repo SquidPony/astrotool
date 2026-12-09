@@ -23,7 +23,7 @@ public sealed record SceneTick(int I, string Label);
 /// </summary>
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
-    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null);
+    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null);
 
 /// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
@@ -83,6 +83,23 @@ public static class SkyScene
     /// <summary>Pole of the mean ecliptic of date, J2000 equatorial unit vector (rounded to ~0.02″).</summary>
     public static double[] EclipticPole(SkyTime when) =>
         Precession.EclipticPole(Precession.JulianEpoch(when.Astro.tt)).Select(x => Math.Round(x, 7)).ToArray();
+
+    /// <summary>
+    /// How much fainter the atmosphere makes a star at apparent altitude 0°, 1°, … 90° than at the zenith (V magnitudes,
+    /// rounded to 0.01). Schaefer's extinction for the site's height, latitude and season, at the model's default
+    /// weather (40 % humidity, 15 °C at sea level falling 6.5 °C/km): the same model the heliacal tools use.
+    /// </summary>
+    public static double[] ExtinctionByAltitude(SkyTime when, GeoLocation where)
+    {
+        var sun = AE.Equator(Body.Sun, when.Astro, where.ToObserver(), EquatorEpoch.OfDate, Aberration.Corrected);
+        var cond = new VisibilityConditions();
+        double h = where.HeightM;
+        var k = SchaeferVisibility.Extinction(h, where.LatitudeDeg, sun.ra * 15, cond.TemperatureAt(h), cond.RelativeHumidityPct);
+        double zenith = SchaeferVisibility.ExtinctionMag(k, 90);
+        var table = new double[91];
+        for (int a = 0; a <= 90; a++) table[a] = Math.Round(SchaeferVisibility.ExtinctionMag(k, a) - zenith, 2);
+        return table;
+    }
 
     public static double[] UnitVector(double raDeg, double decDeg)
     {

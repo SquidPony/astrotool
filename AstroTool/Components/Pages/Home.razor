@@ -79,6 +79,7 @@
     {
         <div class="panel layers-panel">
             <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
             <div class="toggles">
                 <label><input type="checkbox" checked="@O.Constellations" @onchange="e => Set(() => O.Constellations = (bool)e.Value!)" /> Constellation lines</label>
                 <label><input type="checkbox" checked="@O.ConNames" @onchange="e => Set(() => O.ConNames = (bool)e.Value!)" /> Constellation names</label>
@@ -103,6 +104,38 @@
                     <option value="eq">RA / Dec (J2000)</option>
                 </select>
             </div>
+        </div>
+    }
+    else if (_panel == Panel.Seeing)
+    {
+        <div class="seeing-panel">
+            <div class="seeing-head">
+                <label class="check"><input type="checkbox" checked="@O.SkyMatch" @onchange="e => Set(() => O.SkyMatch = (bool)e.Value!)" /> Show only what my sky shows</label>
+                <button class="sheet-btn" title="Close" @onclick="() => _panel = Panel.None">✕</button>
+            </div>
+            @if (O.SkyMatch)
+            {
+                <label class="slide" title="Slide until the view shows the same stars you see overhead. Stars low down are dimmed by the air, as in the real sky.">
+                    Faintest star overhead: <b>magnitude @O.Nelm.ToString("0.0")</b> · @SkyQuality.Describe(O.Nelm)
+                    <input type="range" min="1" max="8" step="0.1" value="@Inv(O.Nelm)" aria-label="Faintest star overhead"
+                           @oninput="e => Slide(v => O.Nelm = v, e, false)" @onchange="e => Slide(v => O.Nelm = v, e, true)" />
+                </label>
+                <label class="slide" title="How much fainter optical help reaches: small binoculars about 3 magnitudes, 50 mm binoculars about 4.">
+                    Binoculars or telescope: <b>@ReachText</b>
+                    <input type="range" min="0" max="4" step="0.1" value="@Inv(O.Reach)" aria-label="Extra reach of binoculars or a telescope"
+                           @oninput="e => Slide(v => O.Reach = v, e, false)" @onchange="e => Slide(v => O.Reach = v, e, true)" />
+                </label>
+            }
+            <label class="slide">
+                Names and lines: <b>@((O.InkAlpha * 100).ToString("0")) %</b>
+                <input type="range" min="0" max="1" step="0.05" value="@Inv(O.InkAlpha)" aria-label="Opacity of names and lines"
+                       @oninput="e => Slide(v => O.InkAlpha = v, e, false)" @onchange="e => Slide(v => O.InkAlpha = v, e, true)" />
+            </label>
+            <label class="slide">
+                Skyline: <b>@((O.TerrainAlpha * 100).ToString("0")) %</b>
+                <input type="range" min="0" max="1" step="0.05" value="@Inv(O.TerrainAlpha)" aria-label="Opacity of the skyline"
+                       @oninput="e => Slide(v => O.TerrainAlpha = v, e, false)" @onchange="e => Slide(v => O.TerrainAlpha = v, e, true)" />
+            </label>
         </div>
     }
     else if (_panel == Panel.Time)
@@ -157,7 +190,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -331,6 +364,29 @@
     {
         change();
         await ApplyOptions();
+    }
+
+    private static string Inv(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string ReachText
+    {
+        get
+        {
+            if (O.Reach <= 0) return "off";
+            double to = O.Nelm + O.Reach;
+            return to > SkyQuality.CatalogueLimit
+                ? $"+{O.Reach:0.0} mag, rings (stars listed to {SkyQuality.CatalogueLimit:0.0} only)"
+                : $"+{O.Reach:0.0} mag, rings, to magnitude {to:0.0}";
+        }
+    }
+
+    /// <summary>A slider moved: redraw at once; save (and rebuild the frame) only when it is let go.</summary>
+    private async Task Slide(Action<double> set, ChangeEventArgs e, bool commit)
+    {
+        if (!double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return;
+        set(v);
+        if (commit) await ApplyOptions();
+        else await JS.InvokeVoidAsync("AstroTool.sky.setOptions", O);
     }
 
     /// <summary>Persist the layer options and send them to the renderer.</summary>

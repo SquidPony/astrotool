@@ -58,6 +58,19 @@ shifted by (site height - DEM ground), fully to 1 km, fading out by 3 km (`Groun
 is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now converts them to sea level (AltitudeConverter).
 Installed on the phone for the owner to retry.
 
+## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
+Layers › "Match my sky · fade names and lines" opens a low strip above the time bar (the sky stays in view):
+- "Show only what my sky shows" + slider "faintest star overhead" (1.0 to 8.0, with Bortle wording). Stars, planets and
+  deep-sky markers below that limit are not drawn; the sky stays black (owner: no grey wash). Extinction by altitude
+  (Schaefer, sent with each frame as `extinction`) dims stars low down. No zoom-dependent thinning in this mode.
+- Slider "binoculars or telescope" (+0 to 4 mag): what that adds is drawn as small blue rings.
+- Sliders "names and lines" and "skyline" opacity (`inkAlpha`, `terrainAlpha`), always available.
+- Catalogue extended to V 8.0 (see DECISIONS.md). Settings › "Faintest stars on the chart" now goes to 8.0 and only
+  applies when match is off.
+Not tested (owner: no tests until Fri 2026-12-11 except safety ones): see TESTS-DEFERRED.md. Compile check passed.
+Release 1.7.0 is NOT published: the standing release permission needs tests first. Publish after the list is done.
+Possible later: Tycho-2 to V 10 for real binocular depth; sky glow rising toward the horizon; a Milky Way layer.
+
 ## Android release 1.6.0 (published 2026-12-08)
 GitHub release v1.6.0 (tag on 651209f, feat/make-functional), asset `AstroTool.apk`, release notes = install steps
 for the owner's mother. Link to send: https://github.com/SquidPony/astrotool/releases/latest/download/AstroTool.apk

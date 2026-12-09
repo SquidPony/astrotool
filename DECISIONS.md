@@ -13,6 +13,11 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   from 2023-12-14; no transitive dependencies.
 - **Stars:** catalog J2000 positions + proper motion, rotated to the observer's horizon with Astronomy Engine's
   precession/nutation matrices (one matrix per frame), refraction applied. Annual aberration (<=20") ignored.
+- **Star catalogue to V 8.0 (2026-12-08):** 41,057 Hipparcos stars (was 9,827 to V 6.59). The conventional naked-eye
+  limit is 6.5, but practised observers at the darkest sites reach 7.6 to 8.0 (Bortle class 1), so the old file could
+  not show everything the best eyes see. Rows from `scripts/data/extend_stars.py` (CfA VizieR mirror; CDS was down),
+  checked against the old rows: identical positions for all 9,827. Hipparcos is complete to V 7.3 at worst, so the
+  last half-magnitude is slightly thin. No names for the added stars.
 - **Owner latitude (2026-12-03):** all previous code/UI was made by older agents and may be discarded freely.
 
 ## 2026-12-03 Automated UI testing via WebView2 DevTools, app runs offscreen

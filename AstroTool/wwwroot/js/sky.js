@@ -19,6 +19,10 @@
             paths: true, track: true, labels: true, daylight: false, ground: true, deep: true, refraction: true,
             archaeo: false, crosshair: false,
             limitMag: 6.5, starScale: 1,
+            // "Your sky": show only what an eye under this sky would see (nelm = faintest star at the zenith), plus
+            // `reach` magnitudes more for binoculars or a telescope, marked as rings. inkAlpha and terrainAlpha fade
+            // labels and lines, and the skyline, without touching the stars.
+            skyMatch: false, nelm: 6.0, reach: 0, inkAlpha: 1, terrainAlpha: 1,
         },
         cat: null, cons: null, frame: null, recvReal: 0,
         dotnet: null, selected: null,
@@ -285,7 +289,7 @@
         ctx.drawImage(TEX.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
     }
 
-    function fovLimit() { return Math.min(6.6, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
+    function fovLimit() { return Math.min(8, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
     // Disc radius (CSS px) for a point source `limit - mag` magnitudes above the faintest shown: grows gently so
     // first-magnitude stars stand out without swallowing their neighbours at any field of view.
     function starRadius(mag, limit) {
@@ -585,7 +589,7 @@
                         const ax = Math.max(lx + 2, Math.min(lx + w - 2, x)), ay = ly + 3;
                         ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(ax, ay);
                         ctx.strokeStyle = halo; ctx.lineWidth = 2.2; ctx.stroke();
-                        ctx.globalAlpha = 0.9; ctx.strokeStyle = L.color; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+                        const a0 = ctx.globalAlpha; ctx.globalAlpha = 0.9 * a0; ctx.strokeStyle = L.color; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = a0;
                     }
                     if (L.pri !== PRI.con) { ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeText(L.text, lx, ly); }
                     ctx.fillStyle = L.color;
@@ -610,8 +614,15 @@
         labelQ.length = 0; boxN = 0;
         addUiBoxes();
         const sky = skyState();
-        const limit = Math.min(sky.limit, fovLimit(), S.opts.limitMag);
         const f = S.frame;
+        // Matching the user's sky: the eye's limit (no zoom-dependent thinning, so a wide view shows every star the
+        // eye would) and how far optical help reaches past it. Otherwise the atlas limits.
+        const match = !!S.opts.skyMatch;
+        SEE.nelm = Math.min(S.opts.nelm, sky.limit);
+        SEE.reach = match ? Math.max(0, S.opts.reach) : 0;
+        SEE.ext = f && f.extinction && f.extinction.length > 80 ? f.extinction : null;
+        const limit = match ? SEE.nelm + SEE.reach : Math.min(sky.limit, fovLimit(), S.opts.limitMag);
+        const ink = clamp01(S.opts.inkAlpha ?? 1), terrain = clamp01(S.opts.terrainAlpha ?? 1);
 
         ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
         ctx.globalAlpha = 1;
@@ -619,6 +630,7 @@
         else paintSky(ctx, sky);
         const dayInk = sky.day > 0.5;
 
+        ctx.globalAlpha = ink;
         drawGrid(ctx);
         if (S.cons && S.opts.bounds) {
             ctx.strokeStyle = dayInk ? 'rgba(225,235,255,0.2)' : 'rgba(120,140,200,0.24)'; ctx.lineWidth = 0.7; ctx.setLineDash([3, 4]);
@@ -651,21 +663,43 @@
                 queueLabel(PRI.con, c.upper, P.x, P.y, 0, color, font, 10, 1);
             }
         }
-        if (S.cat && S.opts.deep) drawDeepSky(ctx, limit, sky);
-        if (S.cat) drawStars(ctx, limit);
+        if (S.cat && S.opts.deep) drawDeepSky(ctx, limit, sky, match, ink);
+        if (S.cat) drawStars(ctx, limit, match);
+        ctx.globalAlpha = ink;
         if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo, sky);
         if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
-        if (f) drawBodies(ctx, f, sky);
-        if (S.camMode) drawSkylineOutline(ctx);
-        else if (S.opts.ground) drawGround(ctx, sky);
+        ctx.globalAlpha = 1;
+        if (f) drawBodies(ctx, f, sky, match);
+        if (S.camMode) { ctx.globalAlpha = terrain; drawSkylineOutline(ctx); }
+        else if (S.opts.ground) drawGround(ctx, sky, terrain);
+        ctx.globalAlpha = ink;
         drawAzimuthScale(ctx, sky);
         flushLabels(ctx, sky);
-        drawSelection(ctx);
         if (S.opts.crosshair) drawCrosshair(ctx);
+        ctx.globalAlpha = 1;
+        drawSelection(ctx);
         S.lastDraw = performance.now();
         S.dirty = false;
     }
+
+    // What the eye can see (set each frame by draw): limit at the zenith, extra reach, extinction by altitude.
+    const SEE = { nelm: 6, reach: 0, ext: null };
+    // Magnitudes the atmosphere takes off at a direction whose horizon z (sine of apparent altitude) is `hz`,
+    // relative to the zenith. Schaefer's model from the frame; Kasten and Young's air mass at k = 0.2 until it arrives.
+    function extinctionAt(hz) {
+        const alt = Math.asin(Math.max(-1, Math.min(1, hz))) * RAD;
+        if (alt < -1) return 99;
+        const t = SEE.ext;
+        if (t) {
+            if (alt <= 0) return t[0];
+            const i = Math.min(89, Math.floor(alt)), u = alt - i;
+            return t[i] + u * (t[i + 1] - t[i]);
+        }
+        const a = Math.max(0, alt);
+        return 0.2 * (1 / (Math.sin(a * DEG) + 0.50572 * Math.pow(a + 6.07995, -1.6364)) - 1);
+    }
+    const AIDED_INK = 'rgba(150,192,255,0.8)';
 
     function drawGrid(ctx) {
         const g = S.opts.grid;
@@ -697,12 +731,15 @@
     const ALPHA_STEPS = 4, BUCKETS = PALETTE_N * (ALPHA_STEPS + 1);
     const bucketHead = new Int32Array(BUCKETS);
     let bucketNext = new Int32Array(0);
-    function drawStars(ctx, limit) {
+    let aidedList = new Int32Array(0);
+    function drawStars(ctx, limit, match) {
         const c = S.cat, xyz = c.xyz, hit = S.starHit, mags = c.mag, col = c.color;
-        if (bucketNext.length < c.n) bucketNext = new Int32Array(c.n);
+        if (bucketNext.length < c.n) { bucketNext = new Int32Array(c.n); aidedList = new Int32Array(c.n); }
         bucketHead.fill(-1);
-        let shown = 0, glows = 0;
-        const labelLimit = S.opts.labels ? Math.min(limit - 1.2, 1.0 + 1.6 * Math.log2(Math.max(1, 120 / S.view.fov))) : -99;
+        let shown = 0, glows = 0, aided = 0;
+        // Naked-eye stars are sized and faded against the eye's limit; stars only optical help reaches are rings.
+        const eye = match ? SEE.nelm : limit;
+        const labelLimit = S.opts.labels ? Math.min(eye - 1.2, 1.0 + 1.6 * Math.log2(Math.max(1, 120 / S.view.fov))) : -99;
         const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI;
         const nameFont = '11px ' + FONT, brightFont = '500 12px ' + FONT;
         for (let i = 0; i < c.n; i++) {
@@ -712,8 +749,18 @@
             if (!projEq(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])) continue;
             const x = P.x, y = P.y;
             if (x < -4 || x > W || y < -4 || y > H) continue;
-            const d = limit - mag;
-            const r = starRadius(mag, limit);
+            let m = mag;
+            if (match) {
+                m = mag + extinctionAt(P.hz);
+                if (m > limit) continue;
+                if (m > eye) {
+                    aidedList[aided++] = i;
+                    hit[i * 3] = x; hit[i * 3 + 1] = y; hit[i * 3 + 2] = 3;
+                    continue;
+                }
+            }
+            const d = eye - m;
+            const r = starRadius(m, eye);
             const ci = col[i];
             if (d > 2.4 && glows < MAX_GLOWS) {
                 // Soft halo for the brightest stars, in the star's own colour.
@@ -728,10 +775,10 @@
             bucketNext[i] = bucketHead[bk]; bucketHead[bk] = i;
             hit[i * 3] = x; hit[i * 3 + 1] = y; hit[i * 3 + 2] = r + 1;
             shown = i + 1;
-            if (mag < labelLimit) {
+            if (m < labelLimit) {
                 const name = c.names.get(i);
                 if (name && !hidden(P.hx, P.hy, P.hz)) {
-                    if (mag < 1.5) queueLabel(PRI.star1, name, x, y, r, 'rgba(236,240,250,0.92)', brightFont, 12, 0);
+                    if (m < 1.5) queueLabel(PRI.star1, name, x, y, r, 'rgba(236,240,250,0.92)', brightFont, 12, 0);
                     else queueLabel(PRI.star, name, x, y, r, 'rgba(214,222,240,0.74)', nameFont, 11, 0);
                 }
             }
@@ -756,11 +803,22 @@
             ctx.beginPath();
             for (let i = 0; i < shown; i++) {
                 const r = hit[i * 3 + 2] - 1;
-                if (r <= 2.3) { if (r > 0) break; continue; } // off screen, or (brightest first) no more big ones
+                if (r <= 2.3) { if (r > 0 && !match) break; continue; } // off screen, or (brightest first) no more big ones
                 const x = hit[i * 3], y = hit[i * 3 + 1];
                 ctx.moveTo(x + r * 0.58, y); ctx.arc(x, y, r * 0.58, 0, TAU);
             }
             ctx.fill();
+        }
+        if (aided) {
+            ctx.globalAlpha = 1; ctx.strokeStyle = AIDED_INK; ctx.lineWidth = 0.9;
+            const rr = 1.7 * S.sizeK;
+            ctx.beginPath();
+            for (let j = 0; j < aided; j++) {
+                const i = aidedList[j], x = hit[i * 3], y = hit[i * 3 + 1];
+                ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, TAU);
+            }
+            ctx.stroke();
+            shown = Math.max(shown, aidedList[aided - 1] + 1);
         }
         ctx.globalAlpha = 1;
         S.starShown = shown;
@@ -769,7 +827,7 @@
     // Atlas conventions: galaxies as oriented ellipses (rose), open clusters dashed and globulars crossed circles
     // (yellow), planetary nebulae a circle with four ticks (teal), other nebulae a box (green).
     const DEEP_RGB = { gal: '236,150,164', clu: '238,214,128', pn: '120,214,222', neb: '128,216,170' };
-    function drawDeepSky(ctx, limit, sky) {
+    function drawDeepSky(ctx, limit, sky, match, ink) {
         const fov = S.view.fov, ppd = pxPerDeg();
         // Messier and naked-eye objects always; fainter NGC/IC objects as the view narrows.
         const ngcLimit = fov > 60 ? 6 : fov > 30 ? 8.5 : fov > 12 ? 10.5 : 13;
@@ -778,8 +836,17 @@
         for (const d of S.cat.deep) {
             if (!d.messier && d.mag > ngcLimit) continue;
             if (d.messier && fov > 70 && d.mag > 5.5) continue;
-            if (d.mag > limit + 4) continue;
+            if (!match && d.mag > limit + 4) continue;
             if (!projEq(d.v[0], d.v[1], d.v[2]) || P.x < -30 || P.x > S.w + 30 || P.y < -30 || P.y > S.h + 30) continue;
+            // Matching the user's sky: an extended object needs about a magnitude more than a star of the same total
+            // brightness (a rough allowance for its surface brightness); beyond the eye but within reach it is faint.
+            let aidedDeep = false;
+            if (match) {
+                const m = d.mag + 1 + extinctionAt(P.hz);
+                if (m > limit) continue;
+                aidedDeep = m > SEE.nelm;
+            }
+            ctx.globalAlpha = aidedDeep ? ink * 0.55 : ink;
             const p = [P.x, P.y], h = [P.hx, P.hy, P.hz];
             const rMaj = Math.max(3.5, Math.min(300, d.size / 60 * ppd / 2));
             const rMin = Math.max(2.5, Math.min(300, d.minor / 60 * ppd / 2));
@@ -813,6 +880,7 @@
             else ctx.rect(p[0] - rMaj, p[1] - rMin, rMaj * 2, rMin * 2);
             ctx.stroke(); ctx.setLineDash([]);
             S.hits.push({ id: d.id, name: d.label, x: p[0], y: p[1], r: rMaj + 2, pri: 4 });
+            ctx.globalAlpha = ink;
             if (S.opts.labels && (fov < 45 || d.mag < (fov > 120 && !d.messier ? 3.5 : 4.5)) && !hidden(h[0], h[1], h[2]))
                 queueLabel(d.messier ? PRI.messier : PRI.deep, d.label, p[0], p[1], Math.min(rMaj, 40), `rgba(${rgb},${d.messier ? 0.9 : 0.7})`, d.messier ? mFont : font, 10, 0);
         }
@@ -922,7 +990,7 @@
         return true;
     }
 
-    function drawBodies(ctx, f, sky) {
+    function drawBodies(ctx, f, sky, match) {
         const ppd = pxPerDeg();
         const hor = {};
         for (const b of f.bodies) hor[b.id] = toHor(b.v);
@@ -940,7 +1008,14 @@
             // Discs are drawn at their true angular size; below a few pixels a marker of minimum size stands in.
             const trueR = b.diamDeg / 2 * ppd * 2 / (1 + p[2]);
             const x = p[0], y = p[1];
-            let r, pri = 2;
+            let r, pri = 2, aidedBody = false;
+            if (match && b.kind !== 'sun' && b.kind !== 'moon') {
+                // Same test as the stars: lost below the eye's limit unless optical help reaches it (the selected
+                // object always stays, so a search result never vanishes).
+                const m = b.mag + extinctionAt(h[2]);
+                if (m > SEE.nelm + SEE.reach && b.id !== S.selected) continue;
+                aidedBody = m > SEE.nelm;
+            }
             if (b.kind === 'sun') { r = Math.max(3.5, trueR); pri = 1; }
             else if (b.kind === 'moon') { r = Math.max(4, trueR); pri = 1; }
             else if (b.kind === 'satellite') {
@@ -951,7 +1026,11 @@
                 r = Math.max(starRadius(b.mag, 6) * 0.9, trueR);
             }
             const sq = (b.kind === 'sun' || b.kind === 'moon') && squash(hor[b.id], b.diamDeg / 2, trueR);
-            if (b.kind === 'sun') {
+            if (aidedBody && trueR < 4) { // a ring, like the stars that need binoculars
+                r = Math.max(2.2, Math.min(r, 3.5));
+                ctx.strokeStyle = AIDED_INK; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+            } else if (b.kind === 'sun') {
                 // Reddened and dimmed by the atmosphere near the horizon.
                 const alt = Math.asin(Math.max(-1, Math.min(1, h[2]))) * RAD;
                 const k = Math.pow(clamp01((alt + 1) / 14), 0.6);
@@ -1065,12 +1144,13 @@
         ctx.closePath();
         return outside;
     }
-    function drawGround(ctx, sky) {
+    function drawGround(ctx, sky, terrain = 1) {
         ctx.beginPath();
         const outside = traceHorizon(ctx);
         if (outside) { const big = RMAX * 2; ctx.rect(-big, -big, 2 * big, 2 * big); }
         ctx.fillStyle = sky.ground;
         ctx.fill('evenodd');
+        ctx.globalAlpha = terrain;
         if (HZ.profile) {
             // The astronomical horizon (altitude 0) under a measured skyline, for reference.
             ctx.strokeStyle = 'rgba(255,196,128,0.45)'; ctx.lineWidth = 1;
@@ -1081,6 +1161,7 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = sky.day > 0.5 ? 'rgba(214,226,190,0.95)' : 'rgba(168,192,140,0.9)'; ctx.lineWidth = HZ.profile ? 1.5 : 1.2;
         ctx.stroke();
+        ctx.globalAlpha = 1;
     }
 
     // Camera mode: the site's skyline as a bright outline to hold against the real one in the picture. Uses the

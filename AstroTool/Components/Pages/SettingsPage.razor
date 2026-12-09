@@ -111,8 +111,8 @@
 
     <section class="card">
         <div class="card-title">Display</div>
-        <label class="full">Faintest stars shown: magnitude @Sky.Options.LimitMag.ToString("0.0")
-            <input type="range" min="2" max="6.5" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
+        <label class="full" title="The chart's own limit. Wide views show fewer stars and more appear as you zoom in. To match the stars to your real sky instead, use Layers › Match my sky.">Faintest stars on the chart: magnitude @Sky.Options.LimitMag.ToString("0.0")@(Sky.Options.SkyMatch ? " (not used while Match my sky is on)" : "")
+            <input type="range" min="2" max="8" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
         </label>
         <label class="full">Star size @Sky.Options.StarScale.ToString("0.0")×
             <input type="range" min="0.6" max="1.8" step="0.1" value="@Sky.Options.StarScale" @onchange="e => SetDouble(v => Sky.Options.StarScale = v, e)" />
