@@ -74,7 +74,10 @@ First run (2026-12-09 01:07-01:10, S24 Ultra, 411x755 CSS px at dpr 3.5, match o
 - Frame push from .NET: build p50 6-10 ms (p95 to 30), SEND p50 30-40 ms (max 260) per update, 1/s (10/s fast time).
   Biggest measured cost: probably resending unchanged skyline profile, paths, archaeo lines. Fix: send only changes.
 - Start-up unreliable (process started while the phone dozed): catalogBuild 2.7 s, catalogSend 1.4 s, firstFrame
-  0.9 s; am start WaitTime 3.0-3.2 s. Needs a clean cold start with the screen on. Returning to the app with a warm
+  0.9 s; am start WaitTime 3.0-3.2 s. Clean cold starts, screen on (3 runs, 01:13): activity shown 0.36-0.37 s;
+  mauiBuilt 0.10 s, sky page 0.57 s, catalogBuild 0.18 s, catalogSend 0.24 s, firstFrame 0.07 s, sky drawn ~1.1 s
+  after process start. Catalogue = 0.42 s of 1.1 s: the main start-up target (x4-5 on a slow phone ~ 2 s).
+  Still view, wide field: draw p50 8-11 ms (lines 2-3, stars 3-4) when idle-ish (clock steps lower). Returning to the app with a warm
   process: first full sky 0.44 s after the page loads. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
 
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
