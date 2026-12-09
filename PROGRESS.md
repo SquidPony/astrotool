@@ -78,7 +78,14 @@ First run (2026-12-09 01:07-01:10, S24 Ultra, 411x755 CSS px at dpr 3.5, match o
   mauiBuilt 0.10 s, sky page 0.57 s, catalogBuild 0.18 s, catalogSend 0.24 s, firstFrame 0.07 s, sky drawn ~1.1 s
   after process start. Catalogue = 0.42 s of 1.1 s: the main start-up target (x4-5 on a slow phone ~ 2 s).
   Still view, wide field: draw p50 8-11 ms (lines 2-3, stars 3-4) when idle-ish (clock steps lower). Returning to the app with a warm
-  process: first full sky 0.44 s after the page loads. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
+  process: first full sky 0.44 s after the page loads. Fixes 2026-12-09 (1.7.3, compiled, NOT yet on the phone: it dropped off Wi-Fi adb):
+- Sky updates leave out unchanged parts (`SceneFrame.Same`; Home keeps the last full frame `_sent`), every 5 s at
+  real time. Live sky: no 30 ms wait; sky.js eases the view to each reading every display frame (`S.att`, 60 ms).
+- Catalogue (Fable subagent, merged d092505): naked-eye stars (V < 6.6) as bytes before the first frame; deep-sky
+  list and fainter stars on a background thread after the first paint (`SendCatalogRest`, `afterNextPaint`).
+  Windows estimate: critical path ~80 ms -> ~8 ms. Watch `catalogBuild/Send` and `catalogRest*` in perf.log.
+Next: install 1.7.3 (measuring), three cold starts with the screen on, owner pans/zooms/live sky; compare.
+Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
 
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
 Layers › "Match my sky · fade names and lines" opens a low strip above the time bar (the sky stays in view):
