@@ -14,6 +14,8 @@ public partial class App : Application
 		try
 		{
 			var window = new Window(new MainPage()) { Title = "AstroTool" };
+			// Record performance: write what has been gathered when the app goes to the background (before it may be closed).
+			window.Stopped += (_, _) => AstroTool.Services.PerfLog.RaiseStopping();
 			AppLog.Info("AstroTool.App: CreateWindow success");
 			return window;
 		}

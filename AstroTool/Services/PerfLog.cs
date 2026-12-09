@@ -55,6 +55,10 @@ public static class PerfLog
     public static double Ms(long startTicks) => (Stopwatch.GetTimestamp() - startTicks) * 1000.0 / Stopwatch.Frequency;
 
     /// <summary>Write one summary: the web view's numbers (JSON from sky.js) and this side's.</summary>
+    /// <summary>The app is going to the background: flush the current summary now (it may be closed next).</summary>
+    public static event Action? Stopping;
+    public static void RaiseStopping() { try { Stopping?.Invoke(); } catch (Exception ex) { AppLog.Error("PerfLog.Stopping", ex); } }
+
     public static bool NeedsDevice { get { lock (Gate) return !_startWritten; } }
 
     public static void WriteSummary(string viewJson, string? device)
@@ -117,5 +121,38 @@ public static class PerfLog
             AppLog.Info("PERF " + line);
 #endif
         }
+#if ANDROID
+        AppendToFile(text);
+#endif
     }
+
+#if ANDROID
+    // The system log is small on many phones (64 KB here: minutes of history), so the summaries are also appended to
+    // the app's own external files folder, which adb can read without root on a release build:
+    //   adb shell cat /sdcard/Android/data/com.squidpony.astrotool/files/perf.log
+    // Append-only: the file is never deleted, moved or truncated here. Writing stops at MaxFileBytes (days of use).
+    private const long MaxFileBytes = 5 * 1024 * 1024;
+    private static string? _file;
+    private static bool _launchHeader;
+
+    private static void AppendToFile(string text)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                _file ??= Android.App.Application.Context.GetExternalFilesDir(null)?.AbsolutePath is { } dir
+                    ? Path.Combine(dir, "perf.log") : "";
+                if (_file.Length == 0) return;
+                var info = new FileInfo(_file);
+                if (info.Exists && info.Length > MaxFileBytes) return;
+                string stamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                string head = _launchHeader ? "" : $"==== launch {stamp}{Environment.NewLine}";
+                _launchHeader = true;
+                File.AppendAllText(_file, head + string.Join(Environment.NewLine, text.Split('\n').Select(l => $"{stamp} {l}")) + Environment.NewLine);
+            }
+        }
+        catch (Exception ex) { AppLog.Error("PerfLog.AppendToFile", ex); }
+    }
+#endif
 }

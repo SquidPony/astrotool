@@ -29,6 +29,9 @@ list after the reset and delete lines as they are done.
 - Start lines after a restart with the switch on: mauiBuilt < skyPageRendered < skyInit < catalogBuild/Send < firstFrame.
 - Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off;
   a normal build keeps the saved value and the device line has no "measuring-build".
+- perf.log (file safety, run now-ish): append-only, never truncated, stops growing past 5 MB, one "==== launch" header
+  per launch, survives a closed app; adb can `cat` it on a release build.
+- Going to the background writes a summary within 2 s (Window.Stopped); a paused web view gives "view {}" not a hang.
 - Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
 
 ## Earlier, still not seen on screen

@@ -232,6 +232,7 @@
             await PushFrame();
             PerfLog.Mark("firstFrame", PerfLog.Ms(t0));
             Astronomy.Changed += OnClockChanged;
+            PerfLog.Stopping += OnAppStopping;
             Current = this;
             _ready = true;
             if (!string.IsNullOrEmpty(SelectParam)) await Select(SelectParam, center: true);
@@ -264,9 +265,7 @@
                 if (O.Perf && (DateTime.UtcNow - lastPerf).TotalSeconds >= 10)
                 {
                     lastPerf = DateTime.UtcNow;
-                    var view = await JS.InvokeAsync<string>("AstroTool.sky.perfTake");
-                    string? device = PerfLog.NeedsDevice ? await JS.InvokeAsync<string>("AstroTool.sky.perfDevice") : null;
-                    PerfLog.WriteSummary(view, device);
+                    await WritePerf();
                 }
                 if (_selected != null && (DateTime.UtcNow - _infoAt).TotalSeconds >= (rate > 60 ? 0.5 : 2))
                 {
@@ -277,6 +276,26 @@
             }
             catch (Exception ex) when (ex is not TaskCanceledException) { AppLog.Error("Sky.Loop", ex); }
         }
+    }
+
+    /// <summary>One performance summary (Settings › Record performance). Gives up on the web view after 2 s (paused).</summary>
+    private async Task WritePerf()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        string view = "{}";
+        string? device = null;
+        try
+        {
+            view = await JS.InvokeAsync<string>("AstroTool.sky.perfTake", cts.Token);
+            if (PerfLog.NeedsDevice) device = await JS.InvokeAsync<string>("AstroTool.sky.perfDevice", cts.Token);
+        }
+        catch (Exception ex) when (ex is TaskCanceledException or OperationCanceledException or JSException or JSDisconnectedException) { }
+        PerfLog.WriteSummary(view, device);
+    }
+
+    private void OnAppStopping()
+    {
+        if (O.Perf) _ = InvokeAsync(WritePerf);
     }
 
     private void OnClockChanged() => InvokeAsync(async () =>
@@ -639,6 +658,7 @@
     {
         _cts.Cancel();
         Astronomy.Changed -= OnClockChanged;
+        PerfLog.Stopping -= OnAppStopping;
         if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); }
         if (Current == this) Current = null;
         try { await JS.InvokeVoidAsync("AstroTool.sky.dispose"); } catch (JSDisconnectedException) { }
