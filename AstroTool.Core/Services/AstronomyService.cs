@@ -207,6 +207,11 @@ public class AstronomyService
 
     private (double Year, GeoLocation Where)? _archaeoKey;
     private List<ScenePath>? _archaeo;
+    // Kept between frames so an unchanged part is the same object, which lets the page skip re-sending it.
+    private HorizonProfile? _sampledFrom;
+    private double[]? _sampled;
+    private (GeoLocation Where, long Day)? _extinctionKey;
+    private double[]? _extinction;
 
     public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1, bool archaeo = false)
     {
@@ -257,9 +262,26 @@ public class AstronomyService
             }
         }
         long t = now.UnixMilliseconds;
-        var horizon = Horizon;
+        double[]? sampled, extinction;
+        lock (_gate)
+        {
+            if (!ReferenceEquals(_sampledFrom, _horizon) || (_horizon != null && _sampled == null))
+            {
+                _sampledFrom = _horizon;
+                _sampled = _horizon?.Sampled();
+            }
+            sampled = _sampled;
+            // Extinction depends on the site and (through the Sun's right ascension) the season: once a day is enough.
+            long day = (long)Math.Floor(now.UnixMilliseconds / 86_400_000.0);
+            if (_extinction == null || _extinctionKey is not { } ek || ek.Where != where || ek.Day != day)
+            {
+                _extinction = SkyScene.ExtinctionByAltitude(now, where);
+                _extinctionKey = (where, day);
+            }
+            extinction = _extinction;
+        }
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            horizon?.Sampled(), SkyScene.EclipticPole(now), SkyScene.ExtinctionByAltitude(now, where));
+            sampled, SkyScene.EclipticPole(now), extinction);
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

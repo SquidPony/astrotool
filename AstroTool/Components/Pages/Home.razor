@@ -256,8 +256,11 @@
             try
             {
                 Astronomy.TickRange();
-                // Paused: the frame only needs refreshing when something changes (handled by OnClockChanged).
-                if (rate != 0 || (DateTime.UtcNow - lastPush).TotalSeconds > 30)
+                // Paused: the frame only needs refreshing when something changes (handled by OnClockChanged). At real
+                // time every 5 s is plenty: the renderer turns the sky smoothly between updates (M0 to M1 over a
+                // minute) and in 5 s the Moon moves 2.5", far below a pixel at any zoom the view allows.
+                double every = rate == 0 ? 30 : rate <= 1 ? 5 : 0;
+                if ((DateTime.UtcNow - lastPush).TotalSeconds >= every)
                 {
                     await PushFrame();
                     lastPush = DateTime.UtcNow;
@@ -330,13 +333,39 @@
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-        await JS.InvokeVoidAsync("AstroTool.sky.setFrame", frame);
+        // Leave out the slow-changing parts the renderer already holds (BuildFrame returns the same objects while
+        // they are unchanged); the renderer keeps its copies of the parts named in Same.
+        var same = new List<string>(5);
+        if (_sent != null)
+        {
+            if (ReferenceEquals(frame.Paths, _sent.Paths)) same.Add("paths");
+            if (ReferenceEquals(frame.Track, _sent.Track)) same.Add("track");
+            if (ReferenceEquals(frame.Archaeo, _sent.Archaeo)) same.Add("archaeo");
+            if (ReferenceEquals(frame.Horizon, _sent.Horizon)) same.Add("horizon");
+            if (ReferenceEquals(frame.Extinction, _sent.Extinction)) same.Add("extinction");
+        }
+        var wire = same.Count == 0 ? frame : frame with
+        {
+            Paths = same.Contains("paths") ? NoPaths : frame.Paths,
+            Track = same.Contains("track") ? null : frame.Track,
+            Archaeo = same.Contains("archaeo") ? null : frame.Archaeo,
+            Horizon = same.Contains("horizon") ? null : frame.Horizon,
+            Extinction = same.Contains("extinction") ? null : frame.Extinction,
+            Same = same.ToArray(),
+        };
+        _sent = null; // if the call fails, send everything next time
+        await JS.InvokeVoidAsync("AstroTool.sky.setFrame", wire);
+        _sent = frame;
         if (O.Perf)
         {
             PerfLog.Sample("frameBuild", (t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
             PerfLog.Sample("frameSend", PerfLog.Ms(t1));
         }
     }
+
+    /// <summary>The last frame the renderer received in full (its slow-changing parts are compared by reference).</summary>
+    private SceneFrame? _sent;
+    private static readonly List<ScenePath> NoPaths = new();
 
     private static string? TrackableId(string? id) =>
         id != null && SkyEngine.Bodies.Any(b => b.Id == id) ? id : null;
@@ -527,7 +556,8 @@
         };
     }
 
-    // Sensor events arrive at ~50 Hz: forward only the latest reading, one interop call at a time.
+    // Sensor events arrive at ~50 Hz: forward only the latest reading, one interop call at a time (the renderer
+    // eases towards it on every display frame). No extra wait: it capped the live view at ~22 fps on the owner's phone.
     private void OnAttitude()
     {
         if (Interlocked.Exchange(ref _attitudePending, 1) == 1) return;
@@ -535,7 +565,6 @@
         {
             try
             {
-                await Task.Delay(30);
                 if (!_ar) return;
                 var chart = WantChart();
                 if (chart != _chart)

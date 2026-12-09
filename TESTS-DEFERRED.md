@@ -34,5 +34,17 @@ list after the reset and delete lines as they are done.
 - Going to the background writes a summary within 2 s (Window.Stopped); a paused web view gives "view {}" not a hang.
 - Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
 
+## Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
+- First update after opening the sky page carries everything (no `same`); later ones list unchanged parts in `same`.
+- Skyline, Sun/Moon paths, track, solstice lines and extinction still draw after many updates (kept from before).
+- Changing site, skyline profile, selected planet (track), archaeo switch, or crossing midnight sends the new part.
+- A failed setFrame call (page reloading) makes the next update send everything.
+- Real time: one update every 5 s, no visible jump of the Moon or planets, sky colour follows the Sun at dusk.
+- Fast time (x60 and more), reverse time and paused: update rates as before (1 s / 0.1 s / on change, 30 s).
+- Phone: frameSend p50 well below the 30-40 ms seen before; live sky fps near 60.
+- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north,
+  steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view.
+- Live sky off: the view stops following at once (no leftover easing).
+
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.

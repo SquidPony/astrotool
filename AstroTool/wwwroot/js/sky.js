@@ -1453,6 +1453,23 @@
             clampView(); S.dirty = true;
             if (t >= 1) { S.anim = null; notifyView(); }
         }
+        // Live sky: the phone's attitude arrives 20-50 times a second; ease the view towards the latest reading on
+        // every display frame (time constant 60 ms), so motion is smooth at the screen's rate and sensor jitter is
+        // damped. On the owner's phone the view ran at ~22 fps when each reading was drawn as it came.
+        if (S.att) {
+            const a = S.att, dt = Math.min(0.1, Math.max(0, now - S.attT) / 1000);
+            S.attT = now;
+            const k = 1 - Math.exp(-dt / 0.06);
+            const daz = ((a.az - S.view.az + 540) % 360) - 180, dalt = a.alt - S.view.alt;
+            const droll = ((a.roll - S.view.roll + 540) % 360) - 180;
+            if (Math.abs(daz) + Math.abs(dalt) + Math.abs(droll) < 0.005) {
+                S.view.az = a.az; S.view.alt = a.alt; S.view.roll = a.roll; S.att = null;
+            } else {
+                S.view.az = (S.view.az + daz * k + 360) % 360; S.view.alt += dalt * k;
+                S.view.roll = ((S.view.roll + droll * k + 540) % 360) - 180;
+            }
+            clampView(); S.dirty = true; notifyView();
+        }
         const rate = S.frame ? Math.abs(S.frame.rate) : 0;
         // Redraw when something changed, or as the sky turns: often when time runs fast or the view is zoomed in.
         const interval = rate === 0 ? 1e9 : rate > 30 || S.view.fov < 5 ? 33 : 500;
@@ -1505,7 +1522,12 @@
                 cores: navigator.hardwareConcurrency || 0, memGB: navigator.deviceMemory || 0 });
         },
         setCatalog,
-        setFrame(f) { S.frame = f; S.recvReal = performance.now(); S.dirty = true; },
+        setFrame(f) {
+            // Parts named in `same` were left out because they have not changed: keep the previous frame's (same
+            // objects, so caches keyed on them, like the horizon table, stay valid).
+            if (f.same && S.frame) for (const k of f.same) f[k] = S.frame[k];
+            S.frame = f; S.recvReal = performance.now(); S.dirty = true;
+        },
         setOptions(o) { Object.assign(S.opts, o); S.dirty = true; },
         getOptions() { return Object.assign({}, S.opts); },
         setView(v, ms) {
@@ -1517,11 +1539,14 @@
         getView() { return Object.assign({}, S.view); },
         setArMode(on) {
             S.arMode = !!on;
-            if (!on) { api.setTableMode(false); api.setCameraMode(false); S.matching = false; S.view.roll = 0; }
+            if (!on) { S.att = null; api.setTableMode(false); api.setCameraMode(false); S.matching = false; S.view.roll = 0; }
             S.dirty = true;
         },
         // Device attitude for window mode: where the back camera points, and screen roll (degrees).
-        setAttitude(az, alt, roll) { S.view.az = az; S.view.alt = alt; S.view.roll = roll || 0; clampView(); S.dirty = true; notifyView(); },
+        setAttitude(az, alt, roll) {
+            if (!S.att) S.attT = performance.now() - 16;
+            S.att = { az: ((az % 360) + 360) % 360, alt, roll: roll || 0 };
+        },
         // Phone lying flat: an all-sky chart, its top edge towards `topAz` (setTableHeading). mirror = true: on a
         // table, seen from above (each object in its real direction from the centre); false: held overhead,
         // screen down, seen from below like an ordinary star chart (east to the left of north).
@@ -1535,7 +1560,8 @@
         },
         setTableHeading(topAz) {
             // Looking at the zenith with the view azimuth A, the top of the screen is azimuth A + 180.
-            S.view.az = topAz + 180; S.view.alt = 90; S.view.roll = 0; clampView(); S.dirty = true; notifyView();
+            if (!S.att) S.attT = performance.now() - 16;
+            S.att = { az: (((topAz + 180) % 360) + 360) % 360, alt: 90, roll: 0 };
         },
         // Camera mode: fovLong = degrees across the long side of the camera picture; scale = fine-tune factor.
         setCameraMode(on, fovLong, scale) {

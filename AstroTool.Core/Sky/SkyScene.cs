@@ -23,7 +23,11 @@ public sealed record SceneTick(int I, string Label);
 /// </summary>
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
-    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null);
+    List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
+    string[]? Same = null);
+// Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction) left out of this update because
+// the renderer already has them from the previous one; it keeps its copies. Sending only what changed matters: on the
+// owner's phone the interop call cost 30-40 ms per update when everything was sent every time.
 
 /// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
