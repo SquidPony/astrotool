@@ -44,6 +44,13 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 - Android 15+ / MAUI 10 pages are edge to edge by default; MainPage now sets SafeAreaEdges = Container (bars and
   notch padded, keyboard left to the web view). Owner confirmed it works.
 
+## Time systems card (2026-12-08, owner request)
+Tools page, top card "Time here, several ways" (also linked from the sky's Time panel): zone clock, UT; sundial
+(apparent solar) time with noon = Sun on the meridian, mean time, equation of time, solar noon and when the Sun is
+highest, sunrise/sunset; local and Greenwich sidereal (apparent, mean); TT, JD, MJD; seasonal hours with Roman hora and
+vigilia, Babylonian and Italian hours, Indian ghatika/pala, Mesopotamian US/beru, Chinese shichen and ke, French decimal.
+Engine: AstroTool.Core/Sky/TimeSystems.cs, tests against Meeus 12.a and 28.b. Not yet seen on screen (quiet mode).
+
 ## Terrain horizon with the site's own height (fixed 2026-12-08)
 Owner: works with the DEM ground, not with "use site height". Cause: a site height even 10 m below the DEM put the eye
 under the modelled ground, so the nearest ground became the skyline (10-40 degrees all round). Fix: nearby DEM is
