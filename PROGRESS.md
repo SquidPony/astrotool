@@ -58,6 +58,14 @@ shifted by (site height - DEM ground), fully to 1 km, fading out by 3 km (`Groun
 is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now converts them to sea level (AltitudeConverter).
 Installed on the phone for the owner to retry.
 
+## Android release 1.6.0 (published 2026-12-08)
+GitHub release v1.6.0 (tag on 651209f, feat/make-functional), asset `AstroTool.apk`, release notes = install steps
+for the owner's mother. Link to send: https://github.com/SquidPony/astrotool/releases/latest/download/AstroTool.apk
+(verified: same SHA-256 as the build). Version comes from version.txt; signing key is
+~/.android/astrotool-signing.keystore (same cert as the phone's copy; owner should back it up off this PC).
+Owner: standing OK to publish a release for any new version that passed the tests and safety checks. Keep the asset
+name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
+
 ## Owner decisions 2026-12-07
 - Daylight and twilight, constellation lines and constellation names: off by default (applied once to saved
   options via sky.defaults.v2). Layers (☰) turns any of them back on.
