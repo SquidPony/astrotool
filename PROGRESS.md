@@ -66,8 +66,16 @@ bodies, ground, labels), stars drawn, fov, match/live/camera; .NET frame build/s
 device line and start-up marks (mauiBuilt, skyPageRendered, skyInit, catalogBuild/Send, firstFrame, first full sky).
 Read with `adb -s <ip:port> shell cat /sdcard/Android/data/com.squidpony.astrotool/files/perf.log` (1.7.2+; the phone's logcat keeps only 64 KB, minutes: the owner's first session on 1.7.1 was lost that way). A locked phone pauses the web view: nothing is written.
 First reading: cold start `am start -W` WaitTime 3.0 s on the S24 Ultra (phone locked, no sky numbers yet).
-Next: owner uses the sky view (pan, zoom, whole sky, Match my sky at 8, live sky); read the log; find the biggest
-costs; fix; measure again. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
+First run (2026-12-09 01:07-01:10, S24 Ultra, 411x755 CSS px at dpr 3.5, match on):
+- Drawing is cheap: p50 2.4-8 ms, p95 <= 9.6, max 13.3 with ~2,750 stars (stars 1.4-3 ms, lines 1-2, sky 0.3-0.7).
+  Panning 58 fps. Headroom ~5x at 60 fps.
+- Live sky 21-23 fps although a draw takes 8 ms: capped by Home.OnAttitude (Task.Delay(30) + interop per reading),
+  and every reading also calls back OnSkyView, which re-renders Home. Fix: smooth in JS, fewer round trips.
+- Frame push from .NET: build p50 6-10 ms (p95 to 30), SEND p50 30-40 ms (max 260) per update, 1/s (10/s fast time).
+  Biggest measured cost: probably resending unchanged skyline profile, paths, archaeo lines. Fix: send only changes.
+- Start-up unreliable (process started while the phone dozed): catalogBuild 2.7 s, catalogSend 1.4 s, firstFrame
+  0.9 s; am start WaitTime 3.0-3.2 s. Needs a clean cold start with the screen on. Returning to the app with a warm
+  process: first full sky 0.44 s after the page loads. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
 
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
 Layers › "Match my sky · fade names and lines" opens a low strip above the time bar (the sky stays in view):
