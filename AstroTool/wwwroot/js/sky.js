@@ -23,6 +23,7 @@
             // `reach` magnitudes more for binoculars or a telescope, marked as rings. inkAlpha and terrainAlpha fade
             // labels and lines, and the skyline, without touching the stars.
             skyMatch: false, nelm: 6.0, reach: 0, inkAlpha: 1, terrainAlpha: 1,
+            perf: false, // Settings › Record performance: time each draw; the page collects a summary every 10 s
         },
         cat: null, cons: null, frame: null, recvReal: 0,
         dotnet: null, selected: null,
@@ -333,6 +334,7 @@
 
     // ---------- data ----------
     function setCatalog(c) {
+        const t0 = performance.now();
         const n = c.ra.length;
         const xyz = new Float32Array(n * 3);
         const color = new Uint8Array(n);
@@ -354,6 +356,7 @@
         S.starHit = new Float32Array(n * 3);
         resolveConstellations();
         S.dirty = true;
+        PERF.catalogMs = performance.now() - t0; PERF.catalogStars = n;
     }
     async function loadConstellations() {
         try {
@@ -603,10 +606,59 @@
         labelQ.length = 0;
     }
 
+    // ---------- performance record ----------
+    // Cheap enough to leave in: a few clock reads per draw, and only while Settings › Record performance is on.
+    // Draw time is split into phases (`lap`); "active" frames are draws less than 250 ms apart (panning,
+    // zooming, live sky, fast time), and their spacing gives the frame rate the user actually saw.
+    const PERF = {
+        on: false, t: 0, draws: [], phase: {}, lastDraw: 0, activeMs: 0, activeDraws: 0, slow: 0, janky: 0,
+        starsMax: 0, fovMin: 1e9, fovMax: 0, catalogMs: -1, catalogStars: 0, firstFullAt: -1, firstFullMs: -1,
+    };
+    function lap(k) {
+        if (!PERF.on) return;
+        const t = performance.now();
+        PERF.phase[k] = (PERF.phase[k] || 0) + t - PERF.t;
+        PERF.t = t;
+    }
+    function perfDrew(t0) {
+        const now = performance.now(), ms = now - t0;
+        if (S.cat && PERF.firstFullAt < 0) { PERF.firstFullAt = now; PERF.firstFullMs = ms; } // since the page loaded
+        if (!PERF.on) return;
+        PERF.draws.push(ms);
+        if (PERF.lastDraw) {
+            const gap = now - PERF.lastDraw;
+            if (gap < 250) { PERF.activeMs += gap; PERF.activeDraws++; if (gap > 34) PERF.slow++; if (gap > 50) PERF.janky++; }
+        }
+        PERF.lastDraw = now;
+        PERF.starsMax = Math.max(PERF.starsMax, S.starShown || 0);
+        PERF.fovMin = Math.min(PERF.fovMin, S.view.fov); PERF.fovMax = Math.max(PERF.fovMax, S.view.fov);
+    }
+    function perfTake() {
+        const d = PERF.draws.slice().sort((a, b) => a - b), n = d.length;
+        const q = f => n ? +d[Math.min(n - 1, Math.floor(f * n))].toFixed(1) : 0;
+        const phases = {};
+        for (const k in PERF.phase) phases[k] = n ? +(PERF.phase[k] / n).toFixed(2) : 0;
+        const out = {
+            draws: n, p50: q(0.5), p95: q(0.95), max: n ? +d[n - 1].toFixed(1) : 0,
+            fps: PERF.activeMs > 0 ? +(PERF.activeDraws / (PERF.activeMs / 1000)).toFixed(1) : 0,
+            activeS: +(PERF.activeMs / 1000).toFixed(1), slow: PERF.slow, janky: PERF.janky, phaseAvgMs: phases,
+            starsMax: PERF.starsMax, fov: n ? [+PERF.fovMin.toFixed(1), +PERF.fovMax.toFixed(1)] : null,
+            match: !!S.opts.skyMatch, live: !!S.arMode, camera: !!S.camMode, daylight: !!S.opts.daylight,
+            size: [Math.round(S.w), Math.round(S.h)], dpr: S.dpr,
+            catalogMs: +PERF.catalogMs.toFixed(1), catalogStars: PERF.catalogStars,
+            firstFullSkyAtMs: Math.round(PERF.firstFullAt), firstFullDrawMs: +PERF.firstFullMs.toFixed(1),
+        };
+        PERF.draws = []; PERF.phase = {}; PERF.activeMs = 0; PERF.activeDraws = 0; PERF.slow = 0; PERF.janky = 0;
+        PERF.starsMax = 0; PERF.fovMin = 1e9; PERF.fovMax = 0;
+        return JSON.stringify(out);
+    }
+
     // ---------- main render ----------
     function draw() {
         const ctx = S.ctx;
         if (!ctx || !S.w) return;
+        const t0 = performance.now();
+        PERF.on = !!S.opts.perf; PERF.t = t0;
         updateMatrix();
         setupCamera();
         updateHorizon();
@@ -628,6 +680,7 @@
         ctx.globalAlpha = 1;
         if (S.camMode) ctx.clearRect(0, 0, S.w, S.h); // the camera picture shows through
         else paintSky(ctx, sky);
+        lap('sky');
         const dayInk = sky.day > 0.5;
 
         ctx.globalAlpha = ink;
@@ -663,24 +716,33 @@
                 queueLabel(PRI.con, c.upper, P.x, P.y, 0, color, font, 10, 1);
             }
         }
+        lap('lines');
         if (S.cat && S.opts.deep) drawDeepSky(ctx, limit, sky, match, ink);
+        lap('deep');
         if (S.cat) drawStars(ctx, limit, match);
+        lap('stars');
         ctx.globalAlpha = ink;
         if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo, sky);
         if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
+        lap('lines');
         ctx.globalAlpha = 1;
         if (f) drawBodies(ctx, f, sky, match);
+        lap('bodies');
         if (S.camMode) { ctx.globalAlpha = terrain; drawSkylineOutline(ctx); }
         else if (S.opts.ground) drawGround(ctx, sky, terrain);
+        lap('ground');
         ctx.globalAlpha = ink;
         drawAzimuthScale(ctx, sky);
         flushLabels(ctx, sky);
+        lap('labels');
         if (S.opts.crosshair) drawCrosshair(ctx);
         ctx.globalAlpha = 1;
         drawSelection(ctx);
+        lap('other');
         S.lastDraw = performance.now();
         S.dirty = false;
+        perfDrew(t0);
     }
 
     // What the eye can see (set each frame by draw): limit at the zenith, extra reach, extinction by altitude.
@@ -1436,6 +1498,12 @@
         },
         hasCatalog() { return !!S.cat; },
         catalogEpoch() { return S.cat ? S.cat.epoch : null; },
+        // Performance summary since the last call (JSON), and what the device's web view is.
+        perfTake,
+        perfDevice() {
+            return JSON.stringify({ ua: navigator.userAgent, screen: [screen.width, screen.height], dpr: window.devicePixelRatio,
+                cores: navigator.hardwareConcurrency || 0, memGB: navigator.deviceMemory || 0 });
+        },
         setCatalog,
         setFrame(f) { S.frame = f; S.recvReal = performance.now(); S.dirty = true; },
         setOptions(o) { Object.assign(S.opts, o); S.dirty = true; },

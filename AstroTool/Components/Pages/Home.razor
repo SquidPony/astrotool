@@ -220,12 +220,17 @@
         try
         {
             _ref = DotNetObjectReference.Create(this);
+            PerfLog.Mark("skyPageRendered");
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             await JS.InvokeAsync<bool>("AstroTool.sky.init", "skyCanvas", _ref, O);
+            PerfLog.Mark("skyInit", PerfLog.Ms(t0));
             var epoch = await JS.InvokeAsync<double?>("AstroTool.sky.catalogEpoch");
             if (epoch is null) await SendCatalog();
             else _catalogEpoch = epoch.Value;
             if (SavedView is { } v) await JS.InvokeVoidAsync("AstroTool.sky.setView", new { az = v.Az, alt = v.Alt, fov = v.Fov }, 0);
+            t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             await PushFrame();
+            PerfLog.Mark("firstFrame", PerfLog.Ms(t0));
             Astronomy.Changed += OnClockChanged;
             Current = this;
             _ready = true;
@@ -241,6 +246,7 @@
     private async Task RunLoop(CancellationToken ct)
     {
         var lastPush = DateTime.UtcNow;
+        var lastPerf = DateTime.UtcNow;
         while (!ct.IsCancellationRequested)
         {
             double rate = Math.Abs(Astronomy.Rate);
@@ -254,6 +260,13 @@
                 {
                     await PushFrame();
                     lastPush = DateTime.UtcNow;
+                }
+                if (O.Perf && (DateTime.UtcNow - lastPerf).TotalSeconds >= 10)
+                {
+                    lastPerf = DateTime.UtcNow;
+                    var view = await JS.InvokeAsync<string>("AstroTool.sky.perfTake");
+                    string? device = PerfLog.NeedsDevice ? await JS.InvokeAsync<string>("AstroTool.sky.perfDevice") : null;
+                    PerfLog.WriteSummary(view, device);
                 }
                 if (_selected != null && (DateTime.UtcNow - _infoAt).TotalSeconds >= (rate > 60 ? 0.5 : 2))
                 {
@@ -281,9 +294,13 @@
 
     private async Task SendCatalog()
     {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var cat = Astronomy.BuildCatalog();
+        PerfLog.Mark($"catalogBuild({cat.Ra.Length} stars)", PerfLog.Ms(t0));
         _catalogEpoch = cat.Epoch;
+        t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", cat);
+        PerfLog.Mark("catalogSend", PerfLog.Ms(t0));
     }
 
     private async Task PushFrame()
@@ -291,8 +308,15 @@
         // Stars move: rebuild the catalogue at the new epoch when the clock has moved by more than a few years.
         if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
         double rate = Math.Abs(Astronomy.Rate);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo);
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         await JS.InvokeVoidAsync("AstroTool.sky.setFrame", frame);
+        if (O.Perf)
+        {
+            PerfLog.Sample("frameBuild", (t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            PerfLog.Sample("frameSend", PerfLog.Ms(t1));
+        }
     }
 
     private static string? TrackableId(string? id) =>

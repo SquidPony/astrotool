@@ -22,5 +22,12 @@ list after the reset and delete lines as they are done.
 - Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger.
 - Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button.
 
+## Record performance switch (1.7.1, 2026-12-09)
+- Switch off: no AstroToolPerf lines in logcat and no extra JS-to-.NET calls every 10 s.
+- Switch on: one summary every 10 s while the sky view is open; first summary has the device and start lines.
+- Summary numbers are sane: draws, p50 <= p95 <= max, fps only from draws under 250 ms apart, phases add up to about p50.
+- Start lines after a restart with the switch on: mauiBuilt < skyPageRendered < skyInit < catalogBuild/Send < firstFrame.
+- Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
+
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.

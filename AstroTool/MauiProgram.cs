@@ -40,6 +40,7 @@ public static class MauiProgram
 		AstroTool.Core.Sky.SkyEngine.DeferSlowPluto = true; // first frame before year 0 doesn't wait for Pluto's integration
 		var app = builder.Build();
 		AppLog.Info("MauiProgram.CreateMauiApp: built");
+		AstroTool.Services.PerfLog.Mark("mauiBuilt");
 		return app;
 	}
 }
