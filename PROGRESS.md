@@ -59,12 +59,12 @@ is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now convert
 Installed on the phone for the owner to retry.
 
 ## Speed work: measuring on the owner's phone (started 2026-12-09, owner request)
-**The owner's phone has a MEASURING build (1.7.1, `build-apk.ps1 -Measure`).** Release builds must be made WITHOUT
+**The owner's phone has a MEASURING build (1.7.2, `build-apk.ps1 -Measure`).** Release builds must be made WITHOUT
 -Measure. Settings › Record performance writes, every 10 s while the sky view is open, to logcat tag AstroToolPerf:
 draw time p50/p95/max, frame rate while moving, slow/janky frames, time per draw phase (sky, lines, deep, stars,
 bodies, ground, labels), stars drawn, fov, match/live/camera; .NET frame build/send times, GC and heap; and once:
 device line and start-up marks (mauiBuilt, skyPageRendered, skyInit, catalogBuild/Send, firstFrame, first full sky).
-Read with `adb -s <ip:port> logcat -d -s AstroToolPerf`. A locked phone pauses the web view: nothing is written.
+Read with `adb -s <ip:port> shell cat /sdcard/Android/data/com.squidpony.astrotool/files/perf.log` (1.7.2+; the phone's logcat keeps only 64 KB, minutes: the owner's first session on 1.7.1 was lost that way). A locked phone pauses the web view: nothing is written.
 First reading: cold start `am start -W` WaitTime 3.0 s on the S24 Ultra (phone locked, no sky numbers yet).
 Next: owner uses the sky view (pan, zoom, whole sky, Match my sky at 8, live sky); read the log; find the biggest
 costs; fix; measure again. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
