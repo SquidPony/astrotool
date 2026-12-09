@@ -33,6 +33,21 @@ public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, d
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
     List<object[]> Names, List<object[]> Deep);
 
+/// <summary>
+/// A run of the star catalogue for the sky view: stars <see cref="Start"/> … <see cref="Start"/> + <see cref="Count"/> − 1
+/// of the brightest-first list, at <see cref="Epoch"/> (Julian years since J2000). <see cref="Stars"/> holds five
+/// columns one after another, each <see cref="Count"/> long: RA, Dec (degrees), V, B−V as 32-bit floats, then HIP as
+/// 32-bit integers. As a byte array it crosses to the web view without being written out and parsed as JSON numbers,
+/// which cost more than building the catalogue did. <see cref="Names"/> are [index in the whole list, proper name];
+/// <see cref="Deep"/> (as in <see cref="SceneCatalog"/>) is null when the view should keep the list it has.
+/// <see cref="Last"/> marks the part that completes the catalogue.
+/// </summary>
+public sealed record SceneCatalogPart(double Epoch, int Start, int Count, bool Last, byte[] Stars,
+    List<object[]> Names, List<object[]>? Deep)
+{
+    public const int BytesPerStar = 20;
+}
+
 public static class SkyScene
 {
     public static readonly IReadOnlyDictionary<string, string> Colors = new Dictionary<string, string>
@@ -57,12 +72,61 @@ public static class SkyScene
             ra[i] = (float)r; dec[i] = (float)d; mag[i] = (float)s.VMag; bv[i] = (float)(s.BV ?? 0.6); hip[i] = s.Hip;
             if (s.ProperName.Length > 0) names.Add(new object[] { i, s.ProperName });
         }
-        // [id, common name, ra, dec, mag, type, major arcmin, minor arcmin, position angle]
-        var deep = SkyCatalog.DeepSkyObjects
-            .Select(m => new object[] { m.Id, m.CommonName, Math.Round(m.RaDeg, 4), Math.Round(m.DecDeg, 4), m.Magnitude ?? 99, m.Type,
-                m.MajorArcmin > 0 ? m.MajorArcmin : ParseSize(m.SizeArcmin), m.MinorArcmin, m.PositionAngle ?? -1 })
-            .ToList();
-        return new SceneCatalog(years, ra, dec, mag, bv, hip, names, deep);
+        return new SceneCatalog(years, ra, dec, mag, bv, hip, names, DeepList());
+    }
+
+    // [id, common name, ra, dec, mag, type, major arcmin, minor arcmin, position angle]
+    private static List<object[]> DeepList() => SkyCatalog.DeepSkyObjects
+        .Select(m => new object[] { m.Id, m.CommonName, Math.Round(m.RaDeg, 4), Math.Round(m.DecDeg, 4), m.Magnitude ?? 99, m.Type,
+            m.MajorArcmin > 0 ? m.MajorArcmin : ParseSize(m.SizeArcmin), m.MinorArcmin, m.PositionAngle ?? -1 })
+        .ToList();
+
+    /// <summary>The epoch a catalogue for <paramref name="when"/> is built at: Julian years since J2000, to 0.1 yr.</summary>
+    public static double CatalogEpoch(SkyTime when) => Math.Round(when.YearsSinceJ2000, 1);
+
+    /// <summary>
+    /// What the sky view needs before its first frame: the stars brighter than <see cref="SkyCatalog.BrightLimit"/>
+    /// (a quarter of the catalogue, and all that the default settings draw) at <paramref name="epochYears"/>.
+    /// The deep-sky list (<see cref="BuildCatalogDeep"/>) and the fainter stars (<see cref="BuildCatalogRest"/>) follow.
+    /// </summary>
+    public static SceneCatalogPart BuildCatalogHead(double epochYears)
+    {
+        var stars = SkyCatalog.BrightStars;
+        return PackStars(stars, 0, stars.Count, epochYears, last: false, null);
+    }
+
+    /// <summary>The deep-sky list on its own (no stars). It does not change with the epoch, so the view needs it once.
+    /// Safe to call off the UI thread.</summary>
+    public static SceneCatalogPart BuildCatalogDeep(double epochYears) =>
+        new(epochYears, SkyCatalog.BrightStars.Count, 0, false, Array.Empty<byte>(), new List<object[]>(), DeepList());
+
+    /// <summary>The stars after those of <see cref="BuildCatalogHead"/>, at the same epoch. Safe to call off the UI thread.</summary>
+    public static SceneCatalogPart BuildCatalogRest(double epochYears)
+    {
+        int start = SkyCatalog.BrightStars.Count;
+        var stars = SkyCatalog.Stars;
+        return PackStars(stars, start, stars.Count - start, epochYears, last: true, null);
+    }
+
+    private static SceneCatalogPart PackStars(IReadOnlyList<CatalogStar> stars, int start, int count, double years, bool last,
+        List<object[]>? deep)
+    {
+        // The view reads these bytes through Float32Array/Int32Array views, which use the machine's byte order, as
+        // this does: little-endian on every platform the app runs on.
+        if (!BitConverter.IsLittleEndian) throw new PlatformNotSupportedException("Catalogue packing assumes little-endian.");
+        var bytes = new byte[count * SceneCatalogPart.BytesPerStar];
+        var f = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(bytes.AsSpan(0, count * 16));
+        var hip = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(bytes.AsSpan(count * 16));
+        var names = new List<object[]>();
+        for (int i = 0; i < count; i++)
+        {
+            var s = stars[start + i];
+            var (r, d) = s.PositionAt(years);
+            f[i] = (float)r; f[count + i] = (float)d; f[2 * count + i] = (float)s.VMag; f[3 * count + i] = (float)(s.BV ?? 0.6);
+            hip[i] = s.Hip;
+            if (s.ProperName.Length > 0) names.Add(new object[] { start + i, s.ProperName });
+        }
+        return new SceneCatalogPart(years, start, count, last, bytes, names, deep);
     }
 
     private static double ParseSize(string s)

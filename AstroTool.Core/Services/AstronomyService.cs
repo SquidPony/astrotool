@@ -195,6 +195,10 @@ public class AstronomyService
 
     public SceneCatalog BuildCatalog() => SkyScene.BuildCatalog(Now);
 
+    /// <summary>The naked-eye part of the catalogue at the clock's epoch; the rest follows with
+    /// <see cref="SkyScene.BuildCatalogDeep"/> and <see cref="SkyScene.BuildCatalogRest"/> at the returned part's epoch.</summary>
+    public SceneCatalogPart BuildCatalogHead() => SkyScene.BuildCatalogHead(SkyScene.CatalogEpoch(Now));
+
     /// <summary>One render update. <paramref name="trackId"/> adds that body's path against the stars.</summary>
     private HorizonProfile? _horizon;
 

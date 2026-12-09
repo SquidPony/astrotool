@@ -86,7 +86,10 @@ public sealed record DeepSkyObject(string Id, string Ngc, string CommonName, str
 /// <summary>Bundled star and deep-sky catalogues (embedded CSV resources built by scripts/data/build_sky_data.py).</summary>
 public static class SkyCatalog
 {
-    private static readonly Lazy<IReadOnlyList<CatalogStar>> _stars = new(LoadStars);
+    // Start-up needs only the naked-eye stars before the first frame, so the file (brightest first) is read in two
+    // steps: the rows below BrightLimit, then the rest, which reuses the first step's records.
+    private static readonly Lazy<IReadOnlyList<CatalogStar>> _bright = new(() => LoadStars(null));
+    private static readonly Lazy<IReadOnlyList<CatalogStar>> _stars = new(() => LoadStars(_bright.Value));
     private static readonly Lazy<IReadOnlyList<DeepSkyObject>> _deep = new(LoadDeepSky);
     private static readonly Lazy<Dictionary<string, DeepSkyObject>> _deepById = new(() =>
     {
@@ -96,8 +99,17 @@ public static class SkyCatalog
     });
     private static readonly Lazy<Dictionary<string, CatalogStar>> _starById = new(() => Stars.ToDictionary(s => s.Id));
 
-    /// <summary>All stars to V 6.5, brightest first.</summary>
+    /// <summary>Stars brighter than this are the first rows of the file and load on their own (<see cref="BrightStars"/>).</summary>
+    public const double BrightLimit = 6.6;
+
+    /// <summary>All stars (V &lt; 8.0), brightest first.</summary>
     public static IReadOnlyList<CatalogStar> Stars => _stars.Value;
+
+    /// <summary>
+    /// The stars with V &lt; <see cref="BrightLimit"/>, brightest first: exactly the first rows of <see cref="Stars"/>, but
+    /// without reading the fainter three quarters of the file. For start-up; everything else uses <see cref="Stars"/>.
+    /// </summary>
+    public static IReadOnlyList<CatalogStar> BrightStars => _bright.Value;
 
     /// <summary>Deep-sky objects, Messier objects first.</summary>
     public static IReadOnlyList<DeepSkyObject> DeepSkyObjects => _deep.Value;
@@ -148,11 +160,79 @@ public static class SkyCatalog
     private static double D(string s) => double.Parse(s, CultureInfo.InvariantCulture);
     private static double? DN(string s) => s.Length == 0 ? null : D(s);
 
-    private static IReadOnlyList<CatalogStar> LoadStars() => ReadCsv("stars.csv")
-        .Select(c => new CatalogStar(int.Parse(c[0], CultureInfo.InvariantCulture), D(c[1]), D(c[2]), D(c[3]), D(c[4]), D(c[5]),
-            D(c[6]), DN(c[7]), c[8], c[9].Length > 0 ? int.Parse(c[9], CultureInfo.InvariantCulture) : 0,
-            c[10], c[11], c[12], c[13]))
-        .ToList();
+    /// <summary>
+    /// With <paramref name="head"/> null: the leading rows with V &lt; <see cref="BrightLimit"/>. With the list that call
+    /// returned: every row, the leading ones taken from <paramref name="head"/> rather than parsed again.
+    /// </summary>
+    private static IReadOnlyList<CatalogStar> LoadStars(IReadOnlyList<CatalogStar>? head)
+    {
+        using var stream = typeof(SkyCatalog).Assembly.GetManifestResourceStream("AstroTool.Core.Data.stars.csv")
+            ?? throw new InvalidOperationException("Missing embedded resource stars.csv");
+        using var reader = new StreamReader(stream, System.Text.Encoding.UTF8, false, 1 << 16);
+        var list = new List<CatalogStar>(head is null ? 10_000 : 42_000);
+        if (head is not null) list.AddRange(head);
+        int skip = list.Count;
+        // The same few constellation and Bayer strings repeat on thousands of rows: share one instance of each.
+        var shared = new Dictionary<string, string>(StringComparer.Ordinal);
+        var lookup = shared.GetAlternateLookup<ReadOnlySpan<char>>();
+        bool header = true;
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.Length == 0 || line[0] == '#') continue;
+            if (header) { header = false; continue; }
+            if (skip > 0) { skip--; continue; }
+            var star = ParseStar(line, lookup);
+            if (head is null && star.VMag >= BrightLimit) break;
+            list.Add(star);
+        }
+        return list;
+    }
+
+    // hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con
+    // Read cell by cell from the line itself (no cell array, no strings for the numbers): this runs for every row on
+    // the way to the first frame. A row with a quoted cell takes the general splitter instead.
+    private static CatalogStar ParseStar(string line, Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> shared)
+    {
+        if (line.Contains('"'))
+        {
+            var c = SplitCsv(line);
+            return new CatalogStar(int.Parse(c[0], CultureInfo.InvariantCulture), D(c[1]), D(c[2]), D(c[3]), D(c[4]), D(c[5]),
+                D(c[6]), DN(c[7]), c[8], c[9].Length > 0 ? int.Parse(c[9], CultureInfo.InvariantCulture) : 0,
+                c[10], c[11], c[12], c[13]);
+        }
+        var rest = line.AsSpan();
+        int hip = int.Parse(Cell(ref rest), NumberStyles.Integer, CultureInfo.InvariantCulture);
+        double ra = Num(Cell(ref rest)), dec = Num(Cell(ref rest)), pmRa = Num(Cell(ref rest)), pmDec = Num(Cell(ref rest));
+        double plx = Num(Cell(ref rest)), vmag = Num(Cell(ref rest));
+        var bvCell = Cell(ref rest);
+        double? bv = bvCell.Length == 0 ? null : Num(bvCell);
+        string sptype = Cell(ref rest).ToString();
+        var hdCell = Cell(ref rest);
+        int hd = hdCell.Length > 0 ? int.Parse(hdCell, NumberStyles.Integer, CultureInfo.InvariantCulture) : 0;
+        string name = Cell(ref rest).ToString();
+        string bayer = Shared(Cell(ref rest), shared), flamsteed = Cell(ref rest).ToString(), con = Shared(Cell(ref rest), shared);
+        return new CatalogStar(hip, ra, dec, pmRa, pmDec, plx, vmag, bv, sptype, hd, name, bayer, flamsteed, con);
+    }
+
+    /// <summary>The next comma-separated cell of <paramref name="rest"/>, which moves past it. Unquoted rows only.</summary>
+    private static ReadOnlySpan<char> Cell(ref ReadOnlySpan<char> rest)
+    {
+        int i = rest.IndexOf(',');
+        var cell = i < 0 ? rest : rest[..i];
+        rest = i < 0 ? default : rest[(i + 1)..];
+        return cell;
+    }
+
+    private static double Num(ReadOnlySpan<char> s) => double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static string Shared(ReadOnlySpan<char> s, Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> shared)
+    {
+        if (s.Length == 0) return "";
+        if (shared.TryGetValue(s, out var have)) return have;
+        var made = s.ToString();
+        shared[s] = made;
+        return made;
+    }
 
     private static IReadOnlyList<DeepSkyObject> LoadDeepSky()
     {

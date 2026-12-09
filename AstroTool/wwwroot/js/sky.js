@@ -333,30 +333,79 @@
     const MAX_GLOWS = 160; // brightest stars only: keeps the per-frame sprite work bounded on phones
 
     // ---------- data ----------
+    // The catalogue comes in parts (SceneCatalogPart in SkyScene.cs) so the first frame waits only for the naked-eye
+    // stars: stars 0 … n-1 first, the deep-sky list and the fainter stars after that frame. Stars are brightest first
+    // and a part only ever extends the list or overwrites a run of it, so S.cat is complete and drawable for the
+    // stars it has at every step (drawStars stops at the magnitude limit or at S.cat.n). When the epoch changes, the
+    // bright part is replaced first and the fainter stars keep their previous positions until their part follows.
     function setCatalog(c) {
         const t0 = performance.now();
-        const n = c.ra.length;
-        const xyz = new Float32Array(n * 3);
-        const color = new Uint8Array(n);
-        for (let i = 0; i < n; i++) {
-            const v = vec(c.ra[i], c.dec[i]);
-            xyz[i * 3] = v[0]; xyz[i * 3 + 1] = v[1]; xyz[i * 3 + 2] = v[2];
-            color[i] = bvIndex(c.bv[i]);
+        const start = c.start, count = c.count, end = start + count;
+        let cat = S.cat;
+        if (!cat) {
+            if (start !== 0) return; // a later part without its beginning (the view was reset in between)
+            cat = { n: 0, xyz: new Float32Array(0), mag: new Float64Array(0), hip: new Int32Array(0), color: new Uint8Array(0),
+                names: new Map(), hipIndex: new Map(), deep: [], hasDeep: false, restEpoch: null, epoch: c.epoch };
         }
-        const names = new Map();
-        for (const [i, name] of c.names) names.set(i, name);
-        const hipIndex = new Map();
-        for (let i = 0; i < n; i++) hipIndex.set(c.hip[i], i);
-        const deep = c.deep.map(d => ({
-            id: d[0], name: d[1], ra: d[2], dec: d[3], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] || 1,
-            minor: d[7] || d[6] || 1, pa: d[8], messier: /^M\d+$/.test(d[0]),
-            label: d[1] ? `${d[0]} ${d[1]}` : d[0],
-        }));
-        S.cat = { n, xyz, mag: c.mag, hip: c.hip, color, names, hipIndex, deep, epoch: c.epoch };
-        S.starHit = new Float32Array(n * 3);
-        resolveConstellations();
+        if (start > cat.n) return; // would leave a gap
+        if (count > 0) {
+            // A .NET byte[] arrives as a Uint8Array: five columns of `count` 4-byte values (RA, Dec, V, B-V as float32,
+            // HIP as int32), read in place through typed-array views. Those need a 4-byte-aligned offset: copy if not.
+            let bytes = c.stars;
+            if (!bytes || bytes.length !== count * 20) { console.error('catalogue part: wrong size'); return; }
+            if (bytes.byteOffset & 3) bytes = bytes.slice();
+            const f = new Float32Array(bytes.buffer, bytes.byteOffset, count * 4);
+            const hips = new Int32Array(bytes.buffer, bytes.byteOffset + count * 16, count);
+            if (end > cat.mag.length) {
+                const grow = (a, len) => { const b = new a.constructor(len); b.set(a); return b; };
+                cat.xyz = grow(cat.xyz, end * 3); cat.mag = grow(cat.mag, end); cat.hip = grow(cat.hip, end);
+                cat.color = grow(cat.color, end);
+                S.starHit = grow(S.starHit || new Float32Array(0), end * 3);
+            }
+            const xyz = cat.xyz, mag = cat.mag, hip = cat.hip, color = cat.color, hipIndex = cat.hipIndex;
+            for (let i = 0, j = start; i < count; i++, j++) {
+                const v = vec(f[i], f[count + i]);
+                xyz[j * 3] = v[0]; xyz[j * 3 + 1] = v[1]; xyz[j * 3 + 2] = v[2];
+                // Back to the catalogue's decimals (V to 0.01, B-V to 0.001): a float32 read as a double is a hair
+                // off them, which would move a star sitting exactly on a magnitude limit to the other side of it.
+                mag[j] = Math.round(f[2 * count + i] * 100) / 100;
+                color[j] = bvIndex(Math.round(f[3 * count + i] * 1000) / 1000);
+                hip[j] = hips[i];
+                hipIndex.set(hips[i], j);
+            }
+            if (end > cat.n) cat.n = end;
+        }
+        for (const [i, name] of c.names) cat.names.set(i, name);
+        if (c.deep) {
+            cat.deep = c.deep.map(d => ({
+                id: d[0], name: d[1], ra: d[2], dec: d[3], v: vec(d[2], d[3]), mag: d[4], type: d[5], size: d[6] || 1,
+                minor: d[7] || d[6] || 1, pa: d[8], messier: /^M\d+$/.test(d[0]),
+                label: d[1] ? `${d[0]} ${d[1]}` : d[0],
+            }));
+            cat.hasDeep = true;
+        }
+        if (start === 0) cat.epoch = c.epoch; // the epoch .NET watches is that of the bright part
+        if (c.last) cat.restEpoch = c.epoch;
+        S.cat = cat;
+        if (count > 0) resolveConstellations();
         S.dirty = true;
-        PERF.catalogMs = performance.now() - t0; PERF.catalogStars = n;
+        // catalogMs: the part the first frame waited for; later parts are in catalogStars only.
+        if (start === 0 && count > 0) PERF.catalogMs = performance.now() - t0;
+        PERF.catalogStars = cat.n;
+    }
+    // For .NET when the page opens: null if there is no catalogue, else the epoch of the bright part, whether the
+    // deep-sky list is here, and the epoch of the fainter stars (null: still to come).
+    function catalogState() {
+        return S.cat ? { epoch: S.cat.epoch, deep: S.cat.hasDeep, rest: S.cat.restEpoch } : null;
+    }
+    // Resolves once the frame now pending has been drawn and handed to the compositor (this callback runs after the
+    // render loop's in that frame; the timeout then lets it paint), so the parts that follow do not delay it. The
+    // second timeout is for a hidden page, where animation frames do not run.
+    function afterNextPaint() {
+        return new Promise(resolve => {
+            requestAnimationFrame(() => setTimeout(resolve, 0));
+            setTimeout(resolve, 500);
+        });
     }
     async function loadConstellations() {
         try {
@@ -1515,6 +1564,8 @@
         },
         hasCatalog() { return !!S.cat; },
         catalogEpoch() { return S.cat ? S.cat.epoch : null; },
+        catalogState,
+        afterNextPaint,
         // Performance summary since the last call (JSON), and what the device's web view is.
         perfTake,
         perfDevice() {
