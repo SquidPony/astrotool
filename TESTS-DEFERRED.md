@@ -34,5 +34,28 @@ list after the reset and delete lines as they are done.
 - Going to the background writes a summary within 2 s (Window.Stopped); a paused web view gives "view {}" not a hang.
 - Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
 
+## Catalogue start-up (subagent, 2026-12-09)
+- Core: `SkyCatalog.BrightStars` is exactly the first rows of `SkyCatalog.Stars` (same records), all V < 6.6, next star V >= 6.6;
+  `Stars` still has 41,057 rows, brightest first, field for field what the old parser gave (incl. rows with a quoted cell).
+- Core: `BuildCatalogHead` + `BuildCatalogRest` unpacked (float32 RA, Dec, V, B-V columns, then int32 HIP) equal `BuildCatalog`'s
+  arrays element for element at 2026, 1 CE and 3000 BCE; names carry whole-list indices; `BuildCatalogDeep` has no stars
+  and the same deep-sky list as `BuildCatalog`.
+- Core: `Stars` and `BrightStars` first touched from two threads at once load once each and agree.
+- `SkySceneTests` catalogue test still asserts 9,000-10,000 stars: bring it up to 41,057 (it predates this change).
+- Cold start, default settings: first frame shows the same stars as before; start line reads `catalogBuild(9827 stars)`
+  and `catalogSend` before `firstFrame`, then `catalogRestBuild(31230 stars)` and `catalogRestSend`; `catalogStars` reaches 41057.
+- Cold start with Match my sky at a binocular limit (or Settings limit above 6.6): faint stars and deep-sky markers appear
+  a moment after the first frame, bright stars do not jump; tap and search of a V > 6.6 star (by HIP number) select and centre it.
+- `/sky?select=M31` and `/sky?select=hip:<a V 7 star>` from a cold start centre the object (rest is sent before selecting).
+- Leave the sky page and come back: nothing re-sent when complete; if left before the fainter part arrived, it arrives then.
+- Time travel 2026 -> 3000 BCE and animating at 100 yr/s with faint stars shown: bright stars and figures follow the epoch
+  as before, faint stars follow within one update and never vanish; paused, faint positions equal a fresh start at that date
+  (Barnard's Star, 61 Cyg, Groombridge 1830 and a V 7.5 fast mover).
+- A star exactly at the display limit (V 6.50, limit 6.5) is drawn as before; star colours match a screenshot of the last build.
+- Deep-sky layer, figures and star names unchanged once the fainter part is in; a window minimised at start still gets
+  the whole catalogue (500 ms fallback in `afterNextPaint`).
+- Phone (S24 Ultra, measuring build, three cold starts): `catalogBuild` + `catalogSend` against 180 ms + 240 ms before;
+  time to first full draw; no long frame when the fainter part lands.
+
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.
