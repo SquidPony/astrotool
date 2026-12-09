@@ -18,6 +18,9 @@
 param(
     [switch]$Install,
     [switch]$Launch,
+    # Measuring build: Settings › Record performance always on from launch (timings to logcat, tag AstroToolPerf).
+    # For the owner's phone while measuring only; releases are built without it.
+    [switch]$Measure,
     [string]$Device = '',
     [string]$Configuration = 'Release'
 )
@@ -43,10 +46,11 @@ $signing = @('-p:AndroidKeyStore=true', "-p:AndroidSigningKeyStore=$keystore", '
 
 & dotnet exec $sdk publish (Join-Path $repo 'AstroTool\AstroTool.csproj') -f net10.0-android36.1 -c $Configuration `
     -p:EnableAndroidTarget=true -p:AndroidPackageFormat=apk "-p:JavaSdkDirectory=$jdk" `
-    "-p:ApplicationDisplayVersion=$version" "-p:ApplicationVersion=$versionCode" @signing -o $out -v q
+    "-p:ApplicationDisplayVersion=$version" "-p:ApplicationVersion=$versionCode" @signing `
+    "-p:AstroMeasure=$(if ($Measure) { 'true' } else { 'false' })" -o $out -v q
 if ($LASTEXITCODE -ne 0) { throw "APK build failed" }
 $apk = Join-Path $out "$package-Signed.apk"
-Write-Host "APK $version ($versionCode, arm64 + arm): $apk ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) MB)"
+Write-Host "APK $version ($versionCode, arm64 + arm$(if ($Measure) { ', MEASURING build' })): $apk ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) MB)"
 
 if ($Install -or $Launch) {
     if (-not $Device) {

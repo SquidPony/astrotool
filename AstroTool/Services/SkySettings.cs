@@ -41,6 +41,9 @@ public sealed class SkySettings
     public SkySettings()
     {
         Options = Load<SkyOptions>(Key) ?? new SkyOptions();
+#if MEASURE_BUILD
+        Options.Perf = true; // measuring build: record from launch, whatever was saved
+#endif
         // 2026-12-07 the defaults for daylight, constellation lines and names changed to off: apply that once to
         // options saved under the old defaults, then leave the user's own choices alone.
         if (!Preferences.Default.Get(DefaultsV2Key, false))

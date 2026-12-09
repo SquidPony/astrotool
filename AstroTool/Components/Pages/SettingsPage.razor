@@ -118,7 +118,7 @@
             <input type="range" min="0.6" max="1.8" step="0.1" value="@Sky.Options.StarScale" @onchange="e => SetDouble(v => Sky.Options.StarScale = v, e)" />
         </label>
         <label class="check"><input type="checkbox" checked="@NightVision.Enabled" @onchange="ToggleNight" /> Night vision (red screen, keeps your eyes dark-adapted)</label>
-        <label class="check" title="For testing: every 10 s the sky view writes how long it takes to draw to the phone's system log (tag AstroToolPerf). Restart the app after turning it on to time start-up too."><input type="checkbox" checked="@Sky.Options.Perf" @onchange="e => { Sky.Options.Perf = (bool)e.Value!; Sky.Save(); }" /> Record performance (for testing)</label>
+        <label class="check" title="For testing: every 10 s the sky view writes how long it takes to draw to the phone's system log (tag AstroToolPerf). Restart the app after turning it on to time start-up too."><input type="checkbox" checked="@Sky.Options.Perf" @onchange="e => { Sky.Options.Perf = (bool)e.Value!; Sky.Save(); }" /> Record performance (for testing)@(PerfLog.MeasureBuild ? " · always on in this test build" : "")</label>
     </section>
 
     <section class="card">

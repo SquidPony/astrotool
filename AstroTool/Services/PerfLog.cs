@@ -12,6 +12,11 @@ namespace AstroTool.Services;
 public static class PerfLog
 {
     public const string Tag = "AstroToolPerf";
+#if MEASURE_BUILD
+    public const bool MeasureBuild = true;
+#else
+    public const bool MeasureBuild = false;
+#endif
     private static readonly object Gate = new();
     private static readonly List<string> StartMarks = new();
     private static readonly Dictionary<string, List<double>> Samples = new();
@@ -24,7 +29,7 @@ public static class PerfLog
         get
         {
 #if ANDROID
-            return Android.OS.SystemClock.ElapsedRealtime() - Android.OS.Process.StartElapsedRealtime();
+            return Android.OS.SystemClock.ElapsedRealtime() - Android.OS.Process.StartElapsedRealtime;
 #else
             return (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
 #endif
@@ -98,7 +103,7 @@ public static class PerfLog
         }
         catch (Exception ex) { s += $" (memory info failed: {ex.GetType().Name})"; }
 #endif
-        s += $" app={AppInfo.Current.VersionString}";
+        s += $" app={AppInfo.Current.VersionString}{(MeasureBuild ? " measuring-build" : "")}";
         return s;
     }
 

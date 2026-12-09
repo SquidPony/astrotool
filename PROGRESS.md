@@ -58,6 +58,17 @@ shifted by (site height - DEM ground), fully to 1 km, fading out by 3 km (`Groun
 is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now converts them to sea level (AltitudeConverter).
 Installed on the phone for the owner to retry.
 
+## Speed work: measuring on the owner's phone (started 2026-12-09, owner request)
+**The owner's phone has a MEASURING build (1.7.1, `build-apk.ps1 -Measure`).** Release builds must be made WITHOUT
+-Measure. Settings › Record performance writes, every 10 s while the sky view is open, to logcat tag AstroToolPerf:
+draw time p50/p95/max, frame rate while moving, slow/janky frames, time per draw phase (sky, lines, deep, stars,
+bodies, ground, labels), stars drawn, fov, match/live/camera; .NET frame build/send times, GC and heap; and once:
+device line and start-up marks (mauiBuilt, skyPageRendered, skyInit, catalogBuild/Send, firstFrame, first full sky).
+Read with `adb -s <ip:port> logcat -d -s AstroToolPerf`. A locked phone pauses the web view: nothing is written.
+First reading: cold start `am start -W` WaitTime 3.0 s on the S24 Ultra (phone locked, no sky numbers yet).
+Next: owner uses the sky view (pan, zoom, whole sky, Match my sky at 8, live sky); read the log; find the biggest
+costs; fix; measure again. Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
+
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
 Layers › "Match my sky · fade names and lines" opens a low strip above the time bar (the sky stays in view):
 - "Show only what my sky shows" + slider "faintest star overhead" (1.0 to 8.0, with Bortle wording). Stars, planets and

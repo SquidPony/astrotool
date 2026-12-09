@@ -27,6 +27,8 @@ list after the reset and delete lines as they are done.
 - Switch on: one summary every 10 s while the sky view is open; first summary has the device and start lines.
 - Summary numbers are sane: draws, p50 <= p95 <= max, fps only from draws under 250 ms apart, phases add up to about p50.
 - Start lines after a restart with the switch on: mauiBuilt < skyPageRendered < skyInit < catalogBuild/Send < firstFrame.
+- Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off;
+  a normal build keeps the saved value and the device line has no "measuring-build".
 - Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
 
 ## Earlier, still not seen on screen
