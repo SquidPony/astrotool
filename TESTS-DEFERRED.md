@@ -159,3 +159,8 @@ list after the reset and delete lines as they are done.
 - Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each).
 - In the app at 4500 BCE: Jupiter and Saturn sit on the ecliptic among the right constellations, the Moon's phase matches its elongation, and stepping time across 3000 BCE shows no jump in any planet.
 - Tighten the tolerances of `DeepTimeAccuracyTests` and `AncientSkyJplTests` to the new errors (now Moon 0.2', Jupiter 0.5' at 3000 BCE; limits are still 2.5' and 3.5').
+
+## Refraction below −1° (engine + sky.js, 1.9.0)
+- RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
+- sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
+- A declination line over a skyline at −1.5° apparent meets the horizon where the Sightline panel's reading says.

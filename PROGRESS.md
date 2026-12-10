@@ -237,4 +237,6 @@ AstroTool.Core/Vendor/AstronomyEngine/README.md; reasons: DECISIONS.md 2026-12-0
   (Pluto's integration follows the corrected giant planets). No tolerances changed.
 - Not solved: Pluto (0.7° off at 1000 BCE, 1.4° at 3000 BCE; never corrected). Before 9501 BCE Jupiter and Saturn are
   degrees off and the Moon about 1°: the app could say so when the date is outside 9501 BCE - 3000 CE.
-- Next: refraction below −1° in the vendored engine and sky.js -> inverse Bennett (audit finding); out-of-range date warning.
+- Done after merge: refraction below −1° true altitude in the vendored engine (Refraction.Normal) and sky.js now follows the
+  inverse of Bennett like Archaeo (joined at −1°; was held at Sæmundsson's −1° value, 13′ low at −2°). Next: a warning
+  for dates outside 9501 BCE – 3000 CE. 1.9.0 = all of Fable round 2, on the phone.

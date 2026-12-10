@@ -10922,6 +10922,11 @@ namespace CosineKitty
 
                 if (refraction == Refraction.Normal && altitude < -1.0)
                 {
+                    // AstroTool: below -1 degree (true), follow the inverse of Bennett's apparent-altitude formula, as
+                    // Archaeo.RefractionForTrue does, instead of holding Saemundsson's -1 degree value: a skyline or
+                    // rooftop horizon below about -0.4 degrees apparent then draws where the Sightline panel says
+                    // (up to 13' apart before). Offset so it joins Saemundsson exactly at -1 degree.
+                    refr = BennettInverse(altitude) - BennettJoin;
                     // In "normal" mode we gradually reduce refraction toward the nadir
                     // so that we never get an altitude angle less than -90 degrees.
                     // When horizon angle is -1 degrees, the factor is exactly 1.
@@ -10937,6 +10942,22 @@ namespace CosineKitty
 
             return refr;
         }
+
+        // AstroTool: refraction (degrees) for a true altitude, solving Bennett (1982) r = R(true + r) with the apparent
+        // altitude held at -1.5 degrees or above (where Bennett's formula stays sane); standard atmosphere.
+        private static double BennettInverse(double trueAltDeg)
+        {
+            double r = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                double h = Math.Max(trueAltDeg + r, -1.5);
+                r = 1.0 / Math.Tan((h + 7.31 / (h + 4.4)) * DEG2RAD) / 60.0;
+            }
+            return r;
+        }
+
+        private static readonly double BennettJoin =
+            BennettInverse(-1.0) - (1.02 / Math.Tan((-1.0 + 10.3 / (-1.0 + 5.11)) * DEG2RAD)) / 60.0;
 
         /// <summary>
         /// Calculates the inverse of an atmospheric refraction angle.

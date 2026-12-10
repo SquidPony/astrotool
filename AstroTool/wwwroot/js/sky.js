@@ -48,12 +48,23 @@
         return [c * Math.cos(az), c * Math.sin(az), Math.sin(alt)];
     }
     // Astronomy Engine RefractionAngle (Refraction.Normal), degrees.
+    // Same as the engine's RefractionAngle (Refraction.Normal): Saemundsson above -1 deg true altitude; below it the
+    // inverse of Bennett's apparent-altitude formula (as Archaeo.RefractionForTrue), joined at -1 deg, tapered to 0 at
+    // the nadir. Keeps lines and bodies over a low skyline where the Sightline panel puts them.
+    function bennettInverse(t) {
+        let r = 0;
+        for (let i = 0; i < 12; i++) {
+            const h = Math.max(t + r, -1.5);
+            r = 1 / Math.tan((h + 7.31 / (h + 4.4)) * DEG) / 60;
+        }
+        return r;
+    }
+    const BENNETT_JOIN = bennettInverse(-1) - (1.02 / Math.tan((-1 + 10.3 / (-1 + 5.11)) * DEG)) / 60;
     function refraction(altDeg) {
         if (altDeg < -90 || altDeg > 90) return 0;
-        let hd = altDeg < -1 ? -1 : altDeg;
-        let r = (1.02 / Math.tan((hd + 10.3 / (hd + 5.11)) * DEG)) / 60;
-        if (altDeg < -1) r *= (altDeg + 90) / 89;
-        return r;
+        if (altDeg >= -1) return (1.02 / Math.tan((altDeg + 10.3 / (altDeg + 5.11)) * DEG)) / 60;
+        if (altDeg < -6) return (bennettInverse(-6) - BENNETT_JOIN) * (altDeg + 90) / 89; // flat below the clamp: skip the loop
+        return (bennettInverse(altDeg) - BENNETT_JOIN) * (altDeg + 90) / 89;
     }
     function refract(h) {
         if (!S.opts.refraction) return h;
