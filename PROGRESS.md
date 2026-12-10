@@ -340,6 +340,14 @@ binary motions (135 rows; Sirius, Procyon, 70 Oph, 61 Cyg...), ΔT + 0.53 s·c²
 Moon (Q10, default on; `DeltaT.PublishedSeconds` keeps the authors' value), grid culling (1.7 -> 0.23 ms at 110°).
 1.11.1 = 1fa55ee. Phone still unreachable at last try: install 1.11.1 when it's back.
 
+## Fable round 6 (2026-12-10, merged)
+- DE441 corrections now 9999 BCE - 9999 CE (Horizons serves nothing earlier; earlier needs the 1.5 GB kernel = Q11).
+  Worst: Moon 2.6′, Jupiter 4.8′ (9999-9501 BCE edge), Pluto 0.004′. 42f45ae.
+- ΔT lunar term refit on 41 SMH 2016 records: 0.42 s/cy² (was 0.53), end 755 CE; RMS 16 s per record. Eclipse tool:
+  record constraints (total/partial/rose eclipsed/timed contacts, intersected), path sketch, "Sky ›" visits a typed
+  site for the session only (amber label; main session added the same warning to Sightline). 34b3ada.
+- 1.12.0 built from this. Install when the phone is reachable (it wasn't at 08:55 and 09:45).
+
 ## Radial velocities and space motion (Fable round 4)
 Branch `worktree-agent-a302dd8b627195eb2` (on feat/make-functional 1918738). Done, compiled, nothing run in the app.
 - `stars.csv`: last column `rv_kms` for 23,431 of 41,095 stars (4,998 of 5,001 at V < 6): Pulkovo compilation
