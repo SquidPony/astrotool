@@ -149,6 +149,21 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 - Worker worktrees are kept under .claude/worktrees (their artifacts/qa hold before/after shots);
   remove with `git worktree remove --force --force <path>` when no longer wanted.
 
+## Telescope targets (showpieces, 2026-12-09, branch worktree-agent-a1f7117f1992c713f)
+- Opt-in: Settings › Display › "Telescope targets list" (SkyOptions.Targets, off by default) adds a "Telescope targets ›"
+  chip to the sky view's Search; it opens Panel.Targets in Home.razor: tonight's dark window, filters by equipment
+  (exact) and kind, rows best first (name, kind, altitude now, highest altitude and its time); objects that stay below
+  10° in the dark sit behind "Show the N that stay below 10°". Tapping a row = Select(id, center: true).
+- Data: AstroTool.Core/Data/showpieces.csv, 221 rows: 110 Messier + 65 other deep sky (south included, LMC/SMC) +
+  28 double + 18 variable stars, each with equipment and an observing note (WDS / GCVS figures). 8 OpenNGC rows with no
+  magnitude (NGC 281, 1851, 2359, 2362, 2808, 3201, 6541, 6723) added to deepsky.csv. Not in stars.csv, so dropped:
+  ξ UMa, R Leo, R Lep, η Car (the Carina Nebula entry covers it).
+- Core: Sky/Showpieces.cs (load, FindDarkWindow, Tonight; 10-min sampling off the UI thread), StarProjector.Altitude,
+  "Observing" section in ObjectDescriber for stars and deep sky (ObjectSheet.razor untouched).
+- Built (Windows app, Core tests project); nothing run (owner's rule): tests listed in TESTS-DEFERRED.md.
+- Found, not fixed (catalogue names from d3-celestial): stars.csv calls η Aql (HIP 97804) "Tarazed" (that is γ Aql)
+  and θ1 Ori C (HIP 26221) "Becklin's Star"; ε Boo's Hipparcos spectral type reads "A0".
+
 ## Owner questions (defaults applied, all reversible)
 1. ΔT default: SMH 2016/2020 (matches JPL at 2000 BCE to 103 s; Espenak-Meeus 578 s off). Keep?
 2. Heliacal: arcus visionis default; Schaefer runs 1.5-3° high for Venus/Mercury. Default observer 36 y, Snellen 1.0:
