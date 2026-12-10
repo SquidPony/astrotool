@@ -3,6 +3,22 @@
 Owner's rule until then: build, don't test. Each change logs the tests it needs here, one line each. Work through the
 list after the reset and delete lines as they are done.
 
+## Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
+- Dark site, Daylight off: a soft band under the stars, brighter towards Sagittarius; no grey wash away from it; stars and lines on top.
+- Features sit on the stars: Great Rift from Deneb through Aquila; Coalsack beside alpha/beta Crucis; Pipe/dark horse east of Antares; Scutum cloud by M11; LMC and SMC where the labels are.
+- Every camera: all-sky dome, horizon view, pinch zoom 5-180 degrees, window (hold up), flat chart on a table (mirrored) and overhead, camera mode: the band stays glued to the stars while panning and rolling.
+- Southern site (Cusco) and northern (52 N), and a date around 3000 BCE: band still passes through the same stars.
+- Horizon: fades in the last ~10 degrees, nothing over the ground or a measured skyline; Ground off without Match: whole sphere shown.
+- Layers > Milky Way off/on works at once and is remembered after restart; default is on for an existing install.
+- Daylight on: gone by day, absent in civil/nautical twilight, returning between Sun -12 and -18 degrees; no band over the twilight arch.
+- Match my sky: NELM 6.6+ full; 6.0 patchy Cygnus, clear Sagittarius; 5.5 only the brightest clouds; 5.0 traces; 4.5 nothing.
+- Night vision: the band is red like everything else.
+- Time running at speed and live sky: the band turns with the stars with no lag or stepping.
+- Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows).
+- Perf (Record performance, S24 Ultra 411x755): phase "milkyway" well under 1 ms average while panning, near 0 when still; total p50 still about 2.5 ms.
+- Low-end phone: panning stays smooth with the layer on (if not, lower MW_TEXELS in sky.js).
+- Settings > Data and accuracy shows the ESA/Gaia/DPAC CC BY-SA 3.0 IGO credit.
+
 ## Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
 - Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped.
 - Planets, Sun, Moon, Galilean moons: no survey photo button.

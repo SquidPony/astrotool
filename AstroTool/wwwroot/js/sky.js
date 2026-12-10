@@ -16,7 +16,8 @@
         anim: null,
         opts: {
             constellations: false, bounds: false, conNames: false, grid: 'none', ecliptic: true, equator: false,
-            paths: true, track: true, labels: true, daylight: false, ground: true, deep: true, refraction: true,
+            paths: true, track: true, labels: true, daylight: false, ground: true, deep: true, milkyWay: true,
+            refraction: true,
             archaeo: false, crosshair: false,
             limitMag: 6.5, starScale: 1,
             // "Your sky": show only what an eye under this sky would see (nelm = faintest star at the zenith), plus
@@ -288,6 +289,126 @@
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(TEX.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
+    }
+
+    // ---------- Milky Way ----------
+    // data/milkyway.bin (adapted from ESA/Gaia/DPAC's Gaia EDR3 all-sky picture, CC BY-SA 3.0 IGO; see the file's
+    // header and scripts/data/build_milkyway.py): brightness on a cube map in the J2000 frame, 6 faces of n x n
+    // bytes with a 1-texel border. It is painted like the sky: into a small texture (one texel per ~5 px, each
+    // unprojected to a direction, turned back to J2000 and looked up), repainted only when the view, the sky's
+    // turning or the sky's darkness has changed enough to see, and scaled up under the stars. Only the alpha of
+    // the texture changes. A byte of the map is brightness on a scale that is roughly linear in magnitudes,
+    // MW_RANGE magnitudes from 0 to 255. What the eye sees is what stands above the "floor" the sky sets: zero
+    // under a pristine sky (faintest star 6.6 or better), rising with skyglow or twilight (Schaefer's relation
+    // between the faintest star and the sky's surface brightness) and with extinction towards the horizon, so the
+    // faint parts go first and the Sagittarius clouds last (gone by a limit of about 4.6). Refraction is ignored
+    // (half a degree at the horizon, under the map's resolution).
+    const MW_RANGE = 3.2, MW_PEAK = 0.42 * 255, MW_RGB = [206, 216, 236], MW_TEXELS = 12000;
+    const MW = {
+        state: 0, data: null, n: 0, stride: 0, cv: null, ctx: null, img: null, w: 0, h: 0,
+        key: new Float64Array(26), sig: new Float64Array(26), ext: new Float32Array(257), extSrc: undefined, lit: false,
+    };
+    async function loadMilkyWay() {
+        if (MW.state) return;
+        MW.state = 1;
+        try {
+            await afterNextPaint(); // never in the way of the first picture of the sky
+            const buf = new Uint8Array(await (await fetch('data/milkyway.bin')).arrayBuffer());
+            const z = buf.indexOf(0);
+            const m = /^ASTROTOOL-MILKYWAY 1 N=(\d+) border=1 /.exec(new TextDecoder().decode(buf.subarray(0, Math.max(0, z))));
+            const stride = m ? +m[1] + 2 : 0;
+            if (!m || buf.length - z - 1 !== 6 * stride * stride) throw new Error('unexpected file');
+            MW.data = buf.subarray(z + 1); MW.n = +m[1]; MW.stride = stride; MW.state = 2;
+            S.dirty = true;
+        } catch (e) { console.error('milkyway', e); MW.state = 3; }
+    }
+    // Sky surface brightness (mag per square arcsecond) under which the faintest star at the zenith is `nelm`.
+    function skyBrightness(nelm) {
+        return 5 * (4.316 - Math.log10(Math.max(0.05, Math.pow(10, (7.93 - nelm) / 5) - 1)));
+    }
+    const MW_DARK = skyBrightness(6.6);
+    function drawMilkyWay(ctx, sky, match) {
+        if (!S.opts.milkyWay) return;
+        // How far the sky's own light lifts the floor; nothing is left once it passes the brightest clouds.
+        const nelm = match ? SEE.nelm : Math.min(7, sky.limit);
+        const floor0 = nelm >= 6.6 ? 0 : (MW_DARK - skyBrightness(nelm)) / MW_RANGE;
+        if (floor0 >= 1) return;
+        if (MW.state !== 2) { if (!MW.state && S.cat) loadMilkyWay(); return; }
+        // With the ground drawn (or the eye's sky, or the camera) the horizon is real: extinction, nothing below.
+        // The bare atlas without ground shows the whole sphere, as it does for the stars. The atlas (not matching
+        // the eye) leaves its stars undimmed, so there the Milky Way takes half the extinction: a gentler fade.
+        const horizon = match || S.opts.ground || S.camMode;
+        const cell = Math.max(4, Math.sqrt(S.w * S.h / MW_TEXELS));
+        const tw = Math.max(8, Math.round(S.w / cell)), th = Math.max(8, Math.round(S.h / cell));
+        if (!MW.cv || MW.w !== tw || MW.h !== th) {
+            MW.cv = document.createElement('canvas'); MW.cv.width = tw; MW.cv.height = th;
+            MW.ctx = MW.cv.getContext('2d'); MW.img = MW.ctx.createImageData(tw, th);
+            MW.w = tw; MW.h = th; MW.key.fill(NaN);
+            const px = MW.img.data;
+            for (let o = 0; o < px.length; o += 4) { px[o] = MW_RGB[0]; px[o + 1] = MW_RGB[1]; px[o + 2] = MW_RGB[2]; }
+        }
+        const f = cam.f, r = cam.r, u = cam.u, sc = cam.scale, gn = cam.gn, sig = MW.sig, key = MW.key;
+        for (let i = 0; i < 3; i++) { sig[i] = f[i]; sig[3 + i] = r[i]; sig[6 + i] = u[i]; }
+        for (let i = 0; i < 9; i++) sig[9 + i] = M[i];
+        sig[18] = cam.cosR; sig[19] = cam.sinR; sig[20] = floor0; sig[21] = Math.log(sc);
+        sig[22] = gn ? 1 : 0; sig[23] = horizon ? (match ? 2 : 1) : 0; sig[24] = S.w; sig[25] = S.h;
+        // Repaint when something has moved by a quarter of a screen pixel or so (0.05 degrees at most).
+        const tol = Math.min(8e-4, 0.25 / sc);
+        let same = MW.extSrc === SEE.ext;
+        for (let i = 0; same && i < 26; i++) if (!(Math.abs(key[i] - sig[i]) <= (i < 22 ? tol : 0))) same = false;
+        if (!same) {
+            key.set(sig); MW.extSrc = SEE.ext;
+            const ext = MW.ext;
+            const kExt = horizon ? (match ? 1 : 0.5) / MW_RANGE : 0;
+            for (let i = 0; i <= 256; i++) ext[i] = floor0 + (kExt ? Math.min(99, extinctionAt(i / 256)) * kExt : 0);
+            const d = MW.img.data, data = MW.data, n = MW.n, stride = MW.stride, face2 = stride * stride, half = n / 2;
+            const cosR = cam.cosR, sinR = cam.sinR, ccx = cam.cx, ccy = cam.cy;
+            const r0 = r[0], r1 = r[1], u0 = u[0], u1 = u[1], u2 = u[2], f0 = f[0], f1 = f[1], f2 = f[2];
+            const m0 = M[0], m1 = M[1], m2 = M[2], m3 = M[3], m4 = M[4], m5 = M[5], m6 = M[6], m7 = M[7], m8 = M[8];
+            const kx = S.w / tw, ky = S.h / th, isc = 1 / sc;
+            let o = 3, lit = false;
+            for (let j = 0; j < th; j++) {
+                const py = -((j + 0.5) * ky - ccy);
+                for (let i = 0; i < tw; i++, o += 4) {
+                    const px = (i + 0.5) * kx - ccx;
+                    const X = (px * cosR + py * sinR) * isc, Y = (-px * sinR + py * cosR) * isc;
+                    let cx, cy, cz;
+                    if (gn) { cz = 1 / Math.sqrt(X * X + Y * Y + 1); cx = X * cz; cy = Y * cz; }
+                    else { const rho2 = X * X + Y * Y; cz = (4 - rho2) / (4 + rho2); const k = 0.5 + 0.5 * cz; cx = X * k; cy = Y * k; }
+                    const z = cy * u2 + cz * f2;
+                    let floor = floor0;
+                    if (horizon) {
+                        if (z < -0.02) { d[o] = 0; continue; }
+                        floor = ext[z > 0 ? (z * 256) | 0 : 0];
+                        if (floor >= 1) { d[o] = 0; continue; }
+                    }
+                    const x = cx * r0 + cy * u0 + cz * f0, y = cx * r1 + cy * u1 + cz * f1;
+                    // Horizon -> J2000: the transpose of the (rotation) matrix; the cube lookup needs no unit length.
+                    const ex = m0 * x + m3 * y + m6 * z, ey = m1 * x + m4 * y + m7 * z, ez = m2 * x + m5 * y + m8 * z;
+                    const ax = ex < 0 ? -ex : ex, ay = ey < 0 ? -ey : ey, az = ez < 0 ? -ez : ez;
+                    let fu, fv, base;
+                    if (ax >= ay && ax >= az) { const k = half / ax; fu = ey * k; fv = ez * k; base = ex < 0 ? face2 : 0; }
+                    else if (ay >= az) { const k = half / ay; fu = ez * k; fv = ex * k; base = (ey < 0 ? 3 : 2) * face2; }
+                    else { const k = half / az; fu = ex * k; fv = ey * k; base = (ez < 0 ? 5 : 4) * face2; }
+                    fu += half + 0.5; fv += half + 0.5;
+                    let iu = fu | 0, iv = fv | 0;
+                    if (iu > n) iu = n;
+                    if (iv > n) iv = n;
+                    const q = base + iv * stride + iu;
+                    const a = data[q], b = data[q + 1], c = data[q + stride], e = data[q + stride + 1];
+                    if ((a | b | c | e) === 0) { d[o] = 0; continue; }
+                    const tu = fu - iu, tv = fv - iv;
+                    const val = ((a + (b - a) * tu) * (1 - tv) + (c + (e - c) * tu) * tv) / 255 - floor;
+                    if (val > 0) { d[o] = (val * MW_PEAK + 0.5) | 0; lit = true; } else d[o] = 0;
+                }
+            }
+            MW.lit = lit;
+            if (lit) MW.ctx.putImageData(MW.img, 0, 0);
+        }
+        if (!MW.lit) return;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(MW.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
     }
 
     function fovLimit() { return Math.min(8, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
@@ -730,6 +851,8 @@
         if (S.camMode) ctx.clearRect(0, 0, S.w, S.h); // the camera picture shows through
         else paintSky(ctx, sky);
         lap('sky');
+        drawMilkyWay(ctx, sky, match);
+        lap('milkyway');
         const dayInk = sky.day > 0.5;
 
         ctx.globalAlpha = ink;
