@@ -54,22 +54,50 @@ public class DeepTimeDiagnostics
     /// <summary>Engine minus DE441 at one instant: T (TT centuries), longitude and latitude (arcmin), radius (ppm; planets only).</summary>
     private readonly record struct Err(double T, double Lon, double Lat, double Rad);
 
+    /// <summary>DE441 position vectors (Horizons vector table: JD, date, x, y, z): (TT days since J2000, vector EQJ in AU).</summary>
+    private static List<(double Tt, AstroVector V)> LoadVectors(string file)
+    {
+        var list = new List<(double, AstroVector)>();
+        bool inData = false;
+        foreach (var line in File.ReadLines(Path.Combine(Dir!, file + ".txt")))
+        {
+            if (line.StartsWith("$$SOE")) { inData = true; continue; }
+            if (line.StartsWith("$$EOE")) break;
+            if (!inData) continue;
+            var p = line.Split(',');
+            double tt = double.Parse(p[0], CultureInfo.InvariantCulture) - AstroCalendar.J2000;
+            list.Add((tt, new AstroVector(double.Parse(p[2], CultureInfo.InvariantCulture), double.Parse(p[3], CultureInfo.InvariantCulture),
+                double.Parse(p[4], CultureInfo.InvariantCulture), AstroTime.FromTerrestrialTime(tt))));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Sun: direction from the geocentric astrometric RA/Dec (for the Sun the same as the geometric direction to
+    /// 0.001″), distance from Earth's heliocentric vector at the same instants.
+    /// </summary>
     private static List<Err> SunErrors(string set)
     {
         var rot = AE.Rotation_EQJ_ECL();
-        return Load(set + "-10").Select(s =>
+        var earth = LoadVectors(set + "-h399");
+        return Load(set + "-10").Select((s, i) =>
         {
-            var (dl, db) = Diff(AE.GeoVector(Body.Sun, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, rot);
-            return new Err(s.Tt / 36525, dl, db, 0);
+            if (Math.Abs(earth[i].Tt - s.Tt) > 1e-6) throw new InvalidOperationException("Sun and Earth samples are not at the same instants");
+            var t = AstroTime.FromTerrestrialTime(s.Tt);
+            var (dl, db) = Diff(AE.GeoVector(Body.Sun, t, Aberration.None), s.V, rot);
+            return new Err(s.Tt / 36525, dl, db, (AE.HelioVector(Body.Earth, t).Length() / earth[i].V.Length() - 1) * 1e6);
         }).ToList();
     }
 
-    /// <summary>Moon errors in the ecliptic of date, as the lunar theory works (and where the correction is applied).</summary>
-    private static List<Err> MoonErrors(string set) =>
-        Load(set + "-301").Select(s =>
+    /// <summary>
+    /// Moon errors against the geometric geocentric vector, in the given frame of each instant (the ecliptic of
+    /// date for the fit, as the lunar theory works and where the correction is applied).
+    /// </summary>
+    private static List<Err> MoonErrors(string set, Func<AstroTime, RotationMatrix> frame) =>
+        LoadVectors(set + "-g301").Select(s =>
         {
             var t = AstroTime.FromTerrestrialTime(s.Tt);
-            var (dl, db) = Diff(AE.GeoMoon(t), s.V, AE.Rotation_EQJ_ECT(t));
+            var (dl, db) = Diff(AE.GeoMoon(t), s.V, frame(t));
             return new Err(s.Tt / 36525, dl, db, 0);
         }).ToList();
 
@@ -109,7 +137,7 @@ public class DeepTimeDiagnostics
         AE.RawEngineOnThisThread = true;
         try
         {
-            var d = new Dictionary<string, List<Err>> { ["sun"] = SunErrors(set), ["moon"] = MoonErrors(set) };
+            var d = new Dictionary<string, List<Err>> { ["sun"] = SunErrors(set), ["moon"] = MoonErrors(set, AE.Rotation_EQJ_ECT) };
             foreach (var (index, file, body) in Planets) d[index.ToString(CultureInfo.InvariantCulture)] = HelioErrors(set + "-" + file, body);
             return d;
         }
@@ -135,7 +163,7 @@ public class DeepTimeDiagnostics
         var rl = inside.Select(e => Basis(key, false, e.T, from, to, degree, order)).ToList();
         var rb = key == "moon" ? inside.Select(e => Basis(key, true, e.T, from, to, degree, order)).ToList() : rl;
         return (LinFit(rl, inside.Select(e => e.Lon).ToArray()), LinFit(rb, inside.Select(e => e.Lat).ToArray()),
-            key is "sun" or "moon" ? Array.Empty<double>() : LinFit(rl, inside.Select(e => e.Rad).ToArray()));
+            key == "moon" ? Array.Empty<double>() : LinFit(rl, inside.Select(e => e.Rad).ToArray()));
     }
 
     private static readonly double[] Eras = { -115, -90, -70, -50, -30, -10, 10 };
@@ -146,18 +174,21 @@ public class DeepTimeDiagnostics
         return $"{Y(Eras[i])} to {Y(Eras[i + 1])}";
     }
 
-    private static string Stats(IEnumerable<(double L, double B)> d)
+    private static string Stats(IEnumerable<Err> d)
     {
         var l = d.ToList();
         if (l.Count == 0) return "(no samples)";
-        return $"lon rms {Math.Sqrt(l.Average(x => x.L * x.L)),7:F2}' max {l.Max(x => Math.Abs(x.L)),7:F2}'   lat rms {Math.Sqrt(l.Average(x => x.B * x.B)),6:F2}' max {l.Max(x => Math.Abs(x.B)),6:F2}'  ({l.Count})";
+        return $"lon rms {Math.Sqrt(l.Average(x => x.Lon * x.Lon)),7:F2}' max {l.Max(x => Math.Abs(x.Lon)),7:F2}'   lat rms {Math.Sqrt(l.Average(x => x.Lat * x.Lat)),6:F2}' max {l.Max(x => Math.Abs(x.Lat)),6:F2}'   dist rms {Math.Sqrt(l.Average(x => x.Rad * x.Rad)),6:F0} max {l.Max(x => Math.Abs(x.Rad)),6:F0} ppm  ({l.Count})";
     }
 
-    /// <summary>Independent check: raw and corrected errors on the held-out random epochs, by era (end to end through the engine).</summary>
+    /// <summary>
+    /// Independent check: raw and corrected errors on the held-out random epochs, by era (end to end through the
+    /// engine): geocentric Sun and Moon in the J2000 ecliptic, heliocentric planets; distance = Earth-Sun for the Sun.
+    /// </summary>
     [Fact]
     public void ReportCheckSet()
     {
-        if (string.IsNullOrEmpty(Dir) || !File.Exists(Path.Combine(Dir, "check-301.txt"))) return;
+        if (string.IsNullOrEmpty(Dir) || !File.Exists(Path.Combine(Dir, "check-g301.txt"))) return;
         var names = new Dictionary<string, string> { ["sun"] = "Sun", ["moon"] = "Moon" };
         foreach (var (index, _, body) in Planets) names[index.ToString(CultureInfo.InvariantCulture)] = body + "*";
         foreach (bool raw in new[] { true, false })
@@ -170,18 +201,14 @@ public class DeepTimeDiagnostics
                 {
                     // Sun and Moon both in the J2000 ecliptic here: what an observer of the sky sees.
                     ["sun"] = SunErrors("check"),
-                    ["moon"] = Load("check-301").Select(s =>
-                    {
-                        var (dl, db) = Diff(AE.GeoVector(Body.Moon, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, ecl);
-                        return new Err(s.Tt / 36525, dl, db, 0);
-                    }).ToList(),
+                    ["moon"] = MoonErrors("check", _ => ecl),
                 };
                 foreach (var (index, file, body) in Planets) all[index.ToString(CultureInfo.InvariantCulture)] = HelioErrors("check-" + file, body);
                 for (int i = 0; i < Eras.Length - 1; i++)
                 {
                     _out.WriteLine($"--- {(raw ? "raw" : "corrected")}, {EraName(i)}");
                     foreach (var (key, name) in names)
-                        _out.WriteLine($"{name,-8} {Stats(all[key].Where(e => e.T >= Eras[i] && e.T < Eras[i + 1]).Select(e => (e.Lon, e.Lat)))}");
+                        _out.WriteLine($"{name,-8} {Stats(all[key].Where(e => e.T >= Eras[i] && e.T < Eras[i + 1]))}");
                 }
             }
             finally { AE.RawEngineOnThisThread = false; }
@@ -211,15 +238,15 @@ public class DeepTimeDiagnostics
                 for (int k = 0; k < n; k++)
                 {
                     double from = LongTermFit.MinT + (LongTermFit.MaxT - LongTermFit.MinT) * k / n, to = LongTermFit.MinT + (LongTermFit.MaxT - LongTermFit.MinT) * (k + 1) / n;
-                    var (cl, cb, _) = FitSegment(key, fit[key], from, to, degree, order);
+                    var (cl, cb, cr) = FitSegment(key, fit[key], from, to, degree, order);
                     foreach (var e in check[key].Where(e => e.T >= from && e.T < to))
                     {
                         var bl = Basis(key, false, e.T, from, to, degree, order);
                         var bb = key == "moon" ? Basis(key, true, e.T, from, to, degree, order) : bl;
-                        res.Add(e with { Lon = e.Lon - bl.Zip(cl, (x, c) => x * c).Sum(), Lat = e.Lat - bb.Zip(cb, (x, c) => x * c).Sum() });
+                        res.Add(e with { Lon = e.Lon - bl.Zip(cl, (x, c) => x * c).Sum(), Lat = e.Lat - bb.Zip(cb, (x, c) => x * c).Sum(), Rad = e.Rad - bl.Zip(cr, (x, c) => x * c).Sum() });
                     }
                 }
-                _out.WriteLine($"{key,-5} all: {Stats(res.Select(e => (e.Lon, e.Lat)))}   5000-3000 BCE: {Stats(res.Where(e => e.T >= -70 && e.T < -50).Select(e => (e.Lon, e.Lat)))}   from 3000 BCE: {Stats(res.Where(e => e.T >= -50).Select(e => (e.Lon, e.Lat)))}");
+                _out.WriteLine($"{key,-5} all: {Stats(res)}   5000-3000 BCE: {Stats(res.Where(e => e.T >= -70 && e.T < -50))}   from 3000 BCE: {Stats(res.Where(e => e.T >= -50))}");
             }
         }
     }
@@ -256,6 +283,7 @@ public class DeepTimeDiagnostics
             lines.Add("            {");
             lines.Add($"                SunLon = {Arr(sun.Lon)},");
             lines.Add($"                SunLat = {Arr(sun.Lat)},");
+            lines.Add($"                SunRad = {Arr(sun.Rad)},");
             lines.Add($"                MoonLon = {Arr(moon.Lon)},");
             lines.Add($"                MoonLat = {Arr(moon.Lat)},");
             lines.Add($"                PlanetLon = {Jag(pl)},");

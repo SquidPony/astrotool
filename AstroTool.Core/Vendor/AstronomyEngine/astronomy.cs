@@ -4360,7 +4360,7 @@ namespace CosineKitty
             double rad = VsopFormulaCalc(model.rad, t, false);
             // AstroTool patch: long-term correction of Earth's orbit fitted to JPL DE441.
             int vsopIndex = VsopIndex(model);
-            if (vsopIndex == (int)Body.Earth) CorrectEarth(t * 10.0, ref lon, ref lat);
+            if (vsopIndex == (int)Body.Earth) CorrectEarth(t * 10.0, ref lon, ref lat, ref rad);
             else if (vsopIndex >= 0) CorrectPlanet(vsopIndex, t * 10.0, ref lon, ref lat, ref rad);
 
             // Convert ecliptic spherical coordinates to ecliptic Cartesian coordinates.
@@ -4432,7 +4432,7 @@ namespace CosineKitty
             double rad = VsopFormulaCalc(model.rad, t, false);
             // AstroTool patch: long-term correction of Earth's orbit fitted to JPL DE441.
             int vsopIndex = VsopIndex(model);
-            if (vsopIndex == (int)Body.Earth) CorrectEarth(t * 10.0, ref lon, ref lat);
+            if (vsopIndex == (int)Body.Earth) CorrectEarth(t * 10.0, ref lon, ref lat, ref rad);
             else if (vsopIndex >= 0) CorrectPlanet(vsopIndex, t * 10.0, ref lon, ref lat, ref rad);
 
             TerseVector eclip_pos = VsopSphereToRect(lon, lat, rad);

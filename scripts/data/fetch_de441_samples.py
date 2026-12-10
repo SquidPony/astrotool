@@ -3,11 +3,14 @@
 Usage: python -I scripts/data/fetch_de441_samples.py <out-dir>
 
 Writes, for random epochs between 9501 BCE and 3000 CE (seeded, reproducible; Horizons serves DE441 from 9999 BCE):
-  fit-<id>.txt / check-<id>.txt   geocentric astrometric RA/Dec (Sun 10, Moon 301) as Horizons CSV
-  fit-h<id>.txt / check-h<id>.txt heliocentric ICRF position vectors (Mercury 199, Venus 299, Mars 4,
-                                  Jupiter 5, Saturn 6, Uranus 7, Neptune 8 barycentres) as Horizons CSV
+  fit-10.txt / check-10.txt       geocentric astrometric RA/Dec of the Sun as Horizons CSV
+  fit-g301.txt / check-g301.txt   geocentric geometric ICRF position vectors of the Moon. Geometric, not astrometric:
+                                  the engine's Moon is the geometric one and is used as the apparent one; the
+                                  astrometric direction is 20" from both (Earth's motion during the light time).
+  fit-h<id>.txt / check-h<id>.txt heliocentric geometric ICRF position vectors (Mercury 199, Venus 299, Earth 399,
+                                  Mars 4, Jupiter 5, Saturn 6, Uranus 7, Neptune 8 barycentres) as Horizons CSV
 Then: ASTROTOOL_DE441_DIR=<out-dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients
-Uses the public Horizons file API (no account). Be gentle: about 130 requests in total, one at a time (20 minutes).
+Uses the public Horizons file API (no account). Be gentle: about 160 requests in total, one at a time (20 minutes).
 Files already present are kept, so an interrupted run can be repeated.
 """
 import os
@@ -46,11 +49,12 @@ def request(lines):
             time.sleep(30 * (attempt + 1))
 
 
-def fetch(body_id, jds, vectors):
+def fetch(body_id, jds, centre):
+    """centre: None for an observer table (RA/Dec from the geocentre), else the Horizons centre of a vector table."""
     head = ["!$$SOF", f"COMMAND='{body_id}'", "OBJ_DATA='NO'", "MAKE_EPHEM='YES'", "TLIST_TYPE='JD'", "TIME_TYPE='TT'",
             "CSV_FORMAT='YES'"]
-    if vectors:
-        head += ["EPHEM_TYPE='VECTORS'", "CENTER='500@10'", "REF_PLANE='FRAME'", "VEC_TABLE='1'", "VEC_CORR='NONE'",
+    if centre:
+        head += ["EPHEM_TYPE='VECTORS'", f"CENTER='{centre}'", "REF_PLANE='FRAME'", "VEC_TABLE='1'", "VEC_CORR='NONE'",
                  "OUT_UNITS='AU-D'"]
     else:
         head += ["EPHEM_TYPE='OBSERVER'", "CENTER='500@399'", "QUANTITIES='1'", "ANG_FORMAT='DEG'", "EXTRA_PREC='YES'",
@@ -72,13 +76,13 @@ def fetch(body_id, jds, vectors):
 def main(out):
     os.makedirs(out, exist_ok=True)
     sets = {"fit": epochs(1, 4800), "check": epochs(2, 800)}
-    targets = [("10", False), ("301", False)] + [(b, True) for b in ("199", "299", "4", "5", "6", "7", "8")]
+    targets = [("10", "", None), ("301", "g", "500@399")] + [(b, "h", "500@10") for b in ("199", "299", "399", "4", "5", "6", "7", "8")]
     for name, jds in sets.items():
-        for body_id, vectors in targets:
-            path = os.path.join(out, f"{name}-{'h' if vectors else ''}{body_id}.txt")
+        for body_id, prefix, centre in targets:
+            path = os.path.join(out, f"{name}-{prefix}{body_id}.txt")
             if os.path.exists(path):
                 continue
-            data = fetch(body_id, jds, vectors)
+            data = fetch(body_id, jds, centre)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(data)
             print(path, data.count("\n") - 2, "rows")

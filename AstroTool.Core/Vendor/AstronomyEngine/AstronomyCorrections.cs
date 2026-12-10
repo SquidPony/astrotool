@@ -60,14 +60,16 @@ namespace CosineKitty
             return -1;
         }
 
-        /// <summary>Earth: correct VSOP87 heliocentric ecliptic longitude and latitude (radians). T: TT centuries since J2000.</summary>
-        internal static void CorrectEarth(double T, ref double lon, ref double lat)
+        /// <summary>Earth: correct VSOP87 heliocentric ecliptic longitude and latitude (radians) and radius (AU). T: TT centuries since J2000.</summary>
+        internal static void CorrectEarth(double T, ref double lon, ref double lat, ref double rad)
         {
             if (RawEngineOnThisThread) return;
             // Fitted to the geocentric Sun: Earth's longitude error equals the Sun's, its latitude error is the negative.
-            var (dl, db) = LongTermFit.Sun(T);
+            // The radius matters for the planets: an Earth 1e-4 AU out of place moves Venus near conjunction by 1'.
+            var (dl, db, dr) = LongTermFit.Sun(T);
             lon -= dl * ArcminToRad;
             lat += db * ArcminToRad;
+            rad /= 1 + dr * 1e-6;
         }
     }
 
@@ -98,7 +100,7 @@ namespace CosineKitty
         /// <summary>Coefficients of one segment (generated, see LongTermFit.Coefficients.cs).</summary>
         public sealed class Segment
         {
-            public double[] SunLon = Array.Empty<double>(), SunLat = Array.Empty<double>();
+            public double[] SunLon = Array.Empty<double>(), SunLat = Array.Empty<double>(), SunRad = Array.Empty<double>();
             public double[] MoonLon = Array.Empty<double>(), MoonLat = Array.Empty<double>();
             public double[][] PlanetLon = Array.Empty<double[]>(), PlanetLat = Array.Empty<double[]>(), PlanetRad = Array.Empty<double[]>();
         }
@@ -137,21 +139,22 @@ namespace CosineKitty
 
         private static double U(int k, double t) => Scaled(t, SegmentEdges[k], SegmentEdges[k + 1]);
 
-        /// <summary>Sun (geocentric): longitude and latitude corrections, arcminutes. T: TT centuries since J2000.</summary>
-        public static (double Lon, double Lat) Sun(double T)
+        /// <summary>Sun (geocentric): longitude and latitude corrections (arcminutes) and distance (ppm). T: TT centuries since J2000.</summary>
+        public static (double Lon, double Lat, double Rad) Sun(double T)
         {
-            if (Segments.Length != SegmentEdges.Length - 1) return (0, 0); // coefficients not generated yet
+            if (Segments.Length != SegmentEdges.Length - 1) return (0, 0, 0); // coefficients not generated yet
             double t = Clamp(T);
             var (k, other, w) = Locate(t);
             var b = SunBasis(t, U(k, t));
-            double lon = Dot(Segments[k].SunLon, b), lat = Dot(Segments[k].SunLat, b);
+            double lon = Dot(Segments[k].SunLon, b), lat = Dot(Segments[k].SunLat, b), rad = Dot(Segments[k].SunRad, b);
             if (other >= 0)
             {
                 b = SunBasis(t, U(other, t));
                 lon += w * (Dot(Segments[other].SunLon, b) - lon);
                 lat += w * (Dot(Segments[other].SunLat, b) - lat);
+                rad += w * (Dot(Segments[other].SunRad, b) - rad);
             }
-            return (lon, lat);
+            return (lon, lat, rad);
         }
 
         /// <summary>Moon: corrections to the longitude and latitude of date, arcminutes.</summary>
@@ -237,11 +240,15 @@ namespace CosineKitty
             return Build(u, args, degree, order);
         }
 
-        /// <summary>Sun (Earth's orbit): a polynomial plus powers of u times the first two harmonics of Earth's mean anomaly.</summary>
+        /// <summary>
+        /// Sun (Earth's orbit): a polynomial plus powers of u times the first three harmonics of Earth's mean anomaly
+        /// and the Moon's elongation (the Earth circles the Earth-Moon barycentre).
+        /// </summary>
         public static double[] SunBasis(double T, double u, int degree = PolynomialDegree, int order = ModulationOrder)
         {
             double m = (357.5291092 + 35999.0502909 * T) * Math.PI / 180;
-            return Build(u, new[] { m, 2 * m }, degree, order);
+            double d = (297.8501921 + 445267.1114034 * T) * Math.PI / 180;
+            return Build(u, new[] { m, 2 * m, 3 * m, d }, degree, order);
         }
 
         /// <summary>
