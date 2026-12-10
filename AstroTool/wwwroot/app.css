@@ -363,6 +363,7 @@ html, body {
 /* A place opened from a tool, not the observer's site: amber, and a button back. */
 .sky-guest { pointer-events: auto; max-width: 62%; min-height: 30px; border: 1px solid var(--warm); border-radius: 8px; background: rgba(60,40,0,0.85);
     color: var(--warm); font: inherit; padding: 4px 10px; cursor: pointer; text-shadow: none; }
+.sight-guest { color: var(--warm); border: 1px solid var(--warm); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
 .sky-fabs { position: absolute; right: 8px; top: 44px; display: flex; flex-direction: column; gap: 8px; }
 .fab { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(140,176,230,0.5); background: rgba(8,14,30,0.8);
     color: #e2ecfa; font-size: 19px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }

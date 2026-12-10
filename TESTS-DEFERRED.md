@@ -404,3 +404,8 @@ list after the reset and delete lines as they are done.
 - Path sketch at 3000 BCE (σ over 2 h): the view widens (up to ± 70° of longitude) and the three bands stay inside it; at latitude 65° the scale stays true (band not stretched).
 - Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms).
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Sightline warning while visiting a place (main session, 2026-12-10)
+- Open a place from the eclipse tool's "Sky ›" at a typed site, open Sightline: amber line names the visited place and says results/saved measurements are for it.
+- Its "↩ my site" button returns home; the line disappears and latitude in the result changes back.
+- At the own site (no visit) the line is absent; the panel layout is unchanged on a 411 px wide phone.
