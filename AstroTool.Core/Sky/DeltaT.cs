@@ -91,6 +91,34 @@ public static class DeltaT
         _ => StephensonMorrisonHohenkerkSigma(JulianYear(ut)),
     };
 
+    /// <summary>First and last year of the observations behind both models (SMH spline: −720 to 2019).</summary>
+    public const double ObservedFromYear = -720, ObservedToYear = 2019;
+
+    /// <summary>
+    /// Standard error (s) of ΔT extrapolated N years beyond the observations, after P.J. Huber, "Modeling the length
+    /// of day and extrapolating the rotation of the Earth", J. Geodesy 80 (2006) 283–303: the length of day wanders
+    /// like a Brownian motion, so σ = 365.25 N √(N Q/3 · (1 + N/N₀)) ms with Q = 0.058 ms²/yr and N₀ = 1750 yr.
+    /// The paper's own example, 1,500 years (500 to 2000 BCE) gives "1 h": this returns 1.1 h. It grows faster than
+    /// the t² scaling of <see cref="SigmaSeconds(double)"/>: 0.9 h at 2000 BCE, 2.3 h at 3000 BCE, 7 h at 5000 BCE.
+    /// See DECISIONS.md 2026-12-10 for how the constants were checked.
+    /// </summary>
+    public static double ExtrapolationSigmaSeconds(double year)
+    {
+        if (double.IsNaN(year)) return double.NaN;
+        double n = year < ObservedFromYear ? ObservedFromYear - year : year > ObservedToYear ? year - ObservedToYear : 0;
+        const double q = 0.058, n0 = 1750;
+        return 0.36525 * n * Math.Sqrt(n * q / 3 * (1 + n / n0));
+    }
+
+    /// <summary>
+    /// The uncertainty to show the user: the larger of the model's own figure (<see cref="SigmaSeconds(double)"/>)
+    /// and Huber's extrapolation error (<see cref="ExtrapolationSigmaSeconds"/>). Inside −720…2019 it is the model's.
+    /// </summary>
+    public static double CautiousSigmaSeconds(double ut) => CautiousSigmaSeconds(Current, ut);
+
+    public static double CautiousSigmaSeconds(DeltaTModel model, double ut) =>
+        Math.Max(SigmaSeconds(model, ut), ExtrapolationSigmaSeconds(JulianYear(ut)));
+
     public static string Name(DeltaTModel model) => model switch
     {
         DeltaTModel.EspenakMeeus => "Espenak & Meeus 2006",

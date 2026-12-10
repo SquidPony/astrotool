@@ -1,5 +1,6 @@
 @page "/tools"
 @using AstroTool.Core.Sky
+@using AstroTool.Components.Sky
 @inject AstronomyService Astronomy
 @inject NavigationManager Nav
 @inject AstroTool.Services.MeasurementStore Log
@@ -7,6 +8,8 @@
 
 <div class="page">
     <h2 class="page-h">Tools <small class="sub">@Astronomy.Location.Name · epoch @AstroCalendar.YearText(_clock.Local(_now).Year)</small></h2>
+
+    <DateNotice Time="_now" />
 
     <TimeSystemsCard />
 
@@ -276,9 +279,9 @@
     {
         get
         {
-            double dt = AstroCalendar.DeltaTSeconds(_now.Ut), sig = AstroCalendar.DeltaTSigmaSeconds(_now.Ut);
+            double dt = AstroCalendar.DeltaTSeconds(_now.Ut), sig = AstroTool.Core.Sky.DeltaT.CautiousSigmaSeconds(_now.Ut);
             string model = AstroTool.Core.Sky.DeltaT.ShortName(AstroTool.Core.Sky.DeltaT.Current);
-            return (sig >= 60 ? $"{dt / 3600:F2} h ± {sig / 60:F0} min" : $"{dt:F1} s ± {sig:F1} s") + $" ({model})";
+            return (sig >= 60 ? $"{dt / 3600:F2} h ± {DateReliability.Span(sig)}" : $"{dt:F1} s ± {sig:F1} s") + $" ({model})";
         }
     }
 

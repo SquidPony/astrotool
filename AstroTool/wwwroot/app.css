@@ -382,8 +382,11 @@ html, body {
 .tb-time { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: none; border: none; color: var(--ink); cursor: pointer; line-height: 1.15; padding: 0; }
 .tb-date { font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
 .tb-clock { font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
-.tb-rate { font-size: 11px; color: var(--warm); white-space: nowrap; }
+.tb-rate { font-size: 11px; color: var(--warm); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .tb-rate.live { color: #6be09a; }
+/* Date warning after the rate: quiet for an uncertain ΔT, plain for a date outside the checked range. */
+.tb-flag { color: var(--ink-dim); }
+.tb-flag.outside { color: var(--err); font-weight: 600; }
 
 .sheet { position: absolute; left: 0; right: 0; bottom: var(--timebar-h); max-height: 42%; display: flex; flex-direction: column;
     background: rgba(7,12,26,0.97); border-top: 1px solid var(--line-strong); border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,0.5); }
@@ -498,6 +501,18 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .note-dim { font-size: 13px; color: var(--ink-dim); margin-top: 6px; line-height: 1.45; }
 .note-dim b { color: var(--ink-2); }
 .card-title + .note-dim { margin-top: 0; }
+/* Date warning (DateNotice.razor): one line in the flow of a panel or page, opens in place. */
+.date-notice { margin-top: 8px; padding: 0 10px; border-left: 3px solid var(--line-strong); border-radius: 4px; background: rgba(140,174,214,0.07);
+    font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+.date-notice.outside { border-left-color: var(--err); background: rgba(255,154,122,0.09); color: var(--ink-2); }
+.date-notice summary { cursor: pointer; min-height: var(--tap); padding: 6px 0; display: block; list-style: none; }
+.date-notice summary::-webkit-details-marker { display: none; }
+.date-notice.outside summary::before { content: "⚠ "; color: var(--err); }
+.date-notice .dn-more { color: var(--accent-ink); white-space: nowrap; margin-left: 4px; }
+.date-notice .dn-more::after { content: " ▸"; }
+.date-notice[open] .dn-more::after { content: " ▾"; }
+.date-notice p { margin: 0 0 8px; color: var(--ink-2); user-select: text; -webkit-user-select: text; }
+.page > .date-notice { margin: 0 0 12px; }
 .sight-result { margin-top: 12px; }
 .sight-result .big { font-size: 22px; font-weight: 700; color: #ffd36e; font-variant-numeric: tabular-nums; }
 .sight-result small { color: var(--ink-dim); }

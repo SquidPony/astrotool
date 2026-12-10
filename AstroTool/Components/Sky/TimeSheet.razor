@@ -19,6 +19,7 @@
             </select>
             <button class="btn-astro primary" @onclick="GoTo">Go</button>
         </div>
+        <DateNotice Year="_when.Year" />
         <div class="chips">
             <button class="chip" @onclick="Now">Now</button>
             <button class="chip" @onclick="() => Shift(-1)">−1 day</button>
@@ -46,6 +47,7 @@
         <DateFields @bind-Value="_from" />
         <div class="row"><span class="to">to</span></div>
         <DateFields @bind-Value="_to" />
+        <DateNotice Year="RangeYear" />
         <div class="row">
             <select class="astro-input" @bind="_rateIndex">
                 @for (int i = 1; i < TimeBar.Rates.Length; i++)
@@ -85,11 +87,11 @@
         _when = clock.Local(now) with { Second = 0 };
         _from = _when with { Hour = 18, Minute = 0 };
         _to = clock.Local(clock.FromLocal(_from).AddHours(12));
-        double dt = AstroCalendar.DeltaTSeconds(now.Ut), sigma = AstroCalendar.DeltaTSigmaSeconds(now.Ut);
+        double dt = AstroCalendar.DeltaTSeconds(now.Ut), sigma = DeltaT.CautiousSigmaSeconds(now.Ut);
         string model = DeltaT.ShortName(DeltaT.Current);
         _deltaT = sigma >= 60
-            ? $"ΔT = {dt / 3600:F2} h ± {sigma / 60:F0} min ({model}). Clock times are uncertain by that much; positions among the stars are not."
-            : $"ΔT = {dt:F1} s ± {(sigma < 1 ? sigma.ToString("0.0#") : sigma.ToString("F0"))} s ({model})";
+            ? $"ΔT = {dt / 3600:F2} h ± {DateReliability.Span(sigma)} ({model}). The clock times of eclipses and Moon phases are uncertain by that much; positions among the stars are not."
+            : $"ΔT = {dt:F1} s ± {DateReliability.Span(sigma)} ({model})";
         var wanted = new[] { SkyEventKind.Rise, SkyEventKind.Set, SkyEventKind.Culmination, SkyEventKind.NewMoon,
             SkyEventKind.FirstQuarter, SkyEventKind.FullMoon, SkyEventKind.LastQuarter, SkyEventKind.AstronomicalDusk };
         _jumps = Astronomy.GetUpcomingEvents(30)
@@ -97,6 +99,9 @@
             .GroupBy(e => (e.Kind, e.BodyId)).Select(g => g.First())
             .OrderBy(e => e.Time).Take(10).ToList();
     }
+
+    /// <summary>The end of the range that is further from the present: the one a date warning is about.</summary>
+    private int RangeYear => Math.Abs(_from.Year - 2000) > Math.Abs(_to.Year - 2000) ? _from.Year : _to.Year;
 
     private SkyTime ToSky(CalendarDate local) => Astronomy.Clock.FromLocal(local with { Calendar = Astronomy.Calendar });
 

@@ -10,7 +10,7 @@
     <button class="tb-time" @onclick="() => OnOpenTime.InvokeAsync()">
         <span class="tb-date">@_date</span>
         <span class="tb-clock">@_clock</span>
-        <span class="tb-rate @(Astronomy.IsLive ? "live" : "")">@RateLabel</span>
+        <span class="tb-rate @(Astronomy.IsLive ? "live" : "")">@(RateLabel)@if (_flag.Length > 0) { <span class="tb-flag @_flagClass" title="@_flagTitle"> · @_flag</span> }</span>
     </button>
     @if (!Astronomy.IsLive)
     {
@@ -24,6 +24,9 @@
     // Simulated seconds per real second.
     public static readonly double[] Rates = { 1, 60, 600, 3600, 21600, 86400, 7 * 86400, 30.436875 * 86400, 365.25 * 86400 };
     private string _date = "", _clock = "";
+    // Date warning (DateReliability): a few words after the rate; the Time panel, one tap away, explains.
+    private string _flag = "", _flagClass = "", _flagTitle = "";
+    private (int Year, DeltaTModel Model) _flagKey = (int.MinValue, DeltaT.DefaultModel);
     private System.Threading.Timer? _timer;
 
     protected override void OnInitialized()
@@ -42,6 +45,15 @@
         var d = clock.Local(now);
         _date = TimeText.DateLine(d) + (d.Calendar == CalendarKind.Julian && d.Year < 1700 ? " (Julian)" : "");
         _clock = TimeText.ClockSeconds(d) + " " + clock.Offset(now).Label;
+        var key = (AstroCalendar.FromUtDays(now.Ut).Year, DeltaT.Current);
+        if (key != _flagKey)
+        {
+            _flagKey = key;
+            var r = DateReliability.Describe(now);
+            _flag = r.Level == DateReliabilityLevel.Ok ? "" : (r.Level == DateReliabilityLevel.Outside ? "⚠ " : "") + r.Badge;
+            _flagClass = r.Level == DateReliabilityLevel.Outside ? "outside" : "";
+            _flagTitle = r.Message + " Tap for more.";
+        }
     }
 
     private string RateLabel => Astronomy.IsLive ? "Live" : DescribeRate(Astronomy.Rate);
