@@ -73,8 +73,34 @@ public static class DeltaT
         }
     }
 
-    /// <summary>ΔT in seconds for the current model.</summary>
-    public static double Seconds(double ut) => Seconds(Current, ut);
+    /// <summary>ΔT in seconds for the current model, plus this thread's shift if one is set (<see cref="ShiftOnThisThread(double)"/>).</summary>
+    public static double Seconds(double ut) => Seconds(Current, ut) + _shiftSeconds;
+
+    [ThreadStatic] private static double _shiftSeconds;
+
+    /// <summary>Seconds added to ΔT on this thread (0 unless inside a <see cref="ShiftOnThisThread(double)"/> scope).</summary>
+    public static double ShiftSecondsOnThisThread => _shiftSeconds;
+
+    /// <summary>
+    /// Adds <paramref name="seconds"/> to the engine's ΔT on this thread until the returned scope is disposed: every
+    /// <see cref="AstroTime"/> created meanwhile, and so every position, rise/set and search, uses ΔT + shift. For
+    /// "what if ΔT were different" sweeps (see <see cref="HistoricalEclipses"/>, which uses the equivalent rotation
+    /// of the site and is checked against this). A thread-static, not an AsyncLocal (it is read on every UT↔TT
+    /// conversion): use it in synchronous code only and dispose it on the thread that opened it. The explicit-model
+    /// overloads and the sigma functions are not shifted.
+    /// </summary>
+    public static IDisposable ShiftOnThisThread(double seconds)
+    {
+        if (!double.IsFinite(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
+        double previous = _shiftSeconds;
+        _shiftSeconds = seconds;
+        return new ShiftScope(previous);
+    }
+
+    private sealed class ShiftScope(double previous) : IDisposable
+    {
+        public void Dispose() => _shiftSeconds = previous;
+    }
 
     public static double Seconds(DeltaTModel model, double ut) => model switch
     {
