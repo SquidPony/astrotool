@@ -198,3 +198,8 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 - Pushing feat/make-functional to origin is OK (no PR, nothing on main). Remote uses SSH.
 - CC BY-SA data OK (OpenNGC); keep such files under CC BY-SA with attribution.
 - Android SDK platform 36 install needs licence acceptance: not done (owner's call); using installed 36.1.
+
+## Fable round 2 (2026-12-09 evening, after the owner's manual reset)
+Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in the engine + Moon refit, (2) Milky Way
+layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
+these unmerged: check `git worktree list` for their branches and merge what finished.
