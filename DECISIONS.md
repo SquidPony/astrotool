@@ -2,6 +2,91 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Close approaches (Normal Stars): list, cubit, method and what it agrees with (Fable round 7)
+- **What it is.** Tools page card "Close approaches (Normal Stars)" (`Components/Pages/NormalStarsCard.razor`), engine
+  `AstroTool.Core/Sky/CloseApproaches.cs`, table and units `AstroTool.Core/Sky/NormalStars.cs`. Passages of the Moon,
+  Mercury … Saturn by the Normal Stars, a chosen star, or the other planets.
+- **Which stars.** 37 entries: the 32 of Sachs & Hunger (ADART I, 1988, pp. 17–19) plus π Sco, the two groups of
+  four in Sagittarius (stood for by μ Sgr and ξ² Sgr), ψ¹ Aqr and ε Psc; no. 37 (rear basket of the Great One) is left
+  out, no accepted identification. Default set: the 32. Selectable: Jones's 28 core stars, all 37.
+  Sources actually read (2026-12-10): All Skies Encyclopaedia, entry MUL₂.ŠID.MEŠ (ase.exopla.net; names in sign
+  transliteration, translations, identifications; it states its list equals Sachs–Hunger / Hunger–Pingree except
+  nos. 28, 31–32, 36–38). Second source: J. Gray, PhD thesis Durham 2009 (etheses.dur.ac.uk/101) §3.1: "ADART Vol. I
+  details 32 Normal Stars"; Jones (2004) has 28 core stars; the Normal Star Almanacs use 31 = 28 + η, γ Cnc + δ Sco;
+  δ Cnc is the core star of the four in Cancer, β Sco of the Scorpion's head; the written names of those six agree.
+  L. Hollywood, MSc thesis Durham 2002 (etheses.dur.ac.uk/3978): "Sachs (1974) listing 31 and Hunger and Pingree 32".
+  So "the 31" of the brief is Sachs 1974's count; the list in print is 32. Sachs & Hunger, Jones 2004 and
+  Roughton–Canzoneri 1992 themselves were not available (paywall; ADS scans returned 502): everything is through
+  the three sources above. Names are shown as written (logograms), with a translation; no normalised Akkadian
+  reading is given because none of the sources read gives one per star.
+- **Cubit and finger.** Selectable; default **2.3° with 24 fingers**. What the sources say: Sachs 1974 (quoted in
+  Hollywood p. 12) "cubits of 2° and fingerbreadths of 5′"; Rochberg 2004 (The Heavenly Writing; read only as a passage reposted on a blog found by web search, the book itself not seen)
+  "12 fingers = 1°", the cubit "as 30 fingers, others as 24 fingers", "reckoned variously as 2° or 2½°", the Diaries
+  suggesting "something just a little more than 2°"; Gray p. 20: 24 fingers, intended 2°, "in practice around 2.3°"
+  (Jones 2004); Bremner 2025 (britastro.org) on Jones's 1049 passages: mean 2.3° per cubit, least step 1 finger =
+  1/24 cubit. Hollywood works with 2.5°. So yes, a 30-finger cubit exists: it is the 2½° cubit of 5′ fingers.
+  Presets: 2.3°/24, 2°/24, 2½°/30, 2½°/24, and any value. The brief's "2.2°" was not found in a source read (it may be
+  Fatoohi & Stephenson's figure): reachable through "Other…", which starts at 2.2.
+- **Convention.** Default instant = equal ecliptic longitude of date (Graßhoff's reading, the one Jones computes);
+  right ascension and least separation are options and the card says which is in use. Above = north, below = south,
+  behind = east, in front = west (checked on −132 Oct 28: after the occultation the Moon is "behind" Regulus).
+  The detail also splits the offset along and across the equator, because the Diaries do not say how the directions
+  were judged (Gray p. 20 on Jones's reference-line idea).
+- **Method.** Apparent geocentric vectors from the engine (light-time, aberration), stars with space motion and
+  annual aberration (20″ matters for occultation times: 40 s), projected on the mean ecliptic/equator of date
+  (`Precession`). Nutation left out (cancels in differences). Coarse scan on the geocentric function (6 h steps for
+  the Moon, 1 day for planets, with a look at turning points so a planet that crosses and recrosses between samples
+  is not lost), then a root of the full function. "Seen from the place" (default on) puts the Moon's parallax in.
+  Occultation: least topocentric separation against the Moon's radius (1737.4 km, smooth limb), contacts by root.
+  ΔT effect: the same search under `DeltaT.ShiftOnThisThread(±σ)`, σ = `CautiousSigmaSeconds`.
+- **Agreement** (console harness outside the repo, Babylon 32.55° N 44.42° E, SMH ΔT as the app has it; rerun
+  2026-12-10 after the turning-point fix below, same figures). Gonzalez prints Babylon as "long. = 42.42 deg E", a
+  slip for 44.42 (his results only fit 44.42).
+  - Star places against Sachs & Hunger's own (Gray tables 3.1a, 3.2a; −300 and 0): η, γ, δ Cnc, β, δ Sco within
+    0.05° in longitude and latitude. θ Cnc latitude: the thesis prints −0.1, Hipparcos gives −0.96 (the star is 0.8°
+    south of the ecliptic today, so the printed figure looks like a slip).
+  - Jones's worked passage (in Bremner 2025, table 2): −270 Oct 21, Mars 172.052° / +1.098°, Spica 172.316° /
+    −1.906°, difference −0.264° / 3.005°, recorded 1½ cubits above. Ours, geocentric, at Oct 22 00:00 LMT (the
+    midnight after the evening of the 21st): Mars 172.065° / +1.099°, Spica 172.327° / −1.907°, difference −0.262° /
+    3.006° = 1½ cubits at 2°, 1 cubit 7 fingers at 2.3°. The passage itself (equal longitude) is Oct 22 09:34 LMT, by day.
+  - Occultations and appulses quoted with dates by Gonzalez 2017 (arXiv:1705.08946, from Sachs & Hunger): all six
+    star occultations happen at Babylon at the stated part of the night: Antares −79 Sep 23 (in 18:24 LMT, Sun −5°),
+    −111 Jun 28 (20:48, nearly grazing), −283 Feb 22 (04:15); Regulus −132 Oct 28 (in 04:10, out 05:31; at dawn the
+    Moon 4 fingers behind, record: 2 fingers behind) and −289 Jun 10 (in 21:18); Aldebaran −328 Sep 30/Oct 1 (out
+    02:52, record "came out"). Planets: Jupiter −84 Jan 10 (in 23:00), Mars −284 Oct 18/19 (in 00:32), Saturn −289
+    Jun 11 (in 22:11), Venus −124 Sep 4 by day (in 07:39; the record's "20?°" after sunrise would be 06:50, reading
+    doubtful, as Gonzalez says), Jupiter −226 Jun 5 (in 20:13, nearly grazing; at dusk the Moon 5 fingers in front
+    of Jupiter, record: 4 fingers). Saturn −123 Jan 9: ours misses by 0.8′ (record "entered the southern horn"; the
+    side is right, the Moon passes north of it); ΔT + σ brings it to 0.6′. Gonzalez needs ΔT ≥ 12,300 s for an occultation
+    here (the model has 11,860 ± 102 s) and calls this and the −124/−111 events a discordant cluster; a smooth limb
+    and σ(ΔT) ≈ 100 s cannot decide a graze this close.
+  - Not reproduced: −226 Jun 5 "[the Moon was] 1½ cubits behind θ Leonis" (ours: at θ Leo's longitude, 8.6° below;
+    by the equator 2.8° in front). The words in brackets are a restoration, and Gonzalez reads the entry as the
+    formula of a predicted occultation, not an observed one. −84 Jan 10 (last part of the night = dawn of Jan 11) "[½ cubit …] ρ Leonis,
+    6 fingers high to the north": ours 2.0° behind and 1.0° above by the ecliptic; by the equator 2.2° behind and
+    0.47° north. The northward 6 fingers fits the equator split (5–6 fingers at 2°–2.3°); the "½ cubit" does not.
+- **What was checked against what.** From documents fetched and read on 2026-12-10 (copies kept outside the repo):
+  the 32/28/31 counts and the six Cancer/Scorpius names (Gray 2009), Sachs 1974's 2° and 5′ and his count of 31
+  (Hollywood 2002), Gray's table 3.1a star places, Jones's −270 Mars/Spica figures and the 2.3°/1049 passages
+  (Bremner 2025), and every occultation record, date and ΔT bound quoted above (Gonzalez 2017). Names and
+  identifications: All Skies Encyclopaedia; Hipparcos numbers checked against stars.csv designations. Rochberg's
+  wording: a blog repost only (see the cubit note). From memory, not checked against a source: Babylon at
+  32.55° N 44.42° E being Stephenson's (and SMH 2016's) site, and the guess that the brief's 2.2° is Fatoohi &
+  Stephenson's.
+- **Planet turning points (fixed 2026-12-10, Opus).** The first version found a planet's double crossing near a
+  station by minimising |difference|, which has two zeros when it does cross; the search could settle on the outer
+  side of either and drop both passages. It now finds the extreme of the signed difference (the turning point
+  itself) and splits there; where aberration alone carries the full function across zero it takes the single root.
+- **ΔT.** At −300 σ ≈ 2 min: the Moon's passage moves 2 min on the clock and 0.02° at a fixed time; an occultation
+  can flip only when grazing. The card shows − σ / nominal / + σ for every Moon passage and for planets when σ ≥ 1 min.
+- **Speed (PC, Release; rerun 2026-12-10, −300 to −290 / −200).** Moon × 32 stars 1.0–1.6 s per decade (4,100–4,200
+  passages); Moon × 5 planets 1.1–1.5 s per decade; a planet × 32 stars 0.5–1.1 s per century in longitude or right
+  ascension, up to 1.6 s for least separation; a planet × the other planets 1.5–2.6 s per century.
+  Limits on the card: 20 years for the Moon, 500 for a planet, 20,000 rows. Phone not measured.
+- **Not done.** Babylonian calendar dates for the rows (the Lunar Six agent's month starts could supply them);
+  stations and first/last visibilities relative to Normal Stars; the lunar limb profile; extinction and magnitude in
+  "seen"; a measured skyline; cuneiform signs.
+
 ## 2026-12-10 ΔT lunar-ephemeris term refitted on 41 records: 0.42 s/cy² before 755 CE (was 0.53) (Fable round 6)
 - **What was done.** Every solar record of Stephenson, Morrison & Hohenkerk 2016 (Proc. R. Soc. A 472:20160404)
   tables S10 (untimed total and annular) and S11 (untimed partial) whose place could be fixed was run through the

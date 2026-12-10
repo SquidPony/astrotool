@@ -445,4 +445,32 @@ list after the reset and delete lines as they are done.
 - Card: a site without a skyline, or "Other place", has the Site skyline box disabled; with Old crescent unticked there is no mornings table and KUR says why.
 - Card: the "Sky and horizon settings" fold opens and closes and reads well in the dark theme (it borrows the DateNotice style).
 - Phone: time for 13 months and for 1300 months today and at 2000 BCE (PC: 0.1 s, 8 s, 29 s); Lunar Six of one month (PC 25–155 ms).
+
+## Normal Stars and close approaches (Fable round 7)
+- `NormalStars.All` has 37 rows, `SachsHunger` 32, `Core` 28; every row's `Star` is found in stars.csv; numbers unique and rising in longitude at −300 (except within the Cancer and Scorpius groups).
+- `CubitMeasure.Format`: 2.3° → "1 cubit" (2.3°/24), "1 cubit 4 fingers" (2°/24), "28 fingers" (2½°/30); 5° at 2½°/30 = "2 cubits"; 0.25° at 2.3° = "2½ fingers"; 3.45° at 2.3° = "1½ cubits"; 0.02° = "less than ¼ finger"; a negative input gives the same text as its absolute value.
+- `CloseApproaches.EclipticOfDate` at −300 and 0 for η, γ, δ Cnc, β, δ Sco within 0.06° of Sachs & Hunger's values (DECISIONS table source: Gray 2009 tables 3.1a, 3.2a).
+- Mars and Spica at −270 Oct 22 00:00 LMT Babylon, geocentric (`At`): Mars 172.065° / +1.099°, dLon −0.262°, dLat 3.006° ± 0.005 (Jones via Bremner table 2: −0.264°, 3.005°).
+- `Find` Moon × α Sco at Babylon over −79 Sep 22–25: one passage, `Occultation.Occulted`, disappearance 18:24 LMT ± 3 min, reappearance 19:24.
+- Same for the other eleven Gonzalez 2017 cases in DECISIONS (dates, in/out times, the −123 Saturn near miss of 0.8′ ± 0.3′).
+- −132 Oct 28 Regulus: `NightViews` has a dawn row with the Moon behind (DLon > 0) by 0.3–0.4°; evening rows before the passage have DLon < 0.
+- `DeltaTVariants` at −79 Sep 23: + σ variant is earlier by σ within 20 s, − σ later; both still occulted; with σ = 0 the list is empty.
+- `Find` is cancellable (token cancelled mid-run throws OperationCanceledException) and reports progress rising 0 → 1.
+- No duplicate passages: Moon × 32 stars over 10 years gives each star 133–135 passages; no two rows of one star within 20 days.
+- Planet turning points: Mars × 32 stars over 100 years in longitude mode: every star with a retrograde loop over it shows 3 passages, never 2 within a loop; least-separation mode ≥ longitude mode in count.
+- Turning point with a double crossing between two daily samples (a planet stationary within ~0.1° of a star's longitude): both passages found, a day or less apart, opposite `Eastward`; a station that stops just short gives none (fixed 2026-12-10: was a search on |difference|).
+- Topocentric off for the Moon moves a passage by up to about 2 h and the latitude offset by up to 1°; for Jupiter by under 1 s / 0.001°.
+- Right-ascension mode: at each row DRaDeg ≈ 0 (|x| < 1e-4°); longitude mode: DLonDeg ≈ 0; least separation: SeparationDeg ≤ separation 5 min either side.
+- Modern check against a published almanac (e.g. an IOTA/USNO lunar occultation of Antares or Regulus, a Venus–Jupiter conjunction in right ascension): times within a minute, separations within 0.01°.
+- `Find` with the mover among the targets, an empty target list, or to ≤ from returns an empty list; southern and polar sites do not throw (NightViews may be empty).
+- Card: opens on the Tools page after Historical eclipses; body chips switch the span to 1 month (Moon) or 1 year (planet); Babylon chip fills 32.55 / 44.42; "Find passages" shows progress and Cancel.
+- Card at 360–411 px: the five-column table fits or scrolls sideways without breaking the page; tapping a row opens the detail under it and tapping again closes it; "Show more" appears past 300 rows.
+- Card detail: Normal Star line (number, written name, meaning), time with LMT/zone label and UT, above/below in cubits and degrees, altitudes, occultation lines with dark/bright limb, the four night rows (grey when one is down), the ΔT table for the Moon.
+- Card: changing the cubit preset and running again changes the cubit columns only; "Other…" accepts 2.2; the source line under the row changes with the preset.
+- Card: "Seen here only" and "Occultations" filter without a new search; the count line reads "n of m passages".
+- Card: "Or a star" finds "Sirius", "δ Sgr", "HIP 85927", shows the chip with magnitude, ✕ removes it; an unknown name shows the message.
+- Card: the Normal Stars list (details element) shows 37 rows with longitudes for the typed year; changes when the year changes.
+- "Sky ›" from a Babylon search: sky view at the passage (or the disappearance), amber "Viewing from Babylon" label, Moon selected; own site unchanged afterwards. From the current site: no visit.
+- DateNotice under the button follows the typed year (caution before about 1130 BCE).
+- Speed on the phone: Moon × 32 stars for 1 year and 20 years; Saturn × 32 stars for 500 years (PC: 0.1 s, 2 s, 3 s).
 - Android build compiles (only the Windows target and the tests project were compiled).
