@@ -59,13 +59,16 @@ is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now convert
 Installed on the phone for the owner to retry.
 
 ## Telescope targets
-### Survey photo on tap (subagent, 2026-12-09, worktree branch; not pushed)
+Both parts merged into feat/make-functional (bc6e3ca photo, b482202 list) and on the phone as 1.8.0 (normal build,
+no -Measure; installed 2026-12-09, launches). Not seen working in the app yet: checks in TESTS-DEFERRED.md. Not a
+release until those are done. Star name fixes found on the way: eta Aql, theta1 Ori C, epsilon Boo (stars.csv +
+build_sky_data.py corrections).
+### Survey photo on tap (subagent, 2026-12-09)
 - Licence checked first (DECISIONS.md 2026-12-09): DSS2 colour via CDS hips2fits, CC BY-NC-SA 4.0, credit under the image.
 - Done: `AstroTool.Core/Sky/SurveyImages.cs` (hips2fits URL, JPEG/size checks, hashed cache names, 50 MB LRU
   eviction that only deletes its own `survey-<hex>.jpg/.tmp` files), `Services/SurveyService.cs` (DI singleton),
   ObjectSheet "Survey photo" button for stars/deep sky (800 px, fov = 1.6 × major axis, 10′-3°; stars 12′).
   52 unit tests pass (`SurveyImageTests`, fake HTTP handler). Windows build OK. In-app checks: TESTS-DEFERRED.md.
-- Not on the phone yet; not merged into feat/make-functional.
 
 ## Speed work: measuring on the owner's phone (started 2026-12-09, owner request)
 **The owner's phone has a MEASURING build (1.7.2, `build-apk.ps1 -Measure`).** Release builds must be made WITHOUT
@@ -158,7 +161,7 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 - Worker worktrees are kept under .claude/worktrees (their artifacts/qa hold before/after shots);
   remove with `git worktree remove --force --force <path>` when no longer wanted.
 
-## Telescope targets (showpieces, 2026-12-09, branch worktree-agent-a1f7117f1992c713f)
+## Telescope targets (showpieces, 2026-12-09)
 - Opt-in: Settings › Display › "Telescope targets list" (SkyOptions.Targets, off by default) adds a "Telescope targets ›"
   chip to the sky view's Search; it opens Panel.Targets in Home.razor: tonight's dark window, filters by equipment
   (exact) and kind, rows best first (name, kind, altitude now, highest altitude and its time); objects that stay below
