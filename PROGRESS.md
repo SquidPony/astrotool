@@ -203,3 +203,8 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in the engine + Moon refit, (2) Milky Way
 layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
 these unmerged: check `git worktree list` for their branches and merge what finished.
+
+## Vondrák precession in the engine (Fable agent, branch worktree-agent-a379e13a2c14b6654, started 2026-12-09)
+Goal: engine precession_rot, mean obliquity and sidereal time on Vondrák 2011 (Sky/Precession.cs), then Moon refit
+against DE441 and before/after numbers. Steps: (1) baseline numbers with the old path [in progress]; (2) engine patch;
+(3) refit (`ASTROTOOL_DE441_DIR`, WriteCoefficients); (4) README/DECISIONS/TESTS-DEFERRED numbers.
