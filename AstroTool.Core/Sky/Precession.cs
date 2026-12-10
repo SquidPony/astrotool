@@ -56,7 +56,7 @@ public static class Precession
         double t = (epj - 2000.0) / 100.0, a = 0, b = 0, w = 2 * Math.PI * t;
         for (int i = 0; i < per.GetLength(0); i++)
         {
-            double arg = w / per[i, 0], s = Math.Sin(arg), c = Math.Cos(arg);
+            var (s, c) = Math.SinCos(w / per[i, 0]);
             a += c * per[i, 1] + s * per[i, 3];
             b += c * per[i, 2] + s * per[i, 4];
         }
@@ -73,6 +73,22 @@ public static class Precession
         return new[] { p, -q * c - w * s, -q * s + w * c };
     }
 
+    // The engine asks for the matrix and the obliquity of the same instant, often several times: remember the two
+    // poles of the last epoch on each thread. The arrays are private to this class and never changed.
+    [ThreadStatic] private static double[]? _lastEquatorPole, _lastEclipticPole;
+    [ThreadStatic] private static double _lastEpoch;
+
+    private static (double[] Equator, double[] Ecliptic) Poles(double epj)
+    {
+        if (_lastEquatorPole == null || _lastEpoch != epj)
+        {
+            _lastEclipticPole = EclipticPole(epj);
+            _lastEquatorPole = EquatorPole(epj);
+            _lastEpoch = epj;
+        }
+        return (_lastEquatorPole, _lastEclipticPole!);
+    }
+
     /// <summary>Unit vector of the mean equator pole of date (the mean celestial pole) in the J2000 frame (ERFA <c>ltpequ</c>).</summary>
     public static double[] EquatorPole(double epj)
     {
@@ -86,8 +102,7 @@ public static class Precession
     /// </summary>
     public static double[] Matrix(double epj)
     {
-        var pe = EquatorPole(epj);
-        var pc = EclipticPole(epj);
+        var (pe, pc) = Poles(epj);
         var x = Unit(Cross(pe, pc));
         var y = Cross(pe, x);
         return new[] { x[0], x[1], x[2], y[0], y[1], y[2], pe[0], pe[1], pe[2] };
@@ -96,8 +111,7 @@ public static class Precession
     /// <summary>Mean obliquity of the ecliptic of date, degrees: the angle between the two poles.</summary>
     public static double MeanObliquityDeg(double epj)
     {
-        var pe = EquatorPole(epj);
-        var pc = EclipticPole(epj);
+        var (pe, pc) = Poles(epj);
         // atan2 of |cross| and dot: accurate at every angle.
         return Math.Atan2(Norm(Cross(pe, pc)), pe[0] * pc[0] + pe[1] * pc[1] + pe[2] * pc[2]) * 180 / Math.PI;
     }
@@ -111,12 +125,88 @@ public static class Precession
     /// </summary>
     public static (double LonDeg, double LatDeg) EclipticOfDate(double[] j2000, double epj)
     {
-        var pole = EclipticPole(epj);
-        var x = Unit(Cross(EquatorPole(epj), pole));
+        var (equatorPole, pole) = Poles(epj);
+        var x = Unit(Cross(equatorPole, pole));
         var y = Cross(pole, x);
         var v = Unit(j2000);
         double lon = Math.Atan2(Dot(v, y), Dot(v, x)) * 180 / Math.PI;
         return ((lon + 360) % 360, Math.Asin(Math.Clamp(Dot(v, pole), -1, 1)) * 180 / Math.PI);
+    }
+
+    // ---- Sidereal time on the same precession ----
+
+    private static readonly object AdvanceLock = new();
+    // [0] = precession in right ascension accumulated since J2000 (radians), [1] = its rate (radians per century),
+    // at t = +k (forward) or -k (backward) centuries. Grown on demand, replaced whole (readers need no lock).
+    private static volatile double[][]? _advanceForward, _advanceBackward;
+    private const int AdvanceLimit = 2000; // centuries: the model's stated range
+
+    /// <summary>
+    /// Rate at which the mean equinox moves back along the moving mean equator, measured against a point of the
+    /// equator that does not rotate about the pole (the celestial intermediate origin): x·dy/dt for the frame of date
+    /// (x to the equinox, y 90° east of it). Radians per century, about 4612″.
+    /// </summary>
+    private static double AdvanceRate(double t)
+    {
+        const double h = 0.001;
+        var a = Matrix(2000 + 100 * (t - h));
+        var b = Matrix(2000 + 100 * (t + h));
+        return (a[0] * b[3] + a[1] * b[4] + a[2] * b[5] - (b[0] * a[3] + b[1] * a[4] + b[2] * a[5])) / (4 * h);
+    }
+
+    private static double[][] AdvanceTable(bool forward, int need)
+    {
+        var tab = forward ? _advanceForward : _advanceBackward;
+        if (tab != null && tab[0].Length > need) return tab;
+        lock (AdvanceLock)
+        {
+            tab = forward ? _advanceForward : _advanceBackward;
+            int have = tab?[0].Length ?? 0;
+            if (have > need) return tab!;
+            int n = Math.Min(need + 33, AdvanceLimit + 2);
+            var sum = new double[n];
+            var rate = new double[n];
+            if (have > 0) { Array.Copy(tab![0], sum, have); Array.Copy(tab[1], rate, have); }
+            else { rate[0] = AdvanceRate(0); have = 1; }
+            double s = forward ? 1 : -1;
+            // Four-point Gauss-Legendre per century: the shortest period in the series is 158 centuries.
+            const double x1 = 0.5 * 0.3399810435848563, x2 = 0.5 * 0.8611363115940526;
+            const double w1 = 0.5 * 0.6521451548625461, w2 = 0.5 * 0.3478548451374538;
+            for (int k = have; k < n; k++)
+            {
+                double mid = s * (k - 0.5);
+                sum[k] = sum[k - 1] + s * (w1 * (AdvanceRate(mid - x1) + AdvanceRate(mid + x1))
+                                         + w2 * (AdvanceRate(mid - x2) + AdvanceRate(mid + x2)));
+                rate[k] = AdvanceRate(s * k);
+            }
+            tab = new[] { sum, rate };
+            if (forward) _advanceForward = tab; else _advanceBackward = tab;
+            return tab;
+        }
+    }
+
+    /// <summary>
+    /// Greenwich mean sidereal time minus the Earth rotation angle, in arcseconds, at TT <paramref name="t"/>
+    /// Julian centuries from J2000: the precession in right ascension accumulated since J2000 under this model, plus
+    /// the IAU 2006 value at J2000 (0.014506″). It is the integral of the equinox's motion along the equator relative
+    /// to the non-rotating origin, so hour angles stay consistent with <see cref="Matrix"/> at any epoch, less
+    /// 0.0038087″ per century: the slow turn of that origin caused by nutation (the secular term of the CIO locator
+    /// s, IERS Conventions 2010 eq. 5.16), which the IAU expression also contains. Near J2000 it follows the IAU 2006
+    /// polynomial of Capitaine, Wallace &amp; Chapront (2003): within 0.0015″ from 1800 to 2200, 0.01″ at 1500.
+    /// The integral is tabulated per century on first use and interpolated (cubic Hermite).
+    /// </summary>
+    public static double SiderealAdvanceArcsec(double t)
+    {
+        double tau = Math.Min(Math.Abs(t), AdvanceLimit), over = Math.Abs(t) - tau;
+        bool forward = t >= 0;
+        int k = Math.Min((int)tau, AdvanceLimit - 1);
+        var tab = AdvanceTable(forward, k + 1);
+        double u = tau - k, s = forward ? 1 : -1;
+        double p0 = tab[0][k], p1 = tab[0][k + 1], m0 = s * tab[1][k], m1 = s * tab[1][k + 1];
+        double u2 = u * u, u3 = u2 * u;
+        double v = (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * m1;
+        v += over * m1; // beyond the model's range: carry on at the last rate
+        return 0.014506 + v / Asec - 0.00380865 * t;
     }
 
     private static double Dot(double[] a, double[] b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

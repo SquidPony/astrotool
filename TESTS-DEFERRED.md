@@ -146,3 +146,16 @@ list after the reset and delete lines as they are done.
 
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.
+
+## Vondrák precession in the engine (and the refit to 9501 BCE)
+- `Precession.SiderealAdvanceArcsec`: equals the IAU 2006 polynomial within 0.0015" for 1800-2200, and a direct integration of the rate at -70, -12, +8 and +150 centuries within 0.00001".
+- Engine `Rotation_EQJ_EQD` without nutation equals `Precession.Matrix` (and its transpose for EQD to EQJ) at 3000 BCE; `Iau2006PrecessionOnThisThread` restores the stock matrix, obliquity and sidereal time.
+- Hour angle: a star on the meridian by the engine (sidereal time = RA of date) has azimuth 180° or 0° from `Rotation_EQJ_HOR` at 3000 BCE and 5000 BCE.
+- Corrections by era against DE441 as fixed test rows (now only `ReportCheckSet`, which needs the downloaded samples): a few instants per era for Sun, Moon, Jupiter, Saturn, including 5000 BCE and 8000 BCE.
+- Corrections are continuous across segment edges (T = -90, -65, -40, -15 centuries): Moon and Saturn step by less than 0.05' over one hour.
+- Outside the span: Jupiter and Saturn at 9600 BCE and 3100 CE stay within 20° of the raw engine (the old runaway was over 100°); Sun and Moon corrections stay bounded at 20000 BCE.
+- `LongTermFit` throws a clear error when the coefficient file does not match the basis (it used to return zero silently).
+- `DeepTimeDiagnostics.WriteCoefficients` run from a git worktree writes that worktree's file, not the main checkout's.
+- Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each).
+- In the app at 4500 BCE: Jupiter and Saturn sit on the ecliptic among the right constellations, the Moon's phase matches its elongation, and stepping time across 3000 BCE shows no jump in any planet.
+- Tighten the tolerances of `DeepTimeAccuracyTests` and `AncientSkyJplTests` to the new errors (now Moon 0.2', Jupiter 0.5' at 3000 BCE; limits are still 2.5' and 3.5').

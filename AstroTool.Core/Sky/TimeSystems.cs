@@ -57,20 +57,21 @@ public static class TimeSystems
         return d * 60;
     }
 
-    /// <summary>Greenwich apparent sidereal time (hours): Earth rotation angle, IAU 2006 precession, nutation (IAU 2000B).</summary>
+    /// <summary>Greenwich apparent sidereal time (hours): Earth rotation angle, long-term precession (Vondrák 2011), nutation (IAU 2000B).</summary>
     public static double GastHours(SkyTime t) => AE.SiderealTime(t.Astro);
 
     /// <summary>
-    /// Greenwich mean sidereal time (hours): Earth rotation angle (IERS 2010) plus the IAU 2006 precession polynomial
-    /// (Capitaine et al. 2003), the same expression the apparent time uses without the equation of the equinoxes.
+    /// Greenwich mean sidereal time (hours): Earth rotation angle (IERS 2010) plus the precession in right ascension
+    /// accumulated since J2000 (<see cref="Precession.SiderealAdvanceArcsec"/>; equal to the IAU 2006 polynomial of
+    /// Capitaine et al. 2003 near the present), the same expression the apparent time uses without the equation of
+    /// the equinoxes.
     /// </summary>
     public static double GmstHours(SkyTime t)
     {
         double du = t.Ut;
         double eraDeg = 360 * Frac(0.7790572732640 + 0.00273781191135448 * du + Frac(du));
         double T = (du + AstroCalendar.DeltaTSeconds(du) / 86400) / 36525;
-        double poly = 0.014506 + ((((-0.0000000368 * T - 0.000029956) * T - 0.00000044) * T + 1.3915817) * T + 4612.156534) * T;
-        return Wrap24((eraDeg + poly / 3600) / 15);
+        return Wrap24((eraDeg + Precession.SiderealAdvanceArcsec(T) / 3600) / 15);
     }
 
     /// <summary>The apparent solar day containing <paramref name="t"/> (see <see cref="SunDay"/>).</summary>

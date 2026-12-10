@@ -7,7 +7,10 @@ namespace AstroTool.Core.Tests;
 
 /// <summary>
 /// Pluto outside Astronomy Engine's 0000-4000 state table: cached extension segments (AstroTool patch) must match the
-/// upstream crawl (reference values below were produced by the unpatched code) and be fast after the first call.
+/// upstream crawl (reference values below were produced by the unpatched per-call routine, CalcPlutoOneWay) and be
+/// fast after the first call. The crawl is pulled by the Sun and the four giant planets, so the values depend on the
+/// long-term planet corrections: regenerated 2026-12-09 for the segmented refit (the earlier values at 7993 BCE and
+/// 4190 CE had been computed with Jupiter and Saturn tens of degrees out of place, beyond the old fitted span).
 /// </summary>
 public class PlutoDeepTimeTests
 {
@@ -17,13 +20,14 @@ public class PlutoDeepTimeTests
     // tt (days from J2000), heliocentric EQJ x, y, z (AU) from the upstream per-call crawl.
     public static readonly TheoryData<double, double, double, double> Reference = new()
     {
-        { -3650000.5, 38.63749839581833, 29.064236289909406, -2.5972286245142056 },
-        { -1644000.5, -24.10196891123196, 24.460670762581938, 14.820183413985598 },
-        { -1100000.25, -29.05659170442044, 13.693756624226337, 12.994852450501378 },
-        { -760000, 10.657942476919953, 44.452633782475345, 10.622785102566757 },
-        { -731000, -27.60274851299079, -11.516620904001666, 4.722150418110486 },
-        { 731000, 7.391137278037794, -29.834582773464696, -11.568674436503645 },
-        { 800000.5, -27.16790512684171, 19.72249695270349, 14.346324412379806 },    };
+        { -3650000.5, 35.009587551873665, 34.2771591932814, 0.07828023518972625 },
+        { -1644000.5, -24.100630573066653, 24.462721726957906, 14.820428002803464 },
+        { -1100000.25, -29.056282057199947, 13.694774412908785, 12.9950798949049 },
+        { -760000, 10.658023401423392, 44.45257416148895, 10.622747329962236 },
+        { -731000, -27.602746671515224, -11.51662027288407, 4.722150995759645 },
+        { 731000, 7.394975802533988, -29.82329861340489, -11.56495286889478 },
+        { 800000.5, -28.76894738304881, 14.741963465542325, 13.298224708130482 },
+    };
 
     [Theory]
     [MemberData(nameof(Reference))]
