@@ -159,6 +159,35 @@
     function onScreen(p, m) { m = m || 0; return p && p[0] > -m && p[0] < S.w + m && p[1] > -m && p[1] < S.h + m; }
     function pxPerDeg() { return cam.scale * DEG; } // at the centre of the view
 
+    // The view as a cone in the J2000 frame (set each frame by viewCone): axis, half-angle R with slack, its cosine.
+    // Stars outside it cannot be on screen, so the star loops skip them before the costly projection. `on` is false
+    // (and R is pi) when that cannot be relied on: the matrix between two samples of a fast-running clock is not a
+    // pure rotation, and a very wide view holds nearly the whole sphere anyway.
+    const CONE = { on: false, x: 0, y: 0, z: 1, cos: -1, R: Math.PI };
+    function viewCone() {
+        CONE.on = false; CONE.R = Math.PI; CONE.cos = -1;
+        // How far M is from a rotation: the largest entry of M-transpose times M, less the identity.
+        let e = 0;
+        for (let i = 0; i < 3; i++) for (let j = i; j < 3; j++)
+            e = Math.max(e, Math.abs(M[i] * M[j] + M[3 + i] * M[3 + j] + M[6 + i] * M[6 + j] - (i === j ? 1 : 0)));
+        if (e > 0.004) return;
+        const f = cam.f;
+        let R = 0;
+        for (let i = 0; i < 4; i++) {
+            const c = unproject(i & 1 ? S.w : 0, i & 2 ? S.h : 0);
+            R = Math.max(R, Math.acos(Math.max(-1, Math.min(1, c[0] * f[0] + c[1] * f[1] + c[2] * f[2]))));
+        }
+        // Slack: refraction moves a star by up to 1 degree; marks reach 4 px past the edge; M's small error.
+        R += (2.5 + 4 / pxPerDeg()) * DEG + 2 * e;
+        if (!(R < 2.6)) return;
+        CONE.x = M[0] * f[0] + M[3] * f[1] + M[6] * f[2];
+        CONE.y = M[1] * f[0] + M[4] * f[1] + M[7] * f[2];
+        CONE.z = M[2] * f[0] + M[5] * f[1] + M[8] * f[2];
+        const n = Math.hypot(CONE.x, CONE.y, CONE.z) || 1;
+        CONE.x /= n; CONE.y /= n; CONE.z /= n;
+        CONE.R = R; CONE.cos = Math.cos(R); CONE.on = true;
+    }
+
     // Allocation-free projection for the hot loops. Same maths as toHor + refract + project; results in P.
     const P = { x: 0, y: 0, cz: 0, hx: 0, hy: 0, hz: 0 };
     function projHor(x, y, z) {
@@ -422,7 +451,8 @@
         ctx.drawImage(MW.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
     }
 
-    function fovLimit() { return Math.min(8, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
+    // The atlas limit deepens as the view narrows: 8 at a 27 degree field, 10 (the faintest stars listed) at 12.
+    function fovLimit() { return Math.min(10, 4.8 + 1.7 * Math.log2(Math.max(1, 100 / S.view.fov))); }
     // Disc radius (CSS px) for a point source `limit - mag` magnitudes above the faintest shown: grows gently so
     // first-magnitude stars stand out without swallowing their neighbours at any field of view.
     function starRadius(mag, limit) {
@@ -793,7 +823,7 @@
     // zooming, live sky, fast time), and their spacing gives the frame rate the user actually saw.
     const PERF = {
         on: false, t: 0, draws: [], phase: {}, lastDraw: 0, activeMs: 0, activeDraws: 0, slow: 0, janky: 0,
-        starsMax: 0, fovMin: 1e9, fovMax: 0, catalogMs: -1, catalogStars: 0, firstFullAt: -1, firstFullMs: -1,
+        starsMax: 0, faintMax: 0, fovMin: 1e9, fovMax: 0, catalogMs: -1, catalogStars: 0, firstFullAt: -1, firstFullMs: -1,
     };
     function lap(k) {
         if (!PERF.on) return;
@@ -812,6 +842,7 @@
         }
         PERF.lastDraw = now;
         PERF.starsMax = Math.max(PERF.starsMax, S.starShown || 0);
+        PERF.faintMax = Math.max(PERF.faintMax, FS.shown);
         PERF.fovMin = Math.min(PERF.fovMin, S.view.fov); PERF.fovMax = Math.max(PERF.fovMax, S.view.fov);
     }
     function perfTake() {
@@ -823,14 +854,14 @@
             draws: n, p50: q(0.5), p95: q(0.95), max: n ? +d[n - 1].toFixed(1) : 0,
             fps: PERF.activeMs > 0 ? +(PERF.activeDraws / (PERF.activeMs / 1000)).toFixed(1) : 0,
             activeS: +(PERF.activeMs / 1000).toFixed(1), slow: PERF.slow, janky: PERF.janky, phaseAvgMs: phases,
-            starsMax: PERF.starsMax, fov: n ? [+PERF.fovMin.toFixed(1), +PERF.fovMax.toFixed(1)] : null,
+            starsMax: PERF.starsMax, faintMax: PERF.faintMax, fov: n ? [+PERF.fovMin.toFixed(1), +PERF.fovMax.toFixed(1)] : null,
             match: !!S.opts.skyMatch, live: !!S.arMode, camera: !!S.camMode, daylight: !!S.opts.daylight,
             size: [Math.round(S.w), Math.round(S.h)], dpr: S.dpr,
             catalogMs: +PERF.catalogMs.toFixed(1), catalogStars: PERF.catalogStars,
             firstFullSkyAtMs: Math.round(PERF.firstFullAt), firstFullDrawMs: +PERF.firstFullMs.toFixed(1),
         };
         PERF.draws = []; PERF.phase = {}; PERF.activeMs = 0; PERF.activeDraws = 0; PERF.slow = 0; PERF.janky = 0;
-        PERF.starsMax = 0; PERF.fovMin = 1e9; PERF.fovMax = 0;
+        PERF.starsMax = 0; PERF.faintMax = 0; PERF.fovMin = 1e9; PERF.fovMax = 0;
         return JSON.stringify(out);
     }
 
@@ -842,6 +873,7 @@
         PERF.on = !!S.opts.perf; PERF.t = t0;
         updateMatrix();
         setupCamera();
+        viewCone();
         updateHorizon();
         S.hits = [];
         labelQ.length = 0; boxN = 0;
@@ -904,6 +936,7 @@
         lap('deep');
         if (S.cat) drawStars(ctx, limit, match);
         lap('stars');
+        if (S.cat && limit > FAINT_FROM) { drawFaint(ctx, limit, match); lap('faint'); } else FS.shown = 0;
         ctx.globalAlpha = ink;
         if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo, sky);
         if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
@@ -987,10 +1020,12 @@
         const labelLimit = S.opts.labels ? Math.min(eye - 1.2, 1.0 + 1.6 * Math.log2(Math.max(1, 120 / S.view.fov))) : -99;
         const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI;
         const nameFont = '11px ' + FONT, brightFont = '500 12px ' + FONT;
+        const cone = CONE.on, kx = CONE.x, ky = CONE.y, kz = CONE.z, kcos = CONE.cos;
         for (let i = 0; i < c.n; i++) {
             const mag = mags[i];
             if (mag > limit) break; // brightest first
             hit[i * 3 + 2] = 0;
+            if (cone && xyz[i * 3] * kx + xyz[i * 3 + 1] * ky + xyz[i * 3 + 2] * kz < kcos) continue; // far off screen
             if (!projEq(xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2])) continue;
             const x = P.x, y = P.y;
             if (x < -4 || x > W || y < -4 || y > H) continue;
@@ -1067,6 +1102,253 @@
         }
         ctx.globalAlpha = 1;
         S.starShown = shown;
+    }
+
+    // ---------- faint stars (Tycho-2) ----------
+    // The stars the Hipparcos list lacks, to V 10: data/tycho2.bin (layout in scripts/data/build_tycho.py; adapted
+    // from the Tycho-2 Catalogue, CC BY-NC 3.0 IGO, credit ESA). The file is fetched the first time the limit passes
+    // FAINT_FROM, so a view at default settings never loads it, and each frame unpacks and draws only the tiles in
+    // view. Tile t is GSC region t + 1, the first number of a TYC name, so a name leads straight to its tile.
+    const FAINT_FROM = 6.6;     // SkyCatalog.BrightLimit: the default limits stop short of it
+    const FAINT_BUDGET = 6000;  // faint stars aimed for in one frame; a wide field keeps the brightest of them
+    const FAINT_EPOCH_STEP = 20; // years the unpacked positions may be away from the catalogue's epoch
+    const MAS = DEG / 3600000;
+    const FS = {
+        state: 0, ready: null, tiles: 0, n: 0, vmin: 0, pmk: 0,
+        dirF: null, dirU: null, off: null, x: null, y: null, id: null, mc: null, pa: null, pd: null,
+        cap: null, cum: null, ci: null, xyz: null, done: null, epoch: NaN, vis: null,
+        // What the last frame drew: screen x, y, hit radius per star, and its index in the file.
+        sx: new Float32Array(0), sk: new Int32Array(0), next: new Int32Array(0), ring: new Int32Array(0),
+        shown: 0, selId: null, selK: -1,
+    };
+    const faintHead = new Int32Array(BUCKETS);
+    function loadFaint() {
+        if (FS.state) return FS.ready;
+        FS.state = 1;
+        return FS.ready = (async () => {
+            try {
+                await afterNextPaint(); // never in the way of a frame
+                const ab = await (await fetch('data/tycho2.bin')).arrayBuffer();
+                const u8 = new Uint8Array(ab);
+                const z = u8.indexOf(0), d0 = z + 1;
+                const m = /^ASTROTOOL-TYCHO2 1 tiles=(\d+) stars=(\d+) vmin=([\d.]+) vstep=0\.01 bv0=-0\.50 bvstep=0\.02 pmk=([\d.]+)\n/
+                    .exec(new TextDecoder().decode(u8.subarray(0, Math.max(0, z))));
+                const T = m ? +m[1] : 0, N = m ? +m[2] : 0;
+                if (!m || (d0 & 3) || u8.length !== d0 + 16 * T + 10 * N) throw new Error('unexpected file');
+                // The typed-array views below read the file's little-endian values in place.
+                if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) throw new Error('big-endian machine');
+                const c0 = d0 + 16 * T;
+                FS.tiles = T; FS.n = N; FS.vmin = +m[3]; FS.pmk = +m[4];
+                FS.dirF = new Float32Array(ab, d0, T * 4); FS.dirU = new Uint16Array(ab, d0, T * 8);
+                FS.x = new Uint16Array(ab, c0, N); FS.y = new Uint16Array(ab, c0 + 2 * N, N);
+                FS.id = new Uint16Array(ab, c0 + 4 * N, N); FS.mc = new Uint16Array(ab, c0 + 6 * N, N);
+                FS.pa = new Int8Array(ab, c0 + 8 * N, N); FS.pd = new Int8Array(ab, c0 + 9 * N, N);
+                // Where each tile starts, and a cap that holds it: centre (unit vector) and radius (radians).
+                const off = FS.off = new Int32Array(T + 1), cap = FS.cap = new Float32Array(T * 4);
+                for (let t = 0, o = 0; t < T; t++) {
+                    off[t] = o; o += FS.dirU[t * 8 + 6]; off[t + 1] = o;
+                    const ra0 = FS.dirF[t * 4], dec0 = FS.dirF[t * 4 + 1];
+                    const ra1 = ra0 + FS.dirU[t * 8 + 4] / 100, dec1 = dec0 + FS.dirU[t * 8 + 5] / 100;
+                    let c, rad = 0;
+                    if (ra1 - ra0 >= 180) { // a polar tile: a cap about the pole
+                        c = [0, 0, dec0 + dec1 < 0 ? -1 : 1];
+                        rad = (90 - Math.min(Math.abs(dec0), Math.abs(dec1))) * DEG;
+                    } else {
+                        const rm = (ra0 + ra1) / 2;
+                        c = vec(rm, (dec0 + dec1) / 2);
+                        for (const p of [vec(ra0, dec0), vec(ra1, dec0), vec(ra0, dec1), vec(ra1, dec1), vec(rm, dec0), vec(rm, dec1)])
+                            rad = Math.max(rad, Math.acos(Math.min(1, c[0] * p[0] + c[1] * p[1] + c[2] * p[2])));
+                    }
+                    cap[t * 4] = c[0]; cap[t * 4 + 1] = c[1]; cap[t * 4 + 2] = c[2]; cap[t * 4 + 3] = rad;
+                }
+                if (off[T] !== N) throw new Error('tile counts do not add up');
+                // How many stars the whole sky has down to each magnitude step: sets a wide field's limit.
+                const cum = FS.cum = new Int32Array(512), mc = FS.mc;
+                for (let k = 0; k < N; k++) cum[mc[k] & 511]++;
+                for (let i = 1; i < 512; i++) cum[i] += cum[i - 1];
+                FS.ci = new Uint8Array(128);
+                for (let i = 0; i < 128; i++) FS.ci[i] = bvIndex(i === 127 ? 0.6 : -0.5 + 0.02 * i);
+                FS.xyz = new Float32Array(N * 3); FS.done = new Uint8Array(T); FS.vis = new Int32Array(T);
+                FS.epoch = NaN;
+                FS.state = 2;
+                S.dirty = true;
+            } catch (e) { console.error('tycho2', e); FS.state = 3; }
+        })();
+    }
+    // J2000-frame unit vectors of a tile's stars at FS.epoch (years from J2000), by proper motion along the sky.
+    function unpackTile(t) {
+        const o = FS.off[t], end = FS.off[t + 1], xyz = FS.xyz, yrs = FS.epoch * FS.pmk * MAS;
+        const ra0 = FS.dirF[t * 4], dec0 = FS.dirF[t * 4 + 1];
+        const kx = FS.dirU[t * 8 + 4] / 6553500, ky = FS.dirU[t * 8 + 5] / 6553500;
+        for (let k = o; k < end; k++) {
+            const ra = (ra0 + FS.x[k] * kx) * DEG, dec = (dec0 + FS.y[k] * ky) * DEG;
+            const cd = Math.cos(dec), sd = Math.sin(dec), cr = Math.cos(ra), sr = Math.sin(ra);
+            let X = cd * cr, Y = cd * sr, Z = sd;
+            const a = FS.pa[k], d = FS.pd[k];
+            if (yrs && (a || d)) {
+                const ma = (a < 0 ? -a * a : a * a) * yrs, md = (d < 0 ? -d * d : d * d) * yrs;
+                X += -ma * sr - md * sd * cr; Y += ma * cr - md * sd * sr; Z += md * cd;
+                const n = Math.hypot(X, Y, Z);
+                X /= n; Y /= n; Z /= n;
+            }
+            xyz[k * 3] = X; xyz[k * 3 + 1] = Y; xyz[k * 3 + 2] = Z;
+        }
+        FS.done[t] = 1;
+    }
+    function faintEpoch() {
+        const ep = S.cat ? S.cat.epoch : 0;
+        if (!(Math.abs(ep - FS.epoch) <= FAINT_EPOCH_STEP)) { FS.epoch = ep; FS.done.fill(0); }
+    }
+    function faintTileOf(k) {
+        let lo = 0, hi = FS.tiles - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (FS.off[mid] <= k) lo = mid; else hi = mid - 1; }
+        return lo;
+    }
+    function faintId(k) {
+        const id = FS.id[k];
+        return `tyc:${faintTileOf(k) + 1}-${id >> 2}-${(id & 3) + 1}`;
+    }
+    // Index in the file of "tyc:R-N-C", or -1 (also while the file is not here).
+    function faintIndex(id) {
+        if (FS.state !== 2) return -1;
+        if (id === FS.selId) return FS.selK;
+        const m = /^tyc:(\d+)-(\d+)-(\d)$/.exec(id);
+        let found = -1;
+        if (m && +m[1] >= 1 && +m[1] <= FS.tiles) {
+            const want = +m[2] * 4 + (+m[3] - 1);
+            for (let k = FS.off[+m[1] - 1], end = FS.off[+m[1]]; k < end; k++) if (FS.id[k] === want) { found = k; break; }
+        }
+        FS.selId = id; FS.selK = found;
+        return found;
+    }
+    function faintVec(id) {
+        const k = faintIndex(id);
+        if (k < 0) return null;
+        faintEpoch();
+        const t = faintTileOf(k);
+        if (!FS.done[t]) unpackTile(t);
+        return [FS.xyz[k * 3], FS.xyz[k * 3 + 1], FS.xyz[k * 3 + 2]];
+    }
+    // For .NET (details sheet): [RA, Dec (degrees, J2000 frame and epoch), V, B-V (99: unknown), proper motion in
+    // RA*cos(Dec) and Dec (mas/yr)] of "tyc:R-N-C", or null. Fetches the file if it is not here yet.
+    async function faintStar(id) {
+        if (FS.state !== 2) await loadFaint();
+        const k = faintIndex(id);
+        if (k < 0) return null;
+        const t = faintTileOf(k), mc = FS.mc[k], a = FS.pa[k], d = FS.pd[k];
+        return [
+            (FS.dirF[t * 4] + FS.x[k] * FS.dirU[t * 8 + 4] / 6553500) % 360,
+            FS.dirF[t * 4 + 1] + FS.y[k] * FS.dirU[t * 8 + 5] / 6553500,
+            Math.round(FS.vmin * 100 + (mc & 511)) / 100,
+            (mc >> 9) === 127 ? 99 : Math.round(-50 + 2 * (mc >> 9)) / 100,
+            (a < 0 ? -a * a : a * a) * FS.pmk, (d < 0 ? -d * d : d * d) * FS.pmk,
+        ];
+    }
+    function drawFaint(ctx, limit, match) {
+        FS.shown = 0;
+        if (FS.state !== 2) { if (!FS.state) loadFaint(); return; }
+        faintEpoch();
+        // Tiles in view: first by the view cone (cheap), then by where the tile's centre falls on the screen. Tiles
+        // wholly under the horizon are left out when the ground (or the eye's own limit) hides what is there.
+        const cap = FS.cap, off = FS.off, vis = FS.vis, mc = FS.mc, xyz = FS.xyz;
+        const vx = CONE.x, vy = CONE.y, vz = CONE.z, R = CONE.R, wide = !CONE.on;
+        const under = match || (S.opts.ground && !S.camMode && (S.opts.terrainAlpha ?? 1) >= 1);
+        const gn = cam.gn, sc = cam.scale, slack = 1.5 * DEG;
+        let nVis = 0, inView = 0;
+        for (let t = 0, T = FS.tiles; t < T; t++) {
+            const rad = cap[t * 4 + 3];
+            if (!wide) {
+                const dot = cap[t * 4] * vx + cap[t * 4 + 1] * vy + cap[t * 4 + 2] * vz;
+                if (Math.acos(dot > 1 ? 1 : dot < -1 ? -1 : dot) > R + rad) continue;
+            }
+            if (projEq(cap[t * 4], cap[t * 4 + 1], cap[t * 4 + 2])) {
+                if (under && P.hz < -Math.sin(Math.min(1.5, rad + 3 * DEG))) continue;
+                // Pixels per radian at the tile's centre, with room for the scale growing towards its far edge.
+                const rp = (rad + slack) * 1.4 * (gn ? sc / (P.cz * P.cz) : 2 * sc / (1 + P.cz)) + 4;
+                if (P.x < -rp || P.x > S.w + rp || P.y < -rp || P.y > S.h + rp) continue;
+            } else if (rad < 0.3) continue; // behind the viewer
+            vis[nVis++] = t; inView += off[t + 1] - off[t];
+        }
+        // A wide field would hold more stars than a frame should draw: keep the brightest.
+        let code = Math.floor((limit - FS.vmin) * 100 + 1e-6);
+        if (code > 511) code = 511;
+        if (code < 0) return;
+        const share = inView / FS.n;
+        if (FS.cum[code] * share > FAINT_BUDGET) {
+            let lo = 0, hi = code;
+            while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (FS.cum[mid] * share <= FAINT_BUDGET) lo = mid; else hi = mid - 1; }
+            code = Math.min(code, lo - lo % 10); // in steps of 0.1 mag, so panning does not make single stars flicker
+        }
+        const eye = match ? SEE.nelm : limit;
+        const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI, vmin = FS.vmin, ci = FS.ci;
+        let sx = FS.sx, sk = FS.sk, next = FS.next, ring = FS.ring;
+        let n = 0, rings = 0, big = false;
+        faintHead.fill(-1);
+        for (let v = 0; v < nVis; v++) {
+            const t = vis[v];
+            let k = off[t];
+            const end = off[t + 1];
+            if (k === end || (mc[k] & 511) > code) continue;
+            if (!FS.done[t]) unpackTile(t);
+            for (; k < end; k++) {
+                const c = mc[k];
+                if ((c & 511) > code) break; // brightest first within a tile
+                if (!projEq(xyz[k * 3], xyz[k * 3 + 1], xyz[k * 3 + 2])) continue;
+                const x = P.x, y = P.y;
+                if (x < -4 || x > W || y < -4 || y > H) continue;
+                let m = vmin + (c & 511) / 100, aided = false;
+                if (match) {
+                    m += extinctionAt(P.hz);
+                    if (m > limit) continue;
+                    aided = m > eye;
+                }
+                if (n === sk.length) {
+                    const len = Math.max(2048, n * 2);
+                    const grow = (a, l) => { const b = new a.constructor(l); b.set(a); return b; };
+                    sx = FS.sx = grow(sx, len * 3); sk = FS.sk = grow(sk, len); next = FS.next = grow(next, len);
+                    ring = FS.ring = grow(ring, len);
+                }
+                sx[n * 3] = x; sx[n * 3 + 1] = y; sk[n] = k;
+                if (aided) { sx[n * 3 + 2] = 3; ring[rings++] = n; }
+                else {
+                    const d = eye - m, r = starRadius(m, eye);
+                    const level = d > 1.25 ? ALPHA_STEPS : Math.min(ALPHA_STEPS - 1, Math.floor((d / 1.25) * ALPHA_STEPS));
+                    const bk = ci[c >> 9] * (ALPHA_STEPS + 1) + level;
+                    next[n] = faintHead[bk]; faintHead[bk] = n;
+                    sx[n * 3 + 2] = r + 1;
+                    big = true;
+                }
+                n++;
+            }
+        }
+        if (big) {
+            for (let bk = 0; bk < BUCKETS; bk++) {
+                let i = faintHead[bk];
+                if (i < 0) continue;
+                const level = bk % (ALPHA_STEPS + 1);
+                ctx.globalAlpha = level === ALPHA_STEPS ? 1 : 0.22 + 0.78 * (level + 0.5) / ALPHA_STEPS;
+                ctx.fillStyle = PALETTE.css[(bk - level) / (ALPHA_STEPS + 1)];
+                ctx.beginPath();
+                for (; i >= 0; i = next[i]) {
+                    const x = sx[i * 3], y = sx[i * 3 + 1], r = sx[i * 3 + 2] - 1;
+                    if (r < 1.05) ctx.rect(x - r, y - r, r * 2, r * 2);
+                    else { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
+                }
+                ctx.fill();
+            }
+        }
+        if (rings) {
+            ctx.globalAlpha = 1; ctx.strokeStyle = AIDED_INK; ctx.lineWidth = 0.9;
+            const rr = 1.7 * S.sizeK;
+            ctx.beginPath();
+            for (let j = 0; j < rings; j++) {
+                const i = ring[j], x = sx[i * 3], y = sx[i * 3 + 1];
+                ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, TAU);
+            }
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        FS.shown = n;
     }
 
     // Atlas conventions: galaxies as oriented ellipses (rose), open clusters dashed and globulars crossed circles
@@ -1505,6 +1787,11 @@
             const p = project(refract(toHor(v)));
             return p ? [p[0], p[1], 4] : null;
         }
+        if (id.startsWith('tyc:')) {
+            const v = faintVec(id);
+            const p = v && project(refract(toHor(v)));
+            return p ? [p[0], p[1], 4] : null;
+        }
         return null;
     }
     function drawSelection(ctx) {
@@ -1539,6 +1826,13 @@
                 if (d > tol) continue;
                 const score = Math.max(d, 0) + 6 + S.cat.mag[i] * 0.8;
                 if (score < bestScore) { bestScore = score; best = 'hip:' + S.cat.hip[i]; }
+            }
+            const sx = FS.sx;
+            for (let j = 0; j < FS.shown; j++) {
+                const d = Math.hypot(sx[j * 3] - x, sx[j * 3 + 1] - y) - sx[j * 3 + 2];
+                if (d > tol) continue;
+                const score = Math.max(d, 0) + 6 + (FS.vmin + (FS.mc[FS.sk[j]] & 511) / 100) * 0.8;
+                if (score < bestScore) { bestScore = score; best = faintId(FS.sk[j]); }
             }
         }
         return best;
@@ -1707,6 +2001,7 @@
                 cores: navigator.hardwareConcurrency || 0, memGB: navigator.deviceMemory || 0 });
         },
         setCatalog,
+        faintStar,
         setFrame(f) {
             // Parts named in `same` were left out because they have not changed: keep the previous frame's (same
             // objects, so caches keyed on them, like the horizon table, stay valid).
@@ -1815,6 +2110,7 @@
                 const i = S.cat.hipIndex.get(+id.slice(4));
                 if (i !== undefined) return refract(toHor([S.cat.xyz[i * 3], S.cat.xyz[i * 3 + 1], S.cat.xyz[i * 3 + 2]]));
             }
+            if (id.startsWith('tyc:')) { const v = faintVec(id); return v ? refract(toHor(v)) : null; }
             if (S.cat) { const d = S.cat.deep.find(x => x.id === id); if (d) return refract(toHor(d.v)); }
             return null;
         },
@@ -1830,7 +2126,7 @@
             return {
                 view: api.getView(), opts: api.getOptions(), selected: S.selected, size: [S.w, S.h],
                 hasCatalog: !!S.cat, hasConstellations: !!S.cons, frameT: S.frame ? S.frame.t : null,
-                starsDrawn: S.starShown || 0,
+                starsDrawn: S.starShown || 0, faintDrawn: FS.shown, faintState: FS.state,
                 objects: S.hits.filter(h => h.pri <= 3).map(h => ({ id: h.id, name: h.name, x: Math.round(h.x), y: Math.round(h.y) })),
             };
         },
