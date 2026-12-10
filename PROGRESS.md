@@ -423,3 +423,13 @@ Decisions and numbers: DECISIONS.md, three entries dated 2026-12-10 "(Fable roun
 - Owner questions: 9 (catalogue licences, now also Gaia DR3 / Brandt 2021 / FK5), 10 (keep the measured ΔT term?).
 - Left: refit the ΔT term on all of S10/S11; Castor, γ Vir; stars fainter than 6.5; RA/Dec grid while the clock
   runs fast (1.4 ms); tests pinned to ancient UT dates need a rerun and some re-pinning (listed).
+
+## DE441 fit extended (Fable round 6)
+Branch `worktree-agent-aeeda8b7b97142052` (on feat/make-functional 45e42a8). Goal: corrections and Pluto series over all
+of DE441 that JPL Horizons serves. Horizons refuses anything before 9999 BCE Mar 21 and after 9999 CE Dec 30
+(asked 2026-12-10: "No ephemeris for target ... prior to B.C. 9999-MAR-21"), although DE441 itself runs 13,200 BCE –
+17,191 CE; going further needs the DE441 kernel file itself (1.5 GB per half), not done.
+- [ ] fetch samples (scratch dir outside the repo; `scripts/data/fetch_de441_samples.py`, `build_pluto_fit.py`)
+- [ ] refit LongTermFit in segments over T = −119.977 … +79.998; Pluto series over the same span
+- [ ] DateReliability range and table, README tables, DECISIONS entry, TESTS-DEFERRED section
+- [ ] both compile checks
