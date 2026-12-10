@@ -32,6 +32,7 @@ public class LocationService
 
     public void Set(ObserverLocation loc)
     {
+        _home = _guest = null;
         _astro.Location = loc;
         SkySettings.Store(Key, loc);
         LoadHorizon();
@@ -42,6 +43,35 @@ public class LocationService
     {
         _astro.Location = loc;
         LoadHorizon();
+    }
+
+    // ---------- a place opened from a tool for this session (historical eclipses), with the way back ----------
+
+    private ObserverLocation? _home, _guest;
+
+    /// <summary>True while the app shows a place opened from a tool and not the observer's own site.</summary>
+    public bool IsGuest => _guest != null && ReferenceEquals(_astro.Location, _guest);
+
+    /// <summary>The observer's own site while <see cref="IsGuest"/>, else null.</summary>
+    public ObserverLocation? Home => IsGuest ? _home : null;
+
+    /// <summary>
+    /// Show another place until <see cref="ReturnHome"/>, a new choice in Settings or the end of the session. Nothing
+    /// is saved: the next start is at the observer's own site again. The sky view names the place and offers the way back.
+    /// </summary>
+    public void VisitAsGuest(ObserverLocation loc)
+    {
+        if (!IsGuest) _home = _astro.Location;
+        _guest = loc;
+        Visit(loc);
+    }
+
+    /// <summary>Back to the site that was current before <see cref="VisitAsGuest"/>.</summary>
+    public void ReturnHome()
+    {
+        if (!IsGuest || _home is not { } home) return;
+        _home = _guest = null;
+        Visit(home);
     }
 
     // ---------- horizon profiles, one per site (keyed by position to ~100 m) ----------
