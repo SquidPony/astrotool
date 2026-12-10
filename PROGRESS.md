@@ -186,7 +186,7 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 4. Solar system: one-finger drag turns/tilts (not pans); Galilean moons hidden until true scale shows them.
 5. Tours entry: Settings card only (a nav tab or first-run prompt would be more discoverable).
 6. Terrain: Fine far detail by default (~25 MB per 50 km site), refraction k=0.13, eye height 1.6 m.
-7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid not added yet.
+7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid: added 2026-12-10 (observing aids).
 
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
@@ -319,3 +319,29 @@ The 3 h of 2-fps redraws in the log were the app left open on the charger (stay-
 Three Fable agents in worktrees: (A) radial velocities + rigorous space motion for deep-time star places,
 (B) sky.js observing aids: binocular/eyepiece circles, moonlight sky brightness, RA/Dec-of-date grid, idle redraw
 throttle, (C) historical eclipse tool with ΔT constraints (Tools page). Resume: `git worktree list`, merge finished ones.
+
+## Sky view observing aids (Fable round 4, 2026-12-10, branch worktree-agent-a56a0c25898dfc17d)
+Compiled (Windows target + tests project); nothing run except a Node timing of sky.js. Checks: TESTS-DEFERRED.md.
+- **Field of view.** Settings › "Instruments: field of view" lists instruments (binoculars: true field; telescope +
+  eyepiece: apparent field ÷ (scope focal ÷ eyepiece focal); camera: sensor and focal length, optional turn) with
+  add/remove; two examples are seeded. Layers › "Field of view" picks one (or Off) and "on the selected object".
+  Model `AstroTool.Core/Sky/Instrument.cs`; saved in `SkyOptions` (`Fov`, `FovPick`, `FovOnSelected`,
+  `Instruments`); the renderer gets read-only `FovW/FovH/FovRot/FovName`. sky.js `drawFov`, perf phase `fov`.
+- **Moonlight** (Layers › Moonlight, on by default). sky.js `updateMoonlight`/`moonLoss`: Krisciunas & Schaefer 1991
+  in a 33 × 65 table over (altitude, distance from the Moon), rebuilt when the Moon moves 0.1° or the sky's own
+  limit changes. Stars (both lists), deep-sky marks and planets in Match my sky, the Milky Way's floor and a blue
+  tint of the sky texture read it. The frame's extinction table has a 92nd entry: zenith extinction.
+- **RA/Dec grid of date**: Layers › Grid › "RA / Dec (equinox of date, <epoch>)", violet; J2000 stays blue. Frame
+  carries `precession` (Vondrák matrix, mean of date) and `epochYear`. Both grids now have hour and degree labels;
+  the degree label nearest the centre names the equinox.
+- **Idle redraw**: `idleInterval()` in sky.js: the time the sky takes to cross half a device pixel, 33 ms to 5 s.
+  Wide fields are now drawn when .NET sends a frame (every 5 s at real time) instead of twice a second.
+- Sky labels clear of the header and button column: already there (commit 0bf2e73, `refreshUiRects`); the new
+  field-of-view text obeys it too. Nothing more done.
+- Frame cost (Node, do-nothing canvas, 411 × 755, default settings, no Moon): unchanged within noise (0.9 ms still,
+  1.1 ms panning, before and after, on a busy machine); a full Moon up costs nothing measurable more.
+- Owner questions (defaults applied): moonlight on by default (it thins the stars near full Moon; Layers turns it
+  off); camera frame level with the horizon, not with the celestial pole (a "turn" angle per camera).
+- Left: a one-tap way to cycle instruments in the sky view; field stop instead of apparent field; nutation in the
+  grid of date (17″, not drawn); grid lines are not culled to the view (2 ms of script per frame with a grid on, as
+  before).
