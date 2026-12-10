@@ -334,3 +334,27 @@ list after the reset and delete lines as they are done.
 - App: the caution flag now appears when animating across about 1130 BCE (not 1300 BCE); DateNotice warns for a span centred before about 1130 BCE.
 - Historical eclipses: 1223 BCE at Ugarit, σ = 1,119 s (was 700); central window 30,857–31,702 s unchanged, so total lies between +1.2σ and +2.0σ and not at exactly +2σ.
 - stars.csv: HIP 71683 and 71681 both carry −3619.90, 693.80, 747.17, −22.39 (Kervella et al. 2016, confirmed; no change).
+
+## Binary motions, ΔT lunar correction, grid culling (Fable round 5)
+- `python -I -X utf8 scripts/data/apply_binary_motions.py <dir>` run twice leaves `stars.csv` identical; after `add_radial_velocities.py` is run again it must be run again too (Sirius and 61 Cyg radial velocities).
+- `SkyCatalog.Stars`: still 41,095 rows, same ids and order; Sirius pm −544.25, −1202.31, RV −7.7; Procyon −710.29, −1022.90; 61 Cyg A and B identical pm 4134.48, 3203.90, parallax 286.00, RV −65.2.
+- Round-4 check "Sirius −5.5" (radial velocity) is now −7.7; "Sirius at 3000 BCE differs from the zero-velocity place by 1.2′" becomes about 1.7′.
+- 61 Cyg A and B: 31″ apart at J2000 and within 1″ of that at 3000 BCE and 10,000 BCE (were 9′ and 17′ apart).
+- 70 Oph at 3000 BCE: 15.6′ ± 0.2′ from the place the Hipparcos proper motion gives; η Cas 3.5′; Sirius 2.2′; Procyon 1.2′ (values of `binary_motions.csv` reproduced by `StarMotion.Propagate`).
+- No row other than the 135 listed in `binary_motions.csv` differs from commit ba541a1 in any cell; in those rows only pm, parallax, radial velocity differ.
+- Heliacal rising of Sirius at Memphis, 3000 and 2000 BCE (`StandstillHeliacalTests`, `HeliacalVisibilityTests`): rerun; Sirius is 2′ from where it was, dates should not move by more than a day.
+- `SkyEngineJplTests` Sirius row passes its own proper motion (Hipparcos): unaffected; confirm.
+- `DeltaT.LunarEphemerisCorrection`: 0 at 755 and after, 0 for NaN; 42.0 s at −135, 113.4 s at −708, 122.0 s at −762, 207.2 s at −1222, 746.9 s at −2999; continuous with zero slope at 755.
+- `DeltaT.Seconds(m, ut)` = `PublishedSeconds(m, ut)` + correction for both models; `StephensonMorrisonHohenkerk(year)` unchanged (`SMH_matches_the_published_table`, one line edited, still passes).
+- TT→UT inversion converges across 755 CE and at −3000 for both models (`AstroTime` round trip, existing DeltaTTests).
+- Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
+- Rerun the whole Core suite; expected to move with ΔT (re-pin after checking the size: Moon about 0.55″ per second of ΔT, Sun 0.04″): `AncientSkyJplTests`, `DeepTimeAccuracyTests`, `ArchaeoTests`, `StandstillHeliacalTests`, `HeliacalVisibilityTests`, historical-eclipse tests, anything built from a UT date before 755 CE. Tests built from TT are unaffected.
+- All S10/S11 solar records through the eclipse tool: our window minus SMH's against year; refit `LunarCorrectionEndYear` and the coefficient (now from six epochs).
+- Settings › ΔT model: description ends with the sentence about the term before 755 CE; Time systems card at 763 BCE shows ΔT 122 s larger than 1.11.0.
+- Settings › Data and accuracy: credit paragraph names Gaia DR3, Bond et al., FK5, Brandt 2021 and the Gaia acknowledgement.
+- Sky view, grid alt/az, RA/Dec (J2000) and RA/Dec of date at fields 185°, 110°, 60°, 20°, 5°, 1°, rolled and at the zenith and horizon: lines and labels look as in 1.11.0, no missing segment at a screen edge, no gap where a line crosses the horizon.
+- Grid with refraction switched off and on, and with the clock running fast: lines follow the sky (no stale grid after a time jump or a site change).
+- All-sky view (fov 185) and camera/live mode with a grid: complete.
+- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms).
+- Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
+- Android build compiles (only the Windows target and the tests project were compiled).

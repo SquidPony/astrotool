@@ -52,7 +52,7 @@ public class DeltaTTests
         double v = DeltaT.StephensonMorrisonHohenkerk(year);
         _out.WriteLine($"{year}: {v:F3} s (published {published})");
         Assert.InRange(v, published - tolerance - 1e-9, published + tolerance + 1e-9);
-        Assert.Equal(v, DeltaT.Seconds(Smh, UtOfYear(year)), 6);
+        Assert.Equal(v + DeltaT.LunarEphemerisCorrection(DeltaT.JulianYear(UtOfYear(year))), DeltaT.Seconds(Smh, UtOfYear(year)), 6);
     }
 
     [Theory]
