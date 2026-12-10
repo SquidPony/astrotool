@@ -2,6 +2,45 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-09 Survey photo on tap: DSS2 colour via CDS hips2fits
+- **What:** the details sheet of a star or deep-sky object has a "Survey photo" button. On tap only (never
+  automatically) the phone fetches one JPEG cutout of that patch of sky from CDS hips2fits, caches it
+  (`FileSystem.CacheDirectory/survey`, 50 MB, least-recently-used eviction) and shows it with its credit line.
+  Nothing is bundled in the app.
+- **Survey: DSS2 colour (`CDS/P/DSS2/color`) everywhere.** It is the only one of the candidates with all-sky
+  coverage (`moc_sky_fraction = 1`) and explicitly written terms that cover software applications.
+  Pan-STARRS DR1 colour covers 76-78% of the sky (dec > -30°) and DESI Legacy Surveys less; mixing surveys would mean two
+  credit lines and a coverage test for a first version, so not now. Pan-STARRS is the obvious upgrade for small
+  northern galaxies later (see below for its terms).
+- **Terms found (checked 2026-12-09):**
+  - DSS (all plates, and the colour images derived from them): STScI "Copyright Notice" says the images are not public
+    domain, "may be used freely for all scientific, educational, and non-profit purposes", naming software
+    applications and websites as examples, under CC BY-NC-SA 4.0, which forbids for-profit use.
+    Copyright holders: POSS-II plates © Caltech; UK Schmidt plates © UK SERC/PPARC (to 1993) and the
+    Anglo-Australian Observatory Board (from 1993); colour images keep the rights of their plates.
+    https://archive.stsci.edu/dss/copyright.html ; MAST data-use page repeats the DSS/GSC exception:
+    https://archive.stsci.edu/publishing/data-use
+  - The CDS HiPS (`https://alasky.cds.unistra.fr/DSS/DSSColor/properties`): `obs_copyright = Digitized Sky Survey -
+    STScI/NASA, Colored & Healpixed by CDS`, `obs_copyright_url = http://archive.stsci.edu/dss/copyright.html`,
+    `hips_copyright = CNRS/Unistra`, plus a long `obs_ack` (STScI grant NAG W-2166, Palomar/Caltech, UK Schmidt/ROE/AAO).
+  - hips2fits (https://alasky.cds.unistra.fr/hips-image-services/hips2fits): public, no key, no stated terms of use
+    or rate limit. The only limit stated is 50 million pixels per cutout. It asks research use to acknowledge
+    "This research made use of hips2fits, a service provided by CDS." No User-Agent rule was found; we send
+    `AstroTool/1.0 (open-source astronomy app; +https://github.com/SquidPony/astrotool)` (no personal data).
+  - Pan-STARRS DR1 (not used yet): served from MAST, whose default is public domain (CC0) except listed exceptions
+    (DSS/GSC, HLSPs); PS1 asks publications to use its long acknowledgement and cite Chambers et al. 2016.
+    https://outerspace.stsci.edu/spaces/PANSTARRS/overview , https://archive.stsci.edu/publishing/data-use
+  - DESI Legacy Surveys: its acknowledgement page could not be fetched (TLS error); not used.
+- **Why this is allowed:** AstroTool is free, open source and non-profit. Each image is fetched on the user's own
+  device, for their own viewing, with the credit and licence shown next to it. The cached copy stays on the device
+  and is never redistributed. The NC clause means **the app must never be sold or carry ads while it shows DSS images**;
+  if that ever changes, switch to a public-domain survey (e.g. Pan-STARRS from MAST) or remove the feature.
+- **Credit shown under every image** (`SurveyImageSource.DssCredit`): "Digitized Sky Survey (DSS2) – STScI/NASA;
+  POSS-II plates © Caltech/Palomar, UK Schmidt plates © UK SERC/PPARC and AAO. Coloured by CDS (CNRS/Unistra);
+  cutout from CDS hips2fits. CC BY-NC-SA 4.0." (sentence text is the code's constant; links to the STScI notice).
+- **Load:** one request of about 100 KB per tap, cached so that each field is fetched once. That is less than a
+  browser session in Aladin Lite.
+
 ## 2026-12-03 Replace the hand-rolled ephemeris with Astronomy Engine
 - **What:** AstroTool.Core computes Sun/Moon/planet/Galilean-moon positions, rise/set/culmination, moon phases,
   eclipses and seasons with Astronomy Engine (`CosineKitty.AstronomyEngine` 2.1.19, MIT, zero dependencies).

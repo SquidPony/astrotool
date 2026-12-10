@@ -58,6 +58,12 @@ shifted by (site height - DEM ground), fully to 1 km, fading out by 3 km (`Groun
 is over 15 m. Also: Android GPS heights are ellipsoidal; Android 14+ now converts them to sea level (AltitudeConverter).
 Installed on the phone for the owner to retry.
 
+## Telescope targets
+### Survey photo on tap (subagent, 2026-12-09, worktree branch; not pushed)
+- Licence checked first (DECISIONS.md 2026-12-09): DSS2 colour via CDS hips2fits, CC BY-NC-SA 4.0, credit under the image.
+- In progress: `AstroTool.Core/Sky/SurveyImages.cs` (fetch + cache + eviction), unit tests, ObjectSheet button,
+  `Services/SurveyService.cs`. Not on the phone yet.
+
 ## Speed work: measuring on the owner's phone (started 2026-12-09, owner request)
 **The owner's phone has a MEASURING build (1.7.2, `build-apk.ps1 -Measure`).** Release builds must be made WITHOUT
 -Measure. Settings › Record performance writes, every 10 s while the sky view is open, to logcat tag AstroToolPerf:
