@@ -113,6 +113,7 @@ public sealed class SurveyImageSource
     {
         if (string.IsNullOrEmpty(id)) return null;
         if (SkyCatalog.Star(id) is { } s) return new SurveyRequest(Dss2Color, s.RaDeg, s.DecDeg, StarFovDeg, sizePx);
+        if (FaintStars.Find(id) is { } f) return new SurveyRequest(Dss2Color, f.RaDeg, f.DecDeg, StarFovDeg, sizePx);
         if (SkyCatalog.DeepSky(id) is { } d) return new SurveyRequest(Dss2Color, d.RaDeg, d.DecDeg, FovForDeepSky(d.MajorArcmin), sizePx);
         return null;
     }

@@ -319,6 +319,9 @@ public class AstronomyService
             if (s.Designation is { } d) Consider(d, s.Id, s.ProperName.Length > 0 ? s.ProperName : $"Star · mag {s.VMag:F1}");
             if (query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
         }
+        // A Tycho-2 name typed in full: the sky view looks the star up in its faint-star file when it is chosen.
+        if (FaintStars.TryParse(query, out int t1, out int t2, out int t3))
+            hits.Add((0, new SearchResult(FaintStars.IdOf(t1, t2, t3), $"TYC {t1}-{t2}-{t3}", "Tycho-2 star, if listed (to magnitude 10)")));
         foreach (var m in SkyCatalog.DeepSkyObjects)
         {
             bool messier = m.IsMessier;

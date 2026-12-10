@@ -111,8 +111,8 @@
 
     <section class="card">
         <div class="card-title">Display</div>
-        <label class="full" title="The chart's own limit. Wide views show fewer stars and more appear as you zoom in. To match the stars to your real sky instead, use Layers › Match my sky.">Faintest stars on the chart: magnitude @Sky.Options.LimitMag.ToString("0.0")@(Sky.Options.SkyMatch ? " (not used while Match my sky is on)" : "")
-            <input type="range" min="2" max="8" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
+        <label class="full" title="The chart's own limit. Wide views show fewer stars and more appear as you zoom in: past magnitude 8 only in a field narrower than about 27°, and magnitude 10 at about 12°. To match the stars to your real sky instead, use Layers › Match my sky.">Faintest stars on the chart: magnitude @Sky.Options.LimitMag.ToString("0.0")@(Sky.Options.SkyMatch ? " (not used while Match my sky is on)" : "")
+            <input type="range" min="2" max="10" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
         </label>
         <label class="full">Star size @Sky.Options.StarScale.ToString("0.0")×
             <input type="range" min="0.6" max="1.8" step="0.1" value="@Sky.Options.StarScale" @onchange="e => SetDouble(v => Sky.Options.StarScale = v, e)" />
@@ -138,6 +138,7 @@
         <div class="card-title">Data and accuracy</div>
         <p>Positions and events: <b>Astronomy Engine</b> (Don Cross, MIT licence), checked in this app's tests against NASA JPL Horizons: planets, Sun and Moon within 1 arcminute, rise and set within 90 seconds.</p>
         <p>Stars: <b>Hipparcos</b> (ESA 1997) magnitudes and spectral types with astrometry from the Hipparcos new reduction (van Leeuwen 2007), via CDS VizieR. Star names via the IAU Working Group on Star Names.</p>
+        <p>Fainter stars (to magnitude 10): adapted from <b>The Tycho-2 Catalogue</b> (Høg, Fabricius, Makarov, Urban, Corbin, Wycoff, Bastian, Schwekendiek &amp; Wicenec 2000, Astronomy &amp; Astrophysics 355, L27), from observations by ESA's Hipparcos satellite, via CDS VizieR (I/259). Credit: ESA. Licence: CC BY-NC 3.0 IGO (creativecommons.org/licenses/by-nc/3.0/igo), non-commercial use only. Changes: stars to magnitude 10 that are not in the Hipparcos list above, V and B−V worked out from the Tycho magnitudes, values rounded and packed. The adapted file in this app (data/tycho2.bin) is shared under the same licence.</p>
         <p>Constellation figures, boundaries (Davenhall &amp; Leggett 1989) and Messier data: <b>d3-celestial</b> © 2015 Olaf Frohn, BSD 3-Clause licence.</p>
         <p>Deep-sky objects: <b>OpenNGC</b> by Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0. The adapted file in this app (Data/deepsky.csv) is shared under the same licence.</p>
         <p>Milky Way: adapted from <b>The colour of the sky from Gaia's Early Data Release 3</b>, ESA/Gaia/DPAC (acknowledgement: A. Moitinho), CC BY-SA 3.0 IGO (sci.esa.int/web/gaia). Changes: brightness only, single stars removed, blurred, tone-mapped to naked-eye visibility and resampled. The adapted file in this app (data/milkyway.bin) is shared under the same licence.</p>
