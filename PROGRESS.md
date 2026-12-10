@@ -203,3 +203,15 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in the engine + Moon refit, (2) Milky Way
 layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
 these unmerged: check `git worktree list` for their branches and merge what finished.
+
+## Archaeo audit (Fable subagent, 2026-12-09; branch worktree-agent-a1a77aeee2121e534, not pushed)
+Done. Findings, numbers and proposals: `docs/ARCHAEO-AUDIT.md`. Decisions: DECISIONS.md 2026-12-09. Tests owed:
+TESTS-DEFERRED.md "Archaeo audit fixes". Compile checks pass (Windows app, Core.Tests); no tests run, app not launched.
+- Fixed: Tools Epoch "rises az" (was geometric: up to 1.4° off at 58° N); arcus visionis taken with the star on the
+  horizon (was 1° up); refraction consistent below 0° altitude; Sightline shows Sun/Moon declinations by limb, lunar
+  targets at their geocentric value, pressure/temperature, extinction-angle flag for stars; lunar extremes use each
+  night's parallax; cross-quarter and "megalithic equinox" by time on the Tools page; conventions written into the
+  labels; CSV gains Moon-centre declination, pressure and temperature columns (appended, old rows still load).
+- Proposed only (owner/main session to decide): default arcus visionis for fainter stars, ±Δ standstill band lines,
+  limb choice for the sky-view labels, site-height pressure in the engine, refraction below −1° in the vendored engine,
+  a tooltip for the sky view's centre δ readout (Home.razor was another agent's file).

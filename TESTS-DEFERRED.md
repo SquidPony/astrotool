@@ -105,5 +105,28 @@ list after the reset and delete lines as they are done.
 - deepsky.csv: the 8 added rows (NGC 281, 1851, 2359, 2362, 2808, 3201, 6541, 6723, no magnitude) draw in the deep-sky layer like other magnitude-less rows (Hyades, NGC 4755) and are found by Search.
 - Data: a second look at the double-star figures against WDS and the variable ranges and periods against GCVS/VSX (owner or a second source).
 
+## Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
+- Rerun `ArchaeoTests`, `HorizonProfileTests`, `MeasurementTests`, `StandstillHeliacalTests`, `HeliacalVisibilityTests`: defaults changed (star at 0° for arcus visionis, inverse-Bennett refraction, new CSV columns).
+- `Archaeo.RefractionForTrue(h − RefractionFromApparent(h))` returns `RefractionFromApparent(h)` within 0.01″ for h from −1.5° to 90°; 34.5′ at h = 0; within 0.1′ of Sæmundsson above 0°.
+- `RefractionFromApparent(0, 751, 10)` = 25.6′ (pressure scaling); `PressureAtHeight(0)` = 1010, `(2430)` = 751 hPa.
+- `Archaeo.RiseAzimuth` June solstice 2026, flat horizon: Stonehenge centre 49.69°, upper limb 49.25° (engine: 49.70°, 49.28°); Callanish 39.56° and 38.88° (engine 39.59°, 38.91°).
+- `Archaeo.RiseAzimuth` major standstill north, Moon: Stonehenge 40.97°, Callanish 26.20° (the old geometric values were 40.26° and 24.80°).
+- `Archaeo.Sightline` on the engine's Moon at moonrise 2025-03-07 at Callanish (az 25.99°, apparent altitude 0): `Moon.CentreDeg` within 0.03° of the geocentric declination; `DeclinationDeg` within 0.01° of the topocentric one.
+- `Archaeo.Sightline` at the engine's upper-limb sunrise azimuth, altitude 0 (Stonehenge, solstice 2026): `Sun.UpperLimbDeg` within 0.02° of the Sun's declination; `Sun.CentreDeg` 0.23° more.
+- `Archaeo.Sightline`: lunar matches carry the geocentric target declination (major-n = ε + 5.145°) and offset = target − `Moon.CentreDeg`; solar ones target − `Sun.CentreDeg`; `Detail` has both limb offsets.
+- `Archaeo.Sightline`: a star match at an apparent altitude below its magnitude (in degrees) says it is not visible that low; above it, no remark.
+- `Archaeo.Sightline` with pressure 751 hPa, 5 °C: refraction at 0.6° altitude is 21.0′ (27.8′ standard) and the declination 0.10° higher at Stonehenge's latitude, azimuth 49.95°.
+- `Archaeo.TimeMidpoints`: 2026: May +16.47°, Aug +16.42°, Nov −16.19°, Feb −16.25°, mid-solstice +0.74°; 2000 BCE: +16.63°, +16.84°, −16.70°, −16.48°, +0.48°; 3000 BCE mid-solstice +0.27°.
+- `LunarExtremes.Find` 2025: north +28.72° on 7 Mar, south −28.73° on 22 Mar; `ParallaxDeg` 0.90°–1.02°; rise azimuth equals `RiseAzimuth` with that parallax; at Callanish 7 Mar rise 25.74°.
+- `Heliacal.Find` Sirius, Memphis, 2000 BCE (Julian): default (AV 9.9°, star at 0°) 18 July; AV 9°, 10°, 11° give 17, 18, 19 July; with `visibilityAltitude` 1 each is one day later; Alexandria 139 CE AV 9° gives 20 July.
+- `Heliacal.Find` method text names the definition (true altitude 0°), or the variant when `visibilityAltitude` ≠ 0.
+- `Measurements.ToCsv`: header ends `…,note,declination_moon_centre_deg,pressure_hpa,temperature_c`; a log saved before this change (no pressure/temperature in its JSON) loads with 1010 and 10.
+- Sightline panel: pressure and temperature boxes (blank = 1010 hPa, 10 °C) change the refraction line and δ; "Pressure for site height" appears only above 150 m and fills the box; rows "Sun here" and "Moon here" show three values each; lunar matches read e.g. +28.58°.
+- Sightline panel at phone width: the six inputs and the longer notes fit; tooltips are not needed to read the conventions.
+- Tools › Epoch: each target shows "rises az centre (upper limb)"; at Stonehenge 2026 June solstice 49.7° (49.3°), major standstill N 41.0° (40.5°); "never" where a declination does not rise; Year row reads e.g. "2500 BCE = astronomical year −2499 (Julian calendar)".
+- Tools › Epoch: "The Sun by counting days" rows appear for 2026, 2000 BCE and 3000 BCE without delay or error (the solstice search runs once per page load).
+- Tools › Lunar extremes: intro shows ε ± i for the epoch; "Smallest northern monthly extreme" has a rise azimuth; scan time unchanged (one extra Moon position per extreme).
+- Tools › Heliacal, arcus visionis: Sirius at Memphis 2000 BCE with AV 10° reads 18 July; the note states the definition; the tour action `toolsHeliacal` still works.
+
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.
