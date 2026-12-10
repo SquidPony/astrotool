@@ -10,6 +10,9 @@ no astrometric solution (absent from I/311) get their position from Tycho-2: see
 not in Hipparcos at all are only added by build_sky_data.py (V < 6.6); fainter ones are in tycho2.bin.
 Hipparcos is complete to about V 7.3 to 9 depending on colour and latitude, so the faintest half-magnitude is thinner
 than the real sky.
+
+stars.csv may already have the radial-velocity column (rv_kms, last): old rows keep theirs, new rows get an empty
+cell. Run add_radial_velocities.py afterwards to fill it.
 """
 import csv
 import os
@@ -18,6 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script's folder off the path
 import star_fallbacks  # noqa: E402
 from build_sky_data import FALLBACK_NOTE  # noqa: E402
+from add_radial_velocities import NOTE as RV_NOTE  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIMIT = 8.0
@@ -61,6 +65,8 @@ def main(src):
     new += star_fallbacks.hipparcos_without_astrometry(src, {int(m["HIP"]): m for m in hipmain}, old, LIMIT, log=added)
     for v, ident, row, why in sorted(added, key=lambda a: a[0]):
         print(f"  added V {v:5.2f} {ident:<18} HD {row[9] or '-':<7} {why}")
+    for r in new:
+        r += [""] * (len(header) - len(r))  # rv_kms, if the file has it: add_radial_velocities.py fills it
     out = old + new
     out.sort(key=lambda r: float(r[6]))  # brightest first: renderers stop early
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -68,6 +74,8 @@ def main(src):
         f.write("# VizieR I/311) astrometry at epoch J2000, V < 8.0; names (V < 6.6 only) via d3-celestial starnames\n")
         f.write("# (BSD-3). See DECISIONS.md and scripts/data/extend_stars.py.\n")
         f.write(FALLBACK_NOTE)
+        if RV_NOTE and header[-1] == "rv_kms":
+            f.write(RV_NOTE)
         w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         w.writerows(out)

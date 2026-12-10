@@ -403,3 +403,106 @@ with astronomical year numbering; the observer clock uses the time zone 1900–2
   back is less certain than this agreement; JPL does not publish that uncertainty for deep time.
 - **Tests:** `PlutoDeepTimeTests` reference values changed on purpose (they were the stock crawl's output; now DE441
   from Horizons, 5e-5 AU tolerance inside the series). Not run (tests deferred until 2026-12-11).
+
+## 2026-12-10: Radial velocities for the stars; α Centauri on its centre of mass
+- **What:** `stars.csv` has a last column `rv_kms` (empty = not known). `CatalogStar.RadialVelocityKms` feeds
+  `StarMotion.Propagate`, so every star with a parallax and a radial velocity moves in a straight line in three
+  dimensions: its proper motion grows as it nears, and its path bends on the sky (perspective acceleration).
+- **Licence gate (checked before the data went in):** Pulkovo Compilation of Radial Velocities for 35,495 Hipparcos
+  stars, G. A. Gontcharov 2006, Astronomy Letters 32, 759 (2006AstL...32..759G), CDS VizieR III/252. Its ReadMe
+  (https://vizier.cfa.harvard.edu/ftp/cats/III/252/ReadMe, read today; cdsarc.cds.unistra.fr answered 404 all day)
+  has **no licence line**, the same as I/311 and V/50, which the app already uses on citation. What I rely on: the
+  values are measurements (facts) compiled from 203 published papers; CDS distributes its catalogues free of charge
+  for scientific use and asks for citation of the catalogue and of VizieR; the app is free, open-source, ad-free and
+  already non-commercial-only because of the Hipparcos licence. **Not verified today:** the wording of CDS's own
+  "Rules of usage of VizieR data" page (CDS was down; the CfA mirror does not carry it). Owner question 9 (default
+  applied: ship with credit; the column can be emptied with one script run if the answer is no).
+  Gaia DR3 was not used: it has no velocities for the brightest stars (the ones that matter here) and would have
+  needed a HIP cross-match; GCRV/XHIP are compilations with the same licence position and no gain.
+- **Fallback for bright stars:** Pulkovo leaves out most spectroscopic binaries and many hot stars (Spica, Alnitak,
+  Menkalinan ...). Where it has nothing, the Bright Star Catalogue (V/50, already a source of this file; whole
+  km/s) is used by HD number. Their effect is small (at 3000 BCE the largest is 49″, for a V 6.8 star; then 16″
+  for τ¹ Eri; five are over 10″), but the details sheet
+  can then show a radial velocity for nearly every naked-eye star.
+- **Counts:** 23,431 of 41,095 stars have a value (Pulkovo 22,388, Bright Star Catalogue 1,041, α Cen 2);
+  4,998 of the 5,001 brighter than V 6.0; 9,327 of 9,859 brighter than V 6.6. File 3,039,062 → 3,177,053 bytes.
+- **α Centauri A and B are two rows** (HIP 71683, 71681), and Hipparcos gave each star its own three-year motion,
+  which includes the 80-year orbit: the two proper motions differ by 0.34″/yr, so the app drew the pair 28′ apart
+  at 3000 BCE and 66′ apart at 10,000 BCE (they never part by more than 22″). Both rows now carry the motion of
+  the centre of mass: proper motion −3619.9, +693.8 mas/yr, parallax 747.17 mas, radial velocity −22.393 km/s
+  (Kervella, Mignard, Mérand & Thévenin 2016, A&A 594, A107, table 1; read from the paper today, arXiv:1610.06079).
+  J2000 places unchanged, so the pair keeps its J2000 offset (15″) at every date. Together with the radial velocity
+  this moves A by 32′ and B by 27′ at 3000 BCE (24′ of it is the radial velocity), 2.2° at 10,000 BCE.
+  **These are the only two rows whose old cells changed**; the script asserts it.
+- **Other doubles, noted and not changed:** 61 Cyg A/B (HIP 104214, 104217; V 5.2, 6.1; period about 680 years)
+  have the same fault at a smaller scale: their Hipparcos motions differ by 0.14″/yr, so they are drawn 9′ apart
+  at 3000 BCE and 17′ at 10,000 BCE (0.5′ at J2000). Sirius and Procyon have unseen-to-the-eye companions (50 and 41 years); Hipparcos's three-year proper
+  motion of each includes some orbital motion, which long-baseline catalogues (FK5/FK6) average out. I did not
+  measure this today; from the size of the orbits it is of the order of 1′ at 3000 BCE, about the size of the
+  radial-velocity term for Sirius. Next step if wanted: long-term proper motions from FK6 (Wielen et al. 1999,
+  CDS I/264) for the bright astrometric binaries, and a centre of mass for 61 Cyg. Orbital motion itself (the star
+  circling the centre of mass) is at most a few arcseconds for any of them and is ignored.
+- **The model, checked:** `StarMotion.Propagate` is the standard model of stellar motion (ESA 1997, The Hipparcos
+  and Tycho Catalogues, vol. 1, §1.5.5): position vector from parallax, velocity from proper motion and radial
+  velocity, r(t) = r₀ + v·t, then back to a direction. It was already written that way; only the radial velocity
+  was missing (0 everywhere). It leaves out light-time and special relativity, which SOFA's iauStarpm includes.
+  `scripts/data/check_space_motion.py` holds a line-for-line copy of the C# and an independent Python port of
+  iauStarpv + iauStarpm. Over all 23,206 stars with a radial velocity and a usable parallax, at 10,000 BCE the two
+  differ by more than 1″ for six stars; the largest is 3.0″ (Groombridge 1830). The app's own code, run through a
+  scratch console program on the new file, agrees with the Python copy to 5e-10″ (123,285 positions).
+  Published check: straight-line motion from the new α Cen values gives closest approach 0.967 pc, 27,955 years
+  after J2000; the figures usually quoted are about 0.9–1.0 pc and 27–28 thousand years.
+- **Bad parallaxes:** parallax ≤ 0 (422 stars: no solution, or negative) means distance unknown: great-circle motion
+  at the catalogue rate, radial velocity ignored. A small positive parallax needs no cap, because the radial term
+  scales with v_r·t·parallax and nothing is divided by it: among the 1,200 stars under 1 mas the largest
+  radial-velocity shift at 10,000 BCE is 1.9″. No non-finite result for any star at ±12,000 years.
+- **What it changes** (shift of the J2000-frame place from using the radial velocity; last columns: this model
+  against SOFA). 3000 BCE = 5,000 years before J2000, 10,000 BCE = 12,000.
+
+  | Star | V | RV km/s | shift 3000 BCE | vs SOFA | shift 10,000 BCE | vs SOFA |
+  |---|---|---|---|---|---|---|
+  | α Cen A and B (centre of mass) | −0.01, 1.35 | −22.4 | 24.0′ | 0.05″ | 120.9′ | 0.27″ |
+  | Sirius | −1.44 | −5.5 | 1.2′ | 0.00″ | 6.6′ | 0.00″ |
+  | Arcturus | −0.05 | −5.2 | 26.8″ | 0.00″ | 2.5′ | 0.01″ |
+  | Vega | 0.03 | −20.6 | 23.7″ | 0.00″ | 2.2′ | 0.00″ |
+  | Capella | 0.08 | +29.5 | 25.2″ | 0.00″ | 2.5′ | 0.01″ |
+  | Procyon | 0.40 | −3.3 | 30.1″ | 0.00″ | 2.9′ | 0.00″ |
+  | Altair | 0.76 | −26.6 | 1.4′ | 0.00″ | 7.9′ | 0.02″ |
+  | Aldebaran | 0.87 | +54.2 | 13.7″ | 0.00″ | 1.3′ | 0.01″ |
+  | Pollux | 1.16 | +3.2 | 5.0″ | 0.00″ | 28.7″ | 0.00″ |
+  | Fomalhaut | 1.17 | +6.5 | 8.0″ | 0.00″ | 46.2″ | 0.00″ |
+  | Canopus | −0.62 | +20.3 | 0.17″ | 0.00″ | 1.0″ | 0.00″ |
+  | Rigel, Betelgeuse, Antares, Spica, Polaris | | | under 0.2″ | | under 1″ | |
+  | Alcyone (Pleiades) | 2.85 | +5.4 | 0.05″ | 0.00″ | 0.31″ | 0.00″ |
+  | τ Cet | 3.49 | −16.8 | 3.7′ | 0.01″ | 20.3′ | 0.04″ |
+  | δ Pav | 3.55 | −21.4 | 2.4′ | 0.01″ | 13.5′ | 0.03″ |
+  | ε Eri | 3.72 | +16.3 | 2.2′ | 0.00″ | 12.9′ | 0.02″ |
+  | e Eri (82 Eri) | 4.26 | +87.4 | 20.7′ | 0.18″ | 129.6′ | 1.1″ |
+  | 40 Eri A | 4.43 | −42.5 | 14.1′ | 0.07″ | 73.7′ | 0.44″ |
+  | ε Ind | 4.69 | −40.0 | 20.7′ | 0.10″ | 105.3′ | 0.58″ |
+  | μ Cas | 5.17 | −98.9 | 19.6′ | 0.20″ | 100.4′ | 1.1″ |
+  | 61 Cyg A | 5.20 | −65.9 | 38.3′ | 0.27″ | 185.0′ | 1.4″ |
+  | Groombridge 1830 | 6.42 | −98.3 | 30.0′ | 0.44″ | 143.9′ | 3.0″ |
+  | Lacaille 9352 | 7.35 | +8.0 | 7.1′ | 0.00″ | 36.6′ | 0.08″ |
+  | Lalande 21185 | 7.49 | −85.8 | 58.1′ | 0.46″ | 265.6′ | 1.9″ |
+
+  At 3000 BCE the shift is over 1′ for 44 of the stars brighter than V 6.6 (67 of the whole list), over 10″ for
+  202 (402), over 1″ for 1,282 (3,010). Barnard's star (V 9.5) and Kapteyn's star (V 8.9) are fainter than this
+  list: they are Tycho-2 stars in the sky view and move at their catalogue rate.
+- **Every place a star is put at another date** goes through `CatalogStar.PositionAt` or `StarProjector`, which
+  both call `StarMotion.Propagate` with the radial velocity: the sky view's star list (`SkyScene.BuildCatalog`,
+  `StarBlock`; sky.js gets finished J2000-frame places and does no star motion of its own for these stars), the
+  sightline and alignment matches (`Archaeo`), heliacal risings and settings by arcus visionis and by Schaefer's
+  model (`Heliacal`, `HeliacalPhysical`), the details sheet (`ObjectInfo`, which also lists the radial
+  velocity), tonight's telescope targets (`Showpieces`, `StarProjector.Altitude`). Lunar extremes use no stars.
+- **Tycho-2 faint stars** (`FaintStars.cs`, `unpackTile` in sky.js) have no parallax or radial velocity in the
+  file: they move in a straight line at infinite distance (a great circle at the catalogue rate). That is right for
+  them: they are far (the near, fast stars are almost all in the Hipparcos list), and their proper motions are
+  kept to about 5 % anyway. Not changed.
+- **Data format:** the new column is last; rows, ids and order are as they were. The reader takes rows with or
+  without it. Nothing saved by the app holds star data (saved things hold ids such as `hip:32349`); the sky view's
+  packed star list is places and magnitudes, unchanged in shape. `build_tycho.py` reads columns by number from the
+  front: not affected. Build order: `build_sky_data.py`, `extend_stars.py`, then `add_radial_velocities.py`.
+- **Speed:** nothing new on the per-frame path (stars are placed once per 0.1-year step of the date, in .NET).
+  Placing all 41,095 stars: 4–5 ms on this PC with or without radial velocities (same arithmetic; the value was
+  a zero before).

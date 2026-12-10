@@ -142,7 +142,7 @@ public static class ObjectDescriber
     private static ObjectInfo DescribeStar(CatalogStar s, SkyTime utc, GeoLocation where, ObserverClock zone)
     {
         var proj = new SkyEngine.StarProjector(utc, where);
-        var r = proj.Project(s.RaDeg / 15, s.DecDeg, s.PmRaMas, s.PmDecMas, s.ParallaxMas);
+        var r = proj.Project(s);
         var (raNow, decNow) = s.PositionAt(utc.Astro.tt / 365.25);
         var sections = new List<InfoSection>
         {
@@ -161,6 +161,9 @@ public static class ObjectDescriber
             star.Add(new("Parallax", $"{s.ParallaxMas:F2} mas"));
         }
         star.Add(new("Proper motion", $"{Math.Sqrt(s.PmRaMas * s.PmRaMas + s.PmDecMas * s.PmDecMas) / 1000:F3}″ per year"));
+        if (s.RadialVelocityKms is { } rv)
+            star.Add(new("Radial velocity", (rv > 0 ? "+" : rv < 0 ? "−" : "") + Math.Abs(rv).ToString("0.#", Inv) + " km/s"
+                + (rv > 0 ? " (receding)" : rv < 0 ? " (approaching)" : "")));
         star.Add(new("Catalogue", s.CatalogueIds));
         if (!s.HasHip) star.Add(new("Source", "Not in the Hipparcos Catalogue: position and motion from Tycho-2, no distance"));
         sections.Add(new InfoSection("Star", star));

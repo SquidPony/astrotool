@@ -199,6 +199,7 @@ public static class SkyEngine
         /// <param name="pmRaMasPerYear">Proper motion in RA as mu_alpha* = mu_alpha cos(dec), mas/yr.</param>
         /// <param name="pmDecMasPerYear">Proper motion in Dec, mas/yr.</param>
         /// <param name="parallaxMas">Parallax (0 if unknown); with <paramref name="radialVelocityKms"/> gives rigorous space motion.</param>
+        /// <param name="radialVelocityKms">Radial velocity, km/s, positive = receding (0 if unknown).</param>
         public (double RaHours, double DecDeg, double AltDeg, double AzDeg, double AltAirlessDeg, string Constellation)
             Project(double raHoursJ2000, double decDegJ2000, double pmRaMasPerYear = 0, double pmDecMasPerYear = 0,
                 double parallaxMas = 0, double radialVelocityKms = 0)
@@ -218,15 +219,20 @@ public static class SkyEngine
             return (r, d, alt, az, airless, constellation);
         }
 
+        /// <summary>A catalogue star with all it has: proper motion, parallax and radial velocity.</summary>
+        public (double RaHours, double DecDeg, double AltDeg, double AzDeg, double AltAirlessDeg, string Constellation)
+            Project(CatalogStar s) =>
+            Project(s.RaDeg / 15, s.DecDeg, s.PmRaMas, s.PmDecMas, s.ParallaxMas, s.RadialVelocityKms ?? 0);
+
         /// <summary>
         /// Apparent (refracted) altitude only, by the same steps as <see cref="Project"/> but without the equatorial
         /// coordinates of date or the constellation lookup: for sampling many objects over a night.
         /// </summary>
         public double Altitude(double raHoursJ2000, double decDegJ2000, double pmRaMasPerYear = 0, double pmDecMasPerYear = 0,
-            double parallaxMas = 0)
+            double parallaxMas = 0, double radialVelocityKms = 0)
         {
             var (raDeg, decDeg) = StarMotion.Propagate(raHoursJ2000 * 15, decDegJ2000, pmRaMasPerYear, pmDecMasPerYear,
-                parallaxMas, 0, _yearsSinceJ2000);
+                parallaxMas, radialVelocityKms, _yearsSinceJ2000);
             double ra = raDeg * Math.PI / 180.0, dec = decDeg * Math.PI / 180.0;
             double x = Math.Cos(dec) * Math.Cos(ra) + _vx, y = Math.Cos(dec) * Math.Sin(ra) + _vy, z = Math.Sin(dec) + _vz;
             double n = Math.Sqrt(x * x + y * y + z * z);

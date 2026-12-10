@@ -11,7 +11,8 @@ Usage: python -I scripts/data/build_sky_data.py <download-dir>
                 from github.com/ofrohn/d3-celestial (BSD-3-Clause)
 
 Writes:
-  AstroTool.Core/Data/stars.csv        one row per star (embedded resource; C# is the single source of truth)
+  AstroTool.Core/Data/stars.csv        one row per star (embedded resource; C# is the single source of truth);
+                                       then run extend_stars.py and, last, add_radial_velocities.py (adds rv_kms)
   AstroTool.Core/Data/messier.csv      Messier objects
   AstroTool.Core/Data/deepsky.csv      OpenNGC objects to magnitude 12.5 plus all Messier/named ones (CC BY-SA 4.0)
   AstroTool/wwwroot/data/constellations.json   lines, boundaries and label points (render-only data)

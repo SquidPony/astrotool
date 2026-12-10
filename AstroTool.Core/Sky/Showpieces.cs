@@ -195,20 +195,20 @@ public static class Showpieces
             int best = 0;
             for (int k = 0; k < projectors.Length; k++)
             {
-                double a = projectors[k].Altitude(p.RaHours, p.DecDeg, p.PmRa, p.PmDec, p.Plx);
+                double a = projectors[k].Altitude(p.RaHours, p.DecDeg, p.PmRa, p.PmDec, p.Plx, p.Rv);
                 if (a > max) { max = a; best = k; }
             }
-            items.Add(new ShowpieceSight(s, atNow.Altitude(p.RaHours, p.DecDeg, p.PmRa, p.PmDec, p.Plx), max, times[best]));
+            items.Add(new ShowpieceSight(s, atNow.Altitude(p.RaHours, p.DecDeg, p.PmRa, p.PmDec, p.Plx, p.Rv), max, times[best]));
         }
         var ordered = items.OrderByDescending(i => i.UsefulTonight).ThenByDescending(i => i.MaxAltitudeDeg).ToList();
         return new ShowpieceNight(now, where, window, ordered);
     }
 
-    /// <summary>J2000 position (with proper motion and parallax for stars), or null if the id is not in the catalogue.</summary>
-    private static (double RaHours, double DecDeg, double PmRa, double PmDec, double Plx)? Position(Showpiece s)
+    /// <summary>J2000 position (with proper motion, parallax and radial velocity for stars), or null if the id is not in the catalogue.</summary>
+    private static (double RaHours, double DecDeg, double PmRa, double PmDec, double Plx, double Rv)? Position(Showpiece s)
     {
         if (s.IsStar)
-            return SkyCatalog.Star(s.Id) is { } star ? (star.RaDeg / 15, star.DecDeg, star.PmRaMas, star.PmDecMas, star.ParallaxMas) : null;
-        return SkyCatalog.DeepSky(s.Id) is { } d ? (d.RaDeg / 15, d.DecDeg, 0, 0, 0) : null;
+            return SkyCatalog.Star(s.Id) is { } star ? (star.RaDeg / 15, star.DecDeg, star.PmRaMas, star.PmDecMas, star.ParallaxMas, star.RadialVelocityKms ?? 0) : null;
+        return SkyCatalog.DeepSky(s.Id) is { } d ? (d.RaDeg / 15, d.DecDeg, 0, 0, 0, 0) : null;
     }
 }
