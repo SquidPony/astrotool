@@ -8,6 +8,7 @@
 @inject SensorService Sensors
 @inject IJSRuntime JS
 @inject MeasurementStore Log
+@inject LocationService Places
 @implements IAsyncDisposable
 
 <div class="sky-page @(_ar ? "live" : "") @(_camera ? "camera" : "")">
@@ -34,7 +35,15 @@
             }
             }
         </div>
-        <div class="sky-loc">@Astronomy.Location.Name</div>
+        @if (Places.IsGuest)
+        {
+            @* A place opened from the eclipse tool for this session: say so, and offer the way back. *@
+            <button class="sky-loc sky-guest" title="This is not your site. Tap to return to @(Places.Home?.Name ?? "your site")." @onclick="Places.ReturnHome">Viewing from @Astronomy.Location.Name · ↩ @(Places.Home?.Name ?? "my site")</button>
+        }
+        else
+        {
+            <div class="sky-loc">@Astronomy.Location.Name</div>
+        }
     </div>
 
     <div class="sky-fabs">

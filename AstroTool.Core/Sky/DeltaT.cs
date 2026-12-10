@@ -114,7 +114,7 @@ public static class DeltaT
     };
 
     /// <summary>Last year with a lunar-ephemeris correction, and its size: b·((year₀ − year)/100)² seconds before year₀.</summary>
-    public const double LunarCorrectionEndYear = 755, LunarCorrectionSecondsPerCentury2 = 0.53;
+    public const double LunarCorrectionEndYear = 755, LunarCorrectionSecondsPerCentury2 = 0.42;
 
     /// <summary>
     /// Seconds added to a published ΔT so that it goes with the Moon this app computes (the engine fitted to JPL DE441).
@@ -124,14 +124,18 @@ public static class DeltaT
     /// theory "j = 2" with a tidal acceleration of −26″/cy² (Morrison &amp; Stephenson 2004, which Espenak &amp; Meeus
     /// fitted; Stephenson, Morrison &amp; Hohenkerk 2016 §3a, who use DE430 only after 1600). The DE441 Moon runs behind
     /// that one in antiquity, so the same record needs a larger ΔT here. Measured, not derived from the two theories'
-    /// nominal accelerations (those are not comparable between theories: SMH find DE430 at −25.82 within 10″ of j = 2
-    /// at −26): the app's central-path ΔT limits against SMH's table S10 for the same records are +40 s (136 BCE),
-    /// +50 s (181 BCE), +120 s (709 BCE) with the same widths, and its eclipse times against the Five Millennium
-    /// Canon give the same curve from 136 to 1223 BCE. b·((755 − year)/100)² with b = 0.53 s/cy² follows those six
-    /// epochs to 10 s; later than 755 nothing is measured and nothing is added. Before 1223 BCE it is an
-    /// extrapolation (750 s at 3000 BCE, against an uncertainty of ΔT itself of hours).
-    /// The Canon's own term −0.000012932 (y − 1955)² s converts to <i>its</i> ephemeris (ELP-2000/82) and is not used.
-    /// See DECISIONS.md 2026-12-10 "ΔT and the lunar ephemeris".
+    /// nominal accelerations (those are not comparable between theories): for 41 solar-eclipse records of SMH 2016's
+    /// tables S10 and S11 (709 BCE to 1575 CE; 14 at sites printed in their supplement, 27 at the records' well-known
+    /// sites, accepted where both limits or a critical one reproduce) the app's central-path ΔT limits were compared
+    /// with theirs, 75 limits in all. Ours minus theirs: 0 ± 13 s (mean, scatter of one record) for the 21 records
+    /// after 800 CE; +8 to +17 s for four of 702–822; +20 to +40 s around the turn of the era; +70 to +100 s for
+    /// 709–431 BCE (+45 at 601 BCE). b·((755 − year)/100)² with b = 0.42 s/cy² leaves a mean residual of 0 s and an RMS of 16 s per
+    /// record (11 s for the 14 printed sites); b is good to about ± 0.06 (0.38 by least squares, 0.46 by least absolute
+    /// residuals, 0.48 from the printed sites alone) and the end year to a few centuries (600 to 950 fit alike). Round 5
+    /// had 0.53 from three of these records and an indirect comparison with the Five Millennium Canon. Later than 755
+    /// nothing is added. Before 709 BCE it is an extrapolation (590 s at 3000 BCE, against an uncertainty of ΔT itself
+    /// of hours). The Canon's own term −0.000012932 (y − 1955)² s converts to <i>its</i> ephemeris (ELP-2000/82) and
+    /// is not used. See DECISIONS.md 2026-12-10 "ΔT lunar-ephemeris term refitted on 41 records".
     /// </para>
     /// </summary>
     public static double LunarEphemerisCorrection(double year)
@@ -214,7 +218,7 @@ public static class DeltaT
     };
 
     private const string LunarNote =
-        " Before 755 CE a small term is added (0.53 s × centuries before 755, squared: 120 s at 763 BCE) so the value " +
+        " Before 755 CE a small term is added (0.42 s × centuries before 755, squared: 97 s at 763 BCE) so the value " +
         "goes with this app's Moon (JPL DE441) and not the authors' lunar theory.";
 
     /// <summary>Julian epoch year (2000.0 = J2000) for UT days since J2000.</summary>

@@ -115,7 +115,7 @@ public sealed record HistoricalLunarEclipse(SkyTime Greatest, double DeltaTSecon
 /// path edge is good to a few km (a second or two of ΔT) at best. Horizon: flat, standard refraction.
 /// </para>
 /// </summary>
-public static class HistoricalEclipses
+public static partial class HistoricalEclipses
 {
     /// <summary>Earth rotation, degrees per second of UT (360° × 1.00273781191135448 / 86400).</summary>
     public const double RotationDegPerSecond = 360.0 * 1.00273781191135448 / 86400.0;
@@ -265,7 +265,7 @@ public static class HistoricalEclipses
     /// about the pole of date. Evaluating the shadow at the site for any time and any ΔT shift then costs a few
     /// dozen nanoseconds, which is what makes the ΔT searches cheap.
     /// </summary>
-    private sealed class SolarGeometry
+    private sealed partial class SolarGeometry
     {
         private const int Half = 40;
         private const double Step = 6.0 / 1440.0;
@@ -277,7 +277,7 @@ public static class HistoricalEclipses
         private readonly GeoLocation _site;
         private readonly double[] _mx, _my, _mz, _sx, _sy, _sz;   // geocentric Moon and Sun, EQJ, AU
         private readonly double[,] _rot;                           // equator of date -> EQJ
-        private readonly double _ox, _oy, _oz;                     // site at ut0, equator of date, AU
+        private double _ox, _oy, _oz;                              // site at ut0, equator of date, AU
 
         public SolarGeometry(AstroTime greatest, GeoLocation site)
         {

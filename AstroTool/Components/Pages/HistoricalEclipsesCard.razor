@@ -2,6 +2,7 @@
 @using AstroTool.Components.Sky
 @inject AstronomyService Astronomy
 @inject NavigationManager Nav
+@inject AstroTool.Services.LocationService Places
 @implements IDisposable
 
 @* Eclipses of the past at a place, with their dependence on ΔT (AstroTool.Core/Sky/HistoricalEclipses.cs). *@
@@ -99,6 +100,36 @@
                         the range if it is normally distributed about the nominal value with σ = @DateReliability.Span(s.SigmaSeconds). An end marked
                         sunrise or sunset is where the Sun reaches the horizon at mid-eclipse, not the edge of the path. Path edges are for a smooth
                         Moon of mean radius: good to a few km, a second or two of ΔT.</p>
+                    @if (_path is { Count: > 1 } path)
+                    {
+                        double dSigma = HistoricalEclipses.RotationDegPerSecond * s.SigmaSeconds;
+                        bool spread = dSigma * _plotXs >= 2;
+                        <div class="card-title sub">Path sketch <small>(no map: a latitude and longitude grid around the place, north up)</small></div>
+                        <svg class="path-sketch" viewBox="0 0 @PlotW @PlotH" role="img" aria-label="Sketch of the central path near the place for nominal ΔT and ΔT ± σ">
+                            <clipPath id="eclPathClip"><rect x="0" y="0" width="@PlotW" height="@PlotH" /></clipPath>
+                            @foreach (var g in GridLines())
+                            {
+                                <line x1="@F(g.X1)" y1="@F(g.Y1)" x2="@F(g.X2)" y2="@F(g.Y2)" stroke="#22314d" stroke-width="1" />
+                                @SvgText(g.LabelX, g.LabelY, "#8fa6c6", 9, g.Label)
+                            }
+                            <g clip-path="url(#eclPathClip)">
+                                <path d="@Band(path, 0)" fill="rgba(255,179,92,0.32)" stroke="#ffb35c" stroke-width="1" />
+                                <path d="@CentreLine(path, 0)" fill="none" stroke="#ffb35c" stroke-width="0.7" stroke-dasharray="1 3" />
+                                @if (spread)
+                                {
+                                    <path d="@Band(path, -dSigma)" fill="none" stroke="#6fb1ff" stroke-width="1.2" stroke-dasharray="5 3" />
+                                    <path d="@Band(path, dSigma)" fill="none" stroke="#ff7a9a" stroke-width="1.2" stroke-dasharray="5 3" />
+                                }
+                            </g>
+                            <circle cx="@F(PlotW / 2)" cy="@F(PlotH / 2)" r="3.2" fill="#fff" stroke="#000" stroke-width="0.8" />
+                            @SvgText(PlotW / 2 + 6, PlotH / 2 - 5, "#fff", 10, LatLon(_site.LatitudeDeg, _site.LongitudeDeg))
+                        </svg>
+                        <p class="note-dim">Amber band: where the eclipse is @(s.GlobalKind == CosineKitty.EclipseKind.Annular ? "annular" : "total or annular") at the nominal ΔT, between its
+                            two limits (dotted: the centre line). @if (spread) { <span>Blue dashes: the same band for ΔT − σ, @dSigma.ToString(dSigma < 10 ? "F2" : "F1", Inv)° further
+                            west; pink dashes: for ΔT + σ, as far east.</span> } else { <span>ΔT ± σ moves it by less than the line's width.</span> }
+                            A change of ΔT slides the whole path along the parallels, 0.0042° per second, without changing its shape. The white dot is the
+                            place; scale true at its latitude. Coastlines are not drawn.</p>
+                    }
                 }
                 <div class="card-title sub">By ΔT <small>(tap a row for its contacts)</small></div>
                 <div class="data-wrap">
@@ -199,6 +230,81 @@
                     88 km atmosphere (Astronomy Engine): magnitudes come out 0.005–0.007 larger and the phases about a minute longer than in
                     NASA's Five Millennium Canon, which uses a different rule for the shadow's size.</p>
             }
+            @if (open)
+            {
+                bool sol = e.IsSolar;
+                <div class="card-title sub">What a record says <small>(→ the ΔT it allows)</small></div>
+                <div class="row">
+                    <select class="astro-input" style="flex:1 1 11em" @bind="_recKind" aria-label="Statement">
+                        @if (sol)
+                        {
+                            <option value="Total">Total here</option>
+                            <option value="Annular">Annular here (a ring)</option>
+                            <option value="Central">Total or annular</option>
+                            <option value="NotCentral">Seen, not complete</option>
+                            <option value="MagnitudeAtLeast">Large: magnitude at least…</option>
+                            <option value="MagnitudeAtMost">Small: magnitude at most…</option>
+                        }
+                        <option value="RoseEclipsed">@(sol ? "Sun" : "Moon") rose eclipsed</option>
+                        <option value="SetEclipsed">@(sol ? "Sun" : "Moon") set eclipsed</option>
+                        <option value="Timed">A timed contact…</option>
+                    </select>
+                    @if (sol && _recKind is "MagnitudeAtLeast" or "MagnitudeAtMost")
+                    {
+                        <input class="astro-input" type="number" step="0.01" min="0" max="1.1" style="flex:0 0 5.5em" @bind="_recMag" aria-label="Magnitude: fraction of the Sun's diameter" title="Fraction of the Sun's diameter covered at the largest phase seen" />
+                    }
+                    @if (_recKind == "Timed")
+                    {
+                        <select class="astro-input" style="flex:1 1 9em" @bind="_recContact" aria-label="Contact">
+                            @foreach (var c in Enum.GetValues<RecordContact>())
+                            {
+                                <option value="@c">@HistoricalEclipses.ContactName(c, sol)</option>
+                            }
+                        </select>
+                        <input class="astro-input" type="number" step="0.1" style="flex:0 0 5em" @bind="_recTime" aria-label="Time" />
+                        <select class="astro-input" style="flex:0 0 6.5em" @bind="_recUnit" aria-label="Unit" title="Equinoctial hours, minutes, or Babylonian time-degrees (UŠ, 4 minutes each)">
+                            <option value="h">hours</option>
+                            <option value="min">min</option>
+                            <option value="us">° (UŠ)</option>
+                        </select>
+                        <select class="astro-input" style="flex:1 1 8em" @bind="_recRef" aria-label="Counted">
+                            @foreach (var r in Enum.GetValues<TimeReference>())
+                            {
+                                <option value="@r">@HistoricalEclipses.ReferenceName(r)</option>
+                            }
+                        </select>
+                        <label class="check" title="Allowance either way, in the same unit">± <input class="astro-input" type="number" step="0.1" min="0" style="width:4.5em" @bind="_recTol" /></label>
+                    }
+                </div>
+                <div class="row">
+                    <label class="check" title="A record of the same eclipse from somewhere else, e.g. a second town"><input type="checkbox" @bind="_recOther" /> At another place</label>
+                    @if (_recOther)
+                    {
+                        <label class="check">Lat <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6em" @bind="_recLat" />° N</label>
+                        <label class="check">Lon <input class="astro-input" type="number" step="0.01" min="-180" max="180" style="width:6em" @bind="_recLon" />° E</label>
+                    }
+                    <button class="btn-astro" @onclick="() => AddRecord(ee)" disabled="@_recBusy">@(_recBusy ? $"Working… {_recProgress * 100:F0} %" : "Add")</button>
+                    @if (_recBusy) { <button class="btn-astro" @onclick="CancelRecord">Cancel</button> }
+                </div>
+                @if (_recMessage != null) { <div class="note">@_recMessage</div> }
+                @foreach (var row in _records)
+                {
+                    var rr = row;
+                    <div class="sheet-row"><span class="k">@row.Place: @HistoricalEclipses.Describe(row.Record, sol)</span>
+                        <span class="v">@Ranges(row.Ranges, e) <button class="sheet-btn" title="Remove" @onclick="() => _records.Remove(rr)">✕</button></span></div>
+                }
+                @if (_records.Count > 1)
+                {
+                    var all = HistoricalEclipses.Intersect(_records.Select(x => x.Ranges));
+                    <div class="sheet-row"><span class="k"><b>All @_records.Count together</b></span><span class="v"><b>@Ranges(all, e)</b></span></div>
+                }
+                @if (_records.Count > 0)
+                {
+                    <p class="note-dim">@Verdict(HistoricalEclipses.Intersect(_records.Select(x => x.Ranges)), e) Searched ± @DateReliability.Span(e.SearchHalfRangeSeconds) about the
+                        nominal ΔT, on this app's Moon (JPL DE441). Flat horizon, upper limb, standard refraction; "eclipsed" for the Moon means the umbral
+                        phase. A timed contact always gets at least a minute either way. Hours are equal hours, not seasonal ones.</p>
+                }
+            }
         }
         @if (shown.Count > _limit)
         {
@@ -206,8 +312,9 @@
         }
         @if (_custom || _siteIsCustom)
         {
-            <p class="note-dim">"Sky ›" sets the sky view's clock to the eclipse maximum at nominal ΔT. The sky is drawn for the app's site
-                (@Astronomy.Location.Name), not for the place typed here; make it the site in Settings to see the eclipse from there.</p>
+            <p class="note-dim">"Sky ›" sets the sky view's clock to the eclipse maximum at nominal ΔT and shows the sky from the place typed here
+                (@_siteLabel), with a flat horizon. Your own site is not changed: the sky view names the place in amber at the top, and a tap on
+                that label goes back to your site.</p>
         }
     }
 </section>
@@ -243,9 +350,10 @@
         var w = Astronomy.Where;
         (_lat, _lon, _height) = (Math.Round(w.LatitudeDeg, 4), Math.Round(w.LongitudeDeg, 4), Math.Round(w.HeightM));
         _model = DeltaT.Current;
+        (_recLat, _recLon) = (_lat, _lon);
     }
 
-    public void Dispose() => _cts?.Cancel();
+    public void Dispose() { _cts?.Cancel(); _recCts?.Cancel(); }
 
     private void UseCustom() => _custom = true;
 
@@ -320,6 +428,191 @@
     {
         _open = ReferenceEquals(_open, e) ? null : e;
         _variant = 2;
+        _recCts?.Cancel();
+        _records.Clear();
+        _recMessage = null;
+        _path = null;
+        if (_open == null) return;
+        if (!e.IsSolar && _recKind is not ("RoseEclipsed" or "SetEclipsed" or "Timed")) _recKind = "RoseEclipsed";
+        if (_recKind == "Timed" || !e.IsSolar) _recRef = e.IsSolar ? TimeReference.AfterSunrise : TimeReference.AfterSunset;
+        if (e is HistoricalSolarEclipse { GlobalKind: not CosineKitty.EclipseKind.Partial } s) _ = SketchPath(s);
+    }
+
+    // ---------- path sketch ----------
+
+    private const double PlotW = 360, PlotH = 240;
+    private List<PathPoint>? _path;
+    private double _plotXs = 1, _plotYs = 1;   // pixels per degree of longitude and latitude
+
+    /// <summary>The central path near the place, off the UI thread (some tens of milliseconds on a PC).</summary>
+    private async Task SketchPath(HistoricalSolarEclipse s)
+    {
+        var site = _site;
+        var model = _model;
+        double dSigma = HistoricalEclipses.RotationDegPerSecond * s.SigmaSeconds;
+        double halfLon = Math.Clamp(Math.Max(8, 1.6 * dSigma + 6), 8, 70);
+        double xs = PlotW / 2 / halfLon, ys = xs / Math.Max(0.25, Math.Cos(site.LatitudeDeg * Math.PI / 180));
+        double halfLat = PlotH / 2 / ys;
+        try
+        {
+            var path = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return HistoricalEclipses.CentralPath(s, site.LongitudeDeg, halfLon + dSigma + 1, site.LatitudeDeg - halfLat, site.LatitudeDeg + halfLat);
+            });
+            if (!ReferenceEquals(_open, s)) return;
+            (_path, _plotXs, _plotYs) = (path, xs, ys);
+            StateHasChanged();
+        }
+        catch (Exception ex) { AppLog.Error("Tools.HistoricalEclipses.Path", ex); }
+    }
+
+    private static string F(double v) => v.ToString("0.#", Inv);
+
+    /// <summary>An SVG text element (Razor reserves the tag name inside code blocks, so it is written as markup).</summary>
+    private static MarkupString SvgText(double x, double y, string fill, int size, string text) =>
+        new($"<text x=\"{F(x)}\" y=\"{F(y)}\" fill=\"{fill}\" font-size=\"{size}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+    private double Px(double lonDeg) => PlotW / 2 + (lonDeg - _site.LongitudeDeg) * _plotXs;
+    private double Py(double latDeg) => PlotH / 2 - (latDeg - _site.LatitudeDeg) * _plotYs;
+
+    /// <summary>The band between the two limits as closed outlines, moved east by <paramref name="shiftDeg"/>.</summary>
+    private string Band(List<PathPoint> path, double shiftDeg)
+    {
+        var sb = new System.Text.StringBuilder();
+        int i = 0;
+        while (i < path.Count)
+        {
+            if (path[i].LeftLatDeg == null || path[i].RightLatDeg == null) { i++; continue; }
+            int j = i;
+            while (j + 1 < path.Count && path[j + 1].LeftLatDeg != null && path[j + 1].RightLatDeg != null) j++;
+            if (j > i)
+            {
+                for (int k = i; k <= j; k++)
+                    sb.Append(k == i ? 'M' : 'L').Append(F(Px(path[k].LeftLonDeg!.Value + shiftDeg))).Append(' ').Append(F(Py(path[k].LeftLatDeg!.Value)));
+                for (int k = j; k >= i; k--)
+                    sb.Append('L').Append(F(Px(path[k].RightLonDeg!.Value + shiftDeg))).Append(' ').Append(F(Py(path[k].RightLatDeg!.Value)));
+                sb.Append('Z');
+            }
+            i = j + 1;
+        }
+        return sb.ToString();
+    }
+
+    private string CentreLine(List<PathPoint> path, double shiftDeg)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int k = 0; k < path.Count; k++)
+        {
+            bool gap = k == 0 || path[k].MinutesFromGreatest - path[k - 1].MinutesFromGreatest > 1.1;
+            sb.Append(gap ? 'M' : 'L').Append(F(Px(path[k].LonDeg + shiftDeg))).Append(' ').Append(F(Py(path[k].LatDeg)));
+        }
+        return sb.ToString();
+    }
+
+    private IEnumerable<(double X1, double Y1, double X2, double Y2, double LabelX, double LabelY, string Label)> GridLines()
+    {
+        double halfLon = PlotW / 2 / _plotXs, halfLat = PlotH / 2 / _plotYs;
+        double step = new[] { 1.0, 2, 5, 10, 20, 30 }.FirstOrDefault(v => 2 * halfLon / v <= 8, 30);
+        for (double lon = Math.Ceiling((_site.LongitudeDeg - halfLon) / step) * step; lon <= _site.LongitudeDeg + halfLon; lon += step)
+        {
+            double x = Px(lon), w = lon - 360 * Math.Floor((lon + 180) / 360);
+            yield return (x, 0, x, PlotH, x + 2, PlotH - 3, $"{Math.Abs(w):0}°{(w < 0 ? "W" : "E")}");
+        }
+        for (double lat = Math.Ceiling((_site.LatitudeDeg - halfLat) / step) * step; lat <= _site.LatitudeDeg + halfLat; lat += step)
+        {
+            if (Math.Abs(lat) > 90) continue;
+            double y = Py(lat);
+            yield return (0, y, PlotW, y, 2, y - 2, $"{Math.Abs(lat):0}°{(lat < 0 ? "S" : "N")}");
+        }
+    }
+
+    // ---------- records ----------
+
+    private sealed record RecordRow(EclipseRecord Record, string Place, List<DeltaTRange> Ranges);
+
+    private readonly List<RecordRow> _records = new();
+    private string _recKind = "Total", _recUnit = "h";
+    private RecordContact _recContact = RecordContact.Begin;
+    private TimeReference _recRef = TimeReference.AfterSunrise;
+    private double _recMag = 0.9, _recTime = 1, _recTol = 0.25, _recLat, _recLon;
+    private bool _recOther, _recBusy;
+    private double _recProgress;
+    private string? _recMessage;
+    private CancellationTokenSource? _recCts;
+
+    /// <summary>Work out the ΔT ranges one statement allows (off the UI thread, with progress and cancel) and add it to the list.</summary>
+    private async Task AddRecord(HistoricalEclipse e)
+    {
+        if (_recBusy || !Enum.TryParse<RecordKind>(_recKind, out var kind)) return;
+        _recMessage = null;
+        if (_recOther && (!(Math.Abs(_recLat) <= 90) || !(Math.Abs(_recLon) <= 180)))
+        {
+            _recMessage = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
+            return;
+        }
+        double unit = _recUnit switch { "min" => 1 / 60.0, "us" => 4 / 60.0, _ => 1 };
+        if (kind == RecordKind.Timed && (!double.IsFinite(_recTime) || !double.IsFinite(_recTol) || _recTol < 0 || Math.Abs(_recTime * unit) > 24))
+        {
+            _recMessage = "The time must be a number within 24 hours, the allowance zero or more.";
+            return;
+        }
+        var site = _recOther ? new GeoLocation(_recLat, _recLon, 0) : _site;
+        string place = _recOther ? LatLon(_recLat, _recLon) : "Here";
+        var record = kind switch
+        {
+            RecordKind.MagnitudeAtLeast or RecordKind.MagnitudeAtMost => new EclipseRecord(kind, site, _recMag),
+            RecordKind.Timed => new EclipseRecord(kind, site, _recTime * unit, _recTol * unit, _recContact, _recRef),
+            _ => new EclipseRecord(kind, site),
+        };
+        var model = _model;
+        var cts = _recCts = new CancellationTokenSource();
+        _recBusy = true;
+        _recProgress = 0;
+        try
+        {
+            var ranges = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return HistoricalEclipses.Constrain(e, record, RecordProgress, cts.Token);
+            }, cts.Token);
+            if (ReferenceEquals(_open, e)) _records.Add(new RecordRow(record, place, ranges));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _recMessage = "Could not compute: " + ex.Message; AppLog.Error("Tools.HistoricalEclipses.Record", ex); }
+        finally { _recBusy = false; }
+    }
+
+    private void RecordProgress(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _recProgress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void CancelRecord() => _recCts?.Cancel();
+
+    private static string Ranges(IReadOnlyList<DeltaTRange> ranges, HistoricalEclipse e)
+    {
+        if (ranges.Count == 0) return $"no ΔT within {DateReliability.Span(e.SearchHalfRangeSeconds)} of nominal";
+        return "ΔT " + string.Join("; ", ranges.Select(r => r.OpenLow && r.OpenHigh ? "anything in the range searched"
+            : r.OpenLow ? $"below {HistoricalEclipses.Secs(r.ToSeconds)} s"
+            : r.OpenHigh ? $"above {HistoricalEclipses.Secs(r.FromSeconds)} s"
+            : $"{HistoricalEclipses.Secs(r.FromSeconds)} – {HistoricalEclipses.Secs(r.ToSeconds)} s"));
+    }
+
+    /// <summary>Where the nominal ΔT stands against what the records allow.</summary>
+    private static string Verdict(IReadOnlyList<DeltaTRange> ranges, HistoricalEclipse e)
+    {
+        double dt = e.DeltaTSeconds, sigma = e.SigmaSeconds;
+        string nominal = $"The nominal ΔT, {HistoricalEclipses.Secs(dt)} s ± {DateReliability.Span(sigma)},";
+        if (ranges.Count == 0) return "The statements cannot all hold for any ΔT in the range searched.";
+        if (ranges.Any(r => dt >= r.FromSeconds && dt <= r.ToSeconds)) return $"{nominal} agrees with this.";
+        var near = ranges.MinBy(r => dt < r.FromSeconds ? r.FromSeconds - dt : dt - r.ToSeconds)!;
+        double d = dt < near.FromSeconds ? near.FromSeconds - dt : dt - near.ToSeconds;
+        string sig = sigma >= 1 ? $" ({(d / sigma).ToString("F1", Inv)}σ)" : "";
+        return $"{nominal} is {HistoricalEclipses.Secs(d)} s{sig} {(dt < near.FromSeconds ? "below" : "above")} what this allows.";
     }
 
     /// <summary>The instant to show: the local maximum at nominal ΔT when there is one, else greatest eclipse.</summary>
@@ -330,6 +623,16 @@
         Astronomy.StopRange();
         Astronomy.SetSimulatedTime(Moment(e));
         Astronomy.SetRate(0);
+        // An eclipse found for a typed place is shown from that place: a visit for this session, nothing saved.
+        if (_siteIsCustom)
+        {
+            var here = Astronomy.Location;
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest)
+                Places.VisitAsGuest(new ObserverLocation
+                {
+                    Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                });
+        }
         Nav.NavigateTo("/?select=" + (e.IsSolar ? "sun" : "moon"));
     }
 

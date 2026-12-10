@@ -191,9 +191,9 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
    (as with I/311 and V/50, already used): bundled with a citation in Settings. OK? (DECISIONS.md 2026-12-10.)
    Round 5: the same position covers Gaia DR3 (I/355), Brandt 2021 (J/ApJS/254/42) and FK5 (I/149A), used for the
    proper motions of 135 binary stars.
-10. ΔT before 755 CE has a measured term added (0.53 s x centuries before 755, squared; +122 s at 763 BCE) so that it
-    goes with the app's DE441 Moon; without it the eclipse tool's ΔT limits sit 40-120 s above Stephenson's.
-    Keep it? (DECISIONS.md 2026-12-10 "ΔT and the lunar ephemeris"; the shape rests on six epochs.)
+10. ΔT before 755 CE has a measured term added (0.42 s x centuries before 755, squared; +97 s at 763 BCE) so that it
+    goes with the app's DE441 Moon; without it the eclipse tool's ΔT limits sit 40-100 s above Stephenson's.
+    Keep it? (DECISIONS.md 2026-12-10 "ΔT lunar-ephemeris term refitted on 41 records"; round 5 had 0.53 from six epochs.)
 
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid: added 2026-12-10 (observing aids).
 
@@ -442,3 +442,29 @@ tables in `AstroTool.Core/Vendor/AstronomyEngine/README.md`; checks in TESTS-DEF
 - Owner question 11: download the DE441 kernel (`de441_part-1.bsp`, about 1.5 GB, from ssd.jpl.nasa.gov) to carry the
   fit back to 13,200 BCE for Upper Palaeolithic work? Default: no, until asked; the date fields would also need
   five-digit years.
+
+## ΔT refit and eclipse extras (Fable round 6, 2026-12-10, branch worktree-agent-acfaa5e61eb33f405)
+Based on feat/make-functional 45e42a8. Compiled (Windows target + tests project); nothing run in the app, no tests
+written or run. Checks: TESTS-DEFERRED.md, same heading. Reasons and tables: DECISIONS.md, two entries "(Fable round 6)".
+- **Refit (done).** 41 solar records of SMH 2016 tables S10/S11 (709 BCE – 1575 CE; 14 at sites printed in their
+  supplement, 27 at well-known sites accepted where the window reproduces), 75 limits, run through the engine.
+  `DeltaT.LunarCorrectionSecondsPerCentury2` 0.53 → **0.42**; end year stays 755; form unchanged. After it our
+  limits agree with SMH's to 0 s in the mean, 16 s RMS per record (11 s for the printed sites); after 800 CE the
+  offset is 0 ± 13 s with no term. `PublishedSeconds` and the sigma functions untouched.
+- **Sky › at the typed place (done).** `LocationService.VisitAsGuest` / `ReturnHome` / `IsGuest`: a session visit,
+  nothing saved. Sky view: amber button "Viewing from … · ↩ own site" in place of the place label (Home.razor: one
+  inject, one small block).
+- **ΔT from records (done).** `AstroTool.Core/Sky/HistoricalEclipses.Records.cs`: `Constrain(eclipse, record)` →
+  ΔT ranges for total / annular / not complete / magnitude ≥ or ≤ / rose or set eclipsed / a timed contact
+  (after sunrise, before sunset, after sunset, before sunrise, sundial; hours, minutes or UŠ on the card), solar and
+  lunar; `Intersect` combines statements, each of which may have its own place. Card: "What a record says" under an
+  opened eclipse.
+- **Path sketch (done).** `HistoricalEclipses.CentralPath` + an SVG on the card: grid, place, the band at nominal ΔT
+  and dashed at ± σ. No map data.
+- **Speed (PC):** statement 4–125 ms, path 22 ms; both off the UI thread, the statement sweep with progress and
+  Cancel. Phone not measured.
+- **Left:** seasonal hours, Chinese time units, altitude-timed records and lunar magnitude at rising/setting (S14)
+  as statements; a measured skyline or observer height for rising/setting records (SMH use the walls of Babylon);
+  sites for the 12 S10/S11 records that could not be placed (Stephenson 1997 has them); the timed tables S1–S9
+  need the records' own times, which the supplement does not print; the typed place has no time zone of its own.
+  Harness and downloads: session scratchpad `work/refit`, `work/check`, `work/fit*.py`, `dl/` (not in the repo).
