@@ -3,9 +3,9 @@
 // Astronomy Engine is accurate to about 1 arcminute near the present, but its series drift over millennia:
 // against JPL's DE441 the Moon is ~54' off at 2000 BCE (its 1954 lunar theory uses an older tidal acceleration,
 // giving an error that grows as t squared) and the Sun ~4.5'. These empirical corrections were fitted to DE441
-// positions at 4,800 random epochs from 9501 BCE to 3000 CE (scripts/data/fetch_de441_samples.py, test
-// DeepTimeDiagnostics.WriteCoefficients), in time segments (LongTermFit.SegmentEdges), and checked on 800 other
-// random epochs and in DeepTimeAccuracyTests.
+// positions at 8,600 random epochs from 9999 BCE to 9999 CE, all of DE441 that JPL Horizons serves
+// (scripts/data/fetch_de441_samples.py, DeepTimeDiagnostics.WriteCoefficients), in time segments
+// (LongTermFit.SegmentEdges), and checked on 1,310 other random epochs and in DeepTimeAccuracyTests.
 // Random epochs matter: a regular grid aliases the Moon's and Earth's periodic errors into the fit.
 
 using System;
@@ -77,21 +77,24 @@ namespace CosineKitty
     public static partial class LongTermFit
     {
         /// <summary>
-        /// Corrections are fitted on 9501 BCE – 3000 CE (TT centuries from J2000). Beyond that the polynomial and the
+        /// Corrections are fitted on April 9999 BCE – December 9999 CE (TT centuries from J2000), which is what JPL
+        /// Horizons serves of DE441 (T = −119.9774 … +79.9983). Beyond that the polynomial and the
         /// size of every periodic term are held at their values at the edge. For the Sun, the Moon and the inner
         /// planets the periodic terms keep turning (they are all fast: a year or less, Mars-Jupiter terms a few
         /// years). For Jupiter to Neptune the whole correction is held still: their slow resonant terms (periods of
         /// 900 to 4,300 years) partly cancel against the polynomial, and letting one run on without the other throws
         /// those planets tens of degrees off within decades.
         /// </summary>
-        public const double MinT = -115.0, MaxT = 10.0;
+        public const double MinT = -119.977, MaxT = 79.998;
 
         /// <summary>
-        /// The span is cut into segments with their own coefficients: one polynomial cannot follow 125 centuries.
+        /// The span is cut into segments with their own coefficients: one polynomial cannot follow 200 centuries.
+        /// Segments are 2,500 years long, 1,500 before 8001 BCE (where the errors of the stock engine grow fastest)
+        /// and 2,000 at the far end.
         /// Segment k runs from SegmentEdges[k] to SegmentEdges[k+1]; it is fitted on that span widened by
         /// <see cref="SegmentBlend"/> at each end, and neighbours are blended smoothly across an inner edge.
         /// </summary>
-        public static readonly double[] SegmentEdges = { -115.0, -90.0, -65.0, -40.0, -15.0, 10.0 };
+        public static readonly double[] SegmentEdges = { MinT, -105.0, -90.0, -65.0, -40.0, -15.0, 10.0, 35.0, 60.0, MaxT };
 
         /// <summary>Half-width (centuries) of the blend across an inner segment edge.</summary>
         public const double SegmentBlend = 2.5;

@@ -358,3 +358,22 @@ list after the reset and delete lines as they are done.
 - Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms).
 - Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## DE441 fit extended (Fable round 6)
+- Whole Core suite still passes with the refitted coefficients (`DeepTimeAccuracyTests`, `AncientSkyJplTests`, `ArchaeoTests`, eclipse tests): reference values from 6501 BCE to 3000 CE should move by a few hundredths of an arcminute at most; earlier ones by up to the era's accuracy (new segments there).
+- `PlutoDeepTimeTests.MatchesDe441`: all eight rows within tolerance; the 4190 CE row is now inside the series (expect about 1e-5 AU, tolerance still 0.03).
+- `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges` with the new edge list (ends at tt −4,382,159.925 and +2,921,926.95): steps of 1e-4 to 5e-3 AU.
+- `PlutoDeepTimeTests.ReadyCheckReportsTheCrawlWithoutDoingIt`: tt −4,500,000.5 is still before the series (it now starts at −4,382,159.9), so the crawl is still reported and then done.
+- `DeepTimeDiagnostics.ReportCheckSet` with `ASTROTOOL_DE441_DIR` set to a fresh fetch reproduces the README table (1,310 instants, 11 eras).
+- New test wanted: Moon, Sun, Jupiter and Saturn against Horizons DE441 at one fixed instant in each new era (about 9800 BCE, 9000 BCE, 4500 CE, 7000 CE, 9900 CE), tolerances from the README table.
+- New test wanted: `LongTermFit.Sun/Moon/Planet` continuous across each of the eight inner edges and their blend limits (difference over 1e-7 century below 1e-3′).
+- New test wanted: `LongTermFit.Segments.Length == SegmentEdges.Length - 1` and every coefficient array matches its basis length (a mismatch silently turns the corrections off or throws).
+- New test wanted: `DateReliability.Describe(-9998)` and `Describe(9999)` are not `Outside`; `Describe(-9999)` and `Describe(10000)` are; the details for −9998 quote Moon 2.4′ and Jupiter and Saturn 4.8′, for 9000 quote 0.4′ and 1.5′.
+- Time bar and Time panel at 9600 BCE (Göbekli Tepe) and at 9999 BCE: no "outside checked range" flag; the ΔT caution shows ± 1.1 to 1.2 days and the "half a day or more" wording.
+- Time panel at 3500 CE and 9999 CE: no "outside checked range"; ΔT caution only.
+- Sky view at 9600 BCE and 9999 BCE: Moon, planets and Pluto drawn, no stall when stepping the date (Pluto needs no crawl anywhere the date fields reach).
+- Solar-system view at 9999 BCE and 9999 CE: all planets and Pluto on their orbits, no jump when animating across 9501 BCE, 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE.
+- Tools › Historical eclipses: year fields accept 9999 BCE and 9999 CE; a search over 9620–9580 BCE runs and lists eclipses.
+- Settings › Data and accuracy: the long-term accuracy paragraph shows the new span and figures.
+- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE.
+- Android build compiles (only the Windows target and the tests project were compiled).
