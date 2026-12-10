@@ -257,3 +257,15 @@ Done 2026-12-10 in worktree branch `worktree-agent-affed6b4ee30f5e33` (not merge
 - Pluto's sentence is one string: set `DateReliability.PlutoCaveat` to null once Pluto is corrected.
 - Open: Huber's constants were checked only against the abstract's figure (DECISIONS.md 2026-12-10). The Sightline
   panel has no notice of its own. Tests and on-screen checks: TESTS-DEFERRED.md, same heading.
+
+## Pluto deep-time correction (Fable round 3, 2026-12-10, branch worktree-agent-a55e7aee203210f46)
+- Done: Pluto inside 9551 BCE – 4050 CE comes from a Chebyshev series fitted to DE441 (barycentric, 16 terms per
+  century and coordinate; `Vendor/AstronomyEngine/PlutoFit.cs` + generated `PlutoFit.Coefficients.cs`, 48 KB;
+  `scripts/data/build_pluto_fit.py` fetches and fits). Beyond that span the integrator starts from the series' ends.
+- Numbers (heliocentric, against DE441 at 2,000 unseen instants): 0.001′ RMS, 0.004′ worst in every era
+  (was 46′ RMS / 89′ worst for 5001–3001 BCE, 2.5′ / 4.9′ for 1–1000 CE). Beyond: 9990–9551 BCE 1.8′ worst,
+  4050–5000 CE 2.2′ worst. Speed per call: HelioVector 14–15 → 10–11 µs, GeoVector 42–48 → 32–36 µs, first call at
+  9400 BCE 470 → 3 ms. Both compile checks pass.
+- PlutoDeepTimeTests: reference values are now DE441 (intentional change), ready-check and edge tests moved to the
+  new span. Nothing run. Checks to make are in TESTS-DEFERRED.md, same section name.
+- Left: run the deferred checks after 2026-12-11; merge (--no-ff). Details: DECISIONS.md 2026-12-10, vendored README.

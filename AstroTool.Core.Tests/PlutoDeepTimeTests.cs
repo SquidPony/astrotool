@@ -6,67 +6,72 @@ using Xunit.Abstractions;
 namespace AstroTool.Core.Tests;
 
 /// <summary>
-/// Pluto outside Astronomy Engine's 0000-4000 state table: cached extension segments (AstroTool patch) must match the
-/// upstream crawl (reference values below were produced by the unpatched per-call routine, CalcPlutoOneWay) and be
-/// fast after the first call. The crawl is pulled by the Sun and the four giant planets, so the values depend on the
-/// long-term planet corrections: regenerated 2026-12-09 for the segmented refit (the earlier values at 7993 BCE and
-/// 4190 CE had been computed with Jupiter and Saturn tens of degrees out of place, beyond the old fitted span).
+/// Pluto from the DE441 series (AstroTool patch, 9551 BCE – 4050 CE: Vendor/AstronomyEngine/PlutoFit.cs) and from the
+/// engine's integrator beyond it, which starts at the series' end states and remembers its steps.
+/// Reference values changed on purpose 2026-12-10: they were the stock engine's own crawl from its 0000–4000 state
+/// table (up to 1.5° from DE441 in deep time); they are now JPL Horizons DE441 heliocentric positions of the Pluto
+/// system barycentre (geometric, ICRF) at the same instants.
 /// </summary>
 public class PlutoDeepTimeTests
 {
     private readonly ITestOutputHelper _out;
     public PlutoDeepTimeTests(ITestOutputHelper output) { _out = output; }
 
-    // tt (days from J2000), heliocentric EQJ x, y, z (AU) from the upstream per-call crawl.
-    public static readonly TheoryData<double, double, double, double> Reference = new()
+    // tt (days from J2000), heliocentric EQJ x, y, z (AU) from JPL Horizons (DE441), tolerance (AU).
+    // 5e-5 AU is 0.3″ at Pluto's distance. The last row (4190 CE) is past the series: 140 years of the integrator.
+    public static readonly TheoryData<double, double, double, double, double> Reference = new()
     {
-        { -3650000.5, 35.009587551873665, 34.2771591932814, 0.07828023518972625 },
-        { -1644000.5, -24.100630573066653, 24.462721726957906, 14.820428002803464 },
-        { -1100000.25, -29.056282057199947, 13.694774412908785, 12.9950798949049 },
-        { -760000, 10.658023401423392, 44.45257416148895, 10.622747329962236 },
-        { -731000, -27.602746671515224, -11.51662027288407, 4.722150995759645 },
-        { 731000, 7.394975802533988, -29.82329861340489, -11.56495286889478 },
-        { 800000.5, -28.76894738304881, 14.741963465542325, 13.298224708130482 },
+        { -3650000.5, 34.77008539855226, 34.52931976152915, 0.2279048301814150, 5e-5 },      // 7995 BCE
+        { -1644000.5, -23.86301941444420, 24.89292521398905, 14.88255284327501, 5e-5 },      // 2503 BCE
+        { -1100000.25, -28.98294379209011, 13.97875683789109, 13.06133213435996, 5e-5 },     // 1013 BCE
+        { -760000, 10.69241358665875, 44.44448844158772, 10.61004629000179, 5e-5 },          // 82 BCE
+        { -731000, -27.61971244353460, -11.47942052963452, 4.738849555113361, 5e-5 },        // 3 BCE
+        { 0, -9.875352229926131, -27.97886811916256, -5.753691421761426, 5e-5 },             // J2000
+        { 731000, 7.437008880332280, -29.81752963659995, -11.57589099483885, 5e-5 },         // 4001 CE
+        { 800000.5, -28.78595745003332, 14.67905715573711, 13.28373348045044, 0.03 },        // 4190 CE (measured 0.007)
     };
 
     [Theory]
     [MemberData(nameof(Reference))]
-    public void ExtensionMatchesUpstreamCrawl(double tt, double x, double y, double z)
+    public void MatchesDe441(double tt, double x, double y, double z, double tolerance)
     {
         var v = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(tt));
         double d = Math.Sqrt((v.x - x) * (v.x - x) + (v.y - y) * (v.y - y) + (v.z - z) * (v.z - z));
         _out.WriteLine($"tt {tt}: |diff| {d:E2} AU");
-        Assert.True(d < 1e-5, $"Pluto at tt {tt} differs from the upstream crawl by {d:E2} AU");
+        Assert.True(d < tolerance, $"Pluto at tt {tt} differs from DE441 by {d:E2} AU");
     }
 
     [Fact]
     public void RepeatedAncientCallsAreFast()
     {
         double tt = -1_644_000.5;  // about 2500 BCE
-        Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(tt));  // builds the segments once
+        Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(tt));
         var sw = Stopwatch.StartNew();
         for (int i = 0; i < 50; i++) Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(tt + i * 0.7));
         _out.WriteLine($"50 calls: {sw.ElapsedMilliseconds} ms");
-        Assert.True(sw.ElapsedMilliseconds < 2000, $"50 cached calls took {sw.ElapsedMilliseconds} ms");
+        Assert.True(sw.ElapsedMilliseconds < 2000, $"50 calls took {sw.ElapsedMilliseconds} ms");
     }
 
     [Fact]
     public void ReadyCheckReportsTheCrawlWithoutDoingIt()
     {
-        // Further back than any other test asks for, so nothing has crawled this far yet.
-        double tt = -3_700_000.5;
-        Assert.True(Astronomy.PlutoReadyAt(0));                 // inside the state table
+        // Before the series (it starts at tt -4,218,637.5 = 9551 BCE) and further back than any other test asks for,
+        // so nothing has crawled this far yet.
+        double tt = -4_500_000.5;
+        Assert.True(Astronomy.PlutoReadyAt(0));                 // inside the series
+        Assert.True(Astronomy.PlutoReadyAt(-3_700_000.5));      // 8130 BCE: inside the series, no crawl
         Assert.False(Astronomy.PlutoReadyAt(tt));
         Astronomy.WarmPluto(tt);
         Assert.True(Astronomy.PlutoReadyAt(tt));
-        Assert.True(Astronomy.PlutoReadyAt(tt + 10_000));       // nearer the table: covered by the same crawl
+        Assert.True(Astronomy.PlutoReadyAt(tt + 10_000));       // nearer the series: covered by the same crawl
     }
 
     [Fact]
     public void ContinuousAcrossSegmentEdges()
     {
-        // Segment edges sit every 29200 days from tt -730000; check position steps stay smooth across a few of them.
-        foreach (double edge in new[] { -730000.0, -759200.0, -788400.0, 730000.0, 759200.0 })
+        // The series has one piece per 36,525 days from tt -4,218,637.5 to +748,762.5; the integrator takes over at
+        // both ends. Position steps stay smooth across the ends and across a few inner edges.
+        foreach (double edge in new[] { -4218637.5, -4218637.5 + 40 * 36525.0, -730000.0, 18262.5, 748762.5 })
         {
             var a = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(edge - 0.5));
             var b = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(edge + 0.5));

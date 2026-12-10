@@ -49,11 +49,10 @@ public static class DateReliability
     public const double MoonDegPerHour = 0.549;
 
     /// <summary>
-    /// Pluto is the one body without long-term corrections (2026-12-10; a fix is in progress). Set this to null when
-    /// Pluto is corrected and the sentence disappears everywhere. Shown for dates before 1 CE in the detail text.
+    /// A caveat about Pluto for dates before 1 CE, or null for none. Null since 2026-12-10: Pluto is read from a
+    /// Chebyshev fit to DE441 over 9551 BCE - 4050 CE (Vendor/AstronomyEngine/PlutoFit.cs), within 0.01'.
     /// </summary>
-    public static readonly string? PlutoCaveat =
-        "Pluto is not corrected yet: about 5′ off at 1 BCE, 0.7° at 1000 BCE, 1.4° at 3000 BCE.";
+    public static readonly string? PlutoCaveat = null;
 
     // Worst cases on the check set, arcminutes (Vendor/AstronomyEngine/README.md, table of 2026-12-09):
     // { first astronomical year of the segment, Moon, Jupiter and Saturn }.

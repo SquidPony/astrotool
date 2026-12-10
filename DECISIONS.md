@@ -208,3 +208,42 @@ with astronomical year numbering; the observer clock uses the time zone 1900–2
   polynomial cancelled by thousands of arcminutes, which is what ran away outside the span.
 - **Reference for the frame of date.** No outside check of Vondrák was possible: Horizons' apparent places use its
   own long-term frame, which differs from Vondrák by 0.4' in declination at 5000 BCE (IAU 2006 differs by 3.4').
+
+## 2026-12-10: Pluto from a Chebyshev series fitted to DE441, not a correction of the integrator
+- **What:** inside 9551 BCE – 4050 CE `CalcPluto` no longer uses the engine's state table and 146-day integrator. It
+  reads the Pluto system barycentre's position from the solar-system barycentre out of a Chebyshev series fitted to
+  JPL DE441 (`Vendor/AstronomyEngine/PlutoFit.cs`, generated `PlutoFit.Coefficients.cs`, built by
+  `scripts/data/build_pluto_fit.py`). Velocity is the series' derivative. Heliocentric = series minus the Sun's place
+  about the barycentre from the engine's corrected Jupiter–Neptune (as the engine always did).
+- **Result:** heliocentric direction within 0.004′ (0.25″) of DE441 at 2,000 instants the fit never saw, every era
+  from 9551 BCE to 4050 CE; distance within 1.3 ppm. Before: RMS/worst 1.1′/3.0′ for 1000–3000 CE, 2.5′/4.9′ for
+  1–1000 CE, 16′/43′ for 1001–1 BCE, 39′/86′ for 3001–1001 BCE, 46′/89′ for 5001–3001 BCE, 29′/53′ for 9501–7001 BCE.
+- **Why a series and not a fitted correction like the planets:** the other bodies have an analytic theory (VSOP87,
+  the lunar series) whose error is a smooth sum of a few slow terms, so a small fitted correction works. Pluto has no
+  theory in the engine, only a numerical integration from a table that is itself 3′ from DE441 at 1000 CE, and the
+  integration's error grows with the distance from the table and depends on the corrected giant planets. Correcting
+  that means fitting the error of an error. Pluto itself is easy: 248-year period, nothing fast in its barycentric
+  motion, so 16 terms per century and coordinate reproduce DE441 to 0.25″.
+- **Why barycentric:** the heliocentric path carries the Sun's wobble about the barycentre (Jupiter's 12 years,
+  0.005 AU = 0.4′ at Pluto), which would need about three times the terms. The engine already has the Sun's
+  barycentric place; its error from the giant planets' residual errors is under 1e-5 AU here.
+- **Size:** 136 centuries × 3 coordinates × 16 integers in units of 1e-7 AU: 48 KB of source, 26 KB in the assembly.
+  Degree chosen from the check set: degree 13 leaves 1.0″ worst, 15 leaves 0.25″, 19 leaves 0.08″ (the floor is the
+  rounding and the 32 nodes per century); 15 is far inside what anything else in the app can show.
+- **Span:** starts half a century before the other corrections (9551 BCE) and runs to 4050 CE, the end of the stock
+  engine's own Pluto table, so no date gets worse than stock. Pieces meet to 1e-5 AU (0.07″); not forced to be
+  continuous, because that is below every other error.
+- **Beyond the span** the engine's integrator carries on, but starting from the series' end state (position and
+  velocity) instead of from the stock table, with the steps remembered as before. Measured against DE441:
+  9990–9551 BCE 0.6′ RMS, 1.8′ worst; 4050–5000 CE 1.1′ RMS, 2.2′ worst. No jump at the hand-over (1e-7 AU).
+- **Speed** (microseconds per call, 20,000 random instants, this PC, Release): `HelioVector(Pluto)` before year 0
+  14–15 → 10–11; `GeoVector(Pluto)` with aberration 42–48 → 32–36; `BaryState(Pluto)` 14.5 → 0.3. What is left is the
+  Sun's barycentric place (four VSOP planets with corrections); `HelioVector` now skips their velocities. The first
+  call in deep time no longer crawls from year 0: 470 ms → 3 ms at 9400 BCE. `PlutoReadyAt` is true anywhere in the
+  series, so the solar-system view never waits for Pluto inside 9551 BCE – 4050 CE.
+- **Kept:** `RawEngineOnThisThread` still gives the stock table and the stock crawl from its ends (to measure against).
+- **What the number means:** agreement with DE441, the same standard as the other bodies. DE441 itself rests on
+  about a century of observations, under half of one Pluto orbit, so Pluto's true place thousands of years
+  back is less certain than this agreement; JPL does not publish that uncertainty for deep time.
+- **Tests:** `PlutoDeepTimeTests` reference values changed on purpose (they were the stock crawl's output; now DE441
+  from Horizons, 5e-5 AU tolerance inside the series). Not run (tests deferred until 2026-12-11).

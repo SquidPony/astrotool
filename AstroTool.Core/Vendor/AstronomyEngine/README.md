@@ -14,11 +14,14 @@ Changes (all marked `AstroTool patch` in `astronomy.cs`):
 3. `MoonContext.CalcMoon` applies `Astronomy.CorrectMoon` to the Moon's longitude and latitude of date.
 4. `CalcVsop` / `CalcVsopPosVel` apply `CorrectEarth` / `CorrectPlanet` to VSOP87 heliocentric coordinates
    (longitude, latitude and radius; Earth's radius too since 2026-12-09).
-5. `CalcPluto` outside the engine's table (before year 0, after 4000) uses `CalcPlutoCrawl`: the same 146-day steps
-   from the table end as the stock `CalcPlutoOneWay`, but remembered. Stock repeats the crawl on every call (about a
-   second per Pluto position in 2500 BCE, which froze the solar-system view). The remembered steps are computed with
-   whichever planet corrections are active on first use, so `RawEngineOnThisThread` comparisons of Pluto outside the
-   table are not meaningful.
+5. `CalcPluto` (2026-12-10): from 9551 BCE to 4050 CE Pluto is read from a Chebyshev series fitted to DE441
+   (`PlutoFit.cs`, see "Pluto" below) instead of the engine's state table (years 0–4000) and integrator. Outside that
+   span `CalcPlutoCrawl` integrates in the stock 146-day steps, starting from the series' end state and remembering
+   its steps (stock `CalcPlutoOneWay` repeats the whole crawl from the table on every call: about a second per Pluto
+   position in 2500 BCE, which froze the solar-system view). `HelioVector(Pluto)` skips the giant planets'
+   velocities. With `RawEngineOnThisThread` the stock table and a remembered crawl from its ends are used; those
+   remembered steps are computed with whichever planet corrections are active on first use, so raw comparisons of
+   Pluto outside the table are not meaningful.
 6. The `DeltaT` delegate is `readonly` and points at `AstroTool.Core.Sky.DeltaT.Seconds` (model choice: Stephenson,
    Morrison & Hohenkerk 2016/2020 by default, or Espenak & Meeus; see `Sky/DeltaT.cs`).
 7. Precession (2026-12-09): `precession_rot`, `mean_obliq` and the precession part of `SiderealTime` use the long-term
@@ -97,6 +100,44 @@ Measured against DE441 for 9990–9510 BCE (RMS / worst): Sun 1.9′/4.2′, Moo
 Mars 5′/15′, Jupiter 3.6°/8.4°, Saturn 8°/17° (the giant planets are no better than the stock engine there).
 After 3000 CE not measured.
 
-Not corrected: Pluto (its own integrator: 3′ at 1000 CE, 5′ at 1 BCE, 0.7° at 1000 BCE, 1.4° at 3000 BCE against
-DE441), the Galilean moons. The corrections are functions of TT, fitted to DE441 at TT instants, so they do not
+Not corrected: the Galilean moons. The corrections are functions of TT, fitted to DE441 at TT instants, so they do not
 depend on the ΔT model (ΔT only maps UT to TT before they are applied).
+
+## Pluto
+
+`PlutoFit.Coefficients.cs` is generated: `python -I scripts/data/build_pluto_fit.py <dir> --write` (needs numpy;
+21 Horizons requests; without `--write` it only prints what each degree would leave).
+
+Fit (2026-12-10): DE441's Pluto system barycentre, geometric ICRF position from the solar-system barycentre, at 32
+Chebyshev nodes in each of the 136 centuries from T = −115.5 to +20.5 (9551 BCE – 4050 CE); a series of 16 terms
+per century and coordinate, stored as integers in units of 1e-7 AU (48 KB of source). Barycentric because that
+path is smooth; the heliocentric one carries the Sun's 12-year wobble. Velocity is the derivative of the series.
+The heliocentric position subtracts the Sun's barycentric place from the engine's corrected Jupiter–Neptune.
+
+Accuracy on 2,000 other random instants (`HelioVector(Pluto)` against DE441 heliocentric vectors; arcminutes,
+RMS / worst), with the stock engine's integrator (as it was until 2026-12-10, giant planets corrected) for comparison:
+
+| Era | Before: longitude | Before: latitude | Now: longitude | Now: latitude | Now: distance (ppm) |
+|---|---|---|---|---|---|
+| 9501–7001 BCE | 29 / 53 | 6.0 / 14 | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 0.6 |
+| 7001–5001 BCE | 32 / 78 | 6.0 / 17 | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 0.8 |
+| 5001–3001 BCE | 46 / 89 | 9.7 / 20 | 0.001 / 0.004 | 0.000 / 0.001 | 0.2 / 0.8 |
+| 3001–1001 BCE | 39 / 86 | 8.0 / 20 | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 1.1 |
+| 1001–1 BCE | 16 / 43 | 3.3 / 10 | 0.001 / 0.002 | 0.000 / 0.001 | 0.2 / 0.9 |
+| 1–1000 CE | 2.5 / 4.9 | 0.6 / 1.3 | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 1.2 |
+| 1000–3000 CE | 1.1 / 3.0 | 0.2 / 0.7 | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 0.9 |
+| 3050–4050 CE | not measured | | 0.001 / 0.003 | 0.000 / 0.001 | 0.2 / 0.7 |
+
+The "before" columns come from a slightly different random set (seeded the same way, ending at 3050 CE). The series
+alone is within 0.25″ of DE441 as seen from the barycentre; pieces meet to 1e-5 AU (0.07″). In 9551–9501 BCE, where
+the giant planets are no longer corrected, the Sun's barycentric place adds up to 0.05′.
+
+Beyond the series (integrator from its end states; 60 and 56 instants): 9990–9551 BCE 0.6′ RMS, 1.8′ worst;
+4050–5000 CE 1.1′ RMS, 2.2′ worst, growing with distance from the series.
+
+Cost per call (microseconds, this PC, Release, 20,000 random instants before year 0): `HelioVector(Pluto)` 14–15
+before, 10–11 now (Neptune: 1.6); `GeoVector(Pluto, Aberration.Corrected)` 42–48 before, 32–36 now;
+`BaryState(Pluto)` 14.5 before, 0.3 now. First call at 9400 BCE: 470 ms before (the crawl from year 0), 3 ms now.
+
+These figures are agreement with DE441. DE441 rests on about a century of observations of Pluto, under half of one
+orbit, so Pluto's true place thousands of years back is less certain than that agreement.
