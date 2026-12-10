@@ -122,6 +122,54 @@
         <label class="check" title="For testing: every 10 s the sky view writes how long it takes to draw to the phone's system log (tag AstroToolPerf). Restart the app after turning it on to time start-up too."><input type="checkbox" checked="@Sky.Options.Perf" @onchange="e => { Sky.Options.Perf = (bool)e.Value!; Sky.Save(); }" /> Record performance (for testing)@(PerfLog.MeasureBuild ? " · always on in this test build" : "")</label>
     </section>
 
+    <section class="card" id="instruments">
+        <div class="card-title">Instruments: field of view</div>
+        <div class="note-dim" style="margin-top:0">The sky view draws the true field of one of these, to scale, at the centre of the view or on the selected object:
+            choose it under Layers › Field of view. Binoculars: the field printed on them. Telescope: eyepiece apparent field ÷ magnification, where
+            magnification = telescope focal length ÷ eyepiece focal length. Camera: a frame from the sensor's size and the focal length, level with the horizon unless turned.</div>
+        @for (int i = 0; i < Sky.Options.Instruments.Count; i++)
+        {
+            int k = i;
+            var ins = Sky.Options.Instruments[k];
+            <div class="row">
+                <span class="grow">@ins.Label()@(Sky.Options.Fov && Sky.Options.FovPick == k ? " (shown)" : "")</span>
+                <button class="btn-astro" title="Remove @ins.Name" @onclick="() => RemoveInstrument(k)">Remove</button>
+            </div>
+        }
+        <details class="manual">
+            <summary>Add an instrument</summary>
+            <div class="grid2">
+                <label>Kind
+                    <select class="astro-input" @bind="_iKind" aria-label="Kind of instrument">
+                        <option value="@Instrument.Binoculars">Binoculars</option>
+                        <option value="@Instrument.Telescope">Telescope and eyepiece</option>
+                        <option value="@Instrument.Camera">Camera</option>
+                    </select>
+                </label>
+                <label>Name<input class="astro-input" @bind="_iName" placeholder="@(_iKind == Instrument.Binoculars ? "Binoculars 8×42" : _iKind == Instrument.Telescope ? "200 mm f/6 + 10 mm" : "Camera, 135 mm lens")" /></label>
+                @if (_iKind == Instrument.Binoculars)
+                {
+                    <label>True field (°)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iField" /></label>
+                }
+                else if (_iKind == Instrument.Telescope)
+                {
+                    <label>Telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Eyepiece focal length (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iEyepiece" /></label>
+                    <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
+                }
+                else
+                {
+                    <label>Lens or telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Sensor width (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorW" /></label>
+                    <label>Sensor height (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorH" /></label>
+                    <label>Turned from level (°)<input class="astro-input" type="number" step="1" @bind="_iRot" /></label>
+                }
+            </div>
+            <div class="row"><button class="btn-astro" @onclick="AddInstrument">Add</button></div>
+        </details>
+        @if (_iMessage != null) { <div class="note @(_iError ? "err" : "")">@_iMessage</div> }
+    </section>
+
     <section class="card">
         <div class="card-title">ΔT (TT − UT) model</div>
         <select class="astro-input" style="width:100%" value="@Astronomy.DeltaTModel" @onchange="SetDeltaT" aria-label="ΔT model">
@@ -253,6 +301,54 @@
             set(v);
             Sky.Save();
         }
+    }
+
+    // New instrument form (Instruments card).
+    private string _iKind = Instrument.Binoculars, _iName = "";
+    private double _iField = 6.5, _iFocal = 600, _iEyepiece = 25, _iApparent = 52, _iSensorW = 23.5, _iSensorH = 15.6, _iRot;
+    private string? _iMessage;
+    private bool _iError;
+
+    private void AddInstrument()
+    {
+        var ins = new Instrument
+        {
+            Kind = _iKind, Name = _iName.Trim(),
+            TrueFieldDeg = _iKind == Instrument.Binoculars ? _iField : 0,
+            FocalLengthMm = _iKind == Instrument.Binoculars ? 0 : _iFocal,
+            EyepieceMm = _iKind == Instrument.Telescope ? _iEyepiece : 0,
+            ApparentFieldDeg = _iKind == Instrument.Telescope ? _iApparent : 0,
+            SensorWidthMm = _iKind == Instrument.Camera ? _iSensorW : 0,
+            SensorHeightMm = _iKind == Instrument.Camera ? _iSensorH : 0,
+            RotationDeg = _iKind == Instrument.Camera ? _iRot : 0,
+        };
+        if (ins.Field() is null)
+        {
+            _iError = true;
+            _iMessage = "These numbers do not give a field of view: every length and angle must be above zero, and the field under 170°.";
+            return;
+        }
+        if (ins.Name.Length == 0)
+            ins.Name = _iKind == Instrument.Binoculars ? "Binoculars" : _iKind == Instrument.Telescope ? $"{_iFocal:0} mm + {_iEyepiece:0.#} mm" : $"Camera {_iFocal:0} mm";
+        Sky.Options.Instruments.Add(ins);
+        Sky.Save();
+        _iName = "";
+        _iError = false;
+        _iMessage = $"Added: {ins.Label()}. Choose it in the sky view under Layers › Field of view.";
+    }
+
+    private void RemoveInstrument(int i)
+    {
+        var o = Sky.Options;
+        if (i < 0 || i >= o.Instruments.Count) return;
+        string name = o.Instruments[i].Name;
+        o.Instruments.RemoveAt(i);
+        // Keep the outline on the instrument it was on; turn it off if that one went.
+        if (i == o.FovPick) { o.Fov = false; o.FovPick = 0; }
+        else if (i < o.FovPick) o.FovPick--;
+        Sky.Save();
+        _iError = false;
+        _iMessage = $"Removed {name}.";
     }
 
     private string? _sensorMessage;

@@ -24,7 +24,9 @@ public sealed record SceneTick(int I, string Label);
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
     List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
-    string[]? Same = null);
+    string[]? Same = null, double[]? Precession = null, double EpochYear = 2000);
+// Precession: the matrix (row-major) from J2000 to the mean equator and equinox of date, for the RA/Dec grid of date;
+// EpochYear: that date as a Julian epoch.
 // Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction) left out of this update because
 // the renderer already has them from the previous one; it keeps its copies. Sending only what changed matters: on the
 // owner's phone the interop call cost 30-40 ms per update when everything was sent every time.
@@ -152,10 +154,23 @@ public static class SkyScene
     public static double[] EclipticPole(SkyTime when) =>
         Precession.EclipticPole(Precession.JulianEpoch(when.Astro.tt)).Select(x => Math.Round(x, 7)).ToArray();
 
+    /// <summary>The Julian epoch of <paramref name="when"/> (TT), to 0.01 year: the equinox "of date".</summary>
+    public static double EpochYear(SkyTime when) => Math.Round(Sky.Precession.JulianEpoch(when.Astro.tt), 2);
+
+    /// <summary>
+    /// Precession matrix (row-major) from J2000 to the mean equator and equinox of <see cref="EpochYear"/> (Vondrák
+    /// et al. 2011), rounded to 1e-9 (0.0002″). Nutation (17″ at most) is left out: the grid drawn from this is the
+    /// mean grid of date, the one star catalogues are reduced to.
+    /// </summary>
+    public static double[] PrecessionOfDate(SkyTime when) =>
+        Sky.Precession.Matrix(EpochYear(when)).Select(x => Math.Round(x, 9)).ToArray();
+
     /// <summary>
     /// How much fainter the atmosphere makes a star at apparent altitude 0°, 1°, … 90° than at the zenith (V magnitudes,
     /// rounded to 0.01). Schaefer's extinction for the site's height, latitude and season, at the model's default
     /// weather (40 % humidity, 15 °C at sea level falling 6.5 °C/km): the same model the heliacal tools use.
+    /// One more entry follows the 91: the extinction at the zenith itself (V magnitudes per air mass, to 0.001),
+    /// which the sky view's moonlight needs (how much of the Moon's light the air scatters).
     /// </summary>
     public static double[] ExtinctionByAltitude(SkyTime when, GeoLocation where)
     {
@@ -164,8 +179,9 @@ public static class SkyScene
         double h = where.HeightM;
         var k = SchaeferVisibility.Extinction(h, where.LatitudeDeg, sun.ra * 15, cond.TemperatureAt(h), cond.RelativeHumidityPct);
         double zenith = SchaeferVisibility.ExtinctionMag(k, 90);
-        var table = new double[91];
+        var table = new double[92];
         for (int a = 0; a <= 90; a++) table[a] = Math.Round(SchaeferVisibility.ExtinctionMag(k, a) - zenith, 2);
+        table[91] = Math.Round(zenith, 3);
         return table;
     }
 

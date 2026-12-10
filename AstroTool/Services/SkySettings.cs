@@ -8,7 +8,7 @@ public sealed class SkyOptions
     public bool Constellations { get; set; }  // off by default (owner, 2026-12-07), like names and daylight
     public bool Bounds { get; set; }
     public bool ConNames { get; set; }
-    public string Grid { get; set; } = "none"; // none | altaz | eq
+    public string Grid { get; set; } = "none"; // none | altaz | eq (J2000) | eqdate (equinox of date)
     public bool Ecliptic { get; set; } = true;
     public bool Equator { get; set; }
     public bool Paths { get; set; } = true;   // Sun and Moon daily paths (on by default per the brief)
@@ -30,6 +30,26 @@ public sealed class SkyOptions
     public double TerrainAlpha { get; set; } = 1; // opacity of the skyline
     public bool Perf { get; set; }            // Settings › Record performance (testing): timings to the system log
     public bool Targets { get; set; }         // Settings › Telescope targets list: Search shows the showpieces list (opt-in)
+    public bool Moonlight { get; set; } = true; // the Moon, when up, brightens the sky and hides faint stars and the Milky Way
+
+    // Field of view of an instrument, drawn in the sky view: Settings › Instruments holds the list, Layers picks one.
+    // Options saved before these existed load with the defaults below (missing JSON properties keep their initial values).
+    public bool Fov { get; set; }             // draw the picked instrument's field
+    public int FovPick { get; set; }          // index into Instruments
+    public bool FovOnSelected { get; set; }   // about the selected object rather than the view centre
+    public List<AstroTool.Core.Sky.Instrument> Instruments { get; set; } = new()
+    {
+        new() { Name = "Binoculars 10×50", Kind = AstroTool.Core.Sky.Instrument.Binoculars, TrueFieldDeg = 6.5 },
+        new() { Name = "80 mm f/7.5 + 25 mm", Kind = AstroTool.Core.Sky.Instrument.Telescope, FocalLengthMm = 600, EyepieceMm = 25, ApparentFieldDeg = 52 },
+    };
+
+    private AstroTool.Core.Sky.Instrument? Picked => Fov && FovPick >= 0 && FovPick < Instruments.Count ? Instruments[FovPick] : null;
+    // For the renderer only (read-only, so they are written with the options and ignored when read back): the picked
+    // field in degrees (FovH 0 = a circle), the camera frame's turn, and the text beside the outline.
+    public double FovW => Picked?.Field()?.Width ?? 0;
+    public double FovH => Picked?.Field()?.Height ?? 0;
+    public double FovRot => Picked?.RotationDeg ?? 0;
+    public string FovName => Picked?.Label() ?? "";
 }
 
 /// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform).</summary>

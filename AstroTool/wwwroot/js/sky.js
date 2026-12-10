@@ -25,6 +25,12 @@
             // labels and lines, and the skyline, without touching the stars.
             skyMatch: false, nelm: 6.0, reach: 0, inkAlpha: 1, terrainAlpha: 1,
             perf: false, // Settings › Record performance: time each draw; the page collects a summary every 10 s
+            // Moonlight: the Moon, when up, brightens the sky and hides the faint stars and the Milky Way.
+            moonlight: true,
+            // Field of view of an instrument (Settings › Instruments): a circle fovW degrees across, or a camera
+            // frame fovW x fovH degrees turned fovRot degrees from level; at the view centre, or on the selected
+            // object when fovOnSelected is set. fovName is the text written beside it.
+            fov: false, fovW: 0, fovH: 0, fovRot: 0, fovName: '', fovOnSelected: false,
         },
         cat: null, cons: null, frame: null, recvReal: 0,
         dotnet: null, selected: null,
@@ -283,7 +289,9 @@
             TEX.w = tw; TEX.h = th; TEX.key.length = 0;
         }
         const v = S.view, key = TEX.key;
-        const sig = [v.az, v.alt, v.fov, v.roll, S.w, S.h, sky.sunAlt, sky.sun[0], sky.sun[1], sky.sun[2]];
+        const moon = ML.on, mx = ML.x, my = ML.y, mz = ML.z, dMu = ML.dMu;
+        const sig = [v.az, v.alt, v.fov, v.roll, S.w, S.h, sky.sunAlt, sky.sun[0], sky.sun[1], sky.sun[2],
+            moon ? ML.ver : 0, moon ? mx : 0, moon ? my : 0, moon ? mz : 0];
         let same = key.length === sig.length;
         for (let i = 0; same && i < sig.length; i++) if (Math.abs(key[i] - sig[i]) > 1e-4) same = false;
         if (!same) {
@@ -321,6 +329,12 @@
                             R += (255 - R) * w; G += (250 - G) * w; B += (238 - B) * w;
                         }
                     }
+                    if (moon) {
+                        // Moonlit air: towards a deep blue, by how many magnitudes the Moon brightens this spot.
+                        let w = MOON_TINT * moonLoss(dMu, z, x * mx + y * my + z * mz);
+                        if (w > MOON_TINT_MAX) w = MOON_TINT_MAX;
+                        R += (MOON_RGB[0] - R) * w; G += (MOON_RGB[1] - G) * w; B += (MOON_RGB[2] - B) * w;
+                    }
                     d[o] = R; d[o + 1] = G; d[o + 2] = B; d[o + 3] = 255; o += 4;
                 }
             }
@@ -346,7 +360,7 @@
     const MW_RANGE = 3.2, MW_PEAK = 0.42 * 255, MW_RGB = [206, 216, 236], MW_TEXELS = 12000;
     const MW = {
         state: 0, data: null, n: 0, stride: 0, cv: null, ctx: null, img: null, w: 0, h: 0,
-        key: new Float64Array(26), sig: new Float64Array(26), ext: new Float32Array(257), extSrc: undefined, lit: false,
+        key: new Float64Array(30), sig: new Float64Array(30), ext: new Float32Array(257), extSrc: undefined, lit: false,
     };
     async function loadMilkyWay() {
         if (MW.state) return;
@@ -392,10 +406,13 @@
         for (let i = 0; i < 9; i++) sig[9 + i] = M[i];
         sig[18] = cam.cosR; sig[19] = cam.sinR; sig[20] = floor0; sig[21] = Math.log(sc);
         sig[22] = gn ? 1 : 0; sig[23] = horizon ? (match ? 2 : 1) : 0; sig[24] = S.w; sig[25] = S.h;
+        // Moonlight lifts the floor further, by direction (see the moonlight section): its table and the Moon's place.
+        const moon = ML.on, mx = ML.x, my = ML.y, mz = ML.z, dMu = ML.dMu, kMoon = 1 / MW_RANGE;
+        sig[26] = moon ? ML.ver : 0; sig[27] = moon ? mx : 0; sig[28] = moon ? my : 0; sig[29] = moon ? mz : 0;
         // Repaint when something has moved by a quarter of a screen pixel or so (0.05 degrees at most).
         const tol = Math.min(8e-4, 0.25 / sc);
         let same = MW.extSrc === SEE.ext;
-        for (let i = 0; same && i < 26; i++) if (!(Math.abs(key[i] - sig[i]) <= (i < 22 ? tol : 0))) same = false;
+        for (let i = 0; same && i < 30; i++) if (!(Math.abs(key[i] - sig[i]) <= (i < 22 || i > 26 ? tol : 0))) same = false;
         if (!same) {
             key.set(sig); MW.extSrc = SEE.ext;
             const ext = MW.ext;
@@ -423,6 +440,10 @@
                         if (floor >= 1) { d[o] = 0; continue; }
                     }
                     const x = cx * r0 + cy * u0 + cz * f0, y = cx * r1 + cy * u1 + cz * f1;
+                    if (moon) {
+                        floor += kMoon * moonLoss(dMu, z, x * mx + y * my + z * mz);
+                        if (floor >= 1) { d[o] = 0; continue; }
+                    }
                     // Horizon -> J2000: the transpose of the (rotation) matrix; the cube lookup needs no unit length.
                     const ex = m0 * x + m3 * y + m6 * z, ey = m1 * x + m4 * y + m7 * z, ez = m2 * x + m5 * y + m8 * z;
                     const ax = ex < 0 ? -ex : ex, ay = ey < 0 ? -ey : ey, az = ez < 0 ? -ez : ez;
@@ -449,6 +470,79 @@
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(MW.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
+    }
+
+    // ---------- moonlight ----------
+    // Krisciunas and Schaefer 1991 (PASP 103, 1033), as in AstroTool.Core's SchaeferVisibility: the Moon's V magnitude
+    // from its phase angle, m = -12.73 + 0.026 |a| + 4e-9 a^4; its light outside the air I* = 10^(-0.4 (m + 16.57));
+    // the scattering function f(rho) (Rayleigh, the Mie aureole, and the glare within 10 degrees); and the sky's added
+    // brightness in nanolamberts B = f(rho) I* 10^(-0.4 k X(Moon)) (1 - 10^(-0.4 k X(Z))), with their
+    // X(Z) = (1 - 0.96 sin^2 Z)^-1/2 along the line of sight. The Moon's own dimming uses the frame's extinction
+    // table (true air mass), so its light fades out smoothly as it sets. B is the product of a part that depends on
+    // the altitude looked at and a part that depends on the distance from the Moon, so one small table over
+    // (sine of altitude, sin(rho / 2)) holds, for every direction, how many magnitudes the faintest visible star is
+    // lost (dMag, by Schaefer's relation between that limit and the sky's brightness, the one skyBrightness uses)
+    // and how many magnitudes per square arcsecond the sky is brighter (dMu: the Milky Way's floor and the sky's
+    // tint). The table is rebuilt only when the Moon's altitude or phase, or the sky's own darkness, has changed.
+    const ML_A = 33, ML_R = 65, ML_K = 0.1121; // K: (10^((7.93 - limit) / 5) - 1) = K sqrt(B in nL)
+    const MOON_RGB = [34, 48, 82], MOON_TINT = 0.09, MOON_TINT_MAX = 0.45;
+    const ML = {
+        on: false, x: 0, y: 0, z: -1, ver: 0, alt: 0, phase: 0, k: 0, b0: 0, spare: 0,
+        dMag: new Float32Array(ML_A * ML_R), dMu: new Float32Array(ML_A * ML_R), key: [NaN, NaN, NaN, NaN],
+    };
+    // nelm0: the faintest star overhead without the Moon (the eye's own limit, or twilight's).
+    function updateMoonlight(nelm0) {
+        ML.on = false;
+        const f = S.frame;
+        if (!S.opts.moonlight || !f) return;
+        const moon = f.bodies.find(b => b.kind === 'moon');
+        if (!moon) return;
+        const h = refract(toHor(moon.v));
+        const alt = Math.asin(Math.max(-1, Math.min(1, h[2]))) * RAD;
+        if (alt < -1) return;
+        const illum = clamp01(moon.illum);
+        // Zenith extinction (V magnitudes): the last entry of the frame's table; 0.2 with the fallback air mass.
+        const k = SEE.ext && SEE.ext.length > 91 ? SEE.ext[91] : 0.2;
+        const n0 = Math.min(6.6, nelm0);
+        const key = ML.key;
+        if (!(Math.abs(key[0] - alt) < 0.1 && Math.abs(key[1] - illum) < 0.003 && key[2] === n0 && key[3] === k)) {
+            key[0] = alt; key[1] = illum; key[2] = n0; key[3] = k;
+            const phase = Math.acos(2 * illum - 1) * RAD; // phase angle from the lit fraction
+            const mag = -12.73 + 0.026 * phase + 4e-9 * Math.pow(phase, 4);
+            const direct = Math.pow(10, -0.4 * (mag + 16.57)) * Math.pow(10, -0.4 * (k + extinctionAt(h[2])));
+            const s0 = (Math.pow(10, (7.93 - n0) / 5) - 1) / ML_K, b0 = s0 * s0; // the sky without the Moon, nL
+            const dMag = ML.dMag, dMu = ML.dMu;
+            for (let a = 0, o = 0; a < ML_A; a++) {
+                const sinAlt = a / (ML_A - 1);
+                const through = 1 - Math.pow(10, -0.4 * k / Math.sqrt(0.04 + 0.96 * sinAlt * sinAlt));
+                for (let r = 0; r < ML_R; r++, o++) {
+                    const rho = Math.max(1, 2 * Math.asin(r / (ML_R - 1)) * RAD), c = Math.cos(rho * DEG);
+                    const scatter = (rho < 10 ? 6.2e7 / (rho * rho) : 0) + Math.pow(10, 6.15 - rho / 40) + 229087 * (1.06 + c * c);
+                    const b = direct * scatter * through;
+                    dMag[o] = 5 * Math.log10((1 + ML_K * Math.sqrt(b0 + b)) / (1 + ML_K * s0));
+                    dMu[o] = 2.5 * Math.log10(1 + b / b0);
+                }
+            }
+            ML.ver++; ML.alt = alt; ML.phase = phase; ML.k = k; ML.b0 = b0;
+        }
+        // Nothing worth a per-star lookup from the thinnest crescent or a Moon in the horizon's murk: under 0.03
+        // magnitudes even low in the sky 7 degrees from it.
+        if (ML.dMag[4] < 0.03) return;
+        ML.x = h[0]; ML.y = h[1]; ML.z = h[2]; ML.on = true;
+    }
+    // Look a table up for a direction: hz = sine of its altitude (the mirror image below the horizon, where the
+    // bare atlas still draws), dot = cosine of its distance from the Moon.
+    function moonLoss(tbl, hz, dot) {
+        const fa = (hz < 0 ? -hz : hz) * (ML_A - 1), fr = Math.sqrt(dot < 1 ? (1 - dot) * 0.5 : 0) * (ML_R - 1);
+        let ia = fa | 0, ir = fr | 0;
+        if (ia > ML_A - 2) ia = ML_A - 2;
+        if (ir > ML_R - 2) ir = ML_R - 2;
+        const ta = fa - ia, tr = fr - ir, o = ia * ML_R + ir;
+        return (tbl[o] + (tbl[o + 1] - tbl[o]) * tr) * (1 - ta) + (tbl[o + ML_R] + (tbl[o + ML_R + 1] - tbl[o + ML_R]) * tr) * ta;
+    }
+    // Magnitudes of limit the Moon takes at the point last projected (P); 0 without moonlight.
+    function moonLossHere() {
+        return ML.on ? moonLoss(ML.dMag, P.hz, P.hx * ML.x + P.hy * ML.y + P.hz * ML.z) : 0;
     }
 
     // The atlas limit deepens as the view narrows: 8 at a 27 degree field, 10 (the faintest stars listed) at 12.
@@ -887,6 +981,11 @@
         SEE.reach = match ? Math.max(0, S.opts.reach) : 0;
         SEE.ext = f && f.extinction && f.extinction.length > 80 ? f.extinction : null;
         const limit = match ? SEE.nelm + SEE.reach : Math.min(sky.limit, fovLimit(), S.opts.limitMag);
+        updateMoonlight(match ? SEE.nelm : sky.limit);
+        // The atlas (not matching the eye) thins a wide view to fewer stars than a dark sky shows; the Moon takes
+        // only what it would take from that dark sky (6.6, or twilight's limit), so the first magnitudes it costs
+        // are already "spare" there. Zoomed in past 6.6 the chart is a telescope's view and loses the full amount.
+        ML.spare = match ? 0 : Math.max(0, Math.min(6.6, sky.limit) - limit);
         const ink = clamp01(S.opts.inkAlpha ?? 1), terrain = clamp01(S.opts.terrainAlpha ?? 1);
 
         ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
@@ -956,6 +1055,7 @@
         ctx.globalAlpha = 1;
         drawSelection(ctx);
         lap('other');
+        if (S.opts.fov) { drawFov(ctx); lap('fov'); }
         S.lastDraw = performance.now();
         S.dirty = false;
         perfDrew(t0);
@@ -991,18 +1091,132 @@
                 const pts = []; for (let alt = -88; alt <= 88; alt += 2) pts.push(horVec(az, alt));
                 strokeHorLine(ctx, pts, false);
             }
-        } else if (g === 'eq') {
-            ctx.strokeStyle = 'rgba(90,160,255,0.28)'; ctx.lineWidth = 0.8;
-            for (let dec = -80; dec <= 80; dec += 10) {
-                const pts = []; for (let ra = 0; ra <= 360; ra += 3) pts.push(vec(ra, dec));
-                strokeHorLine(ctx, eqLine(pts), false);
-            }
-            for (let ra = 0; ra < 360; ra += 15) {
-                const pts = []; for (let dec = -88; dec <= 88; dec += 2) pts.push(vec(ra, dec));
-                strokeHorLine(ctx, eqLine(pts), false);
-            }
+        } else if (g === 'eq' || g === 'eqdate') {
+            const grid = equatorialGrid(g === 'eqdate');
+            ctx.strokeStyle = grid.ofDate ? 'rgba(196,150,255,0.3)' : 'rgba(90,160,255,0.28)'; ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            for (const line of grid.lines) traceEqLine(ctx, line, false);
+            ctx.stroke();
+            if (S.opts.labels) labelEquatorialGrid(grid);
         }
     }
+    // The RA/Dec grid as J2000 vectors: parallels every 10 degrees, hour circles every hour. `ofDate`: the grid of
+    // the mean equator and equinox of the displayed date (the frame's precession matrix, Vondrak et al. 2011, whose
+    // rows are the date's axes in J2000 coordinates), rebuilt when the date has moved a twentieth of a year (2.5
+    // arcseconds of precession). Until a frame brings the matrix, and for 'eq', the J2000 grid.
+    const GRID = { key: NaN, ofDate: false, lines: null, m: null, epoch: 2000 };
+    function equatorialGrid(ofDate) {
+        const f = S.frame, m = ofDate && f && f.precession && f.precession.length === 9 ? f.precession : null;
+        const epoch = m ? f.epochYear : 2000;
+        if (GRID.lines && GRID.ofDate === !!m && Math.abs(GRID.key - epoch) < 0.05) return GRID;
+        const at = (ra, dec) => {
+            const v = vec(ra, dec);
+            return m ? [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]] : v;
+        };
+        const lines = [];
+        for (let dec = -80; dec <= 80; dec += 10) {
+            const pts = []; for (let ra = 0; ra <= 360; ra += 3) pts.push(at(ra, dec));
+            lines.push(pts);
+        }
+        for (let ra = 0; ra < 360; ra += 15) {
+            const pts = []; for (let dec = -88; dec <= 88; dec += 2) pts.push(at(ra, dec));
+            lines.push(pts);
+        }
+        GRID.key = epoch; GRID.ofDate = !!m; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at;
+        return GRID;
+    }
+    // Hours along the grid's equator and degrees down the hour circle nearest the middle of the view; the degree
+    // label nearest the middle also says which equinox the grid belongs to, so the two grids cannot be confused.
+    function labelEquatorialGrid(grid) {
+        const color = grid.ofDate ? 'rgba(214,184,255,0.8)' : 'rgba(150,196,255,0.8)', font = '10px ' + FONT;
+        const m = grid.m, f = cam.f, wide = S.view.fov > 100;
+        // The view's centre in the grid's own frame: horizon -> J2000 (M transposed), then J2000 -> date.
+        let cx = M[0] * f[0] + M[3] * f[1] + M[6] * f[2], cy = M[1] * f[0] + M[4] * f[1] + M[7] * f[2], cz = M[2] * f[0] + M[5] * f[1] + M[8] * f[2];
+        if (m) [cx, cy, cz] = [m[0] * cx + m[1] * cy + m[2] * cz, m[3] * cx + m[4] * cy + m[5] * cz, m[6] * cx + m[7] * cy + m[8] * cz];
+        const ra0 = ((Math.round(Math.atan2(cy, cx) * RAD / 15) * 15) + 360) % 360;
+        const dec0 = Math.asin(Math.max(-1, Math.min(1, cz / (Math.hypot(cx, cy, cz) || 1)))) * RAD;
+        const tag = grid.ofDate ? ' · equinox of date (' + epochText(grid.epoch) + ')' : ' · J2000';
+        const step = wide ? 20 : 10;
+        let tagged = Math.round(dec0 / step) * step;
+        tagged = Math.max(-80, Math.min(80, tagged));
+        const put = (ra, dec, text, pri) => {
+            const v = grid.at(ra, dec);
+            if (!projEq(v[0], v[1], v[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) return;
+            queueLabel(pri, text, P.x, P.y, 1, color, font, 10, 0);
+        };
+        for (let dec = -80; dec <= 80; dec += step) {
+            if (dec === 0 && tagged !== 0) continue; // the hour label sits there
+            const text = (dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec) + '°';
+            put(ra0, dec, dec === tagged ? text + tag : text, dec === tagged ? PRI.track : PRI.hour);
+        }
+        for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) put(h * 15, 0, h + 'h', PRI.hour);
+    }
+    // A Julian epoch as a year with one decimal, minus sign for years before 1 BCE (astronomical year numbering).
+    function epochText(y) { return (y < 0 ? '−' : '') + Math.abs(y).toFixed(1); }
+
+    // ---------- field of view of an instrument ----------
+    // A circle (binoculars, an eyepiece) or a camera frame of the chosen instrument, true to scale, about the view
+    // centre or the selected object. The outline is built on the sphere and projected point by point, so it is right
+    // in every projection and off-centre; the frame's long side lies level with the horizon unless turned by fovRot.
+    const FOV_INK = 'rgba(255,176,96,0.92)';
+    function drawFov(ctx) {
+        const o = S.opts, w = +o.fovW, hgt = +o.fovH;
+        if (!(w > 0) || w > 170) return;
+        let c = cam.f;
+        if (o.fovOnSelected && S.selected) c = api.horizonOf(S.selected) || c;
+        // Level and upward directions at c (the screen's own at the zenith or nadir, where "level" has no meaning).
+        let e, n;
+        const hz = Math.hypot(c[0], c[1]);
+        if (hz > 1e-4) { e = [-c[1] / hz, c[0] / hz, 0]; n = [c[1] * e[2] - c[2] * e[1], c[2] * e[0] - c[0] * e[2], c[0] * e[1] - c[1] * e[0]]; }
+        else { e = cam.r; n = cam.u; }
+        const rot = (+o.fovRot || 0) * DEG, cr = Math.cos(rot), sr = Math.sin(rot);
+        const ax = [e[0] * cr + n[0] * sr, e[1] * cr + n[1] * sr, e[2] * cr + n[2] * sr];
+        const ay = [n[0] * cr - e[0] * sr, n[1] * cr - e[1] * sr, n[2] * cr - e[2] * sr];
+        const pts = FOV_PTS;
+        let np = 0, top = -1;
+        const add = (a, b, d) => { // direction c*d + a*ax + b*ay, not yet of unit length
+            const x = c[0] * d + ax[0] * a + ay[0] * b, y = c[1] * d + ax[1] * a + ay[1] * b, z = c[2] * d + ax[2] * a + ay[2] * b;
+            const k = 1 / Math.hypot(x, y, z);
+            if (projHor(x * k, y * k, z * k)) { pts[np * 2] = P.x; pts[np * 2 + 1] = P.y; } else { pts[np * 2] = NaN; pts[np * 2 + 1] = NaN; }
+            if (!isNaN(pts[np * 2]) && (top < 0 || pts[np * 2 + 1] < pts[top * 2 + 1])) top = np;
+            np++;
+        };
+        if (hgt > 0) {
+            // A lens draws a rectangle on the tangent plane: half-sides tan(w/2), tan(h/2) at unit distance.
+            const tx = Math.tan(Math.min(85, w / 2) * DEG), ty = Math.tan(Math.min(85, hgt / 2) * DEG), N = 12;
+            for (let i = 0; i < N; i++) add(-tx + 2 * tx * i / N, ty, 1);
+            for (let i = 0; i < N; i++) add(tx, ty - 2 * ty * i / N, 1);
+            for (let i = 0; i < N; i++) add(tx - 2 * tx * i / N, -ty, 1);
+            for (let i = 0; i < N; i++) add(-tx, -ty + 2 * ty * i / N, 1);
+        } else {
+            const rho = w / 2 * DEG, sn = Math.sin(rho), cs = Math.cos(rho), N = 72;
+            for (let i = 0; i < N; i++) add(sn * Math.cos(i * 2 * Math.PI / N), sn * Math.sin(i * 2 * Math.PI / N), cs);
+        }
+        if (top < 0) return;
+        const maxJump = Math.max(S.w, S.h) * 0.75;
+        ctx.globalAlpha = 1; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+        ctx.beginPath();
+        let prev = false, px = 0, py = 0;
+        for (let i = 0; i <= np; i++) {
+            const x = pts[(i % np) * 2], y = pts[(i % np) * 2 + 1];
+            if (isNaN(x)) { prev = false; continue; }
+            if (prev && Math.hypot(x - px, y - py) < maxJump) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            prev = true; px = x; py = y;
+        }
+        ctx.strokeStyle = 'rgba(2,6,14,0.55)'; ctx.lineWidth = 3.2; ctx.stroke();
+        ctx.strokeStyle = FOV_INK; ctx.lineWidth = 1.3; ctx.stroke();
+        // Its name and size above the highest point of the outline, kept on the screen.
+        const text = o.fovName || '';
+        if (!text) return;
+        const font = '500 11px ' + FONT;
+        ctx.font = font; ctx.textBaseline = 'alphabetic';
+        const tw = textWidth(ctx, text, font);
+        const lx = Math.max(4, Math.min(S.w - tw - 4, pts[top * 2] - tw / 2)), ly = pts[top * 2 + 1] - 7;
+        if (ly < 12 || ly > S.h || !boxFree(lx - 3, ly - 11, lx + tw + 3, ly + 4, uiN)) return; // off screen or under the page's overlays
+        ctx.strokeStyle = 'rgba(2,4,10,0.72)'; ctx.lineWidth = 3; ctx.strokeText(text, lx, ly);
+        ctx.fillStyle = FOV_INK; ctx.fillText(text, lx, ly);
+    }
+    const FOV_PTS = new Float32Array(2 * 72);
 
     // Stars are bucketed by (colour, opacity step) and each bucket is filled as one path: a handful of fills per
     // frame instead of one per star.
@@ -1021,6 +1235,7 @@
         const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI;
         const nameFont = '11px ' + FONT, brightFont = '500 12px ' + FONT;
         const cone = CONE.on, kx = CONE.x, ky = CONE.y, kz = CONE.z, kcos = CONE.cos;
+        const moon = ML.on, mx = ML.x, my = ML.y, mz = ML.z, dMag = ML.dMag, spare = ML.spare;
         for (let i = 0; i < c.n; i++) {
             const mag = mags[i];
             if (mag > limit) break; // brightest first
@@ -1030,8 +1245,12 @@
             const x = P.x, y = P.y;
             if (x < -4 || x > W || y < -4 || y > H) continue;
             let m = mag;
+            if (moon) {
+                const lost = moonLoss(dMag, P.hz, P.hx * mx + P.hy * my + P.hz * mz) - spare;
+                if (lost > 0) { m += lost; if (m > limit) continue; }
+            }
             if (match) {
-                m = mag + extinctionAt(P.hz);
+                m += extinctionAt(P.hz);
                 if (m > limit) continue;
                 if (m > eye) {
                     aidedList[aided++] = i;
@@ -1083,7 +1302,7 @@
             ctx.beginPath();
             for (let i = 0; i < shown; i++) {
                 const r = hit[i * 3 + 2] - 1;
-                if (r <= 2.3) { if (r > 0 && !match) break; continue; } // off screen, or (brightest first) no more big ones
+                if (r <= 2.3) { if (r > 0 && !match && !moon) break; continue; } // off screen, or (brightest first) no more big ones
                 const x = hit[i * 3], y = hit[i * 3 + 1];
                 ctx.moveTo(x + r * 0.58, y); ctx.arc(x, y, r * 0.58, 0, TAU);
             }
@@ -1281,6 +1500,7 @@
         }
         const eye = match ? SEE.nelm : limit;
         const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI, vmin = FS.vmin, ci = FS.ci;
+        const moon = ML.on, mx = ML.x, my = ML.y, mz = ML.z, dMag = ML.dMag, spare = ML.spare;
         let sx = FS.sx, sk = FS.sk, next = FS.next, ring = FS.ring;
         let n = 0, rings = 0, big = false;
         faintHead.fill(-1);
@@ -1297,6 +1517,10 @@
                 const x = P.x, y = P.y;
                 if (x < -4 || x > W || y < -4 || y > H) continue;
                 let m = vmin + (c & 511) / 100, aided = false;
+                if (moon) {
+                    const lost = moonLoss(dMag, P.hz, P.hx * mx + P.hy * my + P.hz * mz) - spare;
+                    if (lost > 0) { m += lost; if (m > limit) continue; }
+                }
                 if (match) {
                     m += extinctionAt(P.hz);
                     if (m > limit) continue;
@@ -1371,7 +1595,7 @@
             // brightness (a rough allowance for its surface brightness); beyond the eye but within reach it is faint.
             let aidedDeep = false;
             if (match) {
-                const m = d.mag + 1 + extinctionAt(P.hz);
+                const m = d.mag + 1 + extinctionAt(P.hz) + moonLossHere();
                 if (m > limit) continue;
                 aidedDeep = m > SEE.nelm;
             }
@@ -1541,7 +1765,7 @@
             if (match && b.kind !== 'sun' && b.kind !== 'moon') {
                 // Same test as the stars: lost below the eye's limit unless optical help reaches it (the selected
                 // object always stays, so a search result never vanishes).
-                const m = b.mag + extinctionAt(h[2]);
+                const m = b.mag + extinctionAt(h[2]) + (ML.on ? moonLoss(ML.dMag, h[2], h[0] * ML.x + h[1] * ML.y + h[2] * ML.z) : 0);
                 if (m > SEE.nelm + SEE.reach && b.id !== S.selected) continue;
                 aidedBody = m > SEE.nelm;
             }
@@ -1920,6 +2144,21 @@
         S.dirty = true;
     }
 
+    // How long a still view may wait before it is drawn again because the sky has turned (ms). Nothing but the clock
+    // moves it then, 15 arcseconds a second of time, which at a wide field is a hundredth of a pixel a second: the
+    // wait is the time the sky takes to move half a device pixel at this zoom (a third more is allowed for the
+    // edges of the stereographic view, where the scale is larger), between 33 ms and IDLE_MAX. Zoomed in, that is
+    // as smooth as before; at a wide field the view is drawn when a frame arrives from .NET (every 5 s at real
+    // time: the planets, the Moon, twilight) and otherwise left alone. A touch, an animation, the live sky and a
+    // new frame all set S.dirty and are drawn on the next display frame as before.
+    const IDLE_MAX = 5000, SKY_DEG_PER_S = 360 / 86164.09;
+    function idleInterval() {
+        const rate = S.frame ? Math.abs(S.frame.rate) : 0;
+        if (rate === 0) return 1e9;
+        if (rate > 30 || !cam) return 33;
+        const pxPerS = rate * SKY_DEG_PER_S * pxPerDeg() * 1.33;
+        return Math.max(33, Math.min(IDLE_MAX, 500 / ((S.dpr || 1) * pxPerS)));
+    }
     function loop() {
         S.raf = requestAnimationFrame(loop);
         const now = performance.now();
@@ -1949,10 +2188,7 @@
             }
             clampView(); S.dirty = true; notifyView();
         }
-        const rate = S.frame ? Math.abs(S.frame.rate) : 0;
-        // Redraw when something changed, or as the sky turns: often when time runs fast or the view is zoomed in.
-        const interval = rate === 0 ? 1e9 : rate > 30 || S.view.fov < 5 ? 33 : 500;
-        if (S.dirty || now - S.lastDraw > interval) {
+        if (S.dirty || now - S.lastDraw > idleInterval()) {
             try { draw(); } catch (err) { console.error('sky draw', err); S.dirty = false; }
         }
     }
@@ -2133,6 +2369,17 @@
             };
         },
         redraw() { S.dirty = true; },
+        // What the moonlight model is doing (QA): Moon's altitude and phase angle, zenith extinction, and the
+        // magnitudes of limit lost at the zenith, 90 degrees from the Moon at 45 degrees up, and 20 degrees from it.
+        moonlightState() {
+            const at = (altDeg, rhoDeg) => +moonLoss(ML.dMag, Math.sin(altDeg * DEG), Math.cos(rhoDeg * DEG)).toFixed(2);
+            const mu = (altDeg, rhoDeg) => +moonLoss(ML.dMu, Math.sin(altDeg * DEG), Math.cos(rhoDeg * DEG)).toFixed(2);
+            return ML.on ? { on: true, moonAlt: +ML.alt.toFixed(1), phaseAngle: +ML.phase.toFixed(1), k: ML.k, darkSkyNl: +ML.b0.toFixed(1),
+                lossAt45: { rho20: at(45, 20), rho60: at(45, 60), rho90: at(45, 90), rho140: at(45, 140) },
+                skyAt45: { rho20: mu(45, 20), rho60: mu(45, 60), rho90: mu(45, 90), rho140: mu(45, 140) },
+                lossLow: { rho60: at(10, 60), rho120: at(10, 120) } } : { on: false };
+        },
+        idleInterval,
         // Draw synchronously (QA timing).
         _drawNow() { draw(); },
     };

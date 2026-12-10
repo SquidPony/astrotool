@@ -2,6 +2,45 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Sky view observing aids: field of view, moonlight, grid of date, idle redraw
+- **Field of view.** One instrument at a time, chosen in Layers; the list lives in Settings and in `SkyOptions`
+  (same JSON blob as every other sky option: a missing property keeps its initial value, so options saved by older
+  versions load unchanged and get the two seeded examples; an older build reading new options ignores the extra
+  properties). The outline is built on the sphere and projected point by point rather than drawn as a screen circle,
+  so it is right off-centre, in the all-sky view and in camera mode. Telescope field = apparent field ÷
+  magnification (the usual approximation; a field-stop entry would be exact, not added). A camera frame lies level
+  with the horizon, with a per-instrument turn angle: a tripod is the common case, and an equatorially aligned
+  frame would need the parallactic angle and a second option.
+- **Moonlight: Krisciunas & Schaefer 1991, in the painter.** B = f(ρ) I* 10^(−0.4 k X(Moon)) (1 − 10^(−0.4 k X(Z))),
+  the paper's own form with its X(Z) = (1 − 0.96 sin²Z)^−½ along the line of sight. Not `SchaeferVisibility.Sky`'s
+  moon term, which adds Schaefer's daylight multiple-scattering term (440000 (1 − c)): that keeps the sky bright
+  while the source sets, right for the Sun, wrong for a Moon on the horizon. The Moon's own dimming uses the frame's
+  extinction table (true air mass), so moonlight fades out smoothly at moonset instead of stopping at X = 5.
+  B separates into (altitude looked at) × (distance from the Moon), so a 33 × 65 table holds the answer for every
+  direction; each star costs one square root and a bilinear lookup, only while the Moon is up.
+  The loss of limiting magnitude uses the same Schaefer relation between limit and sky brightness that the Milky
+  Way and Match my sky already use (limit 6.6 ↔ 21.8 mag/arcsec²), with the sky's own brightness from the NELM
+  slider (or twilight's limit): under a light-polluted sky the Moon costs less, as it should. Full Moon 50° up,
+  k 0.25, looking 45° up and 90° from it: 3.6 mag/arcsec² brighter and 2.3 mag lost; quarter Moon 1.3 and 0.7.
+- **Atlas mode and the Moon.** The atlas thins a wide view (limit 4.8 at 110°) for clarity, not for physics. The
+  Moon takes only what it would take from a dark sky's 6.6, so those "spare" magnitudes go first and a wide view at
+  quarter Moon is unchanged; zoomed past 6.6 the chart is a telescope's view and loses the full amount. Deep-sky
+  marks and planets are dimmed only in Match my sky (in the atlas they are a catalogue, as before).
+- **Sky tint.** The owner asked for no grey wash from light pollution; moonlight is a blue tint capped at 45 %
+  towards (34, 48, 82), about (12, 18, 35) for a full Moon away from it: visible, still a dark sky.
+- **On by default**, like the Milky Way, because it is what the sky does; the toggle sits beside Daylight. With
+  Daylight off the stars are "as at night at any hour", and the Moon then dims them at any hour too.
+- **Grid of date = mean equator and equinox of date** (Vondrák 2011 matrix sent with each frame, 9 numbers).
+  Nutation is left out on purpose: historical catalogues are mean places, and 17″ is under a pixel at any field
+  where a grid is useful. The grid is rebuilt when the date moves 0.05 yr (2.5″). Both grids got labels because an
+  unlabelled grid cannot say which equinox it is; the of-date one is violet and says "equinox of date (−1499.3)".
+- **Idle redraw from the sky's speed, not a fixed step.** Was: every 500 ms above a 5° field, every 33 ms below.
+  Now: when the sky has turned half a device pixel (15.04″/s × rate × scale, a third more for the edges), clamped
+  to 33 ms–5 s. On the phone (411 px, dpr 3.5) that is the 5 s cap at a 110° field (the .NET frame every 5 s
+  redraws anyway); 1.3 s at 20°; 0.3 s at 5°; 63 ms at 1°; 33 ms from 0.5° down. Between 1° and 5° it draws less
+  than before with no step larger than half a device pixel; touches, animations, live sky and new frames still draw
+  on the next display frame. Rates above 30× keep 33 ms.
+
 ## 2026-12-10 Missing bright stars restored (stars.csv), and the deep-sky marking limit
 - **Cause.** `stars.csv` was the join of Hipparcos magnitudes (I/239) with new-reduction astrometry (I/311), and both
   build scripts skipped any star without an I/311 row. Three kinds of bright star cannot come out of that join:
@@ -229,7 +268,7 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   when not matching the eye, because the atlas leaves its stars undimmed. Nothing is drawn below the horizon
   unless the ground is off in atlas mode (whole sphere, like the stars). Peak opacity 0.42 of a cool white, so no
   grey wash: three quarters of the sky has a zero in the map. Night vision stays red (it is a CSS filter on the app).
-- **Not done:** moonlight does not dim it (the stars' limit ignores the Moon too; do both together if wanted);
+- **Not done then:** moonlight did not dim it (done later for stars and Milky Way together, see the observing aids entry);
   refraction is ignored for the glow (under the map's resolution).
 
 ## 2026-12-09 Archaeo audit: conventions fixed in code (full findings in docs/ARCHAEO-AUDIT.md)
