@@ -16,7 +16,8 @@ https://vizier.cfa.harvard.edu/viz-bin/asu-tsv serves the same tables as CDS; ab
 
 What this does (the changes made to the source, as the licence asks to be stated):
   1. Leaves out every star whose Hipparcos number is already in AstroTool.Core/Data/stars.csv (the app draws those
-     from Hipparcos, with Hipparcos astrometry), every star stars.csv has under its Tycho-2 name (bright stars that
+     from Hipparcos, with Hipparcos astrometry; a wide companion that shares the number but is a star of its own
+     stays: star_fallbacks.wide_components), every star stars.csv has under its Tycho-2 name (bright stars that
      are not in Hipparcos: scripts/data/star_fallbacks.py), every star within 3 arcsec of a stars.csv star that is
      brighter or no more than 0.3 mag fainter (a component of it: the stars.csv magnitude is the combined light),
      and every star with no VT magnitude.
@@ -50,7 +51,7 @@ import sys
 from array import array
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script's folder off the path
-from star_fallbacks import COMPONENT_ARCSEC, COMPONENT_MAG, tyc_id  # noqa: E402
+from star_fallbacks import COMPONENT_ARCSEC, COMPONENT_MAG, TYC_ID_BASE, load_tycho, tyc_id, wide_components  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "AstroTool", "wwwroot", "data", "tycho2.bin")
@@ -106,13 +107,17 @@ def main(src):
         ra, dec = float(r[1]), float(r[2])
         bright.setdefault((int(ra * 20), int((dec + 90) * 20)), []).append((ra, dec, float(r[6]), int(r[0])))
 
-    stats = dict(main=0, suppl=0, in_stars_csv=0, in_stars_csv_by_tyc_name=0, component_of_a_stars_csv_star=0, no_vt=0,
+    # Wide companions that carry a stars.csv star's Hipparcos number but are stars of their own: kept.
+    listed = {int(r[0]): (float(r[1]), float(r[2]), float(r[6])) for r in rows if int(r[0]) < TYC_ID_BASE}
+    separate = {t["tyc"] for t in wide_components(load_tycho(src, only_hips=listed), listed)}
+
+    stats = dict(main=0, suppl=0, in_stars_csv=0, wide_companions_kept=0, in_stars_csv_by_tyc_name=0, component_of_a_stars_csv_star=0, no_vt=0,
                  too_faint=0, too_bright=0, no_mean_pos=0, no_colour=0, pm_clamped=0, bv_clamped=0, hip_kept=0)
     tiles = [[] for _ in range(TILES)]
     brights, merged = [], []
 
     def take(tyc1, tyc2, tyc3, ra, dec, pmra, pmdec, vt, bt, hip, v_is_hp=False):
-        if hip and hip in have:
+        if hip and hip in have and (tyc1, tyc2, tyc3) not in separate:
             stats["in_stars_csv"] += 1
             return False
         if tyc_id(tyc1, tyc2, tyc3) in have:
@@ -154,6 +159,9 @@ def main(src):
             stats["pm_clamped"] += 1
         if hip:
             stats["hip_kept"] += 1
+        if hip in have:
+            stats["wide_companions_kept"] += 1
+            print(f"  wide companion kept: TYC {tyc1}-{tyc2}-{tyc3} V {v:.2f}, of HIP {hip} V {listed[hip][2]:.2f}")
         assert 1 <= tyc1 <= TILES and 1 <= tyc2 < 16384 and 1 <= tyc3 <= 4
         tiles[tyc1 - 1].append((mag, tyc2 * 4 + tyc3 - 1, ra % 360.0, dec, bvb, ca, cd))
         return True

@@ -2,9 +2,9 @@
 # VizieR I/311) astrometry at epoch J2000, V < 8.0; names (V < 6.6 only) via d3-celestial starnames
 # (BSD-3). See DECISIONS.md and scripts/data/extend_stars.py.
 # Hipparcos entries with no astrometric solution (plx_mas 0): position and motion from Tycho-2 (Hog et al. 2000,
-# VizieR I/259). Stars not in Hipparcos (hip >= 1000000000 = 1e9 + ((TYC1 * 16384 + TYC2) * 4 + TYC3 - 1)):
-# Tycho-2 astrometry; V, type, HD and designation from the Bright Star Catalogue (Hoffleit & Warren 1991, V/50)
-# where it lists them. See scripts/data/star_fallbacks.py.
+# VizieR I/259). Stars with no Hipparcos entry of their own (hip >= 1000000000 = 1e9 + ((TYC1 * 16384 + TYC2) * 4
+# + TYC3 - 1)): Tycho-2 astrometry; V, type, HD and designation from the Bright Star Catalogue (Hoffleit & Warren
+# 1991, V/50) where it lists them. See scripts/data/star_fallbacks.py.
 hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con
 32349,101.2871554,-16.7161158,-546.01,-1223.07,379.21,-1.44,0.009,A0m...,48915,Sirius,α,9,CMa
 30438,95.9879578,-52.6956614,19.93,23.24,10.55,-0.62,0.164,F0Ib,45348,Canopus,α,,Car
@@ -498,6 +498,7 @@ hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flams
 103413,314.2934128,41.1671386,9.64,-22.75,8.71,3.94,0.027,A1Vn,199629,,ν,58,Cyg
 9598,30.8587758,72.4212938,-43.57,22.30,20.76,3.95,-0.002,A2V,12216,,,50,Cas
 31592,99.1709899,-19.2558794,62.57,-69.97,50.63,3.95,1.037,K1III+...,47205,,ν2,7,CMa
+1252319144,200.9847073,54.9218235,121.20,-22.00,0,3.95,0.130,A1m,116657,,,,
 19343,62.1653840,47.7125119,21.73,-33.61,6.84,3.96,-0.025,B3Ve,25940,Nembus,c,48,Per
 28328,89.7866883,-42.8151339,18.39,-10.87,6.91,3.96,1.146,K0III,40808,,η,,Col
 44248,135.1599194,41.7829459,-474.31,-204.21,62.23,3.96,0.463,F5V,76943,,,10,UMa
@@ -3900,6 +3901,7 @@ hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flams
 111196,337.9063340,-85.9672530,-37.08,61.28,10.06,5.76,1.020,K0III,211539,,υ,,Oct
 113503,344.7992246,11.7288431,27.16,-40.20,10.60,5.76,0.293,A7V,217232,,,52,Peg
 117756,358.2105391,-8.9967579,62.70,-24.41,5.29,5.76,1.171,K0III,223807,,h,,Aqr
+1555619785,24.9481458,-56.1933775,0.00,0.00,0,5.76,0.870,K5V,10361,,,,
 1191,3.7271476,-9.5695695,23.85,-7.73,9.63,5.77,-0.084,B9V,1064,,,,
 2006,6.3508702,1.9396930,-13.64,-12.63,6.94,5.77,0.855,G5III,2114,,,44,Psc
 5361,17.1394445,58.2634481,17.10,-12.94,5.41,5.77,-0.019,B8V,6676,,,,
@@ -7230,6 +7232,7 @@ hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flams
 114714,348.5599389,50.6178913,45.34,-6.96,8.09,6.32,-0.005,A0V,219290,,,,
 115148,349.8642251,34.7931820,16.77,-0.87,3.27,6.32,-0.053,B8III,219927,,,,
 117219,356.5052346,-40.1825647,102.23,-35.86,14.82,6.32,0.210,A7V,223011,,,,
+1127411280,126.6951492,26.9343419,0.00,0.00,0,6.32,0.180,A6V,,,,,
 186,0.6006956,8.9568246,-0.82,-3.68,8.14,6.33,0.182,A6V,224995,,,31,Psc
 1502,4.6773400,-43.2355717,49.54,-0.53,8.89,6.33,1.210,K2III,1483,,,,
 5772,18.5204423,28.5295754,61.51,-53.54,2.45,6.33,1.684,M2S SB,7351,,,,Psc

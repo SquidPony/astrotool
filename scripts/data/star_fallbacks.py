@@ -1,6 +1,7 @@
 """Bright stars that the Hipparcos join (I/239 magnitudes + I/311 astrometry) cannot give, for stars.csv.
 
-Used by build_sky_data.py (V < 6.6) and extend_stars.py (V 6.6 to 8). Two kinds of star are missing from that join:
+Used by build_sky_data.py (V < 6.6), extend_stars.py (V 6.6 to 8) and build_tycho.py. Three kinds of star are missing
+from that join:
 
 1. Hipparcos entries with no astrometric solution. 263 entries of the Hipparcos Catalogue (ESA 1997, I/239) have a
    magnitude but no position, parallax or proper motion: components of double and multiple systems the reduction
@@ -25,6 +26,16 @@ Used by build_sky_data.py (V < 6.6) and extend_stars.py (V 6.6 to 8). Two kinds 
    These rows have no Hipparcos number: the first column holds TYC_ID_BASE + a packed Tycho-2 name instead
    (tyc_id below; CatalogStar in SkyCatalog.cs unpacks it).
 
+3. Wide companions inside one Hipparcos entry (Mizar B, 14 arcsec from Mizar A and under the same number HIP 65378;
+   p Eri B; one star of phi2 Cnc). The main catalogue row is one star, and for these its V is that star's alone.
+   Tycho-2 lists the components separately under the same Hipparcos number. A component 5 arcsec or more from the
+   entry's position is taken as a star of its own when the entry's V is nearer, by 0.1 mag or more, to the V of
+   the Tycho-2 component at its position than to the summed light of all the entry's Tycho-2 components. Brighter
+   than V 6.6 it gets a row like kind 2 (Tycho-2 astrometry, Tycho-2 name as id); fainter, build_tycho.py keeps
+   it in tycho2.bin. Closer than 5 arcsec, or where the entry's V is the summed light (most pairs under 10 arcsec:
+   gamma Ari, gamma And, Castor), or where the companion is too faint to tell (under 0.1 mag of the sum), the
+   pair stays one star.
+
 Files in <download-dir> beyond the Hipparcos tables (VizieR ASU-TSV; CfA mirror vizier.cfa.harvard.edu/viz-bin/asu-tsv):
   hip_noastro.tsv  ?-source=I/239/hip_main&-out=HIP,RAhms,DEdms,Vmag,HD&RAICRS=%3D&-out.max=unlimited
                    (the entries with no astrometry: "RAICRS=%3D" is VizieR's test for an empty field)
@@ -41,6 +52,7 @@ NAKED_EYE_LIMIT = 6.6         # build_sky_data.py's limit; Tycho-only stars fain
 IDENT_EPOCH_TO_J2000 = 2000.0 - 1991.25
 COMPONENT_ARCSEC = 3.0        # closer than this to a star of the list: a component of it, not another star
 COMPONENT_MAG = 0.3           # ... unless it is brighter than that star by more than this
+WIDE_ARCSEC = 5.0             # a component of a Hipparcos entry this far from it can be a star of its own (kind 3)
 
 GREEK = {
     "Alp": "α", "Bet": "β", "Gam": "γ", "Del": "δ", "Eps": "ε", "Zet": "ζ", "Eta": "η", "The": "θ", "Iot": "ι",
@@ -107,8 +119,11 @@ def sexa_deg(text, hours):
     return sign * (p[0] + p[1] / 60 + p[2] / 3600) * (15 if hours else 1)
 
 
-def load_tycho(src, vt_max=9.5):
-    """Tycho-2 stars (and supplement 1) with VT < vt_max: dicts with J2000 position, motion, derived V and B-V."""
+def load_tycho(src, vt_max=9.5, only_hips=None):
+    """Tycho-2 stars (and supplement 1) with VT < vt_max: dicts with J2000 position, motion, derived V and B-V.
+
+    only_hips: keep only the stars that carry one of these Hipparcos numbers.
+    """
     def num(s):
         return float(s) if s else None
 
@@ -116,6 +131,8 @@ def load_tycho(src, vt_max=9.5):
     for r in read_tsv(os.path.join(src, "tyc2_vt.tsv")):
         vt, bt = num(r["VTmag"]), num(r["BTmag"])
         if vt is None or vt >= vt_max:
+            continue
+        if only_hips is not None and (not r["HIP"] or int(r["HIP"]) not in only_hips):
             continue
         if r["pflag"] == "X" or not r["RAmdeg"]:
             ra, dec, pmra, pmdec = float(r["RA(ICRS)"]), float(r["DE(ICRS)"]), 0.0, 0.0
@@ -127,6 +144,8 @@ def load_tycho(src, vt_max=9.5):
     for r in read_tsv(os.path.join(src, "suppl_1.tsv")):
         vt, bt = (None if r["mflag"] == "B" else num(r["VTmag"])), num(r["BTmag"])
         if vt is None or vt >= vt_max:
+            continue
+        if only_hips is not None and (not r["HIP"] or int(r["HIP"]) not in only_hips):
             continue
         ra, dec = float(r["RA(ICRS)"]), float(r["DE(ICRS)"])
         pmra, pmdec = num(r["pmRA"]) or 0.0, num(r["pmDE"]) or 0.0
@@ -153,6 +172,32 @@ def bsc_designation(name):
 
 def fmt_pos(x):
     return f"{x:.7f}"
+
+
+def summed(stars):
+    return -2.5 * math.log10(sum(10 ** (-0.4 * t["v"]) for t in stars))
+
+
+def wide_components(tycho, positions):
+    """Kind 3 above: the Tycho-2 stars that carry a listed star's Hipparcos number but are a star of their own.
+
+    positions: {HIP: (ra, dec, V)} as the list has them.
+    """
+    by = {}
+    for t in tycho:
+        if t["hip"] in positions:
+            by.setdefault(t["hip"], []).append(t)
+    out = []
+    for hip, parts in sorted(by.items()):
+        if len(parts) < 2:
+            continue
+        ra, dec, v = positions[hip]
+        seps = [(sep_arcsec(ra, dec, t["ra"], t["dec"]), t) for t in parts]
+        primary = [t for s, t in seps if s < COMPONENT_ARCSEC]
+        if not primary or abs(v - summed(primary)) + 0.1 > abs(v - summed(parts)):
+            continue  # no component at the entry's position, or the entry's V is (or may be) the summed light
+        out += [dict(t, of_hip=hip) for s, t in seps if s >= WIDE_ARCSEC]
+    return out
 
 
 def load_bsc(src):
@@ -245,14 +290,14 @@ def hipparcos_without_astrometry(src, hipmain, rows, v_max, names=None, name_fix
 
 
 def not_in_hipparcos(src, rows, hipmain, hip_positions, tycho=None, log=None):
-    """stars.csv rows for Tycho-2 stars that have no Hipparcos number (kind 2 above).
+    """stars.csv rows for Tycho-2 stars that have no Hipparcos entry of their own (kinds 2 and 3 above).
 
-    rows: the list so far. hip_positions: (ra, dec, V) of every Hipparcos star that has astrometry, whatever its
-    magnitude, so that a component of a star extend_stars.py adds later is not taken for a star of its own.
+    rows: the list so far. hip_positions: {HIP: (ra, dec, V)} of every Hipparcos star that has astrometry, whatever
+    its magnitude, so that a component of a star extend_stars.py adds later is not taken for a star of its own.
     """
     tycho = tycho if tycho is not None else load_tycho(src)
     have = Grid()
-    for ra, dec, v in hip_positions:
+    for ra, dec, v in hip_positions.values():
         have.add(ra, dec, v)
     unsolved = resolve_unsolved(src, hipmain, tycho)
     spoken = {tyc for u in unsolved.values() for tyc in u["tycs"]}
@@ -263,7 +308,8 @@ def not_in_hipparcos(src, rows, hipmain, hip_positions, tycho=None, log=None):
     used_hd = {str(r[9]).strip() for r in rows if r[9]}
     bsc = load_bsc(src)
     out, taken_hr = [], set()
-    for t in sorted((t for t in tycho if not t["hip"] and t["tyc"] not in spoken), key=lambda t: t["v"]):
+    candidates = [t for t in tycho if not t["hip"] and t["tyc"] not in spoken] + wide_components(tycho, hip_positions)
+    for t in sorted(candidates, key=lambda t: t["v"]):
         if any(v <= t["v"] + COMPONENT_MAG for _, v in have.near(t["ra"], t["dec"], COMPONENT_ARCSEC)):
             continue  # a component of a star the list already has
         b = None
@@ -303,6 +349,7 @@ def not_in_hipparcos(src, rows, hipmain, hip_positions, tycho=None, log=None):
                     f"{v:.2f}", "" if bv is None else f"{bv:.3f}", sptype, hd, "", bayer, flam, con])
         have.add(t["ra"], t["dec"], v)
         if log is not None:
-            log.append((v, "TYC %d-%d-%d" % t["tyc"], out[-1],
-                        "not in Hipparcos; position and proper motion from Tycho-2; " + note))
+            kind = (f"a component inside the entry HIP {t['of_hip']}, whose V is the other star's alone" if "of_hip" in t
+                    else "not in Hipparcos")
+            log.append((v, "TYC %d-%d-%d" % t["tyc"], out[-1], f"{kind}; position and proper motion from Tycho-2; {note}"))
     return out

@@ -55,9 +55,9 @@ LIMIT = star_fallbacks.NAKED_EYE_LIMIT  # V < this here; extend_stars.py adds th
 
 FALLBACK_NOTE = (
     "# Hipparcos entries with no astrometric solution (plx_mas 0): position and motion from Tycho-2 (Hog et al. 2000,\n"
-    "# VizieR I/259). Stars not in Hipparcos (hip >= 1000000000 = 1e9 + ((TYC1 * 16384 + TYC2) * 4 + TYC3 - 1)):\n"
-    "# Tycho-2 astrometry; V, type, HD and designation from the Bright Star Catalogue (Hoffleit & Warren 1991, V/50)\n"
-    "# where it lists them. See scripts/data/star_fallbacks.py.\n")
+    "# VizieR I/259). Stars with no Hipparcos entry of their own (hip >= 1000000000 = 1e9 + ((TYC1 * 16384 + TYC2) * 4\n"
+    "# + TYC3 - 1)): Tycho-2 astrometry; V, type, HD and designation from the Bright Star Catalogue (Hoffleit & Warren\n"
+    "# 1991, V/50) where it lists them. See scripts/data/star_fallbacks.py.\n")
 
 
 def main(src):
@@ -91,8 +91,8 @@ def main(src):
     tycho = star_fallbacks.load_tycho(src)
     out += star_fallbacks.hipparcos_without_astrometry(src, all_rows, out, LIMIT, names, NAME_FIXES, SPTYPE_FIXES,
                                                        tycho, added)
-    solved = [(float(a["_RAJ2000"]), float(a["_DEJ2000"]), float(all_rows[hip]["Vmag"]))
-              for hip, a in astro.items() if a["_RAJ2000"] and hip in all_rows]
+    solved = {hip: (float(a["_RAJ2000"]), float(a["_DEJ2000"]), float(all_rows[hip]["Vmag"]))
+              for hip, a in astro.items() if a["_RAJ2000"] and hip in all_rows}
     out += star_fallbacks.not_in_hipparcos(src, out, all_rows, solved, tycho, added)
     for v, ident, row, why in sorted(added, key=lambda a: a[0]):
         label = " ".join(x for x in (row[10], row[11], row[12], row[13]) if x) or "-"
