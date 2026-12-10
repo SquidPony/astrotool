@@ -347,13 +347,21 @@ public static class CloseApproaches
                     && Math.Abs(p1) <= Math.Abs(p2) && Math.Abs(p1) <= Math.Abs(g) && Math.Abs(p1) < 1.5)
                 {
                     // A planet turning back close to the target's longitude: it may cross and recross between samples.
-                    double a = ut - 2 * step, tx = Minimise(x => Math.Abs(pair.G(x)), a, ut, 30.0 / 86400);
-                    double fa = pair.G(a), fx = pair.G(tx), fb = pair.G(ut);
-                    if (Math.Sign(fx) != Math.Sign(fa) && fx != 0)
+                    // The turning point is the extreme of the signed difference (towards zero), not a minimum of its
+                    // absolute value: that has two zeros when it does cross, and a search could settle on either.
+                    double a = ut - 2 * step, fa = pair.G(a), fb = pair.G(ut);
+                    if (fa != 0 && fb != 0 && Math.Sign(fa) == Math.Sign(fb))
                     {
-                        Add(pair, Root(pair.G, a, fa, tx, fx));
-                        Add(pair, Root(pair.G, tx, fx, ut, fb));
+                        double sg = Math.Sign(fa);
+                        double tx = Minimise(x => sg * pair.G(x), a, ut, 30.0 / 86400), fx = pair.G(tx);
+                        if (Math.Sign(fx) != Math.Sign(fa) && fx != 0)
+                        {
+                            Add(pair, Root(pair.G, a, fa, tx, fx));
+                            Add(pair, Root(pair.G, tx, fx, ut, fb));
+                        }
                     }
+                    else if (fa != 0 && fb != 0 && RefineRoot(pair, a, ut, 0.02) is { } once)
+                        Add(pair, once); // aberration moved the full function across zero where the coarse one stayed short
                 }
             }
             if (list.Count >= maxResults) break;
