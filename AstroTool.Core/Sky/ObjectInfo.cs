@@ -161,8 +161,8 @@ public static class ObjectDescriber
             star.Add(new("Parallax", $"{s.ParallaxMas:F2} mas"));
         }
         star.Add(new("Proper motion", $"{Math.Sqrt(s.PmRaMas * s.PmRaMas + s.PmDecMas * s.PmDecMas) / 1000:F3}″ per year"));
-        string ids = $"HIP {s.Hip}" + (s.Hd > 0 ? $" · HD {s.Hd}" : "");
-        star.Add(new("Catalogue", ids));
+        star.Add(new("Catalogue", s.CatalogueIds));
+        if (!s.HasHip) star.Add(new("Source", "Not in the Hipparcos Catalogue: position and motion from Tycho-2, no distance"));
         sections.Add(new InfoSection("Star", star));
         if (ObservingSection(s.Id) is { } obsStar) sections.Add(obsStar);
         string subtitle = string.Join(" · ", new[] { s.ProperName.Length > 0 ? s.Designation : null, $"Star in {r.Constellation}" }.Where(x => x != null));

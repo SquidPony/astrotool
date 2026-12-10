@@ -317,11 +317,20 @@ public class AstronomyService
         {
             if (s.ProperName.Length > 0) Consider(s.ProperName, s.Id, $"Star · mag {s.VMag:F1}", 10);
             if (s.Designation is { } d) Consider(d, s.Id, s.ProperName.Length > 0 ? s.ProperName : $"Star · mag {s.VMag:F1}");
-            if (query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
+            if (s.HasHip && query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
+            // The few bright stars that are not in Hipparcos are known by their HD number (or Tycho-2 name, below).
+            if (!s.HasHip && s.Hd > 0 && query.StartsWith("HD", StringComparison.OrdinalIgnoreCase)) Consider($"HD {s.Hd}", s.Id, $"Star · mag {s.VMag:F1}");
         }
-        // A Tycho-2 name typed in full: the sky view looks the star up in its faint-star file when it is chosen.
+        // A Tycho-2 name typed in full: a bright star of the main list that goes by that name, else the sky view
+        // looks the star up in its faint-star file when it is chosen.
         if (FaintStars.TryParse(query, out int t1, out int t2, out int t3))
-            hits.Add((0, new SearchResult(FaintStars.IdOf(t1, t2, t3), $"TYC {t1}-{t2}-{t3}", "Tycho-2 star, if listed (to magnitude 10)")));
+        {
+            var listed = t1 is > 0 and < 16384 && t2 is > 0 and < 16384 && t3 is >= 1 and <= 4
+                ? SkyCatalog.Star("hip:" + CatalogStar.PackTycho(t1, t2, t3).ToString(System.Globalization.CultureInfo.InvariantCulture)) : null;
+            hits.Add(listed is not null
+                ? (0, new SearchResult(listed.Id, listed.TychoName!, $"{listed.DisplayName} · mag {listed.VMag:F1}"))
+                : (0, new SearchResult(FaintStars.IdOf(t1, t2, t3), $"TYC {t1}-{t2}-{t3}", "Tycho-2 star, if listed (to magnitude 10)")));
+        }
         foreach (var m in SkyCatalog.DeepSkyObjects)
         {
             bool messier = m.IsMessier;

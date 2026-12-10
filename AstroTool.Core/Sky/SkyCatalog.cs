@@ -3,20 +3,49 @@ using System.Reflection;
 
 namespace AstroTool.Core.Sky;
 
-/// <summary>A Hipparcos star. RA/Dec are ICRS at epoch J2000 (degrees); proper motion mu_alpha* and mu_delta in mas/yr.</summary>
+/// <summary>
+/// A star of the main list. RA/Dec are ICRS at epoch J2000 (degrees); proper motion mu_alpha* and mu_delta in mas/yr.
+/// Nearly all are Hipparcos stars. A few bright stars that Hipparcos did not observe (γ¹ Vel, η Car ...) come from
+/// Tycho-2: for those <see cref="Hip"/> is <see cref="TychoIdBase"/> plus the packed Tycho-2 name
+/// (scripts/data/star_fallbacks.py), <see cref="HasHip"/> is false and no parallax is known.
+/// </summary>
 public sealed record CatalogStar(
     int Hip, double RaDeg, double DecDeg, double PmRaMas, double PmDecMas, double ParallaxMas,
     double VMag, double? BV, string SpectralType, int Hd,
     string ProperName, string Bayer, string Flamsteed, string ConstellationAbbr)
 {
+    /// <summary><see cref="Hip"/> values from here up are not Hipparcos numbers but packed Tycho-2 names.</summary>
+    public const int TychoIdBase = 1_000_000_000;
+
+    /// <summary>The app's id: "hip:" and the first column of stars.csv, also for the stars with no Hipparcos number.</summary>
     public string Id => "hip:" + Hip.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>"Sirius", else "α CMa" / "61 Cyg", else "HIP 12345".</summary>
+    public bool HasHip => Hip < TychoIdBase;
+
+    /// <summary>"TYC 8140-6534-1" for a star that is listed under its Tycho-2 name, else null.</summary>
+    public string? TychoName
+    {
+        get
+        {
+            if (HasHip) return null;
+            int n = Hip - TychoIdBase;
+            return string.Create(CultureInfo.InvariantCulture, $"TYC {n >> 16}-{(n >> 2) & 16383}-{(n & 3) + 1}");
+        }
+    }
+
+    /// <summary>The <see cref="Hip"/> value that stands for a Tycho-2 name, as stars.csv holds it.</summary>
+    public static int PackTycho(int tyc1, int tyc2, int tyc3) => TychoIdBase + ((((tyc1 << 14) | tyc2) << 2) | (tyc3 - 1));
+
+    /// <summary>"HIP 12345 · HD 6789"; for a star that is not in Hipparcos "TYC 1-2-3 · HD 6789".</summary>
+    public string CatalogueIds => (TychoName ?? $"HIP {Hip}") + (Hd > 0 ? $" · HD {Hd}" : "");
+
+    /// <summary>"Sirius", else "α CMa" / "61 Cyg", else "HIP 12345" (not in Hipparcos: "HD 68243", else the Tycho-2 name).</summary>
     public string DisplayName =>
         ProperName.Length > 0 ? ProperName :
         Bayer.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Bayer} {ConstellationAbbr}" :
         Flamsteed.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Flamsteed} {ConstellationAbbr}" :
-        $"HIP {Hip}";
+        HasHip ? $"HIP {Hip}" :
+        Hd > 0 ? $"HD {Hd}" : TychoName!;
 
     public string? Designation =>
         Bayer.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Bayer} {ConstellationAbbr}" :
