@@ -2,6 +2,78 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Source check of from-memory values
+Five things had been written down without the source open. Each was looked up today (2026-12-10); downloads kept
+outside the repo. Verdicts: confirmed / corrected / unverifiable.
+
+1. **Huber's ΔT extrapolation error (`DeltaT.ExtrapolationSigmaSeconds`, used by `CautiousSigmaSeconds`): corrected.**
+   - *Claim:* σ = 365.25·N·√(N·Q/3·(1 + N/N₀)) ms, Q = 0.058 ms²/yr, N₀ = 1750 yr, N counted from 720 BCE and 2019;
+     cited to Huber, J. Geodesy 80 (2006) 283–303.
+   - *Source:* NASA, "Uncertainty in Delta T (ΔT)", adapted from Espenak & Meeus, Five Millennium Canon of Solar
+     Eclipses (NASA/TP-2006-214141): https://eclipse.gsfc.nasa.gov/SEhelp/uncertainty2004.html. It prints Huber's
+     estimate as σ = 365.25 · N · SQRT[(N·Q/3)·(1 + N/M)] / 1000 seconds with Q = 0.058 ms²/yr and **M = 2500 years**
+     ("−500 to +2000", the span of the measured ΔT), N = years from the calibration year: −500 for the past, 2005
+     for the future. Its Table 3: 622 s at −1000, 1,900 at −1500, 3,732 at −2000, 8,978 at −3000, 16,291 at −4000;
+     612 s at +2500, 1,885 at +3000. Its reference is Huber's chapter of the same title in "Astronomical Amusements"
+     (Bonoli, De Meis & Panaino eds, 2000), not the 2006 journal paper.
+   - *Verdict:* the form and Q were right; **N₀ = 1750 was wrong (2500)**, and the published calibration year for
+     the past is −500, not −720. The J. Geodesy paper itself stays unread (paywall); only its abstract's "1 h" for
+     1,500 years is known, and the corrected formula gives 3,732 s = 1.04 h (the old one 1.12 h).
+   - *Change:* M = 2500 and calibration year −500 for the past (`DeltaT.ExtrapolationPastCalibrationYear`), so past
+     dates reproduce NASA's Table 3 to the second (checked by script). The future is counted from 2019, the end of
+     the observations in the SMH model, where the Canon had the end of its own data (2005); so +2500 gives 585 s
+     where the Canon's table has 612. From −720 to −500 the formula is no longer zero, but it stays below the
+     model's own σ (173 against 180 s at −720), so nothing shown changes there. New values: 12 min at 1000 BCE
+     (SMH's), 32 min at 1500 BCE, 62 min at 2000 BCE, 2.5 h at 3000 BCE, 7.1 h at 5000 BCE, a day at about
+     9160 BCE; 31 min at 3000 CE. The 15-minute caution now starts at 1132 BCE (was about 1300 BCE) and 2650 CE
+     (was about 2600). The detail text names "Huber's extrapolation error (as in Espenak & Meeus 2006)".
+   - *Other statements of the uncertainty, for the record:* Morrison & Stephenson 2004 (J. Hist. Astron. 35, 327;
+     scan at https://articles.adsabs.harvard.edu/pdf/2004JHA....35..327M, p. 333): σ = 0.8 t² s, t in centuries
+     from 1820, for −1000 to +1200; about 20 s from +1300 to +1600. That is what `EspenakMeeusSigma` uses:
+     confirmed. SMH 2016 (https://pmc.ncbi.nlm.nih.gov/articles/PMC5247521/) gives no formula; its errors are the
+     table column the app already carries, and it calls extrapolation outside −2000…2500 "somewhat conjectural".
+2. **Stephenson's ΔT limits for 136 BCE (Babylon) and 709 BCE (China): corrected (replaced by SMH 2016's).**
+   - *Claim:* "Stephenson 1997: 11,210–12,140 s" and "20,230–21,170 s".
+   - *Source:* Stephenson, Morrison & Hohenkerk 2016, Proc. R. Soc. A 472, 20160404, electronic supplementary
+     material (rspa20160404supp1.pdf, fetched from Europe PMC:
+     https://www.ebi.ac.uk/europepmc/webservices/rest/PMC5247521/supplementaryFiles), section S3 and table S10.
+     Totality at Babylon in −135: 11,220 < ΔT < 12,140 s. Totality at "Qifu" (35.53°N 117.02°E) in −708:
+     20,160 < ΔT < 21,100 s. Also there: −180, Chang'an (34.35°N 108.88°E), 11,780 < ΔT < 12,700 s.
+   - *Verdict:* the 1997 book was not available, so its figures stay **unverifiable** and are no longer quoted. The
+     remembered 136 BCE upper limit agrees with SMH 2016; the lower is 10 s off; the 709 BCE pair is 70 s off.
+   - *Change:* the validation table in the "Historical eclipse tool" entry now quotes SMH 2016 (three rows). Our
+     limits are above theirs by 38 and 41 s (136 BCE), 48 and 51 s (181 BCE), 122 and 117 s (709 BCE). SMH reduce
+     pre-telescopic records with an analytical lunar ephemeris ("j = 2", tidal acceleration −26.00″/cy²), not
+     DE441, and their Qufu is 0.07° south of ours on a narrow path; the difference has not been taken apart.
+     No code change (the numbers are in DECISIONS.md only).
+3. **α Centauri centre of mass (stars.csv HIP 71683, 71681): confirmed.**
+   - *Source:* Kervella, Mignard, Mérand & Thévenin 2016, A&A 594, A107, https://arxiv.org/abs/1610.06079 (PDF read),
+     Table 1 and Sect. 3.1–3.2: π = 747.17 ± 0.61 mas; barycentric proper motion μα = −3619.9 ± 3.9,
+     μδ = +693.8 ± 3.9 mas/yr; barycentric radial velocity −22.3930 ± 0.0043 km/s.
+   - *Change:* none. The file carries −22.39 (two decimals, as the column does for every star).
+4. **Pulkovo radial velocities (CDS III/252), terms of use: read; no bar on redistribution found.**
+   - *Source:* cds.unistra.fr and cdsarc.cds.unistra.fr still answered "Page unavailable" (404) today. Read
+     instead: the Internet Archive's copy of CDS's "Rules of usage of VizieR data"
+     (https://web.archive.org/web/20260709093836/https://cds.unistra.fr/vizier-org/licences_vizier.html) and the
+     catalogue's ReadMe on the CfA mirror (https://vizier.cfa.harvard.edu/ftp/cats/III/252/ReadMe).
+   - *What they say:* VizieR data "are free of usage in a scientific context", with the original authors and
+     publication cited and an acknowledgement of VizieR appreciated; commercial use depends on where a catalogue
+     comes from; for a catalogue from a producer other than AAS or A&A, look for a copyright note in its ReadMe,
+     else see the journal's policy; VizieR's own information system and metadata are reserved to CDS. The III/252
+     ReadMe has no licence, copyright or acknowledgement section (searched for "licen", "copyright").
+   - *Verdict:* nothing forbids redistributing the values; nothing grants it in so many words either (the page
+     speaks of "usage", not redistribution). The app's use is non-commercial, cites Gontcharov 2006 and VizieR,
+     and takes the numbers, not CDS's metadata. Owner question 9 stays open in that narrower form; default
+     unchanged (ship with credit). No data touched.
+5. **Hipparcos and Tycho-2 licence, CC BY-NC 3.0 IGO: confirmed.**
+   - *Source:* ESA, https://www.cosmos.esa.int/web/hipparcos/catalogues, under "License and credit": the Hipparcos
+     and Tycho Catalogues "are distributed under the CC BY-NC 3.0 IGO licence", credit line "Credit: ESA" (the
+     page links https://creativecommons.org/licenses/by-nc/3.0/igo/deed.en). ESA's Tycho-2 page
+     (https://www.cosmos.esa.int/web/hipparcos/tycho-2) states no terms. The catalogues' own ReadMe files both end
+     "License: CC-BY-NC-3.0 IGO": https://vizier.cfa.harvard.edu/ftp/cats/I/259/ReadMe (Tycho-2) and
+     https://vizier.cfa.harvard.edu/ftp/cats/I/239/ReadMe (Hipparcos and Tycho, 1997).
+   - *Change:* none; the earlier entry already said this, with the same URLs.
+
 ## 2026-12-10 Sky view observing aids: field of view, moonlight, grid of date, idle redraw
 - **Field of view.** One instrument at a time, chosen in Layers; the list lives in Settings and in `SkyOptions`
   (same JSON blob as every other sky option: a missing property keeps its initial value, so options saved by older
@@ -80,17 +152,20 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   |---|---|---|---|---|
   | 15 Jun 763 BCE, Nineveh 36.36°N 43.15°E | 21,205 ± 294 s | partial, magnitude 0.983, sundial 10:51, Sun 70° | 21,868–23,686 s | total needs +2.3σ (1 %); 0.998 at +2σ |
   | same, Ashur 35.46°N 43.26°E | same | partial 0.954 | 22,823–24,398 s | +5.5σ |
-  | 5 Mar 1223 BCE, Ugarit 35.60°N 35.78°E | 29,506 ± 700 s | partial 0.928, sundial 13:40, Sun 38° | 30,857–31,702 s | +1.9σ (3 %); total at +2σ, sundial 13:07 |
+  | 5 Mar 1223 BCE, Ugarit 35.60°N 35.78°E | 29,506 ± 1,119 s | partial 0.928, sundial 13:40, Sun 38° | 30,857–31,702 s | +1.2σ to +2.0σ (9 %); σ was 700 s before the source check |
   | 28 May 585 BCE, 40.0°N 34.5°E on the Halys (battle site unknown) | 18,213 ± 158 s | partial 0.949, sundial 18:27, Sun 8°, sets eclipsed | 19,520–21,396 s | +8σ |
   | same, Miletus 37.53°N 27.28°E | same | partial 0.981, Sun 12° | 16,090–17,711 s | −3.2σ; the path runs south-east across Anatolia at sunset |
-  | 15 Apr 136 BCE, Babylon 32.54°N 44.42°E | 11,968 ± 103 s | total 2 min 48 s, sundial 08:26, Sun 35° | **11,258–12,181 s** | 98 %. Stephenson 1997: 11,210–12,140 s (from memory, not re-read) |
-  | 17 Jul 709 BCE, Qufu 35.60°N 116.99°E | 20,169 ± 174 s | partial 0.993, Sun 41° | 20,282–21,217 s | +0.65σ (26 %). Stephenson: 20,230–21,170 s (from memory) |
-  | 4 Mar 181 BCE, Chang'an 34.35°N 108.88°E | 12,519 ± 108 s | total 2 min 46 s, Sun 34° | 11,828–12,751 s | 98 % |
+  | 15 Apr 136 BCE, Babylon 32.54°N 44.42°E | 11,968 ± 103 s | total 2 min 48 s, sundial 08:26, Sun 35° | **11,258–12,181 s** | 98 %. SMH 2016 (suppl. S3, table S10): 11,220–12,140 s |
+  | 17 Jul 709 BCE, Qufu 35.60°N 116.99°E | 20,169 ± 174 s | partial 0.993, Sun 41° | 20,282–21,217 s | +0.65σ (26 %). SMH 2016 (table S10, for 35.53°N 117.02°E): 20,160–21,100 s |
+  | 4 Mar 181 BCE, Chang'an 34.35°N 108.88°E | 12,519 ± 108 s | total 2 min 46 s, Sun 34° | 11,828–12,751 s | 98 %. SMH 2016 (table S10): 11,780–12,700 s |
   | 2 Aug 1133, Salzburg 47.80°N 13.04°E | 1,108 ± 15 s | total 4 min 13 s | 262–1,440 s | |
   | 21 Aug 2017, Carbondale 37.727°N 89.217°W | 68.8 ± 0.05 s | total 2 min 42 s, magnitude 1.0315 | −217–480 s | NASA: 2 min 40 s and 1.0306 at greatest eclipse |
 
-  The two limits remembered from Stephenson are 40–50 s below ours at both ends, the size of the ephemeris difference
-  described next; the Royal Society page refused the fetch (403), so those two rows are not a checked comparison.
+  The limits of Stephenson, Morrison & Hohenkerk 2016 (read in their supplement, see "Source check of from-memory
+  values") are below ours at both ends: by 38–41 s for 136 BCE, 48–51 s for 181 BCE, 117–122 s for 709 BCE. They
+  use an analytical lunar ephemeris with −26.00″/cy², and a Qufu 0.07° south of ours; not taken apart further.
+  The 1223 BCE row's σ and probability were recomputed for the corrected Huber formula (arithmetic on the table's
+  own limits, the tool was not rerun).
   None of the three famous "candidates" (763, 1223, 585 BCE) is total at the usual site with the nominal ΔT; each
   is a deep partial eclipse (0.93–0.98), and the table says how far ΔT would have to move.
 - **Against NASA's Five Millennium Canon (Espenak & Meeus; catalogue pages fetched 2026-12-10):**
@@ -123,7 +198,7 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Lunar eclipses** come out 0.005–0.007 larger in magnitude and about a minute longer in each phase than the Canon
   (different rule for the size of the Earth's shadow). Said on the card.
 - **Speed** (this PC, Release, one thread): a century of solar eclipses (237) 1.0–1.6 s, of lunar (239) 0.4 s; 500 years
-  of both 9 s; 3100–3000 BCE at 58°N, where ± 2σ is ± 4.6 h, 3.7 s. Runs in `Task.Run` with progress and Cancel; one
+  of both 9 s; 3100–3000 BCE at 58°N, where ± 2σ was ± 4.6 h (± 5.0 h since the source check; not timed again), 3.7 s. Runs in `Task.Run` with progress and Cancel; one
   search is capped at 500 years; the list shows 200 rows at a time. Not measured on the phone.
 - **Not done:** no path map; no horizon profile (flat horizon only); no ΔT limits from partial-eclipse records
   ("the Sun was not wholly covered") or from timed contacts, which is the other half of Stephenson's method; hybrid
@@ -220,16 +295,17 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   scaled it by t² beyond (27 min at 3000 BCE, 53 min at 5000 BCE). That is optimistic for an extrapolation. P. J. Huber,
   "Modeling the length of day and extrapolating the rotation of the Earth", J. Geodesy 80 (2006) 283–303,
   doi:10.1007/s00190-006-0067-3, models the length of day as a Brownian motion plus decadal terms and gives the
-  standard error of ΔT extrapolated N years beyond the data: σ = 365.25 · N · √(N·Q/3 · (1 + N/N₀)) ms, with
-  Q = 0.058 ms²/yr and N₀ = 1750 yr. Shown to the user: the larger of the model's figure and Huber's, with N counted
-  from the ends of the observations (720 BCE, 2019): `DeltaT.CautiousSigmaSeconds`. Values: 12 min at 1000 BCE
-  (SMH's), 22 min at 1500 BCE, 51 min at 2000 BCE, 2.3 h at 3000 BCE, 7.3 h at 5000 BCE, over a day before about
-  8800 BCE; 32 min at 3000 CE. `DeltaT.SigmaSeconds` itself is unchanged (tests pin it).
+  standard error of ΔT extrapolated N years beyond the data: σ = 365.25 · N · √(N·Q/3 · (1 + N/M)) ms, with
+  Q = 0.058 ms²/yr and M = 2500 yr (**corrected the same day; this entry first had 1750 yr and N counted from
+  720 BCE: see "Source check of from-memory values"**). Shown to the user: the larger of the model's figure and
+  Huber's, with N counted from 500 BCE and from 2019: `DeltaT.CautiousSigmaSeconds`. Values: 12 min at 1000 BCE
+  (SMH's), 32 min at 1500 BCE, 62 min at 2000 BCE, 2.5 h at 3000 BCE, 7.1 h at 5000 BCE, over a day before about
+  9160 BCE; 31 min at 3000 CE. `DeltaT.SigmaSeconds` itself is unchanged (tests pin it).
 - **How the formula was checked.** The paper is behind a paywall; I could read only its abstract (Springer page,
   2026-12-10), which says the model "predicts a standard error of 1 h" in ΔT "for extrapolation by 1,500 years from
-  500 to 2000 BC". The formula and constants above are as I know them from secondary use (not re-read in the paper);
-  with N = 1500 they give 4,020 s = 1.1 h, which matches. If someone has the paper, check Q and N₀ against it.
-  Huber anchors at 500 BCE; we anchor at 720 BCE, the start of the SMH spline (12% less at 2000 BCE).
+  500 to 2000 BC". The formula and constants are now those printed by Espenak & Meeus after Huber
+  (https://eclipse.gsfc.nasa.gov/SEhelp/uncertainty2004.html); with N = 1500 they give 3,732 s = 1.04 h. If someone
+  has the paper, check Q and M against it.
 - **What ΔT moves (wording in the app).** The user picks a clock time (UT side). An error in ΔT shifts the instant of
   uniform time, so the Moon's place at that clock time moves by σ × 0.549°/h and the Sun's by σ × 0.041°/h; and an
   event fixed by orbital motion (eclipse, phase, conjunction) falls at a clock time uncertain by σ, when the Earth is
@@ -237,7 +313,7 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   directions of Sun and stars, declinations (solstices, lunar extremes, standstill limits), star positions.
 - **Why 15 minutes for the caution.** The Moon moves a quarter of its width (0.14°) and the Earth turns 3.8°: about
   where an occultation, a close conjunction or an eclipse at the horizon starts to change. It puts the caution from
-  about 1300 BCE back and from about 2600 CE on. Earlier dates with a smaller error show nothing, to keep the notice
+  about 1130 BCE back and from about 2650 CE on (1300 BCE and 2600 CE before the source check). Earlier dates with a smaller error show nothing, to keep the notice
   worth reading.
 - **Where it shows.** Nothing new covers the sky: a few words after the rate in the time bar (sky and solar-system
   views; "ΔT ± 2.3 h", or red "⚠ outside checked range"), and `Components/Sky/DateNotice.razor` (one line that
@@ -541,8 +617,9 @@ with astronomical year numbering; the observer clock uses the time zone 1900–2
   has **no licence line**, the same as I/311 and V/50, which the app already uses on citation. What I rely on: the
   values are measurements (facts) compiled from 203 published papers; CDS distributes its catalogues free of charge
   for scientific use and asks for citation of the catalogue and of VizieR; the app is free, open-source, ad-free and
-  already non-commercial-only because of the Hipparcos licence. **Not verified today:** the wording of CDS's own
-  "Rules of usage of VizieR data" page (CDS was down; the CfA mirror does not carry it). Owner question 9 (default
+  already non-commercial-only because of the Hipparcos licence. The wording of CDS's own "Rules of usage of VizieR data" page was read later the same day from the Internet
+  Archive (CDS still down): free "in a scientific context" with citation, no word on redistribution; see "Source
+  check of from-memory values", item 4. Owner question 9 (default
   applied: ship with credit; the column can be emptied with one script run if the answer is no).
   Gaia DR3 was not used: it has no velocities for the brightest stars (the ones that matter here) and would have
   needed a HIP cross-match; GCRV/XHIP are compilations with the same licence position and no gain.
