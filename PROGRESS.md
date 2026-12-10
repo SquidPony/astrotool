@@ -246,3 +246,14 @@ Three Fable agents in worktrees, in parallel: (1) Pluto corrected against DE441 
 date is outside 9501 BCE - 3000 CE (plus ΔT uncertainty), (3) Tycho-2 stars to about V 10. If a session resumes
 with these unmerged: `git worktree list`, merge what finished (--no-ff, keep both sides of PROGRESS/DECISIONS/
 TESTS-DEFERRED conflicts), rerun the compile checks.
+
+## Date-range warning (Fable round 3)
+Done 2026-12-10 in worktree branch `worktree-agent-affed6b4ee30f5e33` (not merged, not run; both compile checks pass).
+- Core: `Sky/DateReliability.cs` (span 9501 BCE – 3000 CE, Ok / Caution / Outside, message, detail, ΔT σ as sky
+  rotation and Moon motion); `DeltaT.CautiousSigmaSeconds` = larger of the model's σ and Huber's 2006 extrapolation
+  error (2.3 h at 3000 BCE, 7 h at 5000 BCE). Caution when σ > 15 min (from about 1300 BCE back, 2600 CE on).
+- UI: a few words after the rate in the time bar (sky + solar system); `Components/Sky/DateNotice.razor` in the Time
+  panel, on Tools and on Events. Home.razor, sky.js and the engine are untouched.
+- Pluto's sentence is one string: set `DateReliability.PlutoCaveat` to null once Pluto is corrected.
+- Open: Huber's constants were checked only against the abstract's figure (DECISIONS.md 2026-12-10). The Sightline
+  panel has no notice of its own. Tests and on-screen checks: TESTS-DEFERRED.md, same heading.
