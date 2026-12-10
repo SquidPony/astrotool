@@ -164,3 +164,22 @@ list after the reset and delete lines as they are done.
 - RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
 - sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
 - A declination line over a skyline at −1.5° apparent meets the horizon where the Sightline panel's reading says.
+
+## Pluto deep-time correction (Fable round 3)
+- Run `PlutoDeepTimeTests` as rewritten (never run): `MatchesDe441` rows within 5e-5 AU of Horizons DE441 inside the series (measured 5e-6 to 1e-5), 4190 CE within 0.03 AU (measured 0.007).
+- `PlutoDeepTimeTests.ReadyCheckReportsTheCrawlWithoutDoingIt`: `PlutoReadyAt` is true at J2000 and 8130 BCE without any crawl, false at tt −4,500,000.5 until `WarmPluto`; confirm no other test asks for Pluto earlier than that first.
+- `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges`: one-day steps across both ends of the series (tt −4,218,637.5 and +748,762.5) and three inner edges stay between 1e-4 and 5e-3 AU.
+- Tighter continuity: position predicted one day across each series end from the state before it is within 1e-6 AU of the state after it (measured 1e-7); across inner century edges within 5e-5 AU (measured 3e-6 to 1e-5).
+- `HelioState(Pluto)` and `HelioVector(Pluto)` give the same position (measured identical) and the velocity equals a central difference of positions over ±1 day to 1e-9 AU/day, inside the series and in the crawl beyond it.
+- `BaryState(Pluto)` minus `BaryState(Sun)` equals `HelioState(Pluto)` to 1e-12 AU.
+- By era against DE441 (needs the samples from `scripts/data/build_pluto_fit.py`; add a `ReportPluto` to `DeepTimeDiagnostics`): heliocentric separation at most 0.004′ for each era from 9551 BCE to 4050 CE; 9990–9551 BCE at most 1.8′; 4050–5000 CE at most 2.2′.
+- Geocentric apparent Pluto against a Horizons observer table (RA/Dec, astrometric) at a few instants per era, including 3000 BCE and 8000 BCE: within 0.1′ (not measured; only heliocentric vectors were compared).
+- `RawEngineOnThisThread` still gives the stock Pluto: equals the previous build's values at J2000 and 1000 CE (inside the stock table), and differs from the series by about 0.7° at 1000 BCE.
+- Existing JPL present-day checks for Pluto (`JplHorizonsTests` or equivalent, limit 1′) still pass; expected error now a few arcseconds or less.
+- `SystemSceneTests.Pluto_outside_the_engine_table_does_not_depend_on_what_was_asked_before` and `Bronze_age_frame_has_every_orbit_including_Pluto` still pass (both instants are now inside the series; the comment about the crawl is out of date).
+- Pluto's drawn orbit in the solar-system view at 3000 BCE and 8000 BCE closes on itself and Pluto sits on it; no jump when time is stepped across 9551 BCE, year 0 (old table edge), 4000 CE and 4050 CE.
+- Speed: `FrameBenchmark` at 2500 BCE: first frame no slower than before (the 470 ms cold crawl is gone), steady frames no slower; `SkyEngine.PlutoReady` returns true at once for any date in 9551 BCE – 4050 CE with `DeferSlowPluto` on.
+- Speed: 20,000 `HelioVector(Pluto)` calls at random deep-time instants average under 15 µs on the PC (measured 10–11; was 14–15).
+- Outside the span: Pluto at 9900 BCE and 4500 CE appears after the background warm-up (`DeferSlowPluto`), within 30–50 AU of the Sun; first call cost under 0.2 s (measured 11 ms and 34–110 ms).
+- Thread safety: two threads asking for Pluto at 9800 BCE at once get the same position as a single-threaded call.
+- Android build still compiles with `stackalloc`/`Span<double>` in `PlutoFit.State` (only the Windows target and the tests were compiled).
