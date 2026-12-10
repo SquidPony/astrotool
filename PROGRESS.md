@@ -323,6 +323,12 @@ The 3 h of 2-fps redraws in the log were the app left open on the charger (stay-
 Three Fable agents in worktrees: (A) radial velocities + rigorous space motion for deep-time star places,
 (B) sky.js observing aids: binocular/eyepiece circles, moonlight sky brightness, RA/Dec-of-date grid, idle redraw
 throttle, (C) historical eclipse tool with ΔT constraints (Tools page). Resume: `git worktree list`, merge finished ones.
+All three merged 2026-12-10 (493bbd6 RVs, b142acf observing aids, 18478ae eclipses); 1.11.0 built (576c510), both
+compile checks pass. NOT yet on the phone: adb couldn't reach it at 08:55 (no device, no mdns) - install when it's back.
+Agent notes to follow up: 61 Cyg (9′) and maybe Sirius/Procyon (~1′) still use orbital-motion-polluted Hipparcos
+proper motions; Pulkovo RV licence: CDS rules page unread (CDS down); eclipse tool: Stephenson ΔT limits for 136/709
+BCE quoted from memory, `DeltaT_EspenakMeeus` lacks the Canon's lunar correction (~95 s at 763 BCE); moonlight is ON
+by default (owner question); grid lines not culled to the view (2-3.5 ms/frame with a grid on).
 
 ## Radial velocities and space motion (Fable round 4)
 Branch `worktree-agent-a302dd8b627195eb2` (on feat/make-functional 1918738). Done, compiled, nothing run in the app.
