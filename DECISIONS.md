@@ -2,6 +2,44 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-09 Milky Way layer: brightness map from ESA's Gaia EDR3 all-sky picture
+- **What:** the sky view draws the Milky Way under the stars from a bundled brightness map
+  (`AstroTool/wwwroot/data/milkyway.bin`, 102 KB), fetched by `sky.js` after the first full picture of the sky.
+  Layers > "Milky Way" (`SkyOptions.MilkyWay`, on by default).
+- **Source and licence:** "The colour of the sky from Gaia's Early Data Release 3 - equirectangular projection",
+  4000 x 2000 px, https://sci.esa.int/web/gaia/-/the-colour-of-the-sky-from-gaia-s-early-data-release-3-equirectangular-projection
+  Credit ESA/Gaia/DPAC, acknowledgement A. Moitinho, **CC BY-SA 3.0 IGO** (stated on that page). It is the summed
+  light of 1.8 billion Gaia stars, so the dark clouds (Great Rift, Coalsack, Pipe and the "dark horse") and both
+  Magellanic Clouds are there as the eye sees them. Share-alike is handled as for OpenNGC: the adapted file is itself
+  shared under CC BY-SA 3.0 IGO, with source, credit, licence and the list of changes in the file's own ASCII header,
+  in Settings > Data and accuracy, and in `scripts/data/build_milkyway.py`. The app's code is not a derivative.
+- **Changes made to the source** (`scripts/data/build_milkyway.py`; the 17 MB picture is downloaded by hand, not
+  kept in the repo): luminance only; single stars removed with medians (the app draws stars from Hipparcos);
+  light blur; tone curve that cuts the faint halo no eye sees as "Milky Way" (picture luminance 0.33 -> 0,
+  0.97 -> 1, gamma 0.8); resampled to a cube map in the J2000 frame, 6 faces of 128 x 128 bytes plus a 1-texel border.
+- **Rejected:** d3-celestial `mw.json` (BSD-3 code, but the outlines come from a third party's Milky Way outline
+  catalogue whose own licence I did not verify, and a few flat contour levels look like a cartoon band);
+  Mellinger's panorama (non-commercial, no redistribution); a density map queried from the Gaia archive (a full-table
+  query, with nothing gained over the published picture for a naked-eye layer).
+- **Why a cube map of J2000 directions:** lookup is two divisions and four byte reads, no trigonometry, no pole
+  problems, and precession over deep time comes free from the frame matrix (the map is as fixed as the stars).
+- **Drawing:** a texture of about 12,000 texels (one per ~5 CSS px on a phone) is repainted only when the view, the
+  sky's rotation (0.05 degrees or a quarter pixel) or the sky's darkness changes, then scaled up smoothly under the
+  grid, lines and stars. Same method as the sky gradient, so it is right in every camera mode (dome, horizon,
+  window, table chart mirrored, camera's gnomonic lens). Only the texture's alpha is written.
+- **Visibility model** (a depiction tied to real quantities, not photometry): a map byte is brightness on a scale
+  about linear in magnitudes, 3.2 mag from 0 to 255. The sky sets a "floor" that is subtracted: 0 for a naked-eye
+  limit of 6.6 or better, otherwise the difference in sky surface brightness from Schaefer's (1990) relation between
+  limiting magnitude and sky brightness, divided by 3.2. The limit is "Match my sky"'s NELM (and twilight's limit
+  when Daylight is on); without Match it is twilight alone. So the faint winter Milky Way goes first, Cygnus is
+  patchy at NELM 6, only the Sagittarius/Scutum clouds are left at 5.5, traces at 5.0, nothing from about 4.6.
+  Extinction (the frame's Schaefer table, as for stars) adds to the floor towards the horizon; at half weight
+  when not matching the eye, because the atlas leaves its stars undimmed. Nothing is drawn below the horizon
+  unless the ground is off in atlas mode (whole sphere, like the stars). Peak opacity 0.42 of a cool white, so no
+  grey wash: three quarters of the sky has a zero in the map. Night vision stays red (it is a CSS filter on the app).
+- **Not done:** moonlight does not dim it (the stars' limit ignores the Moon too; do both together if wanted);
+  refraction is ignored for the glow (under the map's resolution).
+
 ## 2026-12-09 Survey photo on tap: DSS2 colour via CDS hips2fits
 - **What:** the details sheet of a star or deep-sky object has a "Survey photo" button. On tap only (never
   automatically) the phone fetches one JPEG cutout of that patch of sky from CDS hips2fits, caches it

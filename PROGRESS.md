@@ -203,3 +203,9 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in the engine + Moon refit, (2) Milky Way
 layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
 these unmerged: check `git worktree list` for their branches and merge what finished.
+
+## Milky Way layer (subagent, 2026-12-09; branch worktree-agent-a5d74afd15b6a8f27, not merged, not pushed)
+Done: data + licence (DECISIONS "Milky Way layer"), `scripts/data/build_milkyway.py`, `wwwroot/data/milkyway.bin`,
+painter in `sky.js` (`drawMilkyWay`, perf phase "milkyway"), `SkyOptions.MilkyWay` + Layers toggle, credit in
+Settings. Both compile checks pass. Not seen in the app (owner's rule): checks are in TESTS-DEFERRED "Milky Way layer".
+Next: merge into feat/make-functional; run the deferred checks after the reset.

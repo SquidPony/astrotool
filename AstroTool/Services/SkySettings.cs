@@ -17,6 +17,7 @@ public sealed class SkyOptions
     public bool Daylight { get; set; }        // off: the stars as at night, at any hour
     public bool Ground { get; set; } = true;
     public bool Deep { get; set; } = true;
+    public bool MilkyWay { get; set; } = true; // its glow and dark clouds, as far as the sky's darkness shows them
     public bool Refraction { get; set; } = true;
     public bool Archaeo { get; set; }         // solstice/equinox/cross-quarter/standstill declination lines
     public bool Crosshair { get; set; }       // centre mark with azimuth/altitude/declination readout
