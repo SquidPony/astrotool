@@ -476,3 +476,8 @@ written or run. Checks: TESTS-DEFERRED.md, same heading. Reasons and tables: DEC
   sites for the 12 S10/S11 records that could not be placed (Stephenson 1997 has them); the timed tables S1–S9
   need the records' own times, which the supplement does not print; the typed place has no time zone of its own.
   Harness and downloads: session scratchpad `work/refit`, `work/check`, `work/fit*.py`, `dl/` (not in the repo).
+
+## Fable round 7 (2026-12-10): Babylonian / lunar-calendar tools
+Two Fable agents: (A) new-crescent visibility (Yallop, Odeh, Schaefer physical) + month starts + Babylonian Lunar Six,
+(B) Normal Star passages and Moon/planet conjunctions and occultations in cubits/fingers (Astronomical Diaries style).
+Each puts its card in its own component; ToolsPage gets one line each. 1.12.0 APK built, phone still not on adb.
