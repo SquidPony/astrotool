@@ -187,6 +187,8 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 5. Tours entry: Settings card only (a nav tab or first-run prompt would be more discoverable).
 6. Terrain: Fine far detail by default (~25 MB per 50 km site), refraction k=0.13, eye height 1.6 m.
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid not added yet.
+9. Star radial velocities come from the Pulkovo compilation (CDS VizieR III/252), whose ReadMe states no licence
+   (as with I/311 and V/50, already used): bundled with a citation in Settings. OK? (DECISIONS.md 2026-12-10.)
 
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
@@ -194,7 +196,7 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 3. Sesame/hips2fits (verified, CORS-open) for object details and survey cut-outs; retest SIMBAD/VizieR from the phone.
 4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
    right-hand button column; alignment-line labels on narrow screens.
-5. Polish: star RVs for space motion; Settings horizon textarea placeholder shows a literal "&#10;".
+5. Polish: (star RVs for space motion: done 2026-12-10); Settings horizon textarea placeholder shows a literal "&#10;".
 ## Owner decisions 2026-12-03
 - GitHub Actions: both workflows manual-only and disabled on GitHub (`gh workflow enable` to undo).
 - Pushing feat/make-functional to origin is OK (no PR, nothing on main). Remote uses SSH.
@@ -319,3 +321,18 @@ The 3 h of 2-fps redraws in the log were the app left open on the charger (stay-
 Three Fable agents in worktrees: (A) radial velocities + rigorous space motion for deep-time star places,
 (B) sky.js observing aids: binocular/eyepiece circles, moonlight sky brightness, RA/Dec-of-date grid, idle redraw
 throttle, (C) historical eclipse tool with ΔT constraints (Tools page). Resume: `git worktree list`, merge finished ones.
+
+## Radial velocities and space motion (Fable round 4)
+Branch `worktree-agent-a302dd8b627195eb2` (on feat/make-functional 1918738). Done, compiled, nothing run in the app.
+- `stars.csv`: last column `rv_kms` for 23,431 of 41,095 stars (4,998 of 5,001 at V < 6): Pulkovo compilation
+  (Gontcharov 2006, VizieR III/252), Bright Star Catalogue where Pulkovo has none. Script
+  `scripts/data/add_radial_velocities.py <dir>` (run last; downloads III/252/table8.dat.gz and V/50/catalog.gz).
+- α Cen A and B now move with their centre of mass (Kervella et al. 2016): they were drifting 28′ apart by 3000 BCE.
+- `CatalogStar.RadialVelocityKms` → `PositionAt` / `StarProjector.Project(CatalogStar)` / `Altitude(..., rv)`; all
+  consumers use it (list in DECISIONS.md 2026-12-10). Details sheet shows "Radial velocity". Settings credit added.
+- Effect at 3000 BCE: α Cen 24′ (+ the centre-of-mass fix), Sirius 1.2′, Altair 1.4′, Arcturus 27″, Procyon 30″,
+  61 Cyg 38′; Canopus and the Pleiades under 0.2″. Model = Hipparcos §1.5.5; within 3″ of SOFA iauStarpm at
+  10,000 BCE (`python -I -X utf8 scripts/data/check_space_motion.py` prints the table).
+- Open: owner question 9 (Pulkovo ReadMe has no licence line; shipped on citation like I/311 and V/50). Not done:
+  long-term proper motions for Sirius/Procyon (FK6) and a centre of mass for 61 Cyg (DECISIONS.md).
+- Tests to write: TESTS-DEFERRED.md, same heading.

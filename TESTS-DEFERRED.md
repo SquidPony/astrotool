@@ -250,3 +250,22 @@ list after the reset and delete lines as they are done.
 - Settings > Data and accuracy: the Stars line names the licence, the changes and the fallback sources and wraps cleanly on the phone.
 - Deep-sky marks: Atlas with Settings > Faintest stars at 10, 10° field in Virgo: galaxies to magnitude 12 only (none of 12.1 to 14), Messier objects all present; default settings at 110°, 60° and 10° fields, and limit 8 at 27°: the same marks as the previous build; Match my sky unchanged.
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Radial velocities and space motion (Fable round 4)
+- `SkyCatalog.Stars`: 41,095 rows, same ids and order as before; 23,431 have `RadialVelocityKms`; Sirius −5.5, Arcturus −5.2, Spica +1 (Bright Star Catalogue), a V 7.9 star with none is null.
+- Star row parser: a 14-cell row (old layout), a 15-cell row with an empty last cell and one with a value all parse; also for a quoted row (the general splitter path).
+- `StarMotion.Propagate` against SOFA iauStarpm reference values (e.g. the t_sofa.c starpm case, and α Cen, 61 Cyg, Groombridge 1830 at −5,000 and −12,000 years): within 0.5″ at 3000 BCE, 3″ at 10,000 BCE.
+- `StarMotion.Propagate`: radial velocity changes nothing when years = 0, when parallax ≤ 0, and reverses its shift's sense with the sign of years × velocity; result finite for parallax 0.01 mas with 500 km/s over ±12,000 years.
+- α Cen A and B: 15″ apart at J2000, still under 20″ apart at 3000 BCE and 10,000 BCE; A's J2000-frame place at 3000 BCE is 24′ from the place computed with radial velocity 0.
+- α Cen closest approach from the catalogue values: 0.95–0.98 pc, 27–28 thousand years after J2000.
+- Sirius at 3000 BCE: `PositionAt` differs from the zero-velocity place by 1.2′ ± 0.1′; Canopus by under 1″.
+- `StarProjector.Project(CatalogStar)` equals `Project(ra, dec, pm, pm, plx, rv)`, and its RA/Dec of date agrees with `PositionAt` precessed (the details sheet's two routes agree).
+- `StarProjector.Altitude(..., rv)` equals `Project(...).AltDeg` for α Cen at 3000 BCE (telescope targets list and details sheet agree).
+- Heliacal rising of Sirius at Memphis, 3000 BCE and 2000 BCE (existing `StandstillHeliacalTests` / `HeliacalVisibilityTests`): rerun; dates may move by at most a day, re-pin only after checking the direction.
+- Sightline matches (`Archaeo`): rerun existing tests; a declination for Arcturus or α Cen at an ancient epoch that was pinned to the old value needs re-pinning (α Cen moves 0.5° at 3000 BCE).
+- Rerun the whole Core suite: `SkySceneTests`, `ShowpieceTests`, `ObjectInfo` tests touch the changed code (Catalog_has_the_naked_eye_sky_brightest_first is known stale: leave).
+- Details sheet in the app: Sirius shows "Radial velocity −5.5 km/s (approaching)"; a star without one has no such row; α Cen A and B show the same proper motion (3.686″) and distance (4.37 light-years).
+- Sky view at 3000 BCE and 10,000 BCE: α Cen A and B drawn as one close pair (not two stars half a degree apart); constellation figures unbroken; no star jumps when the date crosses a 0.1-year step.
+- Sky view frame rate on the phone unchanged (110–120 fps live); `catalogBuild` / `catalogRest` start-up marks in perf.log unchanged within noise (file is 121 KB larger).
+- Settings › Data and accuracy shows the Pulkovo / Bright Star Catalogue / Kervella credit paragraph.
+- `python -I scripts/data/add_radial_velocities.py <dir>` run twice leaves `stars.csv` identical (git diff empty); `extend_stars.py` after it keeps the column.

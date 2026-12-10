@@ -8,11 +8,14 @@ namespace AstroTool.Core.Sky;
 /// Nearly all are Hipparcos stars. A few bright stars that Hipparcos did not observe (γ¹ Vel, η Car ...) come from
 /// Tycho-2: for those <see cref="Hip"/> is <see cref="TychoIdBase"/> plus the packed Tycho-2 name
 /// (scripts/data/star_fallbacks.py), <see cref="HasHip"/> is false and no parallax is known.
+/// <see cref="RadialVelocityKms"/> (km/s, positive = receding) is null where no catalogue gives one; with the parallax
+/// it makes <see cref="PositionAt"/> a full three-dimensional space motion (scripts/data/add_radial_velocities.py).
+/// α Centauri A and B carry the motion and parallax of the pair's centre of mass, not each star's orbital motion.
 /// </summary>
 public sealed record CatalogStar(
     int Hip, double RaDeg, double DecDeg, double PmRaMas, double PmDecMas, double ParallaxMas,
     double VMag, double? BV, string SpectralType, int Hd,
-    string ProperName, string Bayer, string Flamsteed, string ConstellationAbbr)
+    string ProperName, string Bayer, string Flamsteed, string ConstellationAbbr, double? RadialVelocityKms = null)
 {
     /// <summary><see cref="Hip"/> values from here up are not Hipparcos numbers but packed Tycho-2 names.</summary>
     public const int TychoIdBase = 1_000_000_000;
@@ -51,15 +54,27 @@ public sealed record CatalogStar(
         Bayer.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Bayer} {ConstellationAbbr}" :
         Flamsteed.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Flamsteed} {ConstellationAbbr}" : null;
 
-    /// <summary>J2000-frame direction at an epoch (Julian years since J2000), by straight-line space motion.</summary>
+    /// <summary>
+    /// J2000-frame direction at an epoch (Julian years since J2000), by straight-line space motion: proper motion,
+    /// parallax and radial velocity together (<see cref="StarMotion.Propagate"/>). Every place the app puts a star
+    /// at another date goes through here or through <see cref="SkyEngine.StarProjector"/>, which does the same.
+    /// </summary>
     public (double RaDeg, double DecDeg) PositionAt(double yearsSinceJ2000) =>
-        StarMotion.Propagate(RaDeg, DecDeg, PmRaMas, PmDecMas, ParallaxMas, 0, yearsSinceJ2000);
+        StarMotion.Propagate(RaDeg, DecDeg, PmRaMas, PmDecMas, ParallaxMas, RadialVelocityKms ?? 0, yearsSinceJ2000);
 }
 
 /// <summary>
-/// Rigorous straight-line space motion of a star (the method of SOFA's starpm): position and velocity vectors from
-/// parallax, proper motion and radial velocity, propagated in 3D, then turned back into a direction. Unlike adding
-/// proper motion to RA/Dec linearly, this stays correct over millennia (arcminutes better for fast stars over 5,000 years).
+/// Rigorous straight-line space motion of a star: position and velocity vectors from parallax, proper motion and
+/// radial velocity, propagated in 3D, then turned back into a direction. This is the standard model of stellar motion
+/// (ESA 1997, The Hipparcos and Tycho Catalogues, vol. 1, section 1.5.5; the geometry of SOFA's iauStarpm), so the
+/// proper motion grows as a star nears and its path curves on the sky (perspective acceleration). Unlike adding
+/// proper motion to RA/Dec linearly, it stays correct over millennia.
+/// <para>Left out, as in the Hipparcos model: light-time and relativity (SOFA's iauStarpm applies them; the difference
+/// is measured in DECISIONS.md, 2026-12-10) and any acceleration (orbits of double stars, the Galaxy's pull).</para>
+/// <para>A parallax of zero or below means "distance unknown": the star is put a million parsecs away and the
+/// radial velocity is ignored, which is motion along a great circle at the catalogue rate. A small positive
+/// parallax needs no cap: the radial term goes as v_r × t × parallax, so it fades as the parallax does, and nothing
+/// is divided by a small number.</para>
 /// </summary>
 public static class StarMotion
 {
@@ -217,7 +232,8 @@ public static class SkyCatalog
         return list;
     }
 
-    // hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con
+    // hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con,rv_kms
+    // (rv_kms may be empty, or missing altogether as in files from before 2026-12-10: no radial velocity).
     // Read cell by cell from the line itself (no cell array, no strings for the numbers): this runs for every row on
     // the way to the first frame. A row with a quoted cell takes the general splitter instead.
     private static CatalogStar ParseStar(string line, Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> shared)
@@ -227,7 +243,7 @@ public static class SkyCatalog
             var c = SplitCsv(line);
             return new CatalogStar(int.Parse(c[0], CultureInfo.InvariantCulture), D(c[1]), D(c[2]), D(c[3]), D(c[4]), D(c[5]),
                 D(c[6]), DN(c[7]), c[8], c[9].Length > 0 ? int.Parse(c[9], CultureInfo.InvariantCulture) : 0,
-                c[10], c[11], c[12], c[13]);
+                c[10], c[11], c[12], c[13], c.Length > 14 && c[14].Length > 0 ? D(c[14]) : null);
         }
         var rest = line.AsSpan();
         int hip = int.Parse(Cell(ref rest), NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -240,7 +256,9 @@ public static class SkyCatalog
         int hd = hdCell.Length > 0 ? int.Parse(hdCell, NumberStyles.Integer, CultureInfo.InvariantCulture) : 0;
         string name = Cell(ref rest).ToString();
         string bayer = Shared(Cell(ref rest), shared), flamsteed = Cell(ref rest).ToString(), con = Shared(Cell(ref rest), shared);
-        return new CatalogStar(hip, ra, dec, pmRa, pmDec, plx, vmag, bv, sptype, hd, name, bayer, flamsteed, con);
+        var rvCell = Cell(ref rest); // an empty span when the row ends at the constellation
+        double? rv = rvCell.Length == 0 ? null : Num(rvCell);
+        return new CatalogStar(hip, ra, dec, pmRa, pmDec, plx, vmag, bv, sptype, hd, name, bayer, flamsteed, con, rv);
     }
 
     /// <summary>The next comma-separated cell of <paramref name="rest"/>, which moves past it. Unquoted rows only.</summary>
