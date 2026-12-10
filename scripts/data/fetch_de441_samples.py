@@ -13,6 +13,8 @@ Files already present are kept, so an interrupted run can be repeated.
 import os
 import random
 import sys
+import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -32,8 +34,16 @@ def request(lines):
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"input\"; filename=\"in.txt\"\r\n"
             f"Content-Type: text/plain\r\n\r\n" + "\n".join(lines) + f"\r\n--{boundary}--\r\n").encode()
     req = urllib.request.Request(API, data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=300) as resp:
-        return resp.read().decode()
+    for attempt in range(6):  # Horizons answers 503 when busy: wait and try again
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                text = resp.read().decode()
+            time.sleep(2)
+            return text
+        except urllib.error.HTTPError as e:
+            if e.code != 503 or attempt == 5:
+                raise
+            time.sleep(30 * (attempt + 1))
 
 
 def fetch(body_id, jds, vectors):

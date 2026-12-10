@@ -3,8 +3,9 @@
 // Astronomy Engine is accurate to about 1 arcminute near the present, but its series drift over millennia:
 // against JPL's DE441 the Moon is ~54' off at 2000 BCE (its 1954 lunar theory uses an older tidal acceleration,
 // giving an error that grows as t squared) and the Sun ~4.5'. These empirical corrections were fitted to DE441
-// positions at 2,400 random epochs from 3000 BCE to 3000 CE (scripts/data/fetch_de441_samples.py, test
-// DeepTimeDiagnostics.WriteCoefficients) and checked on 400 other random epochs and in DeepTimeAccuracyTests.
+// positions at 4,800 random epochs from 9501 BCE to 3000 CE (scripts/data/fetch_de441_samples.py, test
+// DeepTimeDiagnostics.WriteCoefficients), in time segments (LongTermFit.SegmentEdges), and checked on 800 other
+// random epochs and in DeepTimeAccuracyTests.
 // Random epochs matter: a regular grid aliases the Moon's and Earth's periodic errors into the fit.
 
 using System;
@@ -36,20 +37,19 @@ namespace CosineKitty
         internal static void CorrectMoon(double T, ref double lon, ref double lat)
         {
             if (RawEngineOnThisThread) return;
-            lon -= LongTermFit.Evaluate(LongTermFit.MoonLonCoefficients, LongTermFit.MoonBasis(T, false)) * ArcminToRad;
-            lat -= LongTermFit.Evaluate(LongTermFit.MoonLatCoefficients, LongTermFit.MoonBasis(T, true)) * ArcminToRad;
+            var (dl, db) = LongTermFit.Moon(T);
+            lon -= dl * ArcminToRad;
+            lat -= db * ArcminToRad;
         }
 
         /// <summary>Planets (VSOP87 order: Mercury=0 … Neptune=7, Earth=2 excluded): heliocentric lon/lat (radians) and radius (AU).</summary>
         internal static void CorrectPlanet(int index, double T, ref double lon, ref double lat, ref double rad)
         {
             if (RawEngineOnThisThread || index == 2) return;
-            var lonC = LongTermFit.PlanetLonCoefficients[index];
-            if (lonC.Length == 0) return;
-            var basis = LongTermFit.PlanetBasis(index, T);
-            lon -= LongTermFit.Evaluate(lonC, basis) * ArcminToRad;
-            lat -= LongTermFit.Evaluate(LongTermFit.PlanetLatCoefficients[index], basis) * ArcminToRad;
-            rad /= 1 + LongTermFit.Evaluate(LongTermFit.PlanetRadCoefficients[index], basis) * 1e-6;
+            var (dl, db, dr) = LongTermFit.Planet(index, T);
+            lon -= dl * ArcminToRad;
+            lat -= db * ArcminToRad;
+            rad /= 1 + dr * 1e-6;
         }
 
         /// <summary>Which VSOP87 body a model belongs to (index into the vsop table), or -1.</summary>
@@ -64,28 +64,132 @@ namespace CosineKitty
         internal static void CorrectEarth(double T, ref double lon, ref double lat)
         {
             if (RawEngineOnThisThread) return;
-            var basis = LongTermFit.SunBasis(T);
             // Fitted to the geocentric Sun: Earth's longitude error equals the Sun's, its latitude error is the negative.
-            lon -= LongTermFit.Evaluate(LongTermFit.SunLonCoefficients, basis) * ArcminToRad;
-            lat += LongTermFit.Evaluate(LongTermFit.SunLatCoefficients, basis) * ArcminToRad;
+            var (dl, db) = LongTermFit.Sun(T);
+            lon -= dl * ArcminToRad;
+            lat += db * ArcminToRad;
         }
     }
 
-    /// <summary>Basis functions and coefficients (arcminutes) of the long-term corrections.</summary>
+    /// <summary>Basis functions and coefficients (arcminutes; planet radius in parts per million) of the long-term corrections.</summary>
     public static partial class LongTermFit
     {
-        /// <summary>Corrections are fitted on 3000 BCE – 3000 CE; beyond that the basis is held at the edge value.</summary>
-        public const double MinT = -50.0, MaxT = 10.0;
+        /// <summary>
+        /// Corrections are fitted on 9501 BCE – 3000 CE (TT centuries from J2000). Beyond that the whole correction is
+        /// held at its value at the edge. (Holding only part of it is not safe: slowly turning terms and the
+        /// polynomial cancel to several degrees, and letting one run on without the other throws the giant planets
+        /// tens of degrees off within decades.)
+        /// </summary>
+        public const double MinT = -115.0, MaxT = 10.0;
 
-        public static double Evaluate(double[] c, double[] basis)
+        /// <summary>
+        /// The span is cut into segments with their own coefficients: one polynomial cannot follow 125 centuries.
+        /// Segment k runs from SegmentEdges[k] to SegmentEdges[k+1]; it is fitted on that span widened by
+        /// <see cref="SegmentBlend"/> at each end, and neighbours are blended smoothly across an inner edge.
+        /// </summary>
+        public static readonly double[] SegmentEdges = { -115.0, -90.0, -65.0, -40.0, -15.0, 10.0 };
+
+        /// <summary>Half-width (centuries) of the blend across an inner segment edge.</summary>
+        public const double SegmentBlend = 2.5;
+
+        /// <summary>Degree of the polynomial part, and highest power of time multiplying the periodic terms.</summary>
+        public const int PolynomialDegree = 4, ModulationOrder = 3;
+
+        /// <summary>Coefficients of one segment (generated, see LongTermFit.Coefficients.cs).</summary>
+        public sealed class Segment
         {
-            if (c.Length != basis.Length) return 0; // coefficients not generated yet
+            public double[] SunLon = Array.Empty<double>(), SunLat = Array.Empty<double>();
+            public double[] MoonLon = Array.Empty<double>(), MoonLat = Array.Empty<double>();
+            public double[][] PlanetLon = Array.Empty<double[]>(), PlanetLat = Array.Empty<double[]>(), PlanetRad = Array.Empty<double[]>();
+        }
+
+        private static double Dot(double[] c, double[] basis)
+        {
+            if (c.Length != basis.Length)
+                throw new InvalidOperationException("LongTermFit.Coefficients.cs does not match the basis: refit (DeepTimeDiagnostics.WriteCoefficients).");
             double v = 0;
             for (int i = 0; i < c.Length; i++) v += c[i] * basis[i];
             return v;
         }
 
         private static double Clamp(double T) => T < MinT ? MinT : T > MaxT ? MaxT : T;
+
+        /// <summary>Time within a span scaled to -1 … +1 (the polynomial variable: keeps the fit well conditioned).</summary>
+        public static double Scaled(double t, double from, double to) => (2 * t - from - to) / (to - from);
+
+        /// <summary>The segment holding <paramref name="t"/> and, within the blend zone of an inner edge, its neighbour and the neighbour's weight.</summary>
+        private static (int K, int Other, double OtherWeight) Locate(double t)
+        {
+            int n = SegmentEdges.Length - 1, k = 0;
+            while (k < n - 1 && t >= SegmentEdges[k + 1]) k++;
+            if (k > 0 && t < SegmentEdges[k] + SegmentBlend)
+            {
+                double x = (t - SegmentEdges[k] + SegmentBlend) / (2 * SegmentBlend);
+                return (k, k - 1, 1 - x * x * (3 - 2 * x));
+            }
+            if (k < n - 1 && t > SegmentEdges[k + 1] - SegmentBlend)
+            {
+                double x = (t - SegmentEdges[k + 1] + SegmentBlend) / (2 * SegmentBlend);
+                return (k, k + 1, x * x * (3 - 2 * x));
+            }
+            return (k, -1, 0);
+        }
+
+        private static double U(int k, double t) => Scaled(t, SegmentEdges[k], SegmentEdges[k + 1]);
+
+        /// <summary>Sun (geocentric): longitude and latitude corrections, arcminutes. T: TT centuries since J2000.</summary>
+        public static (double Lon, double Lat) Sun(double T)
+        {
+            if (Segments.Length != SegmentEdges.Length - 1) return (0, 0); // coefficients not generated yet
+            double t = Clamp(T);
+            var (k, other, w) = Locate(t);
+            var b = SunBasis(t, U(k, t));
+            double lon = Dot(Segments[k].SunLon, b), lat = Dot(Segments[k].SunLat, b);
+            if (other >= 0)
+            {
+                b = SunBasis(t, U(other, t));
+                lon += w * (Dot(Segments[other].SunLon, b) - lon);
+                lat += w * (Dot(Segments[other].SunLat, b) - lat);
+            }
+            return (lon, lat);
+        }
+
+        /// <summary>Moon: corrections to the longitude and latitude of date, arcminutes.</summary>
+        public static (double Lon, double Lat) Moon(double T)
+        {
+            if (Segments.Length != SegmentEdges.Length - 1) return (0, 0);
+            double t = Clamp(T);
+            var (k, other, w) = Locate(t);
+            double lon = Dot(Segments[k].MoonLon, MoonBasis(t, U(k, t), false));
+            double lat = Dot(Segments[k].MoonLat, MoonBasis(t, U(k, t), true));
+            if (other >= 0)
+            {
+                lon += w * (Dot(Segments[other].MoonLon, MoonBasis(t, U(other, t), false)) - lon);
+                lat += w * (Dot(Segments[other].MoonLat, MoonBasis(t, U(other, t), true)) - lat);
+            }
+            return (lon, lat);
+        }
+
+        /// <summary>Planet (VSOP87 index, not Earth): heliocentric longitude and latitude corrections (arcminutes) and radius (ppm).</summary>
+        public static (double Lon, double Lat, double Rad) Planet(int index, double T)
+        {
+            if (Segments.Length != SegmentEdges.Length - 1) return (0, 0, 0);
+            double t = Clamp(T);
+            var (k, other, w) = Locate(t);
+            var s = Segments[k];
+            if (s.PlanetLon[index].Length == 0) return (0, 0, 0);
+            var b = PlanetBasis(index, t, U(k, t));
+            double lon = Dot(s.PlanetLon[index], b), lat = Dot(s.PlanetLat[index], b), rad = Dot(s.PlanetRad[index], b);
+            if (other >= 0)
+            {
+                s = Segments[other];
+                b = PlanetBasis(index, t, U(other, t));
+                lon += w * (Dot(s.PlanetLon[index], b) - lon);
+                lat += w * (Dot(s.PlanetLat[index], b) - lat);
+                rad += w * (Dot(s.PlanetRad[index], b) - rad);
+            }
+            return (lon, lat, rad);
+        }
 
         /// <summary>Mean anomalies (degrees, T in centuries) for the planet basis: [deg at J2000, deg per century].</summary>
         private static readonly double[,] MeanAnomaly =
@@ -94,80 +198,63 @@ namespace CosineKitty
             { 20.0202, 3034.6874 }, { 317.0207, 1222.1138 }, { 141.0498, 428.4670 }, { 256.2250, 218.4595 },
         };
 
-        /// <summary>
-        /// Planet basis: polynomial of degree 4 in T, plus T^0..T^3 times sine/cosine of the planet's mean anomaly and
-        /// its double, and for the giant planets the near-resonant arguments (great inequality 2Mj−5Ms and its double, Mj−2Ms, Mj−Ms, 3M, Ms−2Mu, Mu−2Mn).
-        /// </summary>
-        public static double[] PlanetBasis(int index, double T)
+        /// <summary>Polynomial in u, then u^0 … u^order times sine and cosine of each argument.</summary>
+        private static double[] Build(double u, double[] args, int degree, int order)
         {
-            double t = Clamp(T);
+            var b = new double[degree + 1 + (order + 1) * args.Length * 2];
+            double p = 1;
+            for (int k = 0; k <= degree; k++) { b[k] = p; p *= u; }
+            int j = degree + 1;
+            p = 1;
+            for (int k = 0; k <= order; k++)
+            {
+                foreach (double a in args)
+                {
+                    var (sin, cos) = Math.SinCos(a);
+                    b[j++] = p * sin; b[j++] = p * cos;
+                }
+                p *= u;
+            }
+            return b;
+        }
+
+        /// <summary>
+        /// Planet basis at T centuries (u: time scaled to the segment): a polynomial, plus powers of u times sine and
+        /// cosine of the planet's mean anomaly and its double, and for the giant planets the near-resonant arguments
+        /// (great inequality 2Mj−5Ms and its double, Mj−2Ms, Mj−Ms, 3M, Ms−2Mu, Mu−2Mn).
+        /// </summary>
+        public static double[] PlanetBasis(int index, double T, double u, int degree = PolynomialDegree, int order = ModulationOrder)
+        {
             const double rad = Math.PI / 180;
             double M(int i) => (MeanAnomaly[i, 0] + MeanAnomaly[i, 1] * T) * rad;
-            var args = new List<double> { M(index), 2 * M(index) };
-            if (index >= 4)
-            {
-                args.Add(2 * M(4) - 5 * M(5));
-                args.Add(4 * M(4) - 10 * M(5));
-                args.Add(M(4) - 2 * M(5));
-                args.Add(M(4) - M(5));
-                args.Add(3 * M(index));
-                args.Add(M(5) - 2 * M(6));
-                args.Add(M(6) - 2 * M(7));
-            }
-            var b = new double[5 + 4 * args.Count * 2];
-            double p = 1;
-            for (int k = 0; k <= 4; k++) { b[k] = p; p *= t; }
-            int j = 5;
-            for (int k = 0; k <= 3; k++)
-            {
-                double tk = Math.Pow(t, k);
-                foreach (double a in args) { b[j++] = tk * Math.Sin(a); b[j++] = tk * Math.Cos(a); }
-            }
-            return b;
+            double[] args = index < 4
+                ? new[] { M(index), 2 * M(index) }
+                : new[] { M(index), 2 * M(index), 2 * M(4) - 5 * M(5), 4 * M(4) - 10 * M(5), M(4) - 2 * M(5), M(4) - M(5),
+                          3 * M(index), M(5) - 2 * M(6), M(6) - 2 * M(7) };
+            return Build(u, args, degree, order);
         }
 
-        /// <summary>Sun (Earth's orbit): polynomial of degree 4 in T plus T^0..T^3 times harmonics of Earth's mean anomaly.</summary>
-        public static double[] SunBasis(double T)
+        /// <summary>Sun (Earth's orbit): a polynomial plus powers of u times the first two harmonics of Earth's mean anomaly.</summary>
+        public static double[] SunBasis(double T, double u, int degree = PolynomialDegree, int order = ModulationOrder)
         {
-            double t = Clamp(T);
             double m = (357.5291092 + 35999.0502909 * T) * Math.PI / 180;
-            var b = new double[5 + 4 * 4];
-            double p = 1;
-            for (int k = 0; k <= 4; k++) { b[k] = p; p *= t; }
-            int j = 5;
-            for (int k = 0; k <= 3; k++)
-            {
-                double tk = Math.Pow(t, k);
-                b[j++] = tk * Math.Sin(m); b[j++] = tk * Math.Cos(m);
-                b[j++] = tk * Math.Sin(2 * m); b[j++] = tk * Math.Cos(2 * m);
-            }
-            return b;
+            return Build(u, new[] { m, 2 * m }, degree, order);
         }
 
         /// <summary>
-        /// Moon: polynomial of degree 4 in T plus T, T², T³ times sine and cosine of the main lunar arguments
-        /// (mean elements from Meeus, Astronomical Algorithms ch. 47): secular drifts in those elements show up as
-        /// periodic errors whose amplitude grows with time.
+        /// Moon: a polynomial plus powers of u times sine and cosine of the main lunar arguments (mean elements from
+        /// Meeus, Astronomical Algorithms ch. 47): secular drifts in those elements show up as periodic errors whose
+        /// amplitude changes with time.
         /// </summary>
-        public static double[] MoonBasis(double T, bool latitude)
+        public static double[] MoonBasis(double T, double u, bool latitude, int degree = PolynomialDegree, int order = ModulationOrder)
         {
-            double t = Clamp(T);
             const double rad = Math.PI / 180;
             double D = (297.8501921 + 445267.1114034 * T) * rad;
             double M = (357.5291092 + 35999.0502909 * T) * rad;
             double Mp = (134.9633964 + 477198.8675055 * T) * rad;
             double F = (93.2720950 + 483202.0175233 * T) * rad;
             double[] args = latitude ? new[] { F, Mp + F, Mp - F, 2 * D - F } : new[] { Mp, 2 * D - Mp, 2 * D, 2 * Mp, M, 2 * F };
-            var b = new double[5 + 3 * args.Length * 2];
-            double p = 1;
-            for (int k = 0; k <= 4; k++) { b[k] = p; p *= t; }
-            int i = 5;
-            for (int k = 1; k <= 3; k++)
-            {
-                double tk = Math.Pow(t, k);
-                foreach (double a in args) { b[i++] = tk * Math.Sin(a); b[i++] = tk * Math.Cos(a); }
-            }
-            return b;
+            return Build(u, args, degree, order);
         }
     }
 }

@@ -9,9 +9,11 @@ namespace AstroTool.Core.Tests;
 
 /// <summary>
 /// Developer tools for the long-term corrections (no-ops unless ASTROTOOL_DE441_DIR points at Horizons exports,
-/// see scripts/data/fetch_de441_samples.ps1). <see cref="WriteCoefficients"/> refits the corrections against the raw
-/// engine and rewrites Vendor/AstronomyEngine/LongTermFit.Coefficients.cs when ASTROTOOL_WRITE_COEFFS=1;
-/// <see cref="Report"/> prints raw and corrected errors for every body.
+/// see scripts/data/fetch_de441_samples.py). <see cref="WriteCoefficients"/> refits the corrections against the raw
+/// engine, segment by segment (<see cref="LongTermFit.SegmentEdges"/>), and rewrites
+/// Vendor/AstronomyEngine/LongTermFit.Coefficients.cs when ASTROTOOL_WRITE_COEFFS=1; <see cref="ReportCheckSet"/>
+/// prints raw and corrected errors for every body on the held-out epochs, by era; <see cref="CompareSegmentations"/>
+/// (ASTROTOOL_SEGMENT_TRIALS=1) shows what other segment lengths and basis orders would leave.
 /// </summary>
 public class DeepTimeDiagnostics
 {
@@ -49,31 +51,27 @@ public class DeepTimeDiagnostics
         return (((a.lon - b.lon + 540) % 360 - 180) * 60, (a.lat - b.lat) * 60);
     }
 
-    private static (double[] Lon, double[] Lat) FitSun(List<(double Tt, AstroVector V)> s)
+    /// <summary>Engine minus DE441 at one instant: T (TT centuries), longitude and latitude (arcmin), radius (ppm; planets only).</summary>
+    private readonly record struct Err(double T, double Lon, double Lat, double Rad);
+
+    private static List<Err> SunErrors(string set)
     {
         var rot = AE.Rotation_EQJ_ECL();
-        var rows = new List<double[]>(); var yl = new List<double>(); var yb = new List<double>();
-        foreach (var (tt, v) in s)
+        return Load(set + "-10").Select(s =>
         {
-            var t = AstroTime.FromTerrestrialTime(tt);
-            var (dl, db) = Diff(AE.GeoVector(Body.Sun, t, Aberration.None), v, rot);
-            rows.Add(LongTermFit.SunBasis(tt / 36525)); yl.Add(dl); yb.Add(db);
-        }
-        return (LinFit(rows, yl.ToArray()), LinFit(rows, yb.ToArray()));
+            var (dl, db) = Diff(AE.GeoVector(Body.Sun, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, rot);
+            return new Err(s.Tt / 36525, dl, db, 0);
+        }).ToList();
     }
 
-    private static (double[] Lon, double[] Lat) FitMoon(List<(double Tt, AstroVector V)> s)
-    {
-        var rl = new List<double[]>(); var rb = new List<double[]>(); var yl = new List<double>(); var yb = new List<double>();
-        foreach (var (tt, v) in s)
+    /// <summary>Moon errors in the ecliptic of date, as the lunar theory works (and where the correction is applied).</summary>
+    private static List<Err> MoonErrors(string set) =>
+        Load(set + "-301").Select(s =>
         {
-            var t = AstroTime.FromTerrestrialTime(tt);
-            var (dl, db) = Diff(AE.GeoMoon(t), v, AE.Rotation_EQJ_ECT(t)); // ecliptic of date, as the lunar theory works
-            double T = tt / 36525;
-            rl.Add(LongTermFit.MoonBasis(T, false)); rb.Add(LongTermFit.MoonBasis(T, true)); yl.Add(dl); yb.Add(db);
-        }
-        return (LinFit(rl, yl.ToArray()), LinFit(rb, yb.ToArray()));
-    }
+            var t = AstroTime.FromTerrestrialTime(s.Tt);
+            var (dl, db) = Diff(AE.GeoMoon(t), s.V, AE.Rotation_EQJ_ECT(t));
+            return new Err(s.Tt / 36525, dl, db, 0);
+        }).ToList();
 
     private static readonly (int Index, string File, Body Body)[] Planets =
     {
@@ -81,20 +79,11 @@ public class DeepTimeDiagnostics
         (5, "h6", Body.Saturn), (6, "h7", Body.Uranus), (7, "h8", Body.Neptune),
     };
 
-    /// <summary>Raw-engine heliocentric error vs DE441 (arcmin lon/lat, ppm radius) fitted on the planet basis.</summary>
-    private static (double[] Lon, double[] Lat, double[] Rad, double RmsLon, double RmsLat) FitPlanet(int index, string file, Body body)
-    {
-        var (rows, yl, yb, yr) = HelioErrors(index, file, body);
-        var cl = LinFit(rows, yl.ToArray()); var cb = LinFit(rows, yb.ToArray()); var cr = LinFit(rows, yr.ToArray());
-        double Rms(double[] c, List<double> y) => Math.Sqrt(rows.Select((r, i) => y[i] - r.Zip(c, (x, k) => x * k).Sum()).Average(v => v * v));
-        return (cl, cb, cr, Rms(cl, yl), Rms(cb, yb));
-    }
-
-    /// <summary>Engine minus DE441 heliocentric errors (arcmin lon/lat, ppm radius) with the planet basis rows.</summary>
-    private static (List<double[]> Rows, List<double> Lon, List<double> Lat, List<double> Rad) HelioErrors(int index, string file, Body body)
+    /// <summary>Engine minus DE441 heliocentric errors (arcmin lon/lat, ppm radius).</summary>
+    private static List<Err> HelioErrors(string file, Body body)
     {
         var rot = AE.Rotation_EQJ_ECL();
-        var rows = new List<double[]>(); var yl = new List<double>(); var yb = new List<double>(); var yr = new List<double>();
+        var list = new List<Err>();
         bool inData = false;
         foreach (var line in File.ReadLines(Path.Combine(Dir!, file + ".txt")))
         {
@@ -108,36 +97,91 @@ public class DeepTimeDiagnostics
                 double.Parse(p[4], CultureInfo.InvariantCulture), t);
             var a = AE.SphereFromVector(AE.RotateVector(rot, AE.HelioVector(body, t)));
             var b = AE.SphereFromVector(AE.RotateVector(rot, theirs));
-            rows.Add(LongTermFit.PlanetBasis(index, tt / 36525));
-            yl.Add(((a.lon - b.lon + 540) % 360 - 180) * 60);
-            yb.Add((a.lat - b.lat) * 60);
-            yr.Add((a.dist / b.dist - 1) * 1e6);
+            list.Add(new Err(tt / 36525, ((a.lon - b.lon + 540) % 360 - 180) * 60, (a.lat - b.lat) * 60, (a.dist / b.dist - 1) * 1e6));
         }
-        return (rows, yl, yb, yr);
+        return list;
     }
 
-    /// <summary>Independent check: raw and corrected errors on the held-out random epochs.</summary>
+    /// <summary>Raw-engine errors of every body on the "fit" or "check" epochs. Keys: sun, moon, 0…7 (VSOP index).</summary>
+    private static Dictionary<string, List<Err>> RawErrors(string set)
+    {
+        bool was = AE.RawEngineOnThisThread;
+        AE.RawEngineOnThisThread = true;
+        try
+        {
+            var d = new Dictionary<string, List<Err>> { ["sun"] = SunErrors(set), ["moon"] = MoonErrors(set) };
+            foreach (var (index, file, body) in Planets) d[index.ToString(CultureInfo.InvariantCulture)] = HelioErrors(set + "-" + file, body);
+            return d;
+        }
+        finally { AE.RawEngineOnThisThread = was; }
+    }
+
+    private static double[] Basis(string key, bool latitude, double T, double from, double to, int degree, int order)
+    {
+        double u = LongTermFit.Scaled(T, from, to);
+        return key switch
+        {
+            "sun" => LongTermFit.SunBasis(T, u, degree, order),
+            "moon" => LongTermFit.MoonBasis(T, u, latitude, degree, order),
+            _ => LongTermFit.PlanetBasis(int.Parse(key, CultureInfo.InvariantCulture), T, u, degree, order),
+        };
+    }
+
+    /// <summary>Coefficients (lon, lat, radius) of one body on one segment, from the samples within the segment widened by the blend.</summary>
+    private static (double[] Lon, double[] Lat, double[] Rad) FitSegment(string key, List<Err> errors, double from, double to,
+        int degree = LongTermFit.PolynomialDegree, int order = LongTermFit.ModulationOrder)
+    {
+        var inside = errors.Where(e => e.T >= from - LongTermFit.SegmentBlend && e.T <= to + LongTermFit.SegmentBlend).ToList();
+        var rl = inside.Select(e => Basis(key, false, e.T, from, to, degree, order)).ToList();
+        var rb = key == "moon" ? inside.Select(e => Basis(key, true, e.T, from, to, degree, order)).ToList() : rl;
+        return (LinFit(rl, inside.Select(e => e.Lon).ToArray()), LinFit(rb, inside.Select(e => e.Lat).ToArray()),
+            key is "sun" or "moon" ? Array.Empty<double>() : LinFit(rl, inside.Select(e => e.Rad).ToArray()));
+    }
+
+    private static readonly double[] Eras = { -115, -90, -70, -50, -30, -10, 10 };
+
+    private static string EraName(int i)
+    {
+        static string Y(double t) { int y = (int)Math.Round(2000 + 100 * t); return y <= 0 ? $"{1 - y} BCE" : $"{y} CE"; }
+        return $"{Y(Eras[i])} to {Y(Eras[i + 1])}";
+    }
+
+    private static string Stats(IEnumerable<(double L, double B)> d)
+    {
+        var l = d.ToList();
+        if (l.Count == 0) return "(no samples)";
+        return $"lon rms {Math.Sqrt(l.Average(x => x.L * x.L)),7:F2}' max {l.Max(x => Math.Abs(x.L)),7:F2}'   lat rms {Math.Sqrt(l.Average(x => x.B * x.B)),6:F2}' max {l.Max(x => Math.Abs(x.B)),6:F2}'  ({l.Count})";
+    }
+
+    /// <summary>Independent check: raw and corrected errors on the held-out random epochs, by era (end to end through the engine).</summary>
     [Fact]
     public void ReportCheckSet()
     {
         if (string.IsNullOrEmpty(Dir) || !File.Exists(Path.Combine(Dir, "check-301.txt"))) return;
-        void Line(string name, bool raw, IEnumerable<(double L, double B)> d)
-        {
-            var l = d.ToList();
-            _out.WriteLine($"{name,-8} {(raw ? "raw      " : "corrected")}: lon rms {Math.Sqrt(l.Average(x => x.L * x.L)),6:F2}' max {l.Max(x => Math.Abs(x.L)),6:F2}'   lat rms {Math.Sqrt(l.Average(x => x.B * x.B)),6:F2}' max {l.Max(x => Math.Abs(x.B)),6:F2}'");
-        }
+        var names = new Dictionary<string, string> { ["sun"] = "Sun", ["moon"] = "Moon" };
+        foreach (var (index, _, body) in Planets) names[index.ToString(CultureInfo.InvariantCulture)] = body + "*";
         foreach (bool raw in new[] { true, false })
         {
             AE.RawEngineOnThisThread = raw;
             try
             {
                 var ecl = AE.Rotation_EQJ_ECL();
-                Line("Sun", raw, Load("check-10").Select(s => Diff(AE.GeoVector(Body.Sun, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, ecl)));
-                Line("Moon", raw, Load("check-301").Select(s => Diff(AE.GeoVector(Body.Moon, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, ecl)));
-                foreach (var (index, file, body) in Planets)
+                var all = new Dictionary<string, List<Err>>
                 {
-                    var (_, yl, yb, _) = HelioErrors(index, "check-" + file, body);
-                    Line(body + "*", raw, yl.Zip(yb));
+                    // Sun and Moon both in the J2000 ecliptic here: what an observer of the sky sees.
+                    ["sun"] = SunErrors("check"),
+                    ["moon"] = Load("check-301").Select(s =>
+                    {
+                        var (dl, db) = Diff(AE.GeoVector(Body.Moon, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, ecl);
+                        return new Err(s.Tt / 36525, dl, db, 0);
+                    }).ToList(),
+                };
+                foreach (var (index, file, body) in Planets) all[index.ToString(CultureInfo.InvariantCulture)] = HelioErrors("check-" + file, body);
+                for (int i = 0; i < Eras.Length - 1; i++)
+                {
+                    _out.WriteLine($"--- {(raw ? "raw" : "corrected")}, {EraName(i)}");
+                    foreach (var (key, name) in names)
+                        _out.WriteLine($"{name,-8} {Stats(all[key].Where(e => e.T >= Eras[i] && e.T < Eras[i + 1]).Select(e => (e.Lon, e.Lat)))}");
                 }
             }
             finally { AE.RawEngineOnThisThread = false; }
@@ -145,94 +189,116 @@ public class DeepTimeDiagnostics
         _out.WriteLine("(* heliocentric)");
     }
 
+    /// <summary>
+    /// What other choices would leave: for each trial (number of equal segments, polynomial degree, modulation order)
+    /// fit on the "fit" epochs and print the residuals on the "check" epochs, all eras and 3000 BCE onward.
+    /// </summary>
+    [Fact]
+    public void CompareSegmentations()
+    {
+        if (string.IsNullOrEmpty(Dir) || Environment.GetEnvironmentVariable("ASTROTOOL_SEGMENT_TRIALS") != "1") return;
+        var fit = RawErrors("fit");
+        var check = RawErrors("check");
+        var trials = new (int Segments, int Degree, int Order)[] { (1, 4, 3), (2, 4, 3), (3, 4, 3), (5, 4, 3), (5, 4, 2), (5, 3, 2), (8, 4, 2), (8, 3, 2), (10, 3, 2), (10, 2, 1), (16, 2, 1), (25, 2, 1) };
+        foreach (var (n, degree, order) in trials)
+        {
+            _out.WriteLine($"=== {n} segments of {(LongTermFit.MaxT - LongTermFit.MinT) / n:F1} centuries, degree {degree}, modulation order {order}");
+            foreach (var key in fit.Keys)
+            {
+                var res = new List<Err>();
+                for (int k = 0; k < n; k++)
+                {
+                    double from = LongTermFit.MinT + (LongTermFit.MaxT - LongTermFit.MinT) * k / n, to = LongTermFit.MinT + (LongTermFit.MaxT - LongTermFit.MinT) * (k + 1) / n;
+                    var (cl, cb, _) = FitSegment(key, fit[key], from, to, degree, order);
+                    foreach (var e in check[key].Where(e => e.T >= from && e.T < to))
+                    {
+                        var bl = Basis(key, false, e.T, from, to, degree, order);
+                        var bb = key == "moon" ? Basis(key, true, e.T, from, to, degree, order) : bl;
+                        res.Add(e with { Lon = e.Lon - bl.Zip(cl, (x, c) => x * c).Sum(), Lat = e.Lat - bb.Zip(cb, (x, c) => x * c).Sum() });
+                    }
+                }
+                _out.WriteLine($"{key,-5} all: {Stats(res.Select(e => (e.Lon, e.Lat)))}   from 3000 BCE: {Stats(res.Where(e => e.T >= -50).Select(e => (e.Lon, e.Lat)))}");
+            }
+        }
+    }
+
     [Fact]
     public void WriteCoefficients()
     {
         if (string.IsNullOrEmpty(Dir) || Environment.GetEnvironmentVariable("ASTROTOOL_WRITE_COEFFS") != "1") return;
-        AE.RawEngineOnThisThread = true;
-        try
+        var fit = RawErrors("fit");
+        static string Arr(double[] c) => "new double[] { " + string.Join(", ", c.Select(x => x.ToString("R", CultureInfo.InvariantCulture))) + " }";
+        static string Jag(double[][] a) => "new double[][] { " + string.Join(", ", a.Select(Arr)) + " }";
+        var lines = new List<string>
         {
-            var (sunLon, sunLat) = FitSun(Load("fit-10"));
-            var (moonLon, moonLat) = FitMoon(Load("fit-301"));
+            "// Generated by AstroTool.Core.Tests/DeepTimeDiagnostics.WriteCoefficients from JPL Horizons DE441 samples",
+            $"// ({fit["sun"].Count} random epochs, JD {fit["sun"].Min(e => e.T) * 36525 + AstroCalendar.J2000:F1} to {fit["sun"].Max(e => e.T) * 36525 + AstroCalendar.J2000:F1} TT; scripts/data/fetch_de441_samples.py).",
+            "// One entry per segment of LongTermFit.SegmentEdges. Units: arcminutes; planet radius in parts per million. Do not edit.",
+            "namespace CosineKitty",
+            "{",
+            "    public static partial class LongTermFit",
+            "    {",
+            "        public static readonly Segment[] Segments = new Segment[]",
+            "        {",
+        };
+        for (int k = 0; k < LongTermFit.SegmentEdges.Length - 1; k++)
+        {
+            double from = LongTermFit.SegmentEdges[k], to = LongTermFit.SegmentEdges[k + 1];
+            var sun = FitSegment("sun", fit["sun"], from, to);
+            var moon = FitSegment("moon", fit["moon"], from, to);
             var pl = new double[8][]; var pb = new double[8][]; var pr = new double[8][];
             for (int i = 0; i < 8; i++) pl[i] = pb[i] = pr[i] = Array.Empty<double>();
-            foreach (var (index, file, body) in Planets)
-            {
-                var f = FitPlanet(index, "fit-" + file, body);
-                (pl[index], pb[index], pr[index]) = (f.Lon, f.Lat, f.Rad);
-                _out.WriteLine($"{body}: heliocentric residual after fit lon {f.RmsLon:F3}' lat {f.RmsLat:F3}'");
-            }
-            string Jag(double[][] a) => "{ " + string.Join(", ", a.Select(c => "new double[] " + Arr(c))) + " }";
-            static string Arr(double[] c) => "{ " + string.Join(", ", c.Select(x => x.ToString("R", CultureInfo.InvariantCulture))) + " }";
-            var path = Path.Combine(FindRepo(), "AstroTool.Core", "Vendor", "AstronomyEngine", "LongTermFit.Coefficients.cs");
-            var text = string.Join("\n", new[]
-            {
-                "// Generated by AstroTool.Core.Tests/DeepTimeDiagnostics.WriteCoefficients from JPL Horizons DE441 samples",
-                "// (geocentric astrometric, every 3653 days, JD 625673.7 to 2817152.3 TT). Units: arcminutes. Do not edit.",
-                "namespace CosineKitty",
-                "{",
-                "    public static partial class LongTermFit",
-                "    {",
-                $"        public static readonly double[] SunLonCoefficients = new double[] {Arr(sunLon)};",
-                $"        public static readonly double[] SunLatCoefficients = new double[] {Arr(sunLat)};",
-                $"        public static readonly double[] MoonLonCoefficients = new double[] {Arr(moonLon)};",
-                $"        public static readonly double[] MoonLatCoefficients = new double[] {Arr(moonLat)};",
-                $"        public static readonly double[][] PlanetLonCoefficients = new double[][] {Jag(pl)};",
-                $"        public static readonly double[][] PlanetLatCoefficients = new double[][] {Jag(pb)};",
-                $"        public static readonly double[][] PlanetRadCoefficients = new double[][] {Jag(pr)};",
-                "    }",
-                "}",
-                "",
-            });
-            File.WriteAllText(path, text);
-            _out.WriteLine("wrote " + path);
+            foreach (var (index, _, _) in Planets)
+                (pl[index], pb[index], pr[index]) = FitSegment(index.ToString(CultureInfo.InvariantCulture), fit[index.ToString(CultureInfo.InvariantCulture)], from, to);
+            lines.Add($"            new Segment // T = {from.ToString(CultureInfo.InvariantCulture)} to {to.ToString(CultureInfo.InvariantCulture)} centuries");
+            lines.Add("            {");
+            lines.Add($"                SunLon = {Arr(sun.Lon)},");
+            lines.Add($"                SunLat = {Arr(sun.Lat)},");
+            lines.Add($"                MoonLon = {Arr(moon.Lon)},");
+            lines.Add($"                MoonLat = {Arr(moon.Lat)},");
+            lines.Add($"                PlanetLon = {Jag(pl)},");
+            lines.Add($"                PlanetLat = {Jag(pb)},");
+            lines.Add($"                PlanetRad = {Jag(pr)},");
+            lines.Add("            },");
         }
-        finally { AE.RawEngineOnThisThread = false; }
+        lines.AddRange(new[] { "        };", "    }", "}", "" });
+        var path = Path.Combine(FindRepo(), "AstroTool.Core", "Vendor", "AstronomyEngine", "LongTermFit.Coefficients.cs");
+        File.WriteAllText(path, string.Join("\n", lines));
+        _out.WriteLine("wrote " + path);
     }
 
+    /// <summary>The checkout this test assembly was built from: the nearest folder above it holding ".git", which is a folder in a main checkout and a file in a git worktree.</summary>
     private static string FindRepo()
     {
         var d = new DirectoryInfo(AppContext.BaseDirectory);
-        while (d != null && !Directory.Exists(Path.Combine(d.FullName, ".git"))) d = d.Parent;
+        while (d != null && !Directory.Exists(Path.Combine(d.FullName, ".git")) && !File.Exists(Path.Combine(d.FullName, ".git"))) d = d.Parent;
         return d?.FullName ?? throw new InvalidOperationException("repo root not found");
     }
 
-    public static IEnumerable<object[]> Bodies() =>
-        new[] { ("10", "Sun"), ("301", "Moon"), ("199", "Mercury"), ("299", "Venus"), ("4", "Mars"), ("5", "Jupiter"), ("6", "Saturn") }
-            .Select(x => new object[] { x.Item1, x.Item2 });
-
-    [Theory]
-    [MemberData(nameof(Bodies))]
-    public void Report(string file, string name)
-    {
-        if (string.IsNullOrEmpty(Dir) || !File.Exists(Path.Combine(Dir, file + ".txt"))) return;
-        var body = Enum.Parse<Body>(name);
-        var rot = AE.Rotation_EQJ_ECL();
-        var samples = Load(file);
-        foreach (bool raw in new[] { true, false })
-        {
-            AE.RawEngineOnThisThread = raw;
-            try
-            {
-                var d = samples.Select(s => Diff(AE.GeoVector(body, AstroTime.FromTerrestrialTime(s.Tt), Aberration.None), s.V, rot)).ToList();
-                double rl = Math.Sqrt(d.Average(x => x.DLon * x.DLon)), rb = Math.Sqrt(d.Average(x => x.DLat * x.DLat));
-                double ml = d.Max(x => Math.Abs(x.DLon)), mb = d.Max(x => Math.Abs(x.DLat));
-                _out.WriteLine($"{name,-8} {(raw ? "raw      " : "corrected")}: lon rms {rl,6:F2}' max {ml,6:F2}'   lat rms {rb,6:F2}' max {mb,6:F2}'");
-            }
-            finally { AE.RawEngineOnThisThread = false; }
-        }
-    }
-
+    /// <summary>
+    /// Least squares by the normal equations on columns scaled to unit length, with a very small ridge (1e-9 of each
+    /// column's own weight) so nearly dependent columns (a slow resonant term against the polynomial) cannot produce
+    /// huge cancelling coefficients.
+    /// </summary>
     public static double[] LinFit(List<double[]> rows, double[] y)
     {
         int n = rows[0].Length;
+        var scale = new double[n];
+        for (int c = 0; c < n; c++)
+        {
+            double s = 0;
+            foreach (var r in rows) s += r[c] * r[c];
+            scale[c] = s > 0 ? Math.Sqrt(s) : 1;
+        }
         var a = new double[n, n + 1];
         for (int i = 0; i < rows.Count; i++)
             for (int r = 0; r < n; r++)
             {
-                for (int c = 0; c < n; c++) a[r, c] += rows[i][r] * rows[i][c];
-                a[r, n] += rows[i][r] * y[i];
+                double xr = rows[i][r] / scale[r];
+                for (int c = 0; c < n; c++) a[r, c] += xr * rows[i][c] / scale[c];
+                a[r, n] += xr * y[i];
             }
+        for (int c = 0; c < n; c++) a[c, c] += 1e-9;
         for (int c = 0; c < n; c++)
         {
             int piv = c;
@@ -246,7 +312,7 @@ public class DeepTimeDiagnostics
             }
         }
         var x = new double[n];
-        for (int r = 0; r < n; r++) x[r] = a[r, n] / a[r, r];
+        for (int r = 0; r < n; r++) x[r] = a[r, n] / a[r, r] / scale[r];
         return x;
     }
 }
