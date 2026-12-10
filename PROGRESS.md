@@ -240,3 +240,9 @@ AstroTool.Core/Vendor/AstronomyEngine/README.md; reasons: DECISIONS.md 2026-12-0
 - Done after merge: refraction below −1° true altitude in the vendored engine (Refraction.Normal) and sky.js now follows the
   inverse of Bennett like Archaeo (joined at −1°; was held at Sæmundsson's −1° value, 13′ low at −2°). Next: a warning
   for dates outside 9501 BCE – 3000 CE. 1.9.0 = all of Fable round 2, on the phone.
+
+## Fable round 3 (2026-12-10, owner: "Yes, start the next Fable round")
+Three Fable agents in worktrees, in parallel: (1) Pluto corrected against DE441 to 9501 BCE, (2) a warning when the
+date is outside 9501 BCE - 3000 CE (plus ΔT uncertainty), (3) Tycho-2 stars to about V 10. If a session resumes
+with these unmerged: `git worktree list`, merge what finished (--no-ff, keep both sides of PROGRESS/DECISIONS/
+TESTS-DEFERRED conflicts), rerun the compile checks.
