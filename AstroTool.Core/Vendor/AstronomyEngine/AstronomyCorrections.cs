@@ -19,6 +19,13 @@ namespace CosineKitty
         /// </summary>
         [ThreadStatic] public static bool RawEngineOnThisThread;
 
+        /// <summary>
+        /// Puts precession, mean obliquity and sidereal time back on the stock IAU 2006 polynomials on the calling
+        /// thread (to measure the difference from the long-term model). Sidereal times already remembered inside an
+        /// <see cref="AstroTime"/> are not recomputed: use fresh instances after changing this.
+        /// </summary>
+        [ThreadStatic] public static bool Iau2006PrecessionOnThisThread;
+
         // ΔT: the engine's DeltaT delegate is fixed to AstroTool.Core.Sky.DeltaT.Seconds (patch in astronomy.cs).
         // Choose the model with DeltaT.Model (process-wide) or DeltaT.Use (scoped to the calling context). The
         // long-term corrections below are functions of TT only (T = time.tt centuries), so they hold under any ΔT model.

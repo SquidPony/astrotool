@@ -5087,7 +5087,50 @@ namespace CosineKitty
             Into2000,
         }
 
+        // AstroTool patch: precession is the long-term model of Vondrak, Capitaine & Wallace (2011), see
+        // AstroTool.Core.Sky.Precession; the stock IAU 2006 polynomials (kept below as precession_rot_iau2006,
+        // for comparison through Iau2006PrecessionOnThisThread) drift over millennia. One matrix is remembered
+        // per thread, because most callers ask several times for the same instant.
+        [ThreadStatic] private static double[] precession_cache;
+        [ThreadStatic] private static double precession_cache_tt;
+
         private static RotationMatrix precession_rot(AstroTime time, PrecessDirection dir)
+        {
+            if (Iau2006PrecessionOnThisThread)
+                return precession_rot_iau2006(time, dir);
+
+            double[] m = precession_cache;
+            if (m == null || precession_cache_tt != time.tt)
+            {
+                m = AstroTool.Core.Sky.Precession.Matrix(2000.0 + time.tt / 365.25);
+                precession_cache = m;
+                precession_cache_tt = time.tt;
+            }
+
+            // m is row-major: (vector of date)[r] = sum over c of m[3r+c] * (J2000 vector)[c].
+            // RotateVector computes out[r] = sum over c of rot[c, r] * in[c].
+            var rot = new double[3, 3];
+            if (dir == PrecessDirection.From2000)
+            {
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < 3; c++)
+                        rot[c, r] = m[3*r + c];
+            }
+            else if (dir == PrecessDirection.Into2000)
+            {
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < 3; c++)
+                        rot[c, r] = m[3*c + r];
+            }
+            else
+            {
+                throw new ArgumentException("Unsupported precess direction: " + dir);
+            }
+
+            return new RotationMatrix(rot);
+        }
+
+        private static RotationMatrix precession_rot_iau2006(AstroTime time, PrecessDirection dir)
         {
             double t = time.tt / 36525;
             double eps0 = 84381.406;
@@ -5246,7 +5289,27 @@ namespace CosineKitty
             }
         }
 
+        // AstroTool patch: mean obliquity from the same long-term precession (angle between its two poles), so the
+        // ecliptic of date, the nutation matrix and the equation of the equinoxes agree with precession_rot.
+        [ThreadStatic] private static double mean_obliq_cache;
+        [ThreadStatic] private static double mean_obliq_cache_tt;
+        [ThreadStatic] private static bool mean_obliq_cache_set;
+
         private static double mean_obliq(double tt)
+        {
+            if (Iau2006PrecessionOnThisThread)
+                return mean_obliq_iau2006(tt);
+
+            if (!mean_obliq_cache_set || mean_obliq_cache_tt != tt)
+            {
+                mean_obliq_cache = AstroTool.Core.Sky.Precession.MeanObliquityDeg(2000.0 + tt / 365.25);
+                mean_obliq_cache_tt = tt;
+                mean_obliq_cache_set = true;
+            }
+            return mean_obliq_cache;
+        }
+
+        private static double mean_obliq_iau2006(double tt)
         {
             double t = tt / 36525.0;
             double asec =
@@ -5312,12 +5375,16 @@ namespace CosineKitty
                 double t = time.tt / 36525.0;
                 double eqeq = 15.0 * e_tilt(time).ee;    // Replace with eqeq=0 to get GMST instead of GAST (if we ever need it)
                 double theta = era(time.ut);
-                double st = (eqeq + 0.014506 +
+                // AstroTool patch: the accumulated precession in right ascension comes from the same long-term
+                // precession as precession_rot (the stock IAU 2006 polynomial is only good for a few centuries).
+                double st = eqeq + (Iau2006PrecessionOnThisThread ?
+                    0.014506 +
                     (((( -    0.0000000368  * t
                         -    0.000029956  ) * t
                         -    0.00000044   ) * t
                         +    1.3915817    ) * t
-                        + 4612.156534     ) * t);
+                        + 4612.156534     ) * t
+                    : AstroTool.Core.Sky.Precession.SiderealAdvanceArcsec(t));
 
                 double gst = ((st/3600.0 + theta) % 360.0) / 15.0;
                 if (gst < 0.0)
