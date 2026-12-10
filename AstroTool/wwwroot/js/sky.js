@@ -1145,6 +1145,7 @@
             queueLabel(pri, text, P.x, P.y, 1, color, font, 10, 0);
         };
         for (let dec = -80; dec <= 80; dec += step) {
+            if (dec === 0 && tagged !== 0) continue; // the hour label sits there
             const text = (dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec) + '°';
             put(ra0, dec, dec === tagged ? text + tag : text, dec === tagged ? PRI.track : PRI.hour);
         }
@@ -1168,7 +1169,6 @@
         const hz = Math.hypot(c[0], c[1]);
         if (hz > 1e-4) { e = [-c[1] / hz, c[0] / hz, 0]; n = [c[1] * e[2] - c[2] * e[1], c[2] * e[0] - c[0] * e[2], c[0] * e[1] - c[1] * e[0]]; }
         else { e = cam.r; n = cam.u; }
-        if (S.mirror) e = [-e[0], -e[1], -e[2]];
         const rot = (+o.fovRot || 0) * DEG, cr = Math.cos(rot), sr = Math.sin(rot);
         const ax = [e[0] * cr + n[0] * sr, e[1] * cr + n[1] * sr, e[2] * cr + n[2] * sr];
         const ay = [n[0] * cr - e[0] * sr, n[1] * cr - e[1] * sr, n[2] * cr - e[2] * sr];
@@ -1212,7 +1212,7 @@
         ctx.font = font; ctx.textBaseline = 'alphabetic';
         const tw = textWidth(ctx, text, font);
         const lx = Math.max(4, Math.min(S.w - tw - 4, pts[top * 2] - tw / 2)), ly = pts[top * 2 + 1] - 7;
-        if (ly < 12 || ly > S.h) return;
+        if (ly < 12 || ly > S.h || !boxFree(lx - 3, ly - 11, lx + tw + 3, ly + 4, uiN)) return; // off screen or under the page's overlays
         ctx.strokeStyle = 'rgba(2,4,10,0.72)'; ctx.lineWidth = 3; ctx.strokeText(text, lx, ly);
         ctx.fillStyle = FOV_INK; ctx.fillText(text, lx, ly);
     }

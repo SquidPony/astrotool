@@ -285,7 +285,7 @@ public class AstronomyService
             extinction = _extinction;
         }
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            sampled, SkyScene.EclipticPole(now), extinction);
+            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.PrecessionOfDate(now), SkyScene.EpochYear(now));
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

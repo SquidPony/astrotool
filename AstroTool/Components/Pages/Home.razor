@@ -98,6 +98,7 @@
                 <label title="The Milky Way's glow and dark clouds, as far as the sky's darkness lets them show"><input type="checkbox" checked="@O.MilkyWay" @onchange="e => Set(() => O.MilkyWay = (bool)e.Value!)" /> Milky Way</label>
                 <label><input type="checkbox" checked="@O.Labels" @onchange="e => Set(() => O.Labels = (bool)e.Value!)" /> Labels</label>
                 <label><input type="checkbox" checked="@O.Daylight" @onchange="e => Set(() => O.Daylight = (bool)e.Value!)" /> Daylight and twilight</label>
+                <label title="When the Moon is up its light brightens the sky and hides the faint stars and the Milky Way: more near the Moon and near full Moon (Krisciunas and Schaefer's model)"><input type="checkbox" checked="@O.Moonlight" @onchange="e => Set(() => O.Moonlight = (bool)e.Value!)" /> Moonlight</label>
                 <label><input type="checkbox" checked="@O.Ground" @onchange="e => Set(() => O.Ground = (bool)e.Value!)" /> Ground</label>
                 <label><input type="checkbox" checked="@O.Refraction" @onchange="e => Set(() => O.Refraction = (bool)e.Value!)" /> Atmospheric refraction</label>
             </div>
@@ -107,8 +108,27 @@
                     <option value="none">None</option>
                     <option value="altaz">Altitude / azimuth</option>
                     <option value="eq">RA / Dec (J2000)</option>
+                    <option value="eqdate">RA / Dec (equinox of date, @EpochText)</option>
                 </select>
             </div>
+            <div class="row" title="The true field of binoculars, an eyepiece or a camera, drawn to scale at the centre of the view. The instruments are listed in Settings › Instruments.">
+                <span class="field-label">Field of view</span>
+                <select class="astro-input" value="@(O.Fov && O.FovPick < O.Instruments.Count ? O.FovPick : -1)" @onchange="SetFov" aria-label="Field of view of an instrument">
+                    <option value="-1">Off</option>
+                    @for (int i = 0; i < O.Instruments.Count; i++)
+                    {
+                        int k = i;
+                        <option value="@k">@O.Instruments[k].Label()</option>
+                    }
+                </select>
+            </div>
+            @if (O.Fov)
+            {
+                <div class="toggles">
+                    <label><input type="checkbox" checked="@O.FovOnSelected" @onchange="e => Set(() => O.FovOnSelected = (bool)e.Value!)" /> Field of view on the selected object</label>
+                </div>
+            }
+            <a class="chip" href="settings#instruments">Instruments (Settings) ›</a>
         </div>
     }
     else if (_panel == Panel.Seeing)
@@ -613,6 +633,24 @@
     private Task LookAt((double Az, double Alt) where) => SetView(where.Az, where.Alt, Math.Min(_view.Fov, 30));
 
     private void Toggle(Panel p) => _panel = _panel == p ? Panel.None : p;
+
+    /// <summary>The displayed date as a Julian epoch ("2026.9", "−1499.3"): the equinox of the RA/Dec grid of date.</summary>
+    private string EpochText
+    {
+        get
+        {
+            double y = SkyScene.EpochYear(Astronomy.Now);
+            return (y < 0 ? "−" : "") + Math.Abs(y).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Layers › Field of view: −1 turns the outline off, otherwise the index of the instrument to draw.</summary>
+    private Task SetFov(ChangeEventArgs e) => Set(() =>
+    {
+        int i = int.TryParse(e.Value?.ToString(), out int v) ? v : -1;
+        O.Fov = i >= 0 && i < O.Instruments.Count;
+        if (O.Fov) O.FovPick = i;
+    });
 
     private async Task Set(Action change)
     {
