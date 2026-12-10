@@ -28,6 +28,7 @@ public sealed class SkyOptions
     public double InkAlpha { get; set; } = 1;     // opacity of names, lines and markers
     public double TerrainAlpha { get; set; } = 1; // opacity of the skyline
     public bool Perf { get; set; }            // Settings › Record performance (testing): timings to the system log
+    public bool Targets { get; set; }         // Settings › Telescope targets list: Search shows the showpieces list (opt-in)
 }
 
 /// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform).</summary>
