@@ -8,23 +8,36 @@ public sealed record HeliacalResult(string StarId, string StarName, double Arcus
     SkyTime? Rising, SkyTime? Setting, string Method);
 
 /// <summary>
-/// Heliacal events by the classical arcus visionis criterion (as used by Schoch, Neugebauer and in ArchaeoLines-style
-/// tools): a star is seen rising (or setting) when, at the moment it stands at the visibility altitude, the Sun is at
-/// least the arcus visionis below the horizon. Default arcus visionis grows with magnitude (about 11° for magnitude
-/// −1 to 15° at magnitude 3). This is a geometric model: haze, extinction and observer acuity can shift the date by
+/// Heliacal events by the classical arcus visionis criterion (Ptolemy, Almagest VIII.6 and XIII.7; Schoch 1924;
+/// Neugebauer): the arcus visionis is the Sun's depression below the horizon at the moment the star is on the
+/// horizon (true altitude 0°, no refraction), i.e. the difference in altitude between star and Sun. The star is seen
+/// rising (or setting) on the first (last) day that depression is at least the arcus visionis. This is a geometric
+/// model: haze, extinction, the star's azimuth distance from the Sun and the observer's eyes can shift the date by
 /// several days, which is why the arcus visionis is adjustable.
+/// <para>
+/// Until the 2026-12 audit the star was taken at 1° true altitude, not 0°: the same number then meant a criterion
+/// about 1° stricter (a day later for Sirius in Egypt) and could not be compared with published values or with the
+/// "implied arcus visionis" of the physical model. <c>visibilityAltitude</c> still allows that variant.
+/// </para>
 /// </summary>
 public static class Heliacal
 {
-    /// <summary>Default arcus visionis (degrees) by visual magnitude.</summary>
+    /// <summary>
+    /// Default arcus visionis (degrees) by visual magnitude: 11.5 + 1.1·m, clamped to 9.5°–17° (Sirius 9.9°, magnitude
+    /// 1: 12.6°, magnitude 2: 13.7°). For comparison: Sirius 9°–11° (9° is the traditional Egyptological value; Gautschy 2011 about 10°; Schaefer 2000
+    /// about 11°); Ptolemy's Phaseis 12° for first-magnitude and 15° for second-magnitude stars. For stars of
+    /// magnitude 1 and fainter this default is at the early (optimistic) end: the physical model at k = 0.25 implies
+    /// 14°–17° for magnitude 1 and about 20° for the Pleiades (docs/ARCHAEO-AUDIT.md).
+    /// </summary>
     public static double DefaultArcusVisionis(double mag) => Math.Clamp(11.5 + 1.1 * mag, 9.5, 17.0);
 
     /// <summary>
     /// Search the year starting at <paramref name="yearStart"/> for the star's heliacal rising and setting.
-    /// <paramref name="visibilityAltitude"/> is the star's true altitude when first/last glimpsed (default 1°).
+    /// <paramref name="visibilityAltitude"/> is the star's true altitude at which the Sun's depression is taken
+    /// (default 0°: the classical definition).
     /// </summary>
     public static HeliacalResult Find(CatalogStar star, SkyTime yearStart, GeoLocation where,
-        double? arcusVisionis = null, double visibilityAltitude = 1.0)
+        double? arcusVisionis = null, double visibilityAltitude = 0.0)
     {
         double av = arcusVisionis ?? DefaultArcusVisionis(star.VMag);
         var obs = where.ToObserver();
@@ -64,7 +77,9 @@ public static class Heliacal
             }
         }
         return new HeliacalResult(star.Id, star.DisplayName, av, rising, setting,
-            $"Arcus visionis {av:F1}°, star at {visibilityAltitude:F1}° true altitude");
+            visibilityAltitude == 0
+                ? $"Arcus visionis {av:F1}°: the Sun's depression (centre, no refraction) when the star is on the level horizon at true altitude 0° (Ptolemy's and Schoch's definition); the times are that moment"
+                : $"Arcus visionis {av:F1}° with the star at {visibilityAltitude:F1}° true altitude (not the classical definition, which takes the star at 0°)");
     }
 
     internal static double SunAltitude(AstroTime t, Observer obs)
