@@ -164,3 +164,26 @@ list after the reset and delete lines as they are done.
 - RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
 - sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
 - A declination line over a skyline at −1.5° apparent meets the horizon where the Sightline panel's reading says.
+
+## Tycho-2 faint stars (Fable round 3)
+- `build_tycho.py` on the same downloads writes a byte-identical `tycho2.bin` (header says 314,330 stars; length = header + 16 x 9537 + 10 x stars).
+- No star of `tycho2.bin` has a Hipparcos number that is in `stars.csv` (re-read the VizieR rows by TYC name); none is fainter than V 10.00 or brighter than 4.90.
+- Unpacked RA/Dec of 1,000 random stars are within 0.2″ of the catalogue's RAmdeg/DEmdeg; V within 0.005 of VT − 0.090 (BT − VT); B−V within 0.01 of 0.850 (BT − VT) (clamped ones excepted); proper motion within 6 % or 1 mas/yr.
+- Spot values: TYC 1-13-1 is RA 1.12558°, Dec +2.26739°, V 8.51, B−V 1.54; TYC 4745-785-1 is RA 74.54917°, Dec −5.25168°, V 9.48, B−V 0.12.
+- Every tile's box holds its stars, including tiles that cross RA 0h and the two polar regions; a star just inside each edge of the screen is drawn (no tile dropped early) at fields of 1°, 12°, 60° and 150°, looking at the zenith, the horizon and both poles.
+- Default settings from a cold start: `tycho2.bin` is never requested (network log), `faintState` stays 0, first frame and `catalogBuild/Send` times as before; same with Match my sky at 6.0 and no reach.
+- Raising Settings > Faintest stars to 10 and zooming to a 10° field: faint stars appear a moment after the limit passes 6.6 (one fetch only), bright stars do not move, and the count grows smoothly from 27° to 12°.
+- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot.
+- Cone test with time running fast (1 day/s and 100 yr/s) and during a slew: no star or tile missing at the screen's edge; very wide fields (150° to 200°) and camera mode draw everything they did.
+- Match my sky 6.0 with reach 4 at a 110° field: rings stay near 6,000, the limit steps down in 0.1 mag, no flicker of single stars while panning; at a 12° field every star to V 10 has a ring; nothing is drawn under the ground or skyline; with the ground off stars below the horizon show.
+- Extinction: a V 9.9 star near the horizon drops out before one overhead in Match my sky (limit 10).
+- Tap a faint star: sheet shows "TYC R-N-C", V, B−V, RA/Dec of date and J2000, rise/set/highest, proper motion, source line; the selection mark sits on the star and follows it as the sky turns; tapping where a Hipparcos star and a Tycho companion coincide picks the brighter.
+- Search "TYC 4745-785-1" (also "tyc 4745 785 1"): one result; choosing it from a cold start (file not loaded) centres and describes the star; a well-formed name that is not in the file selects nothing and shows no error; "TYC 0-1-1" and "TYC 1-1-9" give no result.
+- `FaintStars.TryParse` accepts ids and typed names and rejects out-of-range numbers; `Remember` rejects a record with a non-finite value, a wrong id or fewer than six numbers; `ObjectDescriber.Describe("tyc:…")` is null before `Remember` and a full sheet after; B−V 99 gives no colour row.
+- Survey photo on a faint star's sheet asks for its J2000 position at the star field size.
+- Time travel to 3000 BCE with a 5° field and limit 10: faint stars shift by their proper motion (a fast one, about 1″/yr, lands within 5 % of the rigorous position), re-done only when the date moves 20 years; animating at 100 yr/s stays smooth.
+- Deep-sky markers at limit 10 (atlas mode shows objects to limit + 4): the zoomed view is not cluttered; decide whether to cap it.
+- Settings: slider reaches 10.0 and its hint reads right; the credit paragraph for Tycho-2 shows; Layers > Match my sky reach text says "to magnitude …" up to 10 and "stars listed to 10.0 only" beyond.
+- Phone (S24 Ultra, measuring build): cold start unchanged at defaults; perf.log `faint` phase and `faintMax` at a 10° field with limit 10, and in Match my sky with reach 4 at a wide field; frame rate while panning both; memory after the file loads (file 3.3 MB + 3.8 MB of unpacked directions).
+- Android: `fetch('data/tycho2.bin')` works from the APK's assets (as `milkyway.bin` does) and the APK grew by about 2.9 MB.
+- Leave the sky page and come back: the file is not fetched again; live sky and camera mode draw faint stars in place over the picture.
