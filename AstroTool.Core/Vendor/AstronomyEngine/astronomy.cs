@@ -4690,21 +4690,41 @@ namespace CosineKitty
             return calc;
         }
 
-        // AstroTool patch: whole PLUTO_DT steps already taken outward from each end of the table
-        // ([0] before year 0, [1] after year 4000); element 0 is the table's end state.
-        private static readonly List<body_grav_calc_t>[] pluto_crawl = { new List<body_grav_calc_t>(), new List<body_grav_calc_t>() };
+        // AstroTool patch: whole PLUTO_DT steps already taken outward from a starting state; element 0 is that state.
+        // [0], [1]: stock engine (RawEngineOnThisThread), before year 0 and after year 4000, from the ends of the
+        // state table. [2], [3]: before and after the DE441 series (PlutoFit), from its end states.
+        private static readonly List<body_grav_calc_t>[] pluto_crawl =
+            { new List<body_grav_calc_t>(), new List<body_grav_calc_t>(), new List<body_grav_calc_t>(), new List<body_grav_calc_t>() };
 
-        // AstroTool patch: same arithmetic as CalcPlutoOneWay (n-1 whole steps from the table end, then one
-        // step landing on the target), with the whole steps remembered so they are computed once per run.
-        private static body_grav_calc_t CalcPlutoCrawl(out major_bodies_t bary, bool before, double target_tt)
+        // AstroTool patch: which crawl serves this time, or -1 when none is needed (state table or DE441 series).
+        private static int PlutoCrawlIndex(double tt)
         {
-            double dt = before ? -PLUTO_DT : +PLUTO_DT;
-            List<body_grav_calc_t> steps = pluto_crawl[before ? 0 : 1];
+            if (RawEngineOnThisThread)
+                return tt < PlutoStateTable[0].tt ? 0 : tt > PlutoStateTable[PLUTO_NUM_STATES-1].tt ? 1 : -1;
+            return tt < PlutoFit.MinTt ? 2 : tt > PlutoFit.MaxTt ? 3 : -1;
+        }
+
+        private static body_grav_calc_t PlutoCrawlStart(out major_bodies_t bary, int which)
+        {
+            if (which < 2)
+                return GravFromState(out bary, which == 0 ? PlutoStateTable[0] : PlutoStateTable[PLUTO_NUM_STATES-1]);
+            double tt = which == 2 ? PlutoFit.MinTt : PlutoFit.MaxTt;
+            PlutoFit.State(tt, out TerseVector r, out TerseVector v);
+            bary = MajorBodyBary(tt);
+            return new body_grav_calc_t(tt, r, v, bary.Acceleration(r));
+        }
+
+        // AstroTool patch: same arithmetic as CalcPlutoOneWay (n-1 whole steps from the start, then one
+        // step landing on the target), with the whole steps remembered so they are computed once per run.
+        private static body_grav_calc_t CalcPlutoCrawl(out major_bodies_t bary, int which, double target_tt)
+        {
+            double dt = (which & 1) == 0 ? -PLUTO_DT : +PLUTO_DT;
+            List<body_grav_calc_t> steps = pluto_crawl[which];
             body_grav_calc_t calc;
             lock (steps)
             {
                 if (steps.Count == 0)
-                    steps.Add(GravFromState(out bary, before ? PlutoStateTable[0] : PlutoStateTable[PLUTO_NUM_STATES-1]));
+                    steps.Add(PlutoCrawlStart(out bary, which));
                 int n = Math.Max(1, (int) Math.Ceiling((target_tt - steps[0].tt) / dt));
                 while (steps.Count < n)
                     steps.Add(GravSim(out bary, steps[steps.Count-1].tt + dt, steps[steps.Count-1]));
@@ -4714,19 +4734,20 @@ namespace CosineKitty
         }
 
         /// <summary>
-        /// AstroTool patch: true when Pluto at <paramref name="tt"/> needs no first-time crawl (inside the table, or the
-        /// crawl already reaches it). Never blocks: false while another thread is crawling.
+        /// AstroTool patch: true when Pluto at <paramref name="tt"/> needs no first-time crawl (inside the DE441 series,
+        /// 9551 BCE – 4050 CE, or the crawl beyond it already reaches there). Never blocks: false while another
+        /// thread is crawling.
         /// </summary>
         public static bool PlutoReadyAt(double tt)
         {
-            if (tt >= PlutoStateTable[0].tt && tt <= PlutoStateTable[PLUTO_NUM_STATES-1].tt) return true;
-            bool before = tt < PlutoStateTable[0].tt;
-            List<body_grav_calc_t> steps = pluto_crawl[before ? 0 : 1];
+            int which = PlutoCrawlIndex(tt);
+            if (which < 0) return true;
+            List<body_grav_calc_t> steps = pluto_crawl[which];
             if (!System.Threading.Monitor.TryEnter(steps)) return false;
             try
             {
                 if (steps.Count == 0) return false;
-                double dt = before ? -PLUTO_DT : +PLUTO_DT;
+                double dt = (which & 1) == 0 ? -PLUTO_DT : +PLUTO_DT;
                 return steps.Count >= Math.Max(1, (int) Math.Ceiling((tt - steps[0].tt) / dt));
             }
             finally { System.Threading.Monitor.Exit(steps); }
@@ -4735,22 +4756,84 @@ namespace CosineKitty
         /// <summary>AstroTool patch: run Pluto's crawl out to <paramref name="tt"/> now (e.g. on a background thread).</summary>
         public static void WarmPluto(double tt)
         {
-            if (tt >= PlutoStateTable[0].tt && tt <= PlutoStateTable[PLUTO_NUM_STATES-1].tt) return;
-            CalcPlutoCrawl(out _, tt < PlutoStateTable[0].tt, tt);
+            int which = PlutoCrawlIndex(tt);
+            if (which >= 0) CalcPlutoCrawl(out _, which, tt);
         }
 
-        private static StateVector CalcPluto(AstroTime time, bool helio)
+        // AstroTool patch: the Sun from the solar-system barycentre, position only (what MajorBodyBary gives,
+        // without the velocities, which cost as much again).
+        private static TerseVector SunBaryPosition(AstroTime time)
+        {
+            AstroVector j = CalcVsop(vsop[(int)Body.Jupiter], time);
+            AstroVector s = CalcVsop(vsop[(int)Body.Saturn], time);
+            AstroVector u = CalcVsop(vsop[(int)Body.Uranus], time);
+            AstroVector n = CalcVsop(vsop[(int)Body.Neptune], time);
+            double fj = JUPITER_GM / (JUPITER_GM + SUN_GM), fs = SATURN_GM / (SATURN_GM + SUN_GM);
+            double fu = URANUS_GM / (URANUS_GM + SUN_GM), fn = NEPTUNE_GM / (NEPTUNE_GM + SUN_GM);
+            return new TerseVector(
+                -(fj*j.x + fs*s.x + fu*u.x + fn*n.x),
+                -(fj*j.y + fs*s.y + fu*u.y + fn*n.y),
+                -(fj*j.z + fs*s.z + fu*u.z + fn*n.z));
+        }
+
+        // AstroTool patch: `velocity` false = the caller only wants the position (inside the DE441 series the
+        // velocity fields are then barycentric even when helio is asked for; HelioVector drops them).
+        private static StateVector CalcPluto(AstroTime time, bool helio, bool velocity = true)
         {
             body_grav_calc_t calc;
-            body_grav_calc_t[] seg = GetSegment(pluto_cache, time.tt);
             var bary = new major_bodies_t();
+            // AstroTool patch: inside 9551 BCE – 4050 CE Pluto comes from a Chebyshev series fitted to JPL DE441
+            // (PlutoFit), barycentric; the Sun's place about the barycentre comes from the engine's (corrected)
+            // giant planets. Outside, the engine's integrator carries on from the series' end states.
+            // RawEngineOnThisThread gives the stock engine: its state table, and crawls from the table's ends.
+            int which = PlutoCrawlIndex(time.tt);
+            if (!RawEngineOnThisThread)
+            {
+                if (which < 0)
+                {
+                    calc = default;
+                    PlutoFit.State(time.tt, out calc.r, out calc.v);
+                    if (helio)
+                    {
+                        if (velocity)
+                        {
+                            bary = MajorBodyBary(time.tt);
+                            calc.r -= bary.Sun.r;
+                            calc.v -= bary.Sun.v;
+                        }
+                        else
+                            calc.r -= SunBaryPosition(time);
+                    }
+                }
+                else
+                {
+                    calc = CalcPlutoCrawl(out bary, which, time.tt);
+                    if (helio)
+                    {
+                        calc.r -= bary.Sun.r;
+                        calc.v -= bary.Sun.v;
+                    }
+                }
+                return new StateVector
+                {
+                    t  = time,
+                    x  = calc.r.x,
+                    y  = calc.r.y,
+                    z  = calc.r.z,
+                    vx = calc.v.x,
+                    vy = calc.v.y,
+                    vz = calc.v.z,
+                };
+            }
+
+            body_grav_calc_t[] seg = GetSegment(pluto_cache, time.tt);
             if (seg == null)
             {
                 // The target time is outside the year range 0000..4000.
                 // Calculate it by crawling backward from 0000 or forward from 4000.
                 // AstroTool patch: the stock code (CalcPlutoOneWay) repeats the whole crawl on every call,
                 // about a second per position in 2500 BCE. CalcPlutoCrawl takes the same steps but keeps them.
-                calc = CalcPlutoCrawl(out bary, time.tt < PlutoStateTable[0].tt, time.tt);
+                calc = CalcPlutoCrawl(out bary, which, time.tt);
             }
             else
             {
@@ -5969,7 +6052,7 @@ namespace CosineKitty
                     return CalcVsop(vsop[(int)body], time);
 
                 case Body.Pluto:
-                    StateVector planet = CalcPluto(time, true);
+                    StateVector planet = CalcPluto(time, true, false);   // AstroTool patch: position only
                     return new AstroVector(planet.x, planet.y, planet.z, time);
 
                 case Body.Moon:
