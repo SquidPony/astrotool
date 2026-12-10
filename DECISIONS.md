@@ -2,6 +2,89 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Missing bright stars restored (stars.csv), and the deep-sky marking limit
+- **Cause.** `stars.csv` was the join of Hipparcos magnitudes (I/239) with new-reduction astrometry (I/311), and both
+  build scripts skipped any star without an I/311 row. Three kinds of bright star cannot come out of that join:
+  1. *Hipparcos entries with no astrometric solution.* 263 entries of I/239 have a magnitude but no position
+     (components of double and multiple systems the reduction could not solve); I/311 omits exactly those 263.
+     17 of them are listed brighter than V 8: ξ UMa (3.79), ξ Sco (4.16), HR 2366 (6.18) ...
+  2. *Stars Hipparcos never observed*: γ¹ Vel, η Car, the V 4.9 star 90″ from Acrux, 24 Tau, θ² Ori B and others,
+     mostly companions within a few arcminutes of a brighter star, plus five isolated K giants of V 6.0 to 6.6
+     that the Hipparcos Input Catalogue missed (HD 169326, 126111, 124163, 146630, 189754; checked in SAO/ASCC-2.5).
+  3. *Wide companions under one Hipparcos number* whose row is one star only: Mizar B (14″ from A, both HIP 65378),
+     p Eri B, one star of φ² Cnc. Tycho-2 lists them, tagged with the same HIP number, so the faint-star build
+     dropped them as "already in stars.csv".
+- **Fix at the source:** `scripts/data/star_fallbacks.py`, used by `build_sky_data.py` (V < 6.6), `extend_stars.py`
+  (to V 8) and `build_tycho.py`. Its docstring has the rules in full. In short: position (J2000) and proper motion
+  from Tycho-2 (I/259), no parallax (the app then treats the star as far away: no distance row, straight-line
+  motion without perspective); V, B−V, spectral type and HD from I/239 for Hipparcos entries, from the Bright Star
+  Catalogue (Hoffleit & Warren 1991, V/50; within 6″ and 1 mag) for the others, else V = VT − 0.090 (BT − VT) as
+  the faint file does. Names and Bayer letters: the existing source (d3-celestial, by HIP number) for Hipparcos
+  entries; the Bright Star Catalogue's designation for the rest, unless another star already carries it (so ν Sco's
+  companion is "HD 145501", not a second ν Sco). Both scripts now read the whole Hipparcos tables and filter by
+  magnitude themselves; rerun on fresh downloads they reproduce every one of the 41,057 old rows exactly and add 38.
+- **Unsolved entries: which V.** The I/239 magnitude of an unsolved entry is trusted when Tycho-2 agrees within
+  0.3 mag (ξ UMa 3.79 against 3.73 summed; ξ Sco 4.16 against 4.32). Otherwise Tycho-2's is used: several such entries
+  are the faint star of a 10 to 20″ pair and carry the blended light of both (HIP 115125 = 94 Aqr B is listed at
+  5.19, which is A; Tycho-2 gives 6.89). Unsolved entries with no Tycho-2 star at their position are left out:
+  six of V 7.2 to 7.8 (HIP 2189, 24539, 31500, 35195, 50572, 51426), each 12 to 18″ from a sibling entry of the same
+  listed brightness, i.e. a duplicate of light the list already has. Four more resolve to V 8 or fainter and stay in
+  the faint file (HIP 31999, 32000, 34716, 59273).
+- **Ids (the decision the Tycho-2 entry left open).** The first column of `stars.csv` stays an integer. A star with
+  no Hipparcos entry of its own gets 1,000,000,000 + the packed Tycho-2 name ((TYC1·16384 + TYC2)·4 + TYC3 − 1; fits
+  an int32, Hipparcos numbers end near 120,000). The app id stays `hip:<number>`, so the sky view, selection, search
+  and saved ids need no change. `CatalogStar.HasHip/TychoName/CatalogueIds` unpack it: the sheet shows
+  "TYC 8140-6534-1 · HD 68243" and a "Source" row; the name falls back to the HD number, then the TYC name; search
+  finds these stars by "HD …" and by "TYC …" (a TYC name in the main list wins over the faint file). Rejected:
+  HR numbers as ids (five of the stars have none), a new text id column (every reader changes), negative numbers.
+- **Stars added or changed** (38 rows added, none changed, none removed; V as listed):
+  - Unsolved Hipparcos entries (7): ξ UMa HIP 55203 3.79; ξ Sco HIP 78727 4.16; HIP 80579 (ε Nor B) 6.13 (Tycho-2;
+    I/239 says 6.69); HIP 31067 = HR 2366 6.18; HIP 115125 (94 Aqr B) 6.89 (Tycho-2); HIP 52800 7.55 (Tycho-2;
+    I/239 says 6.94); HIP 69192 7.72.
+  - Wide companions under another star's HIP number (3): Mizar B (HD 116657) 3.95; p Eri B (HD 10361) 5.76;
+    φ² Cnc second star (HR 3310) 6.32.
+  - Not in Hipparcos, in the Bright Star Catalogue (18): γ¹ Vel 4.27; HR 4729 beside Acrux (HD 108250) 4.86;
+    HR 2322 5.98; HR 5343 5.98; HR 2950 6.02; HR 1982 (γ Lep B, HD 38392) 6.15; HR 5034 6.18; η Car 6.21 (the
+    catalogue's value; the star is near 4.5 today and varies); HR 6026 (ν Sco CD) 6.30; HR 4619 6.37; HR 1704 6.37;
+    HR 6660 6.38; HR 4764 (γ Cru's neighbour) 6.42; HR 6263 6.45; HR 2341 6.51; HR 1932 (σ Ori E) 6.65; HR 6848
+    6.84; HR 1851 (δ Ori C) 6.85.
+  - Not in Hipparcos or the Bright Star Catalogue, Tycho-2 photometry (10): TYC 8745-250-1 5.97; TYC 8605-492-1
+    (x Vel B) 6.06; TYC 4774-934-1 (θ² Ori B) 6.20; TYC 1800-2201-1 (24 Tau) 6.27; TYC 8277-3279-1 6.39;
+    TYC 1625-1943-1 6.51; TYC 7812-2670-1 6.52; TYC 7876-2254-1 6.55; TYC 8594-3178-1 6.59; TYC 8324-1544-1 6.59.
+    These show under their TYC name (no HD number in the sources used).
+  - Name: ξ Sco came out of the name source as "Grafias", which ζ² Sco already carries; `NAME_FIXES` blanks it for
+    ξ Sco (the IAU list has no name for it). The Ursa Major figure's vertex at ξ UMa is now tied to the star.
+- **Nothing drawn twice.** `build_tycho.py` leaves out (a) stars `stars.csv` has under their TYC name (31), (b) any
+  star within 3″ of a `stars.csv` star that is brighter or within 0.3 mag: a component whose light the list's V
+  already holds (21: the Tycho-2 components of the restored entries and 12 old cases the build used to print as
+  "near a stars.csv star"), and keeps (c) 14 wide companions that share a listed star's HIP number but are stars of
+  their own (V 6.8 to 9.4), which the old build dropped. `tycho2.bin`: 314,300 stars, 3,296,332 bytes (was 314,330
+  and 3,296,628); nothing brighter than V 6.6 is left in it. `stars.csv`: 41,095 stars, 3,039,062 bytes (+3,186).
+  Rows of equal V between 6.60 and 7.99 come out in a different order than before (the order of the download).
+- **Against the Bright Star Catalogue** (9,096 stars with a magnitude; the 8,751 of V < 6.6 checked by position):
+  every one now has a `stars.csv` star at its place except eight: seven long-period variables and a recurrent nova
+  that the catalogue lists at maximum while Hipparcos has them at V 8.7 to 10.6: R Aur (HR 1707), U Ori (2063),
+  R Leo (3882), T UMa (4800), R Ser (5894), T CrB (5958, listed at 2.0), R Aqr (8992), R Cas (9066). They are in
+  the faint file where Tycho-2 measured them. Not added: a fixed V near 10 would not be the star people look for;
+  a variable-star layer is the right home. Also seen: 24 stars the list has at Hipparcos's own V where the
+  catalogue gives a maximum or a pair's summed light (Mira 6.47 against 3.04, χ Cyg 7.91 against 4.23, R Hor,
+  κ Hyi's misprint); 117 catalogue entries that share a row with a close companion (one row, summed light, pairs
+  under about 10″: γ Ari, Castor, γ Vir ...). Four more sit 11 to 15″ from their row: three fast stars whose J2000
+  place in the catalogue is rough (61 Cyg A), and one star of the 10″ pair k Pup, which is one row.
+- **Licences.** I/239 ReadMe: "License: CC-BY-NC-3.0 IGO" (read again today at the CfA mirror); Settings > Data and
+  accuracy now says so for the Hipparcos line as it does for Tycho-2, with the changes made. I/311 and V/50 state no
+  licence in their ReadMe: cited. Downloads: CfA VizieR mirror (CDS answered 404), generic User-Agent, kept outside
+  the repo.
+- **Deep-sky marks in Atlas mode.** `drawDeepSky` in `sky.js` hid objects fainter than the star limit + 4, so at
+  limit 10 it marked everything the list has (to 12.5, named ones to 14). Now the cut is the star limit + 4 but
+  never beyond 12. Why a fixed 12 and not limit + 2: the chart's limit is at most the Settings value (default 6.5)
+  whatever the zoom, so limit + 2 would have stopped a zoomed default view at 8.5 where it now shows NGC/IC objects
+  to 10.5: a loss nobody asked for. With the cap, nothing changes for limits up to 8 (default view, every Messier
+  object, wide fields); only limits above 8 are cut: 12 instead of 12.5 to 14. Why 12: an object's listed magnitude
+  is its whole light spread over its area, so 2 mag past a V 10 star limit is already beyond the instrument that
+  shows those stars; and the list is complete to 12.5 only, so the marks past 12 were a patchy sample of named
+  galaxies. Match my sky has its own rule (object magnitude + 1 against the eye's limit) and is unchanged.
+
 ## 2026-12-10 Date-range warning and the ΔT uncertainty shown to the user
 - **What:** `AstroTool.Core/Sky/DateReliability.cs` rates a date Ok / Caution / Outside. Outside = before 9501 BCE or
   after 3000 CE (astronomical years −9500…3000, the span of `LongTermFit`), where the README's measurements apply
