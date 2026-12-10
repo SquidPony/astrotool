@@ -481,3 +481,14 @@ written or run. Checks: TESTS-DEFERRED.md, same heading. Reasons and tables: DEC
 Two Fable agents: (A) new-crescent visibility (Yallop, Odeh, Schaefer physical) + month starts + Babylonian Lunar Six,
 (B) Normal Star passages and Moon/planet conjunctions and occultations in cubits/fingers (Astronomical Diaries style).
 Each puts its card in its own component; ToolsPage gets one line each. 1.12.0 APK built, phone still not on adb.
+
+## Lunar crescent and Lunar Six (Fable round 7, branch worktree-agent-a157bf2ecf1a1dd65)
+Based on feat/make-functional 326af2b. No tests written or run, app not launched (rule until 2026-12-11); checks go to
+TESTS-DEFERRED.md under the same heading; physics checked with a console harness in the session scratchpad (`lc/`).
+- Goal: Tools card "Lunar crescent and Lunar Six": first/last crescent per lunation (Yallop q, Odeh V, Schaefer
+  physical, lag rules, Maunder/Indian/Bruin), month starts (optional Babylonian month names), Lunar Six of a month.
+- Sources fetched and read (scratchpad `lc/dl`): Yallop NAO TN 69; Odeh 2004; Sachs–Hunger Diaries introduction
+  (Lunar Six definitions, month names); Brack-Bernsen & Hunger 2002 (TU 11, 10 UŠ rule); Brack-Bernsen (Brill chapter).
+- Plan: 1 core `AstroTool.Core/Sky/LunarCrescent.cs` · 2 harness validation · 3 card
+  `AstroTool/Components/Pages/LunarCrescentCard.razor` + one ToolsPage line · 4 DECISIONS/TESTS-DEFERRED · 5 both builds.
+- Status: step 1 in progress.
