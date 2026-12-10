@@ -3,6 +3,20 @@
 Owner's rule until then: build, don't test. Each change logs the tests it needs here, one line each. Work through the
 list after the reset and delete lines as they are done.
 
+## Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
+- Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped.
+- Planets, Sun, Moon, Galilean moons: no survey photo button.
+- Tap: "Downloading…" then the image, "N′ across · north up, east left · DSS2 colour", and the credit line under it.
+- Orientation: M31's photo shows M110 upper right and M32 below the core (north up, east left); M42 shows the Trapezium.
+- Field size: M57 is 10′ across, M31 3° across, a star 12′ across; the object is centred.
+- Second tap on the same object (after reopening the sheet): button says "saved on this device" and the image shows with no network traffic.
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash.
+- Pick another object while downloading: the old image never appears on the new object's sheet.
+- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view.
+- Night-vision mode: the photo is tinted like the rest of the UI (no bright white flash).
+- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects; terrain cache (`terrarium`) untouched.
+- Phone at dpr 3.5: image sharp at sheet width, sheet still scrolls smoothly; memory steady after 20 photos.
+
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
 - Rerun the whole Core suite (248 tests at 1.6.0): the star catalogue grew from 9,827 to 41,057 rows.
 - Catalogue file: brightest first, no duplicate HIP, every V < 8.0, 8,870 stars at V <= 6.5 as before, names only on the old rows.
