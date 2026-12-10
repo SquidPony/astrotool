@@ -23,7 +23,9 @@ Changes (all marked `AstroTool patch` in `astronomy.cs`):
    remembered steps are computed with whichever planet corrections are active on first use, so raw comparisons of
    Pluto outside the table are not meaningful.
 6. The `DeltaT` delegate is `readonly` and points at `AstroTool.Core.Sky.DeltaT.Seconds` (model choice: Stephenson,
-   Morrison & Hohenkerk 2016/2020 by default, or Espenak & Meeus; see `Sky/DeltaT.cs`).
+   Morrison & Hohenkerk 2016/2020 by default, or Espenak & Meeus; see `Sky/DeltaT.cs`). For "what if ΔT were
+   different" runs, `DeltaT.ShiftOnThisThread(seconds)` adds a constant on one thread (2026-12-10; it lives in
+   `DeltaT.cs`, nothing changed in `astronomy.cs`).
 7. Precession (2026-12-09): `precession_rot`, `mean_obliq` and the precession part of `SiderealTime` use the long-term
    model of Vondrák, Capitaine & Wallace (2011, corrigendum 2012) in `Sky/Precession.cs`, instead of the IAU 2006
    polynomials. Everything derived follows: equator and ecliptic of date, horizontal coordinates, hour angles, the

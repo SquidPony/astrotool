@@ -1,0 +1,419 @@
+@using System.Globalization
+@using AstroTool.Components.Sky
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@implements IDisposable
+
+@* Eclipses of the past at a place, with their dependence on ΔT (AstroTool.Core/Sky/HistoricalEclipses.cs). *@
+<section class="card" id="eclipses">
+    <div class="card-title">Historical eclipses</div>
+    <p class="note-dim">Solar and lunar eclipses in a span of years, as seen from one place, and how each depends on <b>ΔT</b>, the
+        accumulated slowing of the Earth's rotation. The Sun, Moon and shadow are known on uniform time; ΔT decides how far the
+        Earth had turned, so a larger ΔT puts every eclipse 15.04° further east on the map per hour (0.0042° per second) and
+        earlier on the local clock. Each eclipse is worked out for ΔT − 2σ, − σ, nominal, + σ and + 2σ, and for central solar
+        eclipses the range of ΔT that puts this place inside the path is found: the reverse of how such records are used to
+        measure ΔT.</p>
+    <div class="row">
+        <span class="field-label">Place</span>
+        <button class="chip @(!_custom ? "on" : "")" @onclick="() => _custom = false">@(Astronomy.Location.Name ?? "Current site")</button>
+        <button class="chip @(_custom ? "on" : "")" @onclick="UseCustom">Other place</button>
+    </div>
+    @if (_custom)
+    {
+        <div class="row">
+            <label class="check">Lat <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6.5em" @bind="_lat" />° N</label>
+            <label class="check">Lon <input class="astro-input" type="number" step="0.01" min="-180" max="180" style="width:6.5em" @bind="_lon" />° E</label>
+            <label class="check">Height <input class="astro-input" type="number" step="10" style="width:5.5em" @bind="_height" /> m</label>
+        </div>
+    }
+    <div class="row">
+        <span class="field-label">Years</span>
+        <input class="astro-input" type="number" min="1" max="9501" style="flex:0 0 5.5em" value="@Hist(_fromYear)" @onchange="e => _fromYear = Astro(Int(e), _fromYear <= 0)" aria-label="From year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_fromYear)" @onchange="e => _fromYear = Astro(Hist(_fromYear), IsBce(e))" aria-label="From era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <span class="to">to</span>
+        <input class="astro-input" type="number" min="1" max="9501" style="flex:0 0 5.5em" value="@Hist(_toYear)" @onchange="e => _toYear = Astro(Int(e), _toYear <= 0)" aria-label="To year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_toYear)" @onchange="e => _toYear = Astro(Hist(_toYear), IsBce(e))" aria-label="To era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+    </div>
+    <div class="row">
+        <button class="chip @(_solar && !_lunar ? "on" : "")" @onclick="() => SetKind(true, false)">Solar</button>
+        <button class="chip @(_lunar && !_solar ? "on" : "")" @onclick="() => SetKind(false, true)">Lunar</button>
+        <button class="chip @(_solar && _lunar ? "on" : "")" @onclick="() => SetKind(true, true)">Both</button>
+        <label class="check" title="Hide eclipses of which nothing was above the horizon here at any of the five ΔT values"><input type="checkbox" @bind="_onlySeen" /> Seen here only</label>
+        <label class="check" title="Penumbral lunar eclipses are rarely noticed by eye"><input type="checkbox" @bind="_penumbral" /> Penumbral</label>
+    </div>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Searching… {_progress * 100:F0} %" : "Find eclipses")</button>
+        @if (_busy)
+        {
+            <button class="btn-astro" @onclick="Cancel">Cancel</button>
+        }
+    </div>
+    <DateNotice Year="@((_fromYear + _toYear) / 2)" />
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @if (_results != null)
+    {
+        var shown = Shown.ToList();
+        <div class="card-title sub">@shown.Count of @_results.Count eclipses · @_siteLabel</div>
+        <p class="note-dim">Dates are the local day at the place (@CalName), counted from midnight local mean time. ΔT: @DeltaT.ShortName(_model),
+            σ the model's uncertainty or Huber's extrapolation error where larger. Tap an eclipse for the numbers.</p>
+        @foreach (var e in shown.Take(_limit))
+        {
+            var ee = e;
+            bool open = ReferenceEquals(_open, e);
+            <div class="ev @(open ? "is-selected" : "")">
+                <span class="ev-icon">@(e.IsSolar ? "☉" : "☾")</span>
+                <div class="ev-main" style="cursor:pointer" @onclick="() => Toggle(ee)">
+                    <div class="ev-title">@DateOf(e) · @Title(e)</div>
+                    <div class="ev-detail">@e.Summary</div>
+                </div>
+                <button class="ev-go" @onclick="() => Show(ee)">Sky ›</button>
+            </div>
+            @if (open && e is HistoricalSolarEclipse s)
+            {
+                var v = s.Variants[_variant];
+                <div class="sheet-row"><span class="k">Greatest eclipse <small>(anywhere on Earth)</small></span><span class="v">@Ut(s.Greatest) UT · @Ut(s.Greatest.AddSeconds(s.DeltaTSeconds)) TT</span></div>
+                <div class="sheet-row"><span class="k">Kind · shadow axis from Earth's centre</span><span class="v">@s.GlobalKind · @((s.AxisDistanceKm / 6378.137).ToString("F4", Inv)) Earth radii</span></div>
+                @if (s.CentralLatDeg is { } clat && s.CentralLonDeg is { } clon)
+                {
+                    <div class="sheet-row"><span class="k">Axis meets the ground then at <small>(nominal ΔT)</small></span><span class="v">@LatLon(clat, clon)</span></div>
+                }
+                <div class="sheet-row"><span class="k">ΔT <small>(@DeltaT.ShortName(_model))</small></span><span class="v">@HistoricalEclipses.Secs(s.DeltaTSeconds) s ± @DateReliability.Span(s.SigmaSeconds) · Espenak–Meeus @HistoricalEclipses.Secs(s.EspenakMeeusDeltaTSeconds) s</span></div>
+                @if (s.GlobalKind != CosineKitty.EclipseKind.Partial)
+                {
+                    @if (s.CentralWindows.Count == 0)
+                    {
+                        <div class="sheet-row"><span class="k">Central here</span><span class="v">for no ΔT within @DateReliability.Span(s.SearchHalfRangeSeconds) of nominal</span></div>
+                    }
+                    @foreach (var w in s.CentralWindows)
+                    {
+                        <div class="sheet-row"><span class="k">@w.Type here for ΔT</span><span class="v">@Window(w) · @Percent(w.Probability)</span></div>
+                    }
+                    <p class="note-dim">Searched ± @DateReliability.Span(s.SearchHalfRangeSeconds) about the nominal ΔT. The percentage is the chance that ΔT lies in
+                        the range if it is normally distributed about the nominal value with σ = @DateReliability.Span(s.SigmaSeconds). An end marked
+                        sunrise or sunset is where the Sun reaches the horizon at mid-eclipse, not the edge of the path. Path edges are for a smooth
+                        Moon of mean radius: good to a few km, a second or two of ΔT.</p>
+                }
+                <div class="card-title sub">By ΔT <small>(tap a row for its contacts)</small></div>
+                <div class="data-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>ΔT</th><th>s</th><th>As if the place lay</th><th>Here</th><th>Magnitude</th><th>Covered</th><th>Max, sundial</th><th>Sun alt</th><th>Azimuth</th></tr></thead>
+                        <tbody>
+                            @for (int i = 0; i < s.Variants.Count; i++)
+                            {
+                                var ix = i;
+                                var c = s.Variants[i];
+                                <tr class="@(i == _variant ? "is-event" : "")" style="cursor:pointer" @onclick="() => _variant = ix">
+                                    <td>@SigmaLabels[i]</td>
+                                    <td>@HistoricalEclipses.Secs(c.DeltaTSeconds)</td>
+                                    <td>@SiteShift(c.SiteShiftDeg)</td>
+                                    <td>@Seen(c)</td>
+                                    @if (c.Max is { } mx)
+                                    {
+                                        <td>@c.Magnitude.ToString("F3", Inv)</td>
+                                        <td>@((c.Obscuration * 100).ToString("F1", Inv)) %</td>
+                                        <td>@Hm(mx.ApparentSolarHours)</td>
+                                        <td>@Alt(mx)</td>
+                                        <td>@mx.AzimuthDeg.ToString("F0", Inv)°</td>
+                                    }
+                                    else
+                                    {
+                                        <td colspan="5" class="note-dim">the shadow does not reach this place</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (v.Max != null)
+                {
+                    <div class="card-title sub">Contacts at ΔT @SigmaLabels[_variant] (@HistoricalEclipses.Secs(v.DeltaTSeconds) s): @HistoricalEclipses.Describe(v)</div>
+                    <div class="data-wrap">
+                        <table class="data-table">
+                            <thead><tr><th>Event</th><th>Sundial</th><th>Mean time</th><th>UT</th><th>Sun alt</th><th>Azimuth</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var (name, m, strong) in SolarRows(v))
+                                {
+                                    <tr class="@(strong ? "is-event" : "")">
+                                        <td>@name</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>
+                                        <td>@Alt(m)</td><td>@m.AzimuthDeg.ToString("F0", Inv)°</td><td>@(m.Up ? "" : "below horizon")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (v.CentralSeconds > 0)
+                    {
+                        <div class="sheet-row"><span class="k">@(v.Type == SiteSolarType.Total ? "Totality" : "Annularity") lasts</span><span class="v">@Duration(v.CentralSeconds)</span></div>
+                    }
+                    @if (v.Horizon != null && v.Max is { Up: false })
+                    {
+                        <div class="sheet-row"><span class="k">Largest phase seen <small>(@(v.Rising ? "at sunrise" : "at sunset"))</small></span><span class="v">magnitude @v.SeenMagnitude.ToString("F3", Inv) · @((v.SeenObscuration * 100).ToString("F1", Inv)) % covered</span></div>
+                    }
+                }
+                <p class="note-dim"><b>Sundial</b>: local apparent solar time, 12:00 = Sun on the meridian, what a sundial or the Sun's place in the sky gives and
+                    what ancient records mean by an hour of the day. <b>Mean time</b>: local mean time (UT + longitude/15), the sundial corrected for the
+                    equation of time; not a zone time. <b>Magnitude</b>: fraction of the Sun's diameter covered (the Moon/Sun diameter ratio when
+                    total or annular); <b>covered</b>: fraction of its area. Geometric maximum, even if the Sun is then below the horizon.
+                    Altitude with standard refraction, flat horizon; "below horizon" when the upper limb is under it.</p>
+            }
+            else if (open && e is HistoricalLunarEclipse l)
+            {
+                <div class="sheet-row"><span class="k">Greatest eclipse</span><span class="v">@Ut(l.Greatest) UT · @Ut(l.Greatest.AddSeconds(l.DeltaTSeconds)) TT</span></div>
+                <div class="sheet-row"><span class="k">Kind · umbral · penumbral magnitude</span><span class="v">@l.Kind · @l.UmbralMagnitude.ToString("F3", Inv) · @l.PenumbralMagnitude.ToString("F3", Inv)</span></div>
+                <div class="sheet-row"><span class="k">ΔT <small>(@DeltaT.ShortName(_model))</small></span><span class="v">@HistoricalEclipses.Secs(l.DeltaTSeconds) s ± @DateReliability.Span(l.SigmaSeconds) · Espenak–Meeus @HistoricalEclipses.Secs(l.EspenakMeeusDeltaTSeconds) s</span></div>
+                <div class="sheet-row"><span class="k">Moon up at maximum for ΔT</span><span class="v">@MoonUp(l)</span></div>
+                <div class="card-title sub">Contacts at nominal ΔT, and the Moon's altitude by ΔT</div>
+                <div class="data-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>Contact</th><th>Sundial</th><th>Mean time</th><th>UT</th>
+                            @for (int i = 0; i < SigmaLabels.Length; i++) { <th>@SigmaLabels[i]</th> }
+                            <th>Sun</th></tr></thead>
+                        <tbody>
+                            @for (int k = 0; k < l.Contacts.Count; k++)
+                            {
+                                var m = l.Nominal.Moments[k];
+                                <tr class="@(l.Contacts[k].Code == "Max" ? "is-event" : "")" title="@l.Contacts[k].Name">
+                                    <td>@l.Contacts[k].Code</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>
+                                    @foreach (var lv in l.Variants)
+                                    {
+                                        <td>@Alt(lv.Moments[k])</td>
+                                    }
+                                    <td>@((m.SunAltitudeDeg ?? 0).ToString("F0", Inv))°</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="note-dim">P1, P4: the Moon enters and leaves the penumbra (not seen by eye). U1, U4: partial phase begins and ends. U2, U3: totality.
+                    Times are for the nominal ΔT; at ΔT ± σ every contact is @DateReliability.Span(l.SigmaSeconds) earlier (+) or later (−) on the local
+                    clock. The five columns give the Moon's altitude at each contact for ΔT − 2σ … + 2σ (@HistoricalEclipses.Secs(l.Variants[0].DeltaTSeconds) …
+                    @HistoricalEclipses.Secs(l.Variants[4].DeltaTSeconds) s), in brackets when its upper limb is below a flat horizon. Sun: its altitude at
+                    nominal ΔT. Sundial and mean time as for solar eclipses: local apparent and local mean solar time. Earth's shadow enlarged by an
+                    88 km atmosphere (Astronomy Engine): magnitudes come out 0.005–0.007 larger and the phases about a minute longer than in
+                    NASA's Five Millennium Canon, which uses a different rule for the shadow's size.</p>
+            }
+        }
+        @if (shown.Count > _limit)
+        {
+            <div class="row"><button class="btn-astro" @onclick="() => _limit += 200">Show more (@(shown.Count - _limit) left)</button></div>
+        }
+        @if (_custom || _siteIsCustom)
+        {
+            <p class="note-dim">"Sky ›" sets the sky view's clock to the eclipse maximum at nominal ΔT. The sky is drawn for the app's site
+                (@Astronomy.Location.Name), not for the place typed here; make it the site in Settings to see the eclipse from there.</p>
+        }
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly string[] SigmaLabels = { "− 2σ", "− σ", "nominal", "+ σ", "+ 2σ" };
+
+    /// <summary>Most years in one search (about 2,400 eclipses each of Sun and Moon).</summary>
+    public const int MaxYears = 500;
+
+    private bool _custom, _siteIsCustom;
+    private double _lat, _lon, _height;
+    private int _fromYear, _toYear;
+    private bool _solar = true, _lunar = true, _onlySeen = true, _penumbral;
+    private bool _busy;
+    private double _progress;
+    private string? _message;
+    private List<HistoricalEclipse>? _results;
+    private HistoricalEclipse? _open;
+    private int _variant = 2, _limit = 200;
+    private GeoLocation _site;
+    private string _siteLabel = "";
+    private DeltaTModel _model;
+    private CancellationTokenSource? _cts;
+    private long _lastProgressTick;
+
+    protected override void OnInitialized()
+    {
+        int year = Astronomy.Clock.Local(Astronomy.Now).Year;
+        _fromYear = Math.Clamp(year - 25, DateReliability.FirstYear, DateReliability.LastYear);
+        _toYear = Math.Clamp(year + 25, DateReliability.FirstYear, DateReliability.LastYear);
+        var w = Astronomy.Where;
+        (_lat, _lon, _height) = (Math.Round(w.LatitudeDeg, 4), Math.Round(w.LongitudeDeg, 4), Math.Round(w.HeightM));
+        _model = DeltaT.Current;
+    }
+
+    public void Dispose() => _cts?.Cancel();
+
+    private void UseCustom() => _custom = true;
+
+    private void SetKind(bool solar, bool lunar) => (_solar, _lunar) = (solar, lunar);
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+
+    private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian calendar before 1582, Gregorian after" : Astronomy.Calendar + " calendar";
+
+    private IEnumerable<HistoricalEclipse> Shown => (_results ?? new()).Where(e =>
+        (!_onlySeen || e.SeenInAnyVariant) && (_penumbral || e is not HistoricalLunarEclipse { Kind: CosineKitty.EclipseKind.Penumbral }));
+
+    private async Task Run()
+    {
+        if (_busy) return;
+        int from = Math.Min(_fromYear, _toYear), to = Math.Max(_fromYear, _toYear);
+        _message = null;
+        if (to - from + 1 > MaxYears)
+        {
+            to = from + MaxYears - 1;
+            _message = $"Limited to {MaxYears} years at a time: searched {AstroCalendar.YearText(from)} to {AstroCalendar.YearText(to)}.";
+        }
+        if (_custom && (!(Math.Abs(_lat) <= 90) || !(Math.Abs(_lon) <= 180) || !double.IsFinite(_height)))
+        {
+            _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
+            return;
+        }
+        var site = _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
+        string label = _custom ? LatLon(_lat, _lon) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+        var cal = Astronomy.Calendar;
+        var start = new SkyTime(AstroCalendar.UtDays(new CalendarDate(from, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
+        var end = new SkyTime(AstroCalendar.UtDays(new CalendarDate(to + 1, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
+        bool solar = _solar, lunar = _lunar;
+        var model = DeltaT.Current;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound (about 2 s per century of Sun and Moon on a PC): off the UI thread, with progress and cancel.
+            var list = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return HistoricalEclipses.Find(site, start, end, solar, lunar, Progress, cts.Token);
+            }, cts.Token);
+            (_results, _site, _siteLabel, _siteIsCustom, _model) = (list, site, label, _custom, model);
+            (_open, _variant, _limit) = (null, 2, 200);
+        }
+        catch (OperationCanceledException) { _message = "Search cancelled."; }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.HistoricalEclipses", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        // From the worker thread: redraw at most five times a second.
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private void Toggle(HistoricalEclipse e)
+    {
+        _open = ReferenceEquals(_open, e) ? null : e;
+        _variant = 2;
+    }
+
+    /// <summary>The instant to show: the local maximum at nominal ΔT when there is one, else greatest eclipse.</summary>
+    private static SkyTime Moment(HistoricalEclipse e) => e is HistoricalSolarEclipse { Nominal.Max: { } m } ? m.Ut : e.Greatest;
+
+    private void Show(HistoricalEclipse e)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(Moment(e));
+        Astronomy.SetRate(0);
+        Nav.NavigateTo("/?select=" + (e.IsSolar ? "sun" : "moon"));
+    }
+
+    private CalendarDate LocalDate(SkyTime t) => AstroCalendar.FromUtDays(t.Ut + _site.LongitudeDeg / 360, Astronomy.Calendar);
+
+    private string DateOf(HistoricalEclipse e) => TimeText.DateLine(LocalDate(Moment(e)));
+
+    private static string Title(HistoricalEclipse e) => e switch
+    {
+        HistoricalSolarEclipse s => s.Nominal.Seen switch
+        {
+            SiteSolarType.Total => "total solar eclipse here",
+            SiteSolarType.Annular => "annular solar eclipse here",
+            SiteSolarType.Partial => $"partial solar eclipse here, magnitude {s.Nominal.SeenMagnitude.ToString("F2", Inv)}",
+            _ => $"solar eclipse ({s.GlobalKind.ToString().ToLowerInvariant()}), not seen here at nominal ΔT",
+        } + (s.Nominal.Seen == SiteSolarType.Partial && s.GlobalKind != CosineKitty.EclipseKind.Partial
+                ? $" ({s.GlobalKind.ToString().ToLowerInvariant()} elsewhere)" : ""),
+        HistoricalLunarEclipse l => $"{l.Kind.ToString().ToLowerInvariant()} lunar eclipse",
+        _ => "",
+    };
+
+    private static string Seen(SolarCircumstances c) => c.Type == SiteSolarType.None ? "none"
+        : c.Seen == SiteSolarType.None ? $"{c.Type.ToString().ToLowerInvariant()}, Sun down"
+        : c.Seen == c.Type && c.Max is { Up: true } ? c.Type.ToString().ToLowerInvariant()
+        : $"{c.Seen.ToString().ToLowerInvariant()} at {(c.Rising ? "sunrise" : "sunset")}";
+
+    private static IEnumerable<(string Name, EclipseMoment At, bool Strong)> SolarRows(SolarCircumstances v)
+    {
+        string central = v.Type == SiteSolarType.Total ? "Totality" : "Annularity";
+        var rows = new List<(string, EclipseMoment, bool)>();
+        if (v.Begin != null) rows.Add(("First contact", v.Begin, false));
+        if (v.CentralBegin != null) rows.Add(($"{central} begins", v.CentralBegin, false));
+        if (v.Max != null) rows.Add(("Maximum", v.Max, true));
+        if (v.CentralEnd != null) rows.Add(($"{central} ends", v.CentralEnd, false));
+        if (v.End != null) rows.Add(("Last contact", v.End, false));
+        if (v.Horizon != null) rows.Add((v.Rising ? "Sunrise" : "Sunset", v.Horizon, false));
+        return rows.OrderBy(r => r.Item2.Ut);
+    }
+
+    private static string Window(DeltaTWindow w)
+    {
+        string from = w.OpenLow ? "below" : HistoricalEclipses.Secs(w.FromSeconds) + (w.HorizonLow != null ? $" ({w.HorizonLow})" : "");
+        string to = w.OpenHigh ? "above" : HistoricalEclipses.Secs(w.ToSeconds) + (w.HorizonHigh != null ? $" ({w.HorizonHigh})" : "");
+        return w.OpenLow && w.OpenHigh ? "the whole range searched"
+            : w.OpenLow ? $"up to {to} s" : w.OpenHigh ? $"{from} s and above" : $"{from} – {to} s";
+    }
+
+    private static string MoonUp(HistoricalLunarEclipse l)
+    {
+        if (l.MaxUpWindows.Count == 0) return $"none within {DateReliability.Span(l.SearchHalfRangeSeconds)} of nominal";
+        return string.Join("; ", l.MaxUpWindows.Select(w => w.OpenLow && w.OpenHigh ? $"any within {DateReliability.Span(l.SearchHalfRangeSeconds)} of nominal"
+            : w.OpenLow ? $"below {HistoricalEclipses.Secs(w.ToSeconds)} s"
+            : w.OpenHigh ? $"above {HistoricalEclipses.Secs(w.FromSeconds)} s"
+            : $"{HistoricalEclipses.Secs(w.FromSeconds)} – {HistoricalEclipses.Secs(w.ToSeconds)} s"));
+    }
+
+    private static string Percent(double p) => p >= 0.995 ? "> 99 %" : p < 0.005 ? "< 1 %" : (p * 100).ToString("F0", Inv) + " %";
+
+    /// <summary>"3.1° W": where the place would have to lie, at nominal ΔT, to see the same thing.</summary>
+    private static string SiteShift(double deg) => Math.Abs(deg) < 0.005 ? "here"
+        : $"{Math.Abs(deg).ToString(Math.Abs(deg) < 10 ? "F2" : "F1", Inv)}° {(deg < 0 ? "W" : "E")}";
+
+    private static string Alt(EclipseMoment m) => m.Up ? m.AltitudeDeg.ToString("F1", Inv) + "°" : "(" + m.AltitudeDeg.ToString("F1", Inv).Replace("-", "−") + "°)";
+
+    private static string Hm(double hours)
+    {
+        int minutes = (int)Math.Round(hours * 60) % 1440;
+        return $"{minutes / 60:00}:{minutes % 60:00}";
+    }
+
+    private static string UtClock(SkyTime t) => TimeText.Clock(AstroCalendar.FromUtDays(t.Ut + 0.5 / 1440));
+
+    private string Ut(SkyTime t)
+    {
+        var d = AstroCalendar.FromUtDays(t.Ut, Astronomy.Calendar);
+        return $"{AstroCalendar.DateText(d, false)} {TimeText.ClockSeconds(d)}";
+    }
+
+    private static string Duration(double seconds)
+    {
+        int s = (int)Math.Round(seconds);
+        return $"{s / 60} min {s % 60:00} s";
+    }
+
+    private static string LatLon(double lat, double lon) =>
+        $"{Math.Abs(lat).ToString("F2", Inv)}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon).ToString("F2", Inv)}° {(lon >= 0 ? "E" : "W")}";
+}

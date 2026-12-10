@@ -364,3 +364,18 @@ Compiled (Windows target + tests project); nothing run except a Node timing of s
 - Left: a one-tap way to cycle instruments in the sky view; field stop instead of apparent field; nutation in the
   grid of date (17″, not drawn); grid lines are not culled to the view (2 ms of script per frame with a grid on, as
   before).
+
+## Historical eclipse tool (Fable round 4, 2026-12-10, branch worktree-agent-a3ab5532ccbb94ae9)
+- Done, compiled (Windows app + tests project), not run in the app. DECISIONS.md "Historical eclipse tool" has the
+  method, the sign of the ΔT shift and the validation tables (known eclipses, NASA Canon, JPL Horizons).
+- `AstroTool.Core/Sky/HistoricalEclipses.cs`: `Find(site, from, to, solar, lunar, progress, cancel)` lists eclipses with
+  local circumstances at ΔT − 2σ … + 2σ, the ΔT ranges that make a solar eclipse central at the site, and a one-line
+  summary. ΔT + δ = the site turned west by 0.0041781°/s × δ (exact in this engine).
+- `DeltaT.ShiftOnThisThread(seconds)`: thread-static ΔT offset for "what if" runs; used to check the above, not by the app.
+- `Components/Pages/HistoricalEclipsesCard.razor` on the Tools page (after the heliacal card): place (site or typed
+  lat/lon/height), years with BCE/CE, Solar/Lunar/Both, "Seen here only", "Penumbral"; background search with
+  progress and Cancel, 500 years at most; tap a row for the tables; "Sky ›" jumps the clock to the maximum.
+- Speed on the PC: about 2 s per century of both kinds. Phone not measured.
+- Open: checks in TESTS-DEFERRED.md under the same heading (nothing run in the app); Stephenson's published limits
+  for 136 BCE and 709 BCE are quoted from memory in DECISIONS.md and want a look at the book; partial-eclipse and
+  timed-contact limits, a path map and the site's skyline are not done.
