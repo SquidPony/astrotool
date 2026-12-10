@@ -13,7 +13,7 @@ namespace AstroTool.Core.Tests;
 /// engine, segment by segment (<see cref="LongTermFit.SegmentEdges"/>), and rewrites
 /// Vendor/AstronomyEngine/LongTermFit.Coefficients.cs when ASTROTOOL_WRITE_COEFFS=1; <see cref="ReportCheckSet"/>
 /// prints raw and corrected errors for every body on the held-out epochs, by era; <see cref="CompareSegmentations"/>
-/// (ASTROTOOL_SEGMENT_TRIALS=1) shows what other segment lengths and basis orders would leave.
+/// (ASTROTOOL_SEGMENT_TRIALS="5,4,3;10,3,2") shows what other segment lengths and basis orders would leave.
 /// </summary>
 public class DeepTimeDiagnostics
 {
@@ -196,10 +196,12 @@ public class DeepTimeDiagnostics
     [Fact]
     public void CompareSegmentations()
     {
-        if (string.IsNullOrEmpty(Dir) || Environment.GetEnvironmentVariable("ASTROTOOL_SEGMENT_TRIALS") != "1") return;
+        string? ask = Environment.GetEnvironmentVariable("ASTROTOOL_SEGMENT_TRIALS");
+        if (string.IsNullOrEmpty(Dir) || string.IsNullOrEmpty(ask)) return;
         var fit = RawErrors("fit");
         var check = RawErrors("check");
-        var trials = new (int Segments, int Degree, int Order)[] { (1, 4, 3), (2, 4, 3), (3, 4, 3), (5, 4, 3), (5, 4, 2), (5, 3, 2), (8, 4, 2), (8, 3, 2), (10, 3, 2), (10, 2, 1), (16, 2, 1), (25, 2, 1) };
+        // ASTROTOOL_SEGMENT_TRIALS = "segments,degree,order;…" (e.g. "5,4,3;10,3,2").
+        var trials = ask.Split(';').Select(x => x.Split(',').Select(int.Parse).ToArray()).Select(x => (Segments: x[0], Degree: x[1], Order: x[2])).ToArray();
         foreach (var (n, degree, order) in trials)
         {
             _out.WriteLine($"=== {n} segments of {(LongTermFit.MaxT - LongTermFit.MinT) / n:F1} centuries, degree {degree}, modulation order {order}");
@@ -217,7 +219,7 @@ public class DeepTimeDiagnostics
                         res.Add(e with { Lon = e.Lon - bl.Zip(cl, (x, c) => x * c).Sum(), Lat = e.Lat - bb.Zip(cb, (x, c) => x * c).Sum() });
                     }
                 }
-                _out.WriteLine($"{key,-5} all: {Stats(res.Select(e => (e.Lon, e.Lat)))}   from 3000 BCE: {Stats(res.Where(e => e.T >= -50).Select(e => (e.Lon, e.Lat)))}");
+                _out.WriteLine($"{key,-5} all: {Stats(res.Select(e => (e.Lon, e.Lat)))}   5000-3000 BCE: {Stats(res.Where(e => e.T >= -70 && e.T < -50).Select(e => (e.Lon, e.Lat)))}   from 3000 BCE: {Stats(res.Where(e => e.T >= -50).Select(e => (e.Lon, e.Lat)))}");
             }
         }
     }

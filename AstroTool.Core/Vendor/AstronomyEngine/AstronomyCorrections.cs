@@ -227,10 +227,13 @@ namespace CosineKitty
         {
             const double rad = Math.PI / 180;
             double M(int i) => (MeanAnomaly[i, 0] + MeanAnomaly[i, 1] * T) * rad;
+            double m = M(index), gi = 2 * M(4) - 5 * M(5);
             double[] args = index < 4
-                ? new[] { M(index), 2 * M(index) }
-                : new[] { M(index), 2 * M(index), 2 * M(4) - 5 * M(5), 4 * M(4) - 10 * M(5), M(4) - 2 * M(5), M(4) - M(5),
-                          3 * M(index), M(5) - 2 * M(6), M(6) - 2 * M(7) };
+                ? (index == 3 ? new[] { m, 2 * m, 3 * m, 4 * m, m - M(4), 2 * (m - M(4)), m - 2 * M(4), 2 * m - M(4) } : new[] { m, 2 * m, 3 * m, 4 * m, 5 * m })
+                : index < 6
+                ? new[] { m, 2 * m, gi, 2 * gi, M(4) - 2 * M(5), M(4) - M(5), 3 * m, M(5) - 2 * M(6), M(6) - 2 * M(7),
+                          gi + m, gi - m, gi + 2 * m, gi - 2 * m, 2 * (M(4) - M(5)), 3 * (M(4) - M(5)) }
+                : new[] { m, 2 * m, gi, 2 * gi, M(4) - 2 * M(5), M(4) - M(5), 3 * m, M(5) - 2 * M(6), M(6) - 2 * M(7) };
             return Build(u, args, degree, order);
         }
 
@@ -253,7 +256,9 @@ namespace CosineKitty
             double M = (357.5291092 + 35999.0502909 * T) * rad;
             double Mp = (134.9633964 + 477198.8675055 * T) * rad;
             double F = (93.2720950 + 483202.0175233 * T) * rad;
-            double[] args = latitude ? new[] { F, Mp + F, Mp - F, 2 * D - F } : new[] { Mp, 2 * D - Mp, 2 * D, 2 * Mp, M, 2 * F };
+            double[] args = latitude
+                ? new[] { F, Mp + F, Mp - F, 2 * D - F, 2 * D + F - Mp, 2 * D - F - Mp, 2 * D + F, 2 * Mp + F, M + F, M - F, 2 * Mp - F, 3 * F }
+                : new[] { Mp, 2 * D - Mp, 2 * D, 2 * Mp, M, 2 * F, D, 2 * D - M, 2 * D - Mp - M, Mp + M, Mp - M, 2 * D + Mp, 3 * Mp, 2 * D - 2 * Mp, 4 * D - Mp, 4 * D - 2 * Mp };
             return Build(u, args, degree, order);
         }
     }
