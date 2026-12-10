@@ -358,3 +358,31 @@ list after the reset and delete lines as they are done.
 - Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms).
 - Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## ΔT refit and eclipse extras (Fable round 6)
+- Supersedes under "Binary motions, ΔT lunar correction, grid culling (Fable round 5)": `DeltaT.LunarEphemerisCorrection` is 33.3 s at −135, 89.9 s at −708, 96.7 s at −762, 164.2 s at −1222, 591.9 s at −2999 (0 at 755 and after, 0 for NaN, zero slope at 755).
+- Supersedes there: card values are now 136 BCE Babylon nominal 12,001 s inside 11,256–12,179; 181 BCE Chang'an 12,556 s inside 11,828–12,751; 709 BCE Qufu (35.53° N 117.02° E) nominal 20,259 s, 7 s below the window 20,266–21,200; Time systems card at 763 BCE shows ΔT 97 s (not 122 s) above the published value.
+- Settings › ΔT model: both descriptions end "0.42 s × centuries before 755, squared: 97 s at 763 BCE".
+- `DeltaT.PublishedSeconds` unchanged for both models at −2000, −708, 0, 755, 1600, 2000; `ExtrapolationSigmaSeconds` and `CautiousSigmaSeconds` unchanged (compare with 1.11.1).
+- Refit regression (as a test): central windows of the 14 printed-site records of SMH 2016 (DECISIONS table, rows marked *) within 25 s of the "Ours" column; e.g. 761 Chang'an 1,710–3,282, 1124 Novgorod 977–2,703, 1361 Songjiang 514–1,774.
+- Rerun the tests pinned to UT dates before 755 CE (list under round 5): they move again, by the difference of the two terms (25 s at 763 BCE = Moon 14″; 155 s at 3000 BCE = Moon 1.4′).
+- `HistoricalEclipses.Constrain`, 136 BCE Babylon (32.55° N 44.42° E): Total → 11,256–12,179 (± 2 s, equals `CentralWindows`); NotCentral → below 11,256 and above 12,179, open at both ends of the search; MagnitudeAtLeast 0.9 → 9,639–14,242 (± 5 s).
+- Same eclipse, Timed: first contact 1.6 h after sunrise ± 1 min → 12,562–12,675; ± 0.25 h → 11,784–13,473; maximum at sundial 8.43 h ± 0.1 h → 11,679–12,285; widths = 2 × allowance × 3,600 s within 8 %.
+- `Intersect`: 1133 Reichersberg (48.34, 13.37) total ∩ Augsburg (48.37, 10.90) total = 535–1,157 s; an empty set with anything is empty; open flags survive only where the open end is the surviving end.
+- Solar RoseEclipsed/SetEclipsed: Babylon −321-09-26 set eclipsed 13,401–18,010; −280-01-30 rose eclipsed 12,379–17,263; the other of the pair gives no range.
+- Lunar RoseEclipsed/SetEclipsed: Babylon −694-05-01 set eclipsed up to 19,920 s (open below); −189-08-23 rose eclipsed up to 13,230 s; a penumbral eclipse uses P1/P4.
+- Lunar Timed: U1 at N hours after sunset ± t gives a range 2 t × 3,600 s wide whose centre moves about 3,600 s per hour of N; a contact the eclipse lacks (U2 of a partial eclipse) gives no range.
+- A kind that does not apply (Total for a lunar eclipse; anything central for a partial solar eclipse) returns an empty list, no exception; cancelling mid-sweep throws `OperationCanceledException`.
+- A timed statement checked against `DeltaT.ShiftOnThisThread`: with the shift set to a value inside the returned range the engine's own contact and sunrise at the true site differ by the stated hours within the allowance; just outside, not.
+- `HistoricalEclipses.CentralPath`: 136 BCE around Babylon, the left/right limits' longitudes at latitude 32.55° give ΔT 12,179 and 11,256 through `RotationDegPerSecond` (± 2 s); the point at t = 0 is 46.845° N 58.923° E (engine's central point ± 0.001°); 1133 Reichersberg 535 and 1,736; a partial eclipse gives an empty list; a path crossing the 180° meridian has continuous longitudes.
+- `LocationService`: `VisitAsGuest` then `ReturnHome` restores the same `ObserverLocation` object and its horizon profile; nothing is written to preferences; `Set` during a visit clears it; a second `VisitAsGuest` keeps the first home; after an app restart the saved site is back.
+- Card: search with "Other place" (Babylon 32.55, 44.42; 140–130 BCE; Solar), tap "Sky ›" on 15 Apr 136 BCE: the sky view shows the Sun totally eclipsed about 35° up in the east-south-east, the place label is the amber button "Viewing from 32.55° N, 44.42° E · ↩ <site>"; tapping it returns to the own site and the label is plain again.
+- While visiting: Tools heading, Events and the Time systems card name the visited place; Settings still shows and saves the own site correctly after "↩"; starting and closing a guided tour during a visit comes back to the visit.
+- Sky labels keep clear of the amber button (sky.js measures `.sky-loc`); on the phone it sits under the heading line and does not cover the buttons at the right.
+- Card, open a solar eclipse: "What a record says" row; kinds list for the Sun has nine entries, for the Moon three; choosing "A timed contact…" shows contact, value, unit, reference and ± fields on one wrapping row; "At another place" shows lat/lon.
+- Card: add "Total here", then "A timed contact" (first contact, 24 ° (UŠ), after sunrise, ± 2): two rows with ΔT ranges, an "All 2 together" row, and the sentence saying whether the nominal ΔT agrees or how many seconds and σ it is off; ✕ removes a row; opening another eclipse clears the list.
+- Card: a statement that cannot hold says "no ΔT within … of nominal"; invalid latitude or time shows the message and adds nothing; "Working… n %" and Cancel appear on the phone for a sweep at 3000 BCE.
+- Card, path sketch: amber band through or beside the white dot as the window table says (inside the band exactly when the nominal row says total/annular); blue dashes west and pink dashes east by the stated degrees; grid labels readable; for a modern eclipse (σ under a second) only the band and the note "less than the line's width"; for a partial eclipse no sketch.
+- Path sketch at 3000 BCE (σ over 2 h): the view widens (up to ± 70° of longitude) and the three bands stay inside it; at latitude 65° the scale stays true (band not stretched).
+- Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms).
+- Android build compiles (only the Windows target and the tests project were compiled).

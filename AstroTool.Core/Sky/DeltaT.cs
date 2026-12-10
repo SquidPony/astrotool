@@ -129,7 +129,7 @@ public static class DeltaT
     /// sites, accepted where both limits or a critical one reproduce) the app's central-path ΔT limits were compared
     /// with theirs, 75 limits in all. Ours minus theirs: 0 ± 13 s (mean, scatter of one record) for the 21 records
     /// after 800 CE; +8 to +17 s for four of 702–822; +20 to +40 s around the turn of the era; +70 to +100 s for
-    /// 709–431 BCE. b·((755 − year)/100)² with b = 0.42 s/cy² leaves a mean residual of 0 s and an RMS of 16 s per
+    /// 709–431 BCE (+45 at 601 BCE). b·((755 − year)/100)² with b = 0.42 s/cy² leaves a mean residual of 0 s and an RMS of 16 s per
     /// record (11 s for the 14 printed sites); b is good to about ± 0.06 (0.38 by least squares, 0.46 by least absolute
     /// residuals, 0.48 from the printed sites alone) and the end year to a few centuries (600 to 950 fit alike). Round 5
     /// had 0.53 from three of these records and an indirect comparison with the Five Millennium Canon. Later than 755

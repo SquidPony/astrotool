@@ -2,6 +2,154 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 ΔT lunar-ephemeris term refitted on 41 records: 0.42 s/cy² before 755 CE (was 0.53) (Fable round 6)
+- **What was done.** Every solar record of Stephenson, Morrison & Hohenkerk 2016 (Proc. R. Soc. A 472:20160404)
+  tables S10 (untimed total and annular) and S11 (untimed partial) whose place could be fixed was run through the
+  app's engine (`HistoricalEclipses.Find`, central-path ΔT limits at the place, DE441-fitted Moon) and the limits
+  compared with theirs. Source: the paper's supplementary files from Europe PMC
+  (https://www.ebi.ac.uk/europepmc/webservices/rest/PMC5247521/supplementaryFiles: `rspa20160404supp1.pdf` for the
+  commentary and sites, `rspa20160404supp2.zip` for `Table-S10.txt`, `Table-S11.txt` …), kept outside the repo. A
+  limit in ΔT is absolute, so the comparison does not depend on the term being fitted. Harness outside the repo
+  (scratchpad `work/refit`, `work/fit*.py`).
+- **Which records.** The tables give year, limits and region only. Sites printed in the supplement's commentary
+  (S3), marked *: 14 place-records. For the others the record's well-known place was tried (Qufu for the Chunqiu,
+  Chang'an and Jiankang for the Han to Tang treatises, Athens for Thucydides' eclipse …) and kept **only if the
+  app's window reproduces SMH's in both limits (width within 45 s) or in the one critical limit**: 27 more. Left
+  out because the place is not known to me or no trial place reproduced the window: −309 (Agathocles, at sea), 840,
+  1147, 1178, 1185 and 1221 (limits rounded to 100 s or more), 1239, 1330, 1406, 1431, 1485, 1605; and 1567
+  (Clavius, limb profile: ours 114–184 against their 145–165, midpoint −6 s). In all **41 records, 75 limits,
+  709 BCE to 1575 CE**.
+- **Offsets, ours − SMH (s), and what the new term leaves** (model = 0.42 × ((755 − year)/100)², 0 after 755):
+
+  | Year | Place | SMH limits | Ours | Ours − SMH (low / high) | Model | Residual |
+  |---|---|---|---|---|---|---|
+  | −708 | Qufu* 35.53N 117.02E | 20160–21100 | 20266–21200 | +106 / +100 | 90 | +16 / +10 |
+  | −600 | Qufu | 21120–21900 | 21146–21963 | +26 / +63 | 77 | −51 / −14 |
+  | −548 | Qufu | 16160–21640 | 16250–21707 | +90 / +67 | 71 | +19 / −4 |
+  | −430 | Athens 37.98N 23.73E | 11760–12620 | 11846–12675 | +86 / +55 | 59 | +27 / −4 |
+  | −393 | Chaeroneia 38.40N 22.90E | 12640–14280 | 12657–14269 | +17 / −11 | 55 | −38 / −66 |
+  | −241 | Babylon 32.55N 44.42E | 11680–12260 | 11723–12290 | +43 / +30 | 42 | +1 / −12 |
+  | −187 | Chang'an 34.35N 108.88E | 13780–14100 | 13815–14119 | +35 / +19 | 37 | −2 / −18 |
+  | −180 | Chang'an* | 11780–12700 | 11828–12751 | +48 / +51 | 37 | +11 / +14 |
+  | −135 | Babylon* | 11220–12140 | 11256–12179 | +36 / +39 | 33 | +3 / +6 |
+  | −79 | Chang'an | 8160–8460 | 8171–8477 | +11 / +17 | 29 | −18 / −12 |
+  | −27 | Chang'an | 8050–9480 | 8077–9503 | +27 / +23 | 26 | +1 / −3 |
+  | −9 | Babylon | 8640–10720 | 8671–10756 | +31 / +36 | 25 | +6 / +11 |
+  | 71 | Chaeroneia* (low), Athens* (high) | 9440–9830 | 9442–9841 | +2 / +11 | 20 | −18 / −9 |
+  | 120 | Luoyang 34.75N 112.47E | 8140–8980 | 8171–9000 | +31 / +20 | 17 | +14 / +3 |
+  | 360 | Jiankang 32.03N 118.78E | 7100–9420 | 7136–9461 | +36 / +41 | 7 | +29 / +34 |
+  | 454 | Jiankang* | 6120–7900 | 6078–7902 | −42 / +2 | 4 | −46 / −2 |
+  | 494 | Jiankang | 5980–6600 | 5991–6607 | +11 / +7 | 3 | +8 / +4 |
+  | 702 | Chang'an 34.27N 108.90E | 1440–2720 | 1447–2746 | +7 / +26 | 0 | +7 / +26 |
+  | 729 | Chang'an | 400–1180 | 406–1190 | +6 / +10 | 0 | +6 / +10 |
+  | 761 | Chang'an* | 1700–3260 | 1710–3282 | +10 / +22 | 0 | +10 / +22 |
+  | 822 | Chang'an | 4000– | 4017– | +17 | 0 | +17 |
+  | 873 | Nishapur 36.22N 58.80E | 1820–3740 | 1815–3743 | −5 / +3 | 0 | −5 / +3 |
+  | 912 | Cordoba 37.88N 4.77W | –2580 | –2600 | +20 | 0 | +20 |
+  | 968 | Constantinople 41.02N 28.98E | 1560– | 1563– | +3 | 0 | +3 |
+  | 975 | Kyoto 35.03N 135.75E | 1160–4480 | 1132–4439 | −28 / −41 | 0 | −28 / −41 |
+  | 1004 | Cairo 30.05N 31.25E | 1760–1980 | 1764–1935 | +4 / −45 | 0 | +4 / −45 |
+  | 1061 | Baghdad 33.33N 44.42E | 800–2140 | 790–2131 | −10 / −9 | 0 | −10 / −9 |
+  | 1124 | Novgorod* 58.50N 31.33E | 980–2700 | 977–2703 | −3 / +3 | 0 | −3 / +3 |
+  | 1133 | Reichersberg* 48.34N 13.37E | 520–1740 | 535–1736 | +15 / −4 | 0 | +15 / −4 |
+  | 1133 | Augsburg* 48.37N 10.90E | −60–1160 | −45–1157 | +15 / −3 | 0 | +15 / −3 |
+  | 1135 | Lin'an 30.25N 120.17E | 1840–3800 | 1857–3800 | +17 / 0 | 0 | +17 / 0 |
+  | 1176 | Antioch 36.20N 36.17E | –1600 | –1598 | −2 | 0 | −2 |
+  | 1241 | Reichersberg* | 460–1380 | 443–1392 | −17 / +12 | 0 | −17 / +12 |
+  | 1241 | Stade* 53.60N 9.48E | 620–1630 | 615–1620 | −5 / −10 | 0 | −5 / −10 |
+  | 1267 | Constantinople | –800 | –803 | +3 | 0 | +3 |
+  | 1275 | Lin'an | −740–1280 | −731–1283 | +9 / +3 | 0 | +9 / +3 |
+  | 1292 | Dadu 39.92N 116.42E | −60–1820 | −62–1818 | −2 / −2 | 0 | −2 / −2 |
+  | 1361 | Songjiang* 31.00N 121.22E | 500–1760 | 514–1774 | +14 / +14 | 0 | +14 / +14 |
+  | 1415 | Prague 50.08N 14.42E | –680 | –696 | +16 | 0 | +16 |
+  | 1560 | Coimbra* 40.22N 8.42W | −480–220 | −492–211 | −12 / −9 | 0 | −12 / −9 |
+  | 1575 | Songjiang* | –1390 | –1384 | −6 | 0 | −6 |
+
+  By era (75 limits; mean offset, then mean and RMS residual after the new term):
+  −720…−500: n = 6, +75, −4, 24 · −500…−300: 4, +37, −20, 41 · −300…−100: 8, +38, 0, 10 · −100…100: 8, +20, −5, 12 ·
+  100…500: 8, +13, +6, 24 · 500…800: 6, +13, +13, 16 · 800…1000: 7, −4, −4, 21 · 1000…1200: 13, −2, −2, 15 ·
+  1200…1400: 11, +2, +2, 10 · 1400…1600: 4, −3, −3, 11.
+- **What the data say.**
+  1. After 800 CE there is no offset: 21 records, mean +0.1 s, scatter 13 s (of one record's midpoint). So nothing
+     is added there, as before; the floor of the comparison is about 13 s a record (SMH's limits are rounded to
+     20 s; the rest is the path edge: lunar latitude, radius and place).
+  2. Before that the offset grows into the past as round 5 found, but less steeply than 0.53: with the end year
+     kept at 755, least squares over all 41 records gives b = 0.38, least absolute residuals 0.46, the 14 printed
+     sites alone 0.48, all records but the two worst (−600 and −393, both at places I supplied) 0.46. The end year
+     is not determined: 600 to 950 fit within 0.1 s of RMS of each other (free fit: b = 0.30 from 900).
+  3. Nothing asks for more than the c² form: a parabola from any epoch after 1000 (the physical form for a
+     difference in tidal acceleration; best 0.24 s/cy² from 1050) or a straight line (6 s/cy from 450) fit no
+     better (RMS of the 75 limits 18.4 and 18.7 s against 18.3–18.5).
+- **Decision.** `DeltaT.LunarCorrectionSecondsPerCentury2` = **0.42** (was 0.53), `LunarCorrectionEndYear` stays
+  **755**. 0.42 is the value at which the mean residual vanishes over all 41 records (−0.1 s) and over the 19
+  before 755 (−1.3 s), midway between the least-squares and the robust values; uncertainty about ± 0.06. The form,
+  the end year, `PublishedSeconds`, `ExtrapolationSigmaSeconds` and `CautiousSigmaSeconds` are untouched.
+- **Agreement reached.** Our limits against SMH's after the term: mean residual −0.1 s, RMS 16.0 s per record
+  (0.53 gave −4.2 and 18.8; no term +15.3 and 30.5); 11.4 s for the 14 printed sites; before 755: mean −1.3,
+  RMS 19 s (0.53: −10.0 and 24). Worst: −393 Chaeroneia −52 s and −600 Qufu −32 s (midpoints, my places),
+  454 Jiankang* −46 s on its critical lower limit, 975 Kyoto −35 s, 360 Jiankang +32 s.
+- **Effect.** The term is now +33 s at 136 BCE (was 42), +90 s at 709 BCE (113), +97 s at 763 BCE (122), +164 s
+  at 1223 BCE (207), +592 s at 3000 BCE (747). At 763 BCE the change moves an eclipse track 0.1° and the Moon 14″.
+  Nominal ΔT against the windows: 136 BCE Babylon 12,001 in 11,256–12,179; 181 BCE Chang'an 12,556 in
+  11,828–12,751; 709 BCE at SMH's Qufu 20,259 against 20,266–21,200 (7 s short; SMH's own spline is 9 s above
+  their lower limit there).
+- **Round 5's other evidence** (times of greatest eclipse against the Five Millennium Canon plus 0.0346 u², which
+  gave 197 s at 1223 BCE) rested on an assumed tidal difference between the Canon's ephemeris and j = 2; the direct
+  comparison replaces it. Before 709 BCE the term is still an extrapolation.
+- **Other record kinds, looked at with the new record tool (not used in the fit).** Solar eclipses that rose or set
+  eclipsed (S12, Babylon): −321 ours 13,401–18,010 against SMH 13,400 [18,000]; −280 12,379–17,263 against 12,350
+  [17,250]; −240 boundary 12,754 against 12,800. Offsets +1, +29, −46 s where the term expects about +50: the
+  horizon conventions differ (SMH put the observer on the walls of Babylon and ask for the whole disc). Lunar
+  eclipses rising or setting (S13): −694 ours 19,920 against 19,950; −701 18,344 against 18,450; −79 11,726
+  against 11,850; −189 13,230 against 13,050: 30–180 s apart, as expected from the same conventions and the rule
+  for the size of the Earth's shadow. Timed: 136 BCE Babylon, first contact 24 UŠ after sunrise gives 12,562–12,675
+  for ± 1 min (SMH's single value 12,600), last contact at 59 UŠ 12,191–12,284 (12,300).
+- **Tests:** no test names the coefficient; TESTS-DEFERRED.md has the new expected values.
+- Owner question 10 stands, with 0.42 in place of 0.53.
+
+## 2026-12-10 Eclipse tool: the typed place in the sky view, ΔT from what a record says, path sketch (Fable round 6)
+- **"Sky ›" from a typed place.** `LocationService.VisitAsGuest(place)` shows another place for the session
+  without saving it (the saved site and its horizon profile are untouched; a restart is at the observer's site
+  again); `ReturnHome()` goes back; choosing a site in Settings ends the visit. The card calls it when the search
+  was made for "Other place". The sky view's place label turns into an amber button, "Viewing from 32.55° N,
+  44.42° E · ↩ <own site>": one tap returns. Rejected: changing the saved site (the user's site would be lost on a
+  forgotten visit); a second observer inside `AstronomyService` for the sky only (Tools, Events and the sky would
+  then disagree about "here"; while visiting, every page is at the visited place and says so in its heading).
+  A typed place has no time zone: modern dates there show the device's zone, ancient ones local mean time as
+  everywhere. A measured horizon is per place, so the visited place has a flat one. Guided tours use the same
+  `Visit` underneath and restore their own snapshot; a tour started during a visit returns to the visit.
+- **ΔT from a record** (`HistoricalEclipses.Constrain`, `EclipseRecord`, `DeltaTRange`, `Intersect`; file
+  `HistoricalEclipses.Records.cs`). Statements: total; annular; total or annular; seen but not complete; magnitude
+  at least / at most m (largest phase with the Sun up); Sun or Moon rose / set eclipsed; a timed contact (first
+  contact, start or end of totality, maximum, last contact; for the Moon U1, U2, maximum, U3, U4) counted after
+  sunrise, before sunset, after sunset, before sunrise or as sundial time, ± an allowance. Each gives the ranges of
+  ΔT, within the eclipse's search range, for which it holds at a place (the card's or another one typed with the
+  statement); several statements are intersected. Total/annular/not complete use the path edges already found by
+  `CentralWindows` (exact for narrow paths); the others sweep ΔT in 30 s steps as a rotation of the site and bisect
+  each end to 0.5 s. Sunrise, sunset, moonrise and moonset are Astronomy Engine's `SearchRiseSet` at the turned
+  site (upper limb, 34′ refraction, flat horizon), the nearest one to the contact, so "20 minutes before sunrise"
+  can also be entered as a negative time after sunrise. A timed contact gets at least ± 1 min. Units on the card:
+  hours, minutes, UŠ (4 min). Not offered: seasonal hours, the Chinese marks and double hours, altitudes of the
+  Sun or of a star at a contact, lunar magnitude at rising/setting (S14) — each needs its own reduction.
+- **Checks (console harness outside the repo, scratchpad `work/check`):** 1133 Reichersberg and Augsburg both
+  total: 535–1,157 s (SMH: 520–1,160 for the pair); 136 BCE Babylon total and first contact 1.6 h ± 0.25 h after
+  sunrise: 11,784–12,179 s; the S12/S13/timed comparisons in the refit entry above.
+- **Path sketch** (`HistoricalEclipses.CentralPath`, `PathPoint`). Every half minute the shadow axis is intersected
+  with the ellipsoid (the engine's radius and flattening); from that point the limit is found on each side, at
+  right angles to the direction of travel, as the distance at which a place is no longer inside the umbra or
+  antumbra at any moment (bisected to 0.2 km): the true envelope, not the outline at one instant. Checked: the
+  limits' longitudes at the site's latitude reproduce the central window to the second (136 BCE Babylon
+  11,256–12,179; 1133 Reichersberg 535–1,736) and the axis point at greatest eclipse equals the engine's
+  (46.845° N 58.923° E for 136 BCE). The card draws an SVG: latitude/longitude grid true to scale at the place's
+  latitude, the band for nominal ΔT, dashed outlines for ΔT − σ (west) and + σ (east), each simply the nominal
+  path moved by 0.0041781° per second (exact, see the round-4 entry). No coastlines, no tiles, no downloads. Parts
+  of a path where the axis misses the Earth (non-central ends) are not drawn.
+- **Speed** (this PC, Release, one thread): a record statement 4–125 ms within ± 2 h (magnitude 35 ms, timed
+  against sunrise 110–120 ms, total 14 ms), 40–125 ms within ± 6 h at 3000 BCE; a path 22 ms. All run in
+  `Task.Run` with the ΔT model scoped; the statement sweep reports progress and can be cancelled (the card shows
+  "Working… n %" and Cancel), the path is recomputed when another eclipse is opened. Phone not measured (expect
+  about ten times the PC).
+
 ## 2026-12-10 Source check of from-memory values
 Five things had been written down without the source open. Each was looked up today (2026-12-10); downloads kept
 outside the repo. Verdicts: confirmed / corrected / unverifiable.
@@ -111,6 +259,7 @@ outside the repo. Verdicts: confirmed / corrected / unverifiable.
   750 s at 3000 BCE, a parabola from 1955 half of it; all far inside ΔT's uncertainty there. Not checked between
   755 and 1600. The S10 offsets themselves are the source-check agent's, not recomputed here.
   **Next:** run every solar record of S10/S11 through the eclipse tool and refit (after Friday).
+  **Done in round 6:** 41 records, coefficient 0.53 → 0.42; see the entry "ΔT lunar-ephemeris term refitted on 41 records" above. The numbers of this entry are the round-5 ones.
 - **Tests:** `DeltaTTests.SMH_matches_the_published_table` compares `Seconds` with published + correction (one line
   edited, compiled, not run). Tests pinned to places at ancient UT dates will move by ΔT's change (Moon 1′ at
   763 BCE, 7′ at 3000 BCE): listed in TESTS-DEFERRED.md.
