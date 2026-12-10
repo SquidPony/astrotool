@@ -208,3 +208,11 @@ these unmerged: check `git worktree list` for their branches and merge what fini
 Goal: engine precession_rot, mean obliquity and sidereal time on Vondrák 2011 (Sky/Precession.cs), then Moon refit
 against DE441 and before/after numbers. Steps: (1) baseline numbers with the old path [in progress]; (2) engine patch;
 (3) refit (`ASTROTOOL_DE441_DIR`, WriteCoefficients); (4) README/DECISIONS/TESTS-DEFERRED numbers.
+- Engine patch done and committed (Vondrák matrix, obliquity, sidereal time; IAU 2006 behind
+  `Astronomy.Iau2006PrecessionOnThisThread`). Near J2000 it equals IAU 2006 to < 1 mas (1900-2100).
+- FOUND while measuring 5000 BCE: outside the fitted 3000 BCE-3000 CE span the planet corrections run away (slow
+  resonant terms keep turning while the polynomial is held): Jupiter up to 126°, Saturn 173° off near 5000 BCE, Moon
+  2.8°. Fix in progress: hold the whole correction outside the span, and fit in time segments out to 9501 BCE.
+  New samples: `python -I scripts/data/fetch_de441_samples.py <dir>` (range changed in the script, ~130 requests).
+- HAZARD: `DeepTimeDiagnostics.WriteCoefficients` looked for a `.git` DIRECTORY, so from a worktree it wrote the
+  main checkout's LongTermFit.Coefficients.cs (restored by hand to the committed text). Fix FindRepo first.

@@ -2,12 +2,13 @@
 
 Usage: python -I scripts/data/fetch_de441_samples.py <out-dir>
 
-Writes, for random epochs between 3000 BCE and 3000 CE (seeded, reproducible):
+Writes, for random epochs between 9501 BCE and 3000 CE (seeded, reproducible; Horizons serves DE441 from 9999 BCE):
   fit-<id>.txt / check-<id>.txt   geocentric astrometric RA/Dec (Sun 10, Moon 301) as Horizons CSV
   fit-h<id>.txt / check-h<id>.txt heliocentric ICRF position vectors (Mercury 199, Venus 299, Mars 4,
                                   Jupiter 5, Saturn 6, Uranus 7, Neptune 8 barycentres) as Horizons CSV
 Then: ASTROTOOL_DE441_DIR=<out-dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients
-Uses the public Horizons file API (no account). Be gentle: about 40 requests in total.
+Uses the public Horizons file API (no account). Be gentle: about 130 requests in total, one at a time (20 minutes).
+Files already present are kept, so an interrupted run can be repeated.
 """
 import os
 import random
@@ -16,7 +17,7 @@ import urllib.request
 import uuid
 
 API = "https://ssd.jpl.nasa.gov/api/horizons_file.api"
-JD_MIN, JD_MAX = 625673.7, 2817152.3  # 3000 BCE .. 3000 CE (TT)
+JD_MIN, JD_MAX = -1748830.0, 2817152.3  # 9501 BCE .. 3000 CE (TT): T = -115 .. +10 centuries from J2000
 CHUNK = 400
 
 
@@ -60,7 +61,7 @@ def fetch(body_id, jds, vectors):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    sets = {"fit": epochs(1, 2400), "check": epochs(2, 400)}
+    sets = {"fit": epochs(1, 4800), "check": epochs(2, 800)}
     targets = [("10", False), ("301", False)] + [(b, True) for b in ("199", "299", "4", "5", "6", "7", "8")]
     for name, jds in sets.items():
         for body_id, vectors in targets:
