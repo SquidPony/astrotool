@@ -86,8 +86,13 @@ First run (2026-12-09 01:07-01:10, S24 Ultra, 411x755 CSS px at dpr 3.5, match o
   Windows estimate: critical path ~80 ms -> ~8 ms. Watch `catalogBuild/Send` and `catalogRest*` in perf.log.
 1.7.3 on the phone (01:47). Cold starts, screen on, 3 runs: first frame at 0.78-0.88 s after process start (was
 1.08-1.10): catalogBuild 37 ms (was 180), catalogSend 29-135 ms (was 240); rest (31,230) built in ~100 ms off the UI
-thread and sent in ~30 ms, complete at ~1.03-1.12 s. Next: owner pans/zooms/live sky on 1.7.3; compare frameSend, fps.
-Then telescope targets A (showpieces list) and B (photo on tap), both opt-in.
+thread and sent in ~30 ms, complete at ~1.03-1.12 s.
+Owner session 2026-12-09 18:10 (~35 s, live sky, Match my sky, wide view, landscape then portrait): live sky
+110-120 fps (was ~22), draw p50 2.5 ms / p95 3.4 / max 10, almost no janky frames; frameBuild ~1 ms once cached;
+frameSend 3-11 ms after the first (60 ms at start; was 30-40 p50). Start-up that run was slower (firstFrame at
+1.26 s; mauiBuilt 185 ms, page 984 ms): one run, after a reboot / other installs, not yet a pattern.
+Not yet seen: manual pan/zoom without live sky (expect same draw times). Next build to the phone can drop -Measure.
+Next: telescope targets A (showpieces list) and B (photo on tap), both opt-in.
 
 ## Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08, owner request)
 Layers › "Match my sky · fade names and lines" opens a low strip above the time bar (the sky stays in view):
