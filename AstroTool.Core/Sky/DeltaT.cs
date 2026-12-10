@@ -102,11 +102,44 @@ public static class DeltaT
         public void Dispose() => _shiftSeconds = previous;
     }
 
-    public static double Seconds(DeltaTModel model, double ut) => model switch
+    /// <summary>ΔT (s) of <paramref name="model"/> as the app uses it: the published value plus <see cref="LunarEphemerisCorrection"/>.</summary>
+    public static double Seconds(DeltaTModel model, double ut) =>
+        PublishedSeconds(model, ut) + LunarEphemerisCorrection(JulianYear(ut));
+
+    /// <summary>ΔT (s) exactly as the model's authors give it (no correction for the lunar ephemeris).</summary>
+    public static double PublishedSeconds(DeltaTModel model, double ut) => model switch
     {
         DeltaTModel.EspenakMeeus => Astronomy.DeltaT_EspenakMeeus(ut),
         _ => StephensonMorrisonHohenkerk(JulianYear(ut)),
     };
+
+    /// <summary>Last year with a lunar-ephemeris correction, and its size: b·((year₀ − year)/100)² seconds before year₀.</summary>
+    public const double LunarCorrectionEndYear = 755, LunarCorrectionSecondsPerCentury2 = 0.53;
+
+    /// <summary>
+    /// Seconds added to a published ΔT so that it goes with the Moon this app computes (the engine fitted to JPL DE441).
+    /// <para>
+    /// A ΔT from ancient eclipses is the clock offset that puts the <i>authors'</i> Moon where the record needs it, so it
+    /// belongs to their lunar ephemeris. Both models here rest on the same one before the telescope: the analytical
+    /// theory "j = 2" with a tidal acceleration of −26″/cy² (Morrison &amp; Stephenson 2004, which Espenak &amp; Meeus
+    /// fitted; Stephenson, Morrison &amp; Hohenkerk 2016 §3a, who use DE430 only after 1600). The DE441 Moon runs behind
+    /// that one in antiquity, so the same record needs a larger ΔT here. Measured, not derived from the two theories'
+    /// nominal accelerations (those are not comparable between theories: SMH find DE430 at −25.82 within 10″ of j = 2
+    /// at −26): the app's central-path ΔT limits against SMH's table S10 for the same records are +40 s (136 BCE),
+    /// +50 s (181 BCE), +120 s (709 BCE) with the same widths, and its eclipse times against the Five Millennium
+    /// Canon give the same curve from 136 to 1223 BCE. b·((755 − year)/100)² with b = 0.53 s/cy² follows those six
+    /// epochs to 10 s; later than 755 nothing is measured and nothing is added. Before 1223 BCE it is an
+    /// extrapolation (750 s at 3000 BCE, against an uncertainty of ΔT itself of hours).
+    /// The Canon's own term −0.000012932 (y − 1955)² s converts to <i>its</i> ephemeris (ELP-2000/82) and is not used.
+    /// See DECISIONS.md 2026-12-10 "ΔT and the lunar ephemeris".
+    /// </para>
+    /// </summary>
+    public static double LunarEphemerisCorrection(double year)
+    {
+        if (!(year < LunarCorrectionEndYear)) return 0; // also NaN
+        double c = (LunarCorrectionEndYear - year) / 100;
+        return LunarCorrectionSecondsPerCentury2 * c * c;
+    }
 
     /// <summary>Approximate 1-sigma uncertainty of ΔT in seconds for the current model.</summary>
     public static double SigmaSeconds(double ut) => SigmaSeconds(Current, ut);
@@ -162,12 +195,16 @@ public static class DeltaT
     {
         DeltaTModel.EspenakMeeus =>
             "Polynomials from NASA's Five Millennium Canon of Solar Eclipses, based on Morrison & Stephenson 2004; " +
-            "−20 + 32u² (u = centuries from 1820) outside −500…2150. Uncertainty here: an approximation of their 0.8u² s.",
+            "−20 + 32u² (u = centuries from 1820) outside −500…2150. Uncertainty here: an approximation of their 0.8u² s." + LunarNote,
         _ =>
             "Cubic spline fitted to ancient and medieval eclipse timings and occultations, −720 to 2019 (Proc. R. Soc. A " +
             "472:20160404; Addendum 2020, 478:20200776). Outside that range, the authors' extrapolated table −2000…2500 " +
-            "with their error estimates, then their long-term trend (parabola 32.5 t² plus the 1,500-year oscillation).",
+            "with their error estimates, then their long-term trend (parabola 32.5 t² plus the 1,500-year oscillation)." + LunarNote,
     };
+
+    private const string LunarNote =
+        " Before 755 CE a small term is added (0.53 s × centuries before 755, squared: 120 s at 763 BCE) so the value " +
+        "goes with this app's Moon (JPL DE441) and not the authors' lunar theory.";
 
     /// <summary>Julian epoch year (2000.0 = J2000) for UT days since J2000.</summary>
     public static double JulianYear(double ut) => 2000.0 + ut / 365.25;
