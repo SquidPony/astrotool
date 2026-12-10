@@ -7,8 +7,9 @@ namespace AstroTool.Core.Sky;
 /// </summary>
 public static class SkyQuality
 {
-    /// <summary>Faintest catalogue star the sky view can draw (the bundled Hipparcos selection ends at V 7.99).</summary>
-    public const double CatalogueLimit = 8.0;
+    /// <summary>Faintest catalogue star the sky view can draw: Hipparcos to V 7.99 (<see cref="SkyCatalog"/>), then the
+    /// Tycho-2 stars to V 10 that the view loads when it goes that deep (<see cref="FaintStars"/>).</summary>
+    public const double CatalogueLimit = FaintStars.Limit;
 
     public static int BortleClass(double limitingMag) => limitingMag switch
     {

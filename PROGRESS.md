@@ -269,3 +269,23 @@ Done 2026-12-10 in worktree branch `worktree-agent-affed6b4ee30f5e33` (not merge
 - PlutoDeepTimeTests: reference values are now DE441 (intentional change), ready-check and edge tests moved to the
   new span. Nothing run. Checks to make are in TESTS-DEFERRED.md, same section name.
 - Left: run the deferred checks after 2026-12-11; merge (--no-ff). Details: DECISIONS.md 2026-12-10, vendored README.
+
+## Tycho-2 faint stars (Fable round 3)
+Branch `worktree-agent-a05950b606c5bd3a2` (worktree `.claude/worktrees/agent-a05950b606c5bd3a2`), on top of bdb9853.
+Done 2026-12-10; compiled (both checks), not run in the app, not on the phone. Details and reasons: DECISIONS.md.
+- Licence gate passed: Tycho-2 (Høg et al. 2000, CDS I/259) is CC BY-NC 3.0 IGO, credit ESA. The app must stay free
+  and without ads while it ships the file. Raw tables (58 MB) are not in the repo.
+- `scripts/data/build_tycho.py` -> `AstroTool/wwwroot/data/tycho2.bin`: 314,330 stars of V 4.9 to 10.0 that are not
+  in stars.csv, 3.30 MB (2.87 MB deflated), tiles = the 9,537 GSC regions, 10 bytes a star, proper motions kept.
+- `sky.js`: fetched the first time the limit passes V 6.6 (never at default settings or start-up); tiles in view
+  only; wide fields keep the brightest ~6,000; atlas zoom limit now reaches 10 (at a 12° field); both star loops
+  skip stars outside the view cone (limit 8 at a 20° field: 13.5 -> 1.8 ms of script time on the desktop).
+- Tap gives `tyc:R-N-C`; the view hands the record to .NET (`FaintStars`), sheet + survey photo + search by TYC name.
+- Settings: "Faintest stars on the chart" to 10 (default 6.5 unchanged), Tycho-2 credit paragraph.
+- Tests: none written or run (owner's rule to 2026-12-11); list in TESTS-DEFERRED.md under the same heading.
+- For the owner: (1) stars.csv itself lacks about 31 naked-eye stars (ξ UMa, ξ Sco, γ¹ Vel, Acrux's companion...):
+  Hipparcos has no single-star entry for them; 26 now appear from the Tycho file once a view goes past V 6.6, 5 are
+  still missing; fixing the main list needs an id scheme for stars with no HIP number. (2) The Hipparcos credit in
+  Settings does not name its licence (same CC BY-NC 3.0 IGO). (3) Atlas mode shows deep-sky objects to limit + 4,
+  so a zoomed view at limit 10 marks objects to magnitude 14: cap it if it looks crowded.
+- Next: merge, then the deferred checks, first of all a look on the phone (perf.log: `faint`, `faintMax`).

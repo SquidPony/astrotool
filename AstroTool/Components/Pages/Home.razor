@@ -499,6 +499,9 @@
     /// <summary>Select an object: show its details, track it, optionally turn the view to it.</summary>
     public async Task<bool> Select(string id, bool center, double? fov = null)
     {
+        // A faint (Tycho-2) star lives in the view's own file: take its record from there the first time.
+        if (FaintStars.IsId(id) && FaintStars.Find(id) is null)
+            FaintStars.Remember(id, await JS.InvokeAsync<double[]?>("AstroTool.sky.faintStar", id));
         var info = Astronomy.Describe(id);
         if (info == null) return false;
         _selected = id;
@@ -627,7 +630,7 @@
             double to = O.Nelm + O.Reach;
             return to > SkyQuality.CatalogueLimit
                 ? $"+{O.Reach:0.0} mag, rings (stars listed to {SkyQuality.CatalogueLimit:0.0} only)"
-                : $"+{O.Reach:0.0} mag, rings, to magnitude {to:0.0}";
+                : $"+{O.Reach:0.0} mag, rings, to magnitude {to:0.0}" + (to > 8.2 ? " (all of them once zoomed in)" : "");
         }
     }
 

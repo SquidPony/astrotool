@@ -38,6 +38,79 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   null when Pluto is corrected. It does not raise the level (so 1–1300 BCE shows nothing about Pluto).
 - **Rejected:** a banner over the sky (covers it on a phone); a modal; changing `DeltaT.SigmaSeconds` itself.
 
+## 2026-12-10 Fainter stars: Tycho-2 to V 10, in a tiled file the sky view loads only when it goes that deep
+- **What:** 314,330 stars from V 4.9 to 10.0 that the Hipparcos list (`stars.csv`, V < 8) does not have, in
+  `AstroTool/wwwroot/data/tycho2.bin` (3,296,628 bytes; about 2.87 MB deflated in the APK), built by
+  `scripts/data/build_tycho.py`. 309,647 of them are V 8 to 10; 4,683 are brighter stars Hipparcos lacks (below).
+- **Licence gate (checked before any data went in):** The Tycho-2 Catalogue, Høg E., Fabricius C., Makarov V.V.,
+  Urban S., Corbin T., Wycoff G., Bastian U., Schwekendiek P., Wicenec A., 2000, Astron. Astrophys. 355, L27
+  (2000A&A...355L..27H), CDS VizieR I/259. The catalogue's own ReadMe ends "License: CC-BY-NC-3.0 IGO"
+  (https://vizier.cfa.harvard.edu/ftp/cats/I/259/ReadMe, the CfA mirror of CDS; cdsarc.cds.unistra.fr answered
+  "Page unavailable" on the day), and ESA's page for the mission's catalogues says they "are distributed under the
+  CC BY-NC 3.0 IGO licence" and asks for "Credit: ESA" (https://www.cosmos.esa.int/web/hipparcos/catalogues; that
+  page names the Hipparcos and Tycho Catalogues, the Tycho-2 page itself states no terms, so the ReadMe is the direct
+  statement). CC BY-NC 3.0 IGO allows copying and adapting for non-commercial purposes with credit, a link to the
+  licence and a note of the changes. So: fine for a free app with no ads; **the app must never be sold or carry ads
+  while it ships this file** (the same condition the DSS photos already set), and anyone reusing the repo
+  commercially must leave the file out. Credit, licence and changes are stated in the file's own header, in the
+  build script and in Settings > Data and accuracy. The Hipparcos tables the app has used since the start (I/239)
+  carry the same licence line in their ReadMe; the credit line there says ESA but not the licence: worth adding.
+- **Fetch:** two VizieR ASU-TSV requests to the CfA mirror (main catalogue with VT < 10.4, 484,885 rows, 55 MB;
+  supplement-1 whole, 17,588 rows), generic User-Agent, a pause between them. Kept outside the repo.
+- **Which stars:** every Tycho-2 (and supplement-1) star with 4.9 <= V < 10.0 whose Hipparcos number is not already
+  in `stars.csv`. 43,505 rows were dropped as already present (they keep their Hipparcos astrometry). 67,180 kept
+  stars do have a Hipparcos number (HIP stars of V >= 8): they are named by their TYC number only. Four stars with
+  no VT are left out, as are five brighter than V 4.9 (next point).
+- **Found on the way (not fixed here):** the Hipparcos-built `stars.csv` lacks some naked-eye stars. Tycho-2 has 31
+  stars brighter than V 6.6 with no counterpart there, among them the two components at the position of ξ UMa
+  (V 4.3 and 4.7; HIP 55203 is not in stars.csv), a V 4.3 star at the position of ξ Sco, a V 4.2 star 41″ from
+  γ² Vel (γ¹ Vel) and a V 4.8 star 90″ from Acrux. The 26 of them from V 4.9 up are in the new file, so they show
+  only once a view goes past V 6.6; the five brighter ones are in neither file. The right fix is in the main list
+  (it is keyed by HIP number, so it needs a decision about ids): for the owner. Also about 1,090 stars of V 6.6 to 7.5
+  and 3,566 of V 7.5 to 8 that Hipparcos does not have are now filled in from Tycho-2.
+- **V and colour:** V = VT − 0.090 (BT − VT), B−V = 0.850 (BT − VT): the catalogue's own approximate relation
+  (ReadMe note 7; ESA SP-1200 vol. 1 sect. 1.3). Good to a few hundredths for ordinary colours, worse for very red
+  stars. 78 stars have no BT (no colour: drawn as B−V 0.6, sheet shows none); 1,119 fall outside −0.5 to 2.02 and
+  are clamped (sheet says "2.0 or redder"). The sheet marks V and B−V as derived.
+- **Positions:** the catalogue's mean position at epoch J2000 (already carried there by its own proper motions).
+  587 stars have none (pflag X): observed position, epoch about 1991.5, no motion. Supplement-1 positions (J1991.25)
+  are moved to J2000 with their proper motion where there is one. Proper motions are kept too (2 bytes a star, as
+  sign·c²·0.25 mas/yr, about 5 % coarse) because this app is used thousands of years from now: the view moves the
+  stars to the catalogue's epoch, re-doing it when the date moves 20 years. No parallax or radial velocity exists.
+- **File:** tiles are the 9,537 GSC regions, which are the first number of every TYC name: a name leads straight to
+  its tile, and the star record needs only the other two numbers (2 bytes). Per star 10 bytes: position as two
+  16-bit offsets inside the tile's box (worst rounding 0.14″), TYC2/TYC3, V in 9 bits (0.01 mag) with B−V in 7
+  (0.02 mag), proper motion. Columns rather than records, so typed arrays read them in place. Within a tile stars
+  are brightest first, so a tile stops at the limit. Rejected: rows in `stars.csv` (parsed at start-up: 8 times
+  the rows), one sorted all-sky list (every frame would walk all 314,000), HEALPix tiles (4 more bytes a star for
+  the name), Git LFS (not wanted).
+- **Loading and drawing (`sky.js`, "faint stars" section):** the file is fetched the first time a frame's limit is
+  above V 6.6, after a paint: never at default settings (limit 6.5; Match my sky 6.0 with no reach), never at
+  start-up. Each frame: tiles outside the view cone are dropped by a dot product, the rest by where their centre
+  lands on screen; tiles under the horizon are skipped when the ground or the eye's limit hides them; a tile is
+  unpacked the first time it is drawn. A wide field holds too many (97,000 on a phone screen at a 110° field to
+  V 10): the limit is lowered in 0.1 mag steps until about 6,000 are expected, so wide views show the brightest and
+  zooming in shows them all (on a phone held upright, below a field of about 15°). Same marks as the other stars: discs sized
+  and faded against the limit, blue rings in Match my sky for what only optical help reaches.
+- **Limits and settings:** the atlas limit that deepens with zoom now runs to 10 (was capped at 8): 8 at a 27°
+  field, 10 at 12°. Settings > "Faintest stars on the chart" goes to 10 (default still 6.5, so nothing changes until
+  it is raised). Match my sky: nothing new to set; the reach slider now has stars behind it down to 10.
+  Milky Way code untouched: the map had its single stars removed, so points over the glow do not count twice.
+- **Tap and search:** a tap gives `tyc:R-N-C`. .NET does not read the file: the view hands over the tapped star's
+  record (`AstroTool.sky.faintStar`), kept in `FaintStars`, and the details sheet shows name, V, B−V, position now
+  and at J2000, rise/set, proper motion and the source; the survey photo works too. Search accepts a full
+  "TYC 1-13-1". Rejected: a second reader in .NET (3 MB twice in memory, and `OpenAppPackageFileAsync` on Android
+  could not be tried now).
+- **Speed (desktop, Node, sky.js's own work with a do-nothing canvas, 411 x 755; not rasterising, not the phone):**
+  default settings unchanged within noise (0.7 to 0.9 ms a frame at a 110° field, before and after; the only new
+  work is one comparison). File fetched and indexed once, in 20 to 100 ms on a busy machine. Binocular view, limit 10, 12° field:
+  3.3 ms with 2,073 faint stars; first frame over new tiles 3 to 4 ms. Both star loops now skip stars outside the
+  view cone before projecting them, which also sped up what existed: limit 8 at a 20° field went from 13.5 ms to
+  1.8 ms. Match my sky with 4 mag of reach at a 110° field: about 21 ms against 16 to 18 ms with reach 2 before
+  (the 41,000 Hipparcos stars are most of it; that mode was already the heaviest). Start-up: nothing added (no
+  .NET work, no fetch; 270 more lines of script to parse). To be confirmed on the phone (perf.log has a new
+  `faint` phase and `faintMax`).
+
 ## 2026-12-09 Milky Way layer: brightness map from ESA's Gaia EDR3 all-sky picture
 - **What:** the sky view draws the Milky Way under the stars from a bundled brightness map
   (`AstroTool/wwwroot/data/milkyway.bin`, 102 KB), fetched by `sky.js` after the first full picture of the sky.

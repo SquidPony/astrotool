@@ -26,6 +26,7 @@ public static class ObjectDescriber
         if (body != null) return DescribeBody(body, utc, where, zone);
         if (SkyEngine.GalileanMoons.Any(m => m.Id == id)) return DescribeGalilean(id, utc, where, zone);
         if (SkyCatalog.Star(id) is { } star) return DescribeStar(star, utc, where, zone);
+        if (FaintStars.Find(id) is { } faint) return DescribeFaintStar(faint, utc, where, zone);
         if (SkyCatalog.DeepSky(id) is { } dso) return DescribeDeepSky(dso, utc, where, zone);
         return null;
     }
@@ -166,6 +167,30 @@ public static class ObjectDescriber
         if (ObservingSection(s.Id) is { } obsStar) sections.Add(obsStar);
         string subtitle = string.Join(" · ", new[] { s.ProperName.Length > 0 ? s.Designation : null, $"Star in {r.Constellation}" }.Where(x => x != null));
         return new ObjectInfo(s.Id, s.DisplayName, subtitle, "Star", StarColor(s.BV ?? 0.6), r.AltDeg, r.AzDeg, raNow, decNow, sections);
+    }
+
+    /// <summary>A star of the faint list (Tycho-2): where it is, how bright, and that its V and colour are approximate.</summary>
+    private static ObjectInfo DescribeFaintStar(FaintStar s, SkyTime utc, GeoLocation where, ObserverClock zone)
+    {
+        var proj = new SkyEngine.StarProjector(utc, where);
+        var r = proj.Project(s.RaDeg / 15, s.DecDeg, s.PmRaMas, s.PmDecMas, 0);
+        var (raNow, decNow) = s.PositionAt(utc.Astro.tt / 365.25);
+        var sections = new List<InfoSection>
+        {
+            PositionSection(r.AltDeg, r.AltAirlessDeg, r.AzDeg, r.RaHours, r.DecDeg, raNow / 15, decNow, r.Constellation, utc, where),
+            FixedObjectVisibility(raNow / 15, decNow, 1000, utc, where, zone),
+        };
+        var star = new List<InfoRow> { new("Magnitude", Mag(s.VMag) + " (V, from Tycho VT and BT)") };
+        if (s.BV is { } bv)
+            star.Add(new("Colour index B−V", bv >= 2.0 ? "2.0 or redder" : bv <= -0.5 ? "−0.5 or bluer"
+                : $"{(bv < 0 ? "−" : "")}{Math.Abs(bv).ToString("0.00", Inv)} (approximate)"));
+        star.Add(new("Proper motion", $"{Math.Sqrt(s.PmRaMas * s.PmRaMas + s.PmDecMas * s.PmDecMas) / 1000:F3}″ per year (rounded)"));
+        star.Add(new("RA / Dec (J2000, epoch 2000)", $"{Hms(s.RaDeg / 15)}  {Dms(s.DecDeg, true)}"));
+        star.Add(new("Catalogue", s.Name));
+        star.Add(new("Source", "Tycho-2 Catalogue (Høg et al. 2000), CC BY-NC 3.0 IGO. Credit: ESA"));
+        sections.Add(new InfoSection("Star", star));
+        return new ObjectInfo(s.Id, s.Name, $"Star in {r.Constellation} · magnitude {s.VMag.ToString("0.0", Inv)}", "Star",
+            StarColor(s.BV ?? 0.6), r.AltDeg, r.AzDeg, raNow, decNow, sections);
     }
 
     private static ObjectInfo DescribeDeepSky(DeepSkyObject d, SkyTime utc, GeoLocation where, ObserverClock zone)
