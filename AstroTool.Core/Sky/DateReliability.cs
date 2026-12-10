@@ -38,7 +38,7 @@ public static class DateReliability
     /// ΔT uncertainty above which a date gets a caution: 15 minutes. In that time the Moon moves 0.14°, a quarter of
     /// its own width (enough to change an occultation or the look of a close conjunction), and the Earth turns 3.8°
     /// (enough to move an eclipse across the horizon). Below it the effect is smaller than what naked-eye records
-    /// resolve. With SMH 2016/2020 and Huber's extrapolation the caution starts about 1300 BCE and 2600 CE.
+    /// resolve. With SMH 2016/2020 and Huber's extrapolation the caution starts about 1130 BCE and 2650 CE.
     /// </summary>
     public const double CautionSigmaSeconds = 900;
 
@@ -129,7 +129,7 @@ public static class DateReliability
         if (sigma >= 1)
         {
             string source = year < DeltaT.ObservedFromYear || year > DeltaT.ObservedToYear
-                ? $"{DeltaT.ShortName(model)}, or Huber's 2006 extrapolation error if larger; observations cover 720 BCE to 2019"
+                ? $"{DeltaT.ShortName(model)}, or Huber's extrapolation error (as in Espenak & Meeus 2006) if larger; observations cover 720 BCE to 2019"
                 : DeltaT.ShortName(model);
             details.Add($"ΔT, the difference between uniform time and the Earth's rotation, is uncertain by ± {dt} (1σ; {source}).");
             if (hours >= 12)

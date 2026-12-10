@@ -121,24 +121,35 @@ public static class DeltaT
     public const double ObservedFromYear = -720, ObservedToYear = 2019;
 
     /// <summary>
-    /// Standard error (s) of ΔT extrapolated N years beyond the observations, after P.J. Huber, "Modeling the length
-    /// of day and extrapolating the rotation of the Earth", J. Geodesy 80 (2006) 283–303: the length of day wanders
-    /// like a Brownian motion, so σ = 365.25 N √(N Q/3 · (1 + N/N₀)) ms with Q = 0.058 ms²/yr and N₀ = 1750 yr.
-    /// The paper's own example, 1,500 years (500 to 2000 BCE) gives "1 h": this returns 1.1 h. It grows faster than
-    /// the t² scaling of <see cref="SigmaSeconds(double)"/>: 0.9 h at 2000 BCE, 2.3 h at 3000 BCE, 7 h at 5000 BCE.
-    /// See DECISIONS.md 2026-12-10 for how the constants were checked.
+    /// Calibration year of <see cref="ExtrapolationSigmaSeconds"/> for the past: −500, as Espenak and Meeus take it
+    /// (the future is counted from <see cref="ObservedToYear"/>, where they had 2005, the end of their data).
+    /// </summary>
+    public const double ExtrapolationPastCalibrationYear = -500;
+
+    /// <summary>
+    /// Standard error (s) of ΔT extrapolated N years beyond the calibration year, by P.J. Huber's Brownian-motion
+    /// model of the length of day, in the form Espenak and Meeus print it (Five Millennium Canon of Solar Eclipses,
+    /// NASA/TP-2006-214141; https://eclipse.gsfc.nasa.gov/SEhelp/uncertainty2004.html, citing Huber 2000 in
+    /// "Astronomical Amusements"): σ = 365.25 · N · √((N·Q/3)(1 + N/M)) / 1000 s, Q = 0.058 ms²/yr, M = 2500 yr
+    /// (the span of the observations, −500 to +2000). Past dates reproduce their Table 3: 622 s at −1000, 3,732 s
+    /// at −2000, 8,978 s at −3000, 16,291 s at −4000. Huber's journal version (J. Geodesy 80, 2006, 283–303) says
+    /// "1 h" for 1,500 years in its abstract: this gives 1.04 h. It grows faster than the t² scaling of
+    /// <see cref="SigmaSeconds(double)"/>: 2.5 h at 3000 BCE, 7 h at 5000 BCE.
+    /// See DECISIONS.md 2026-12-10 "Source check of from-memory values".
     /// </summary>
     public static double ExtrapolationSigmaSeconds(double year)
     {
         if (double.IsNaN(year)) return double.NaN;
-        double n = year < ObservedFromYear ? ObservedFromYear - year : year > ObservedToYear ? year - ObservedToYear : 0;
-        const double q = 0.058, n0 = 1750;
-        return 0.36525 * n * Math.Sqrt(n * q / 3 * (1 + n / n0));
+        double n = year < ExtrapolationPastCalibrationYear ? ExtrapolationPastCalibrationYear - year
+            : year > ObservedToYear ? year - ObservedToYear : 0;
+        const double q = 0.058, m = 2500;
+        return 0.36525 * n * Math.Sqrt(n * q / 3 * (1 + n / m));
     }
 
     /// <summary>
     /// The uncertainty to show the user: the larger of the model's own figure (<see cref="SigmaSeconds(double)"/>)
-    /// and Huber's extrapolation error (<see cref="ExtrapolationSigmaSeconds"/>). Inside −720…2019 it is the model's.
+    /// and Huber's extrapolation error (<see cref="ExtrapolationSigmaSeconds"/>). Inside −720…2019 it is the model's
+    /// (from −720 to −500 Huber's figure is not zero but stays below both models').
     /// </summary>
     public static double CautiousSigmaSeconds(double ut) => CautiousSigmaSeconds(Current, ut);
 
