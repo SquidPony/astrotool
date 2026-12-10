@@ -1018,3 +1018,94 @@ with astronomical year numbering; the observer clock uses the time zone 1900–2
   ΔT work in progress. Positions at a TT instant do not depend on any of this.
 - **Tests:** `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges` edge list changed on purpose (the series' ends and
   piece length moved); comments there updated. `DeepTimeDiagnostics` era list follows the new span. Nothing run.
+
+## 2026-12-10: Lunar crescent visibility, month starts and the Lunar Six (Fable round 7)
+Code: `AstroTool.Core/Sky/LunarCrescent.cs`, card `AstroTool/Components/Pages/LunarCrescentCard.razor` (one line in
+ToolsPage). Compiled only; nothing run in the app, no tests written (rule until 2026-12-11). Numbers below are from a
+console harness outside the repo (session scratchpad `lc/work/harness`); papers fetched to `lc/dl`.
+- **Sources read (fetched, formulas taken from the text):** Yallop 1997, NAO Technical Note 69 (Utrecht copy,
+  webspace.science.uu.nl/~gent0113/islam/downloads/naotn_69.pdf): definitions of ARCL, ARCV, DAZ (geocentric, no
+  refraction, DAZ = Sun − Moon), W′ = SD′(1 − cos ARCL), SD = 0.27245π, SD′ = SD(1 + sin h sin π), q (eq. 6.1), the
+  class limits of Table 5, best time Ts + 4/9 Lag (eq. 4.1), and his fits of Maunder (3.1), the Indian/Schoch table (3.2)
+  and Bruin (3.3–3.4). Odeh 2004, Exp. Astron. 18, 39 (astronomycenter.net/pdf/2006_cri.pdf): V (eq. 2), topocentric
+  airless ARCV, topocentric W in arcminutes, zones at 5.65, 2, −0.96, best time as Yallop's. Sachs and Hunger 1988,
+  Diaries vol. I, introduction (as reproduced at spirasolaris.ca/SHDiariesA12.pdf): the six intervals, the month names,
+  UŠ. Brack-Bernsen, "Babylonian astronomy: observational foundation" (Regensburg epub 58021): the same definitions.
+  Brack-Bernsen and Hunger 2002, SCIAMVS 3 (TU 11): the 10 UŠ visibility limit for NA. Brack-Bernsen, "Prediction of
+  Days and Pattern of the Babylonian Lunar Six" (fetched): the dating of ME and GE₆ and one month of Huber's computed
+  Lunar Six (below).
+- **Constants checked against the fetched text (Opus, finishing round 7):** Yallop q polynomial (eq. 6.1: 11.8371,
+  6.3226, 0.7319, 0.1018), the class limits +0.216, −0.014, −0.160, −0.232, −0.293 (Table 5), SD = 0.27245 π (3.8),
+  SD′ (3.9, h geocentric), W′ (3.10), best time (5 Ts + 4 Tm)/9 (4.1), Maunder (3.1), Indian (3.2), Bruin (3.3–3.4,
+  W = 15′(1 − cos ARCL)); Odeh eq. 2 (7.1651, 6.3226, 0.7319, 0.1018) and the zone limits 5.65, 2, −0.96, and V at those
+  limits reproduces all 27 entries of Odeh's Table V (ARCV1–3 for W 0.1′–0.9′) to 0.05°; W in arcminutes, ARCV and W
+  topocentric and airless (his section 5). TU 11's 10 UŠ is quoted in both Brack-Bernsen papers.
+- **From memory, not checked against a source:** Fotheringham's curve as ARCV > 12.0 − 0.008 DAZ² (shown as rule "F" in
+  the table only, not offered for month starts); the "Babylonian rule" of lag ≥ 48 min = 12 UŠ as the modern literature
+  quotes it (Bruin 1977, Ilyas); three recorded values of VAT 4956 marked (m) below; Nisannu 1 of Nebuchadnezzar 37 =
+  the evening of 22 April 568 BCE.
+- **Yallop check.** Eight rows of TN 69 Table 4 (Nos. 86, 159, 274, 266, 270, 71, 72, 75; 1879–1984, latitudes −34° to
+  38°): ARCL, ARCV, DAZ agree to 0.1°, age to 0.1 h, lag to 0.1 min, parallax to 0.1′, q to 0.001 (e.g. No. 86 Cape Town
+  1913-11-28: q −0.001 both; No. 159: +0.034 both; No. 75: +2.433 against our +2.432). No row of Odeh's Table VI was
+  read, so V is checked only as a formula.
+- **Schaefer model for the crescent.** `LunarCrescent.Physical` reuses `SchaeferVisibility` (extinction, twilight and
+  daylight sky, eye threshold) every 2 minutes from an hour before sunset to moonset. The crescent is taken as one
+  source holding all its light: V = −12.73 + 0.026|α| + 4×10⁻⁹α⁴ (Krisciunas and Schaefer 1991 eq. 9, the app's
+  moonlight phase law) moved to the day's distance, B−V 0.92. The Swiss Ephemeris heliacal module treats the Moon the
+  same way (from memory of swehel.c). Approximated: the crescent is a line some 20′–30′ long and under 1′ wide, and the
+  eye does not add light along it perfectly; the phase law is extrapolated past α ≈ 150°; horn shortening near the
+  Danjon limit is not modelled; no moonlight in the sky term; V band. Schaefer's own crescent algorithm (QJRAS 29,
+  511, 1988) is not published in enough detail to follow (from memory; the paper was not fetched). Measured bias:
+  Babylon, 1990–2019, 371 lunations, derived k: margin 0 falls at q ≈ −0.10 (62 % of twilights with −0.10 < q ≤ −0.05
+  pass, 36 % with −0.16 < q ≤ −0.10, 6 % with −0.232 < q ≤ −0.16, none below, 92 % with −0.014 < q ≤ 0.05, all above),
+  i.e. about a magnitude generous against Yallop's A–B limit. First evening the same as Yallop A–B in 347 lunations,
+  earlier in 23, later in 1. No constant was tuned to close the gap; the card says so. At 65° N the model is far
+  stricter than Yallop for thick crescents low in bright summer twilight (same 36, later 11 of 47); neither is
+  calibrated there.
+- **How the rules differ** (same 371 lunations, first evening against Yallop A–B): Yallop A–C earlier 41; Odeh A later
+  47; Odeh A–B earlier 40; lag ≥ 48 min later 33, earlier 2; lag ≥ 40 min earlier 30, later 12; Indian later 4; Maunder
+  later 8.
+- **Lunar Six conventions.** Definitions as Sachs–Hunger. Risings and settings: topocentric Moon, the upper limbs of
+  Sun and Moon on the apparent horizon (first and last gleam) by default, centres as an option; refraction by the
+  inverse of Bennett's formula (`Archaeo.RefractionForTrue`) at the site's pressure and a temperature the user can
+  set; the measured skyline if chosen (first appearance, last disappearance); no dip. None of the fetched papers states
+  the limb convention of Huber's or Moshier's programs, so the default is our choice; the record of VAT 4956 XII 12
+  below fits upper limbs (with centres that morning is still ŠÚ). NA and KUR hardly depend on it (0.03 UŠ); ŠÚ, na,
+  ME and GE₆ move by about 0.65 UŠ, and the day of the change-over moves when an interval is under that.
+  Day 1 begins at the sunset of first visibility by the rule chosen. ŠÚ, na and KUR take the day of their morning;
+  ME and GE₆ the day that begins at their sunset, so they fall on consecutive days. (Round 7 first gave ME the day
+  ending at its sunset, a day early: the Goal-Year text SE 194 writes "the 15th ME … the 16th GE₆", and Brack-Bernsen's
+  note 10 says ME, measured at the end of day 12, is recorded under day 13. Fixed before merge.)
+- **Lunar Six against Huber's computed values.** Brack-Bernsen quotes one month of Huber's Creslong.dat: GN 10767
+  (= GN 8537, SE 1 month I, plus 10 Saros), month IV, begun on "day 30" (month III 29 days) with NAN 12.8, month IV
+  30 days, ŠÚ 13.1 on day 12, na 2.2 day 13, ME 8.0 day 13, GE₆ 1.3 day 14. Ours (Babylon, Yallop A–B, conjunction
+  18 July 131 BCE 03:54 UT, first sunset 19 July): month III 29 days, NAN 12.8, month 30 days, ŠÚ 13.3 d12, na 2.0
+  d13, ME 7.9 d13, GE₆ 1.4 d14 with upper limbs (every day and both lengths agree, values within 0.2 UŠ); with centres
+  ŠÚ 14.0, na 1.3, ME 7.2, GE₆ 2.0 (0.7 UŠ off), so Huber's convention behaves like upper limbs. ΔT ± σ (103 s): ± 0.1.
+  This is the only computed month found in the fetched papers (Huber and Steele 2007, SCIAMVS 8, not found online).
+- **Goal-Year text SE 194 (Hunger 2006, p. 271, quoted by Brack-Bernsen):** year SE 176 month I: ŠÚ 14th 4°10′, ME 15th
+  3°20′, na 15th 4° (measured), GE₆ 16th 10°40′ (others predicted, "I did not watch"), NAN 21°, month before 30 days.
+  Ours for the month begun 17 March 136 BCE: ŠÚ d14 4.1, na d15 2.2, ME d15 6.0, GE₆ d16 7.7 (ME + GE₆ 13.7 against
+  14.0): the four days agree. NAN comes out 11.0 (q −0.011, borderline) and the month before 29 days, against the text's
+  21° and 30: not explained (the text's NAN is a Babylonian prediction); a weak check of days only.
+- **Lunar Six against records.** Also checked against recorded values of the diary VAT 4956
+  (568/567 BCE), Babylon 32.55° N 44.42° E, Yallop A–B, upper limbs, level horizon, 1010 hPa, 10 °C.
+  Recorded → computed: XI 1 NA 14°30′ → 17.15 UŠ; XII 12 na 1°30′ → 0.57 UŠ on day 12 (both records read in the fetched
+  Sachs–Hunger text); I 14 na 4° (m) → 3.76 on day 14; III 1 NA 20° (m) → 22.82; III 15 na 7°30′ (m) → 8.25 on day 15.
+  Every day number agrees; Nisannu 1 comes out on the evening of 22 April 568 BCE; differences 0.2–0.9 UŠ at full moon
+  and 2.7–2.8 UŠ for NA (a thin crescent is lost in the haze before it sets). This checks the definitions and the day
+  count, not the last tenth of a UŠ. ΔT ± σ (157 s) changes these by ± 0.03 UŠ.
+- **ΔT.** Where the cautious σ is 30 s or more each lunation is repeated at ΔT − σ and ΔT + σ
+  (`DeltaT.ShiftOnThisThread`): the table shows q at both, the month list says when the first evening moves, the
+  Lunar Six table gives the spread or "another day". At 2000 BCE (σ 62 min, Moon ± 0.53°) 1 month start in 26 moved.
+- **Month names.** Nisannu = the first month beginning on or after the spring equinox (within a month of it); months
+  of a year whose Nisannu lies before the list stay unnamed (the card searches 400 days back to avoid that); a 13th
+  month is marked, not assigned to VI₂ or XII₂. The actual intercalations (Parker and Dubberstein) are not in the app.
+- **29 or 30 days.** With the box ticked a month start is pulled to 30 days (or pushed to 29) after the one before, as
+  the Babylonian calendar did when the crescent was missed; such rows are marked.
+- **Speed (PC):** 6 ms per lunation today, 14 ms at 500 BCE and 22 ms at 2000 BCE (three ΔT values); 1,300 months
+  (the card's limit) 8–29 s, off the UI thread with progress and Cancel. Lunar Six of one month 25–155 ms.
+- **Left:** the dip for a raised observer (the walls of Babylon); Parker–Dubberstein intercalations; a line-source
+  threshold for the crescent (Blackwell 1946 / Crumey 2014) in place of the whole-light approximation; Lunar Six
+  against more of Huber's or Huber–Steele's tables when a copy is at hand; a row of Odeh's table; the rules' sunset is the almanac one
+  even where a skyline is set.

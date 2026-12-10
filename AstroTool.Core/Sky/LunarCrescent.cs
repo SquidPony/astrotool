@@ -625,8 +625,11 @@ public static class LunarCrescent
             // moonrise − sunset: negative before opposition (the Moon is already up at sunset), positive after.
             if (evenings[i - 1].Diff < 0 && evenings[i].Diff >= 0)
             {
-                // ME closes the day that ends at that sunset; GE₆ opens the night of the day that begins at its sunset.
-                me = new LunarSixValue("ME", new SkyTime(evenings[i - 1].Sun), new SkyTime(evenings[i - 1].Moon), Day(evenings[i - 1].Sun - 0.5));
+                // Both are dated by the day that begins at their sunset, the Babylonian practice (Goal-Year text SE 194:
+                // "the 15th ME ... the 16th GE₆"; Huber's tables, Brack-Bernsen, "Prediction of Days and Pattern of the
+                // Babylonian Lunar Six", note 10): ME, though measured just before that sunset, is written under the
+                // next day, so ME and GE₆ fall on consecutive days.
+                me = new LunarSixValue("ME", new SkyTime(evenings[i - 1].Sun), new SkyTime(evenings[i - 1].Moon), Day(evenings[i - 1].Sun + 0.02));
                 ge6 = new LunarSixValue("GE₆", new SkyTime(evenings[i].Sun), new SkyTime(evenings[i].Moon), Day(evenings[i].Sun + 0.02));
                 break;
             }

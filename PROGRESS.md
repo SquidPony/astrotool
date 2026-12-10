@@ -489,6 +489,16 @@ TESTS-DEFERRED.md under the same heading; physics checked with a console harness
   physical, lag rules, Maunder/Indian/Bruin), month starts (optional Babylonian month names), Lunar Six of a month.
 - Sources fetched and read (scratchpad `lc/dl`): Yallop NAO TN 69; Odeh 2004; Sachs–Hunger Diaries introduction
   (Lunar Six definitions, month names); Brack-Bernsen & Hunger 2002 (TU 11, 10 UŠ rule); Brack-Bernsen (Brill chapter).
-- Plan: 1 core `AstroTool.Core/Sky/LunarCrescent.cs` · 2 harness validation · 3 card
-  `AstroTool/Components/Pages/LunarCrescentCard.razor` + one ToolsPage line · 4 DECISIONS/TESTS-DEFERRED · 5 both builds.
-- Status: step 1 in progress.
+- **Done:** core `AstroTool.Core/Sky/LunarCrescent.cs` (`Find`, `MonthStarts`, `LunarSix`); card
+  `AstroTool/Components/Pages/LunarCrescentCard.razor` + one ToolsPage line (after the lunar extremes card); DECISIONS
+  entry "Lunar crescent visibility, month starts and the Lunar Six (Fable round 7)"; checks in TESTS-DEFERRED. Both
+  compile checks pass (Windows target, tests project). Not merged into feat/make-functional.
+- **Harness results:** Yallop TN 69 Table 4, 8 rows: q within 0.001. Huber GN 10767: days exact, ± 0.2 UŠ. VAT 4956 (568/567 BCE): Nisannu 1 on 22 April,
+  every recorded day number reproduced, na within 0.2–0.9 UŠ, NA 2.7–2.8 UŠ above the record. Schaefer (crescent's
+  whole light as one source) sits at q ≈ −0.1, about a magnitude generous. PC: 6–22 ms per lunation.
+- **Finished on Opus after the Fable limit:** reviewed the diff (no network calls, no file operations, nothing odd);
+  fixed the day of ME (now the day beginning at its sunset, as the Diaries and Huber; was a day early); constants of
+  Yallop and Odeh checked against the fetched papers (DECISIONS); Lunar Six checked against Huber's computed month
+  GN 10767 (all days exact, values within 0.2 UŠ with upper limbs).
+- **Left:** horizon dip; real Babylonian intercalations; a line-source threshold for the crescent; more of Huber's or
+  Huber–Steele's computed tables; everything in the app unseen (no launch allowed); merge into feat/make-functional.

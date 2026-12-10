@@ -409,3 +409,40 @@ list after the reset and delete lines as they are done.
 - Open a place from the eclipse tool's "Sky ›" at a typed site, open Sightline: amber line names the visited place and says results/saved measurements are for it.
 - Its "↩ my site" button returns home; the line disappears and latitude in the result changes back.
 - At the own site (no visit) the line is absent; the panel layout is unchanged on a 411 px wide phone.
+
+## Lunar crescent and Lunar Six (Fable round 7)
+- `LunarCrescent.YallopClass`: 0.217 A, 0.216 B, −0.014 C, −0.160 D, −0.232 E, −0.293 F, −0.5 F; `OdehZone`: 5.65 A, 5.64 B, 2 B, 1.99 C, −0.96 C, −0.97 D.
+- Yallop TN 69 Table 4 No. 86 (Cape Town −33.9, 18.5; evening 1913-11-28): ARCL 10.3, ARCV 10.3, DAZ 0.0, age 16.4 h, lag 53.1 min, π 58.7′, W′ 0.26′, q −0.001 (± 0.1 in the angles, ± 0.002 in q).
+- Same table: No. 159 (29.7, −82.4; 1979-01-28) q +0.034, lag 46.9; No. 274 (15.6, 35.6; 1984-10-26) q +2.409, DAZ 16.7; No. 266 (1984-06-01) q +2.100; No. 270 (1984-08-28) q +2.143; No. 71 (38.0, 23.7; 1879-05-23) q +2.182; No. 72 (1879-06-22) q +2.359; No. 75 (1879-12-15) q +2.433.
+- Odeh V for those rows (harness values, not published ones): No. 86 V 3.41 (B), No. 159 V 3.68 (B), No. 274 V 27.3 (A).
+- `CrescentSighting`: Maunder at DAZ 0 passes above ARCV 11.0, at DAZ 20 above 6.0; Indian at DAZ 0 above 10.37, DAZ 20 above 6.22; Bruin at W 0.5′ above 8.58°; lag rules pass at exactly 48 and 40 min.
+- `LunarCrescent.Find`, Babylon (32.55, 44.42), 1990–2019: 371 lunations; each has at least 3 evenings and 3 mornings in time order; ages of evenings positive, of mornings negative; a first evening exists for every rule.
+- Same run: Schaefer margin ≥ 0 for every evening with q > 0.05 and < 0 for every twilight with q < −0.232; first evening by Schaefer equals Yallop A–B in 347 lunations (± 5), earlier in about 23.
+- Schaefer margin rises with a smaller k (0.2 against 0.4) and falls with observer age 70 against 25; with a 5° skyline to the west a thin first crescent that passed on a level horizon fails.
+- `Lunation.Minus/Plus`: null in 2000 CE; present at 500 BCE and 2000 BCE with the same number of evenings as nominal; `FirstEveningShift` is (0, 0) for most months and (0, −1) for the month beginning 23 June 2001 BCE at Babylon.
+- A caller's own `DeltaT.ShiftOnThisThread` is kept: `Find` inside a +600 s scope gives q values that differ from the unshifted ones, and the scope's shift is still set afterwards.
+- `MonthStarts`, Babylon, March 568 BCE on, Yallop A–B: starts on the evenings of 22 Apr, 22 May, 20 Jun, 19 Jul, 18 Aug, 16 Sep, 16 Oct, 15 Nov, 15 Dec 568 and 14 Jan, 12 Feb, 14 Mar, 12 Apr 567 BCE; lengths 30, 29, 29, 30, 29, 30, 30, 30, 30, 29, 30, 29.
+- Month names for that run: 22 Apr 568 BCE = I Nisannu … 14 Mar 567 = XII Addaru, 12 Apr 567 = I Nisannu; the month beginning 24 Mar 568 (before the equinox) is unnamed; a year with 13 months between two Nisannus marks the 13th.
+- 29-or-30-day rule: with a strict rule (Odeh A) no month is longer than 30 or shorter than 29 days and moved starts have `Forced`; without the rule 31-day months occur.
+- `LunarSix`, Babylon, month of 22 Apr 568 BCE, defaults: NA day 1 15.92 UŠ, ŠÚ day 13 3.60, na day 14 3.76, ME day 14 9.91, GE₆ day 15 3.58, KUR day 27 14.02, length 30 (± 0.05 UŠ).
+- Huber's GN 10767 (Brack-Bernsen): month of conjunction 18 Jul 131 BCE at Babylon, Yallop A–B, upper limbs: month before 29 days, NA d1 12.8, ŠÚ d12 13.3, na d13 2.0, ME d13 7.9, GE₆ d14 1.4, length 30 (Huber 12.8; 13.1, 2.2, 8.0, 1.3; ± 0.3 UŠ, days exact).
+- Goal-Year SE 194 for SE 176 month I: month begun 17 Mar 136 BCE gives ŠÚ d14, na d15, ME d15, GE₆ d16 (days exact).
+- VAT 4956 records: month of 20 Jun 568 BCE NA 22.82 UŠ (recorded 20°), na on day 15 8.25 (recorded 7°30′); month of 12 Feb 567 BCE NA 17.15 (recorded 14°30′); month of 14 Mar 567 BCE na on day 12 0.57 (recorded 1°30′).
+- Centres instead of upper limbs: NA and KUR change by under 0.05 UŠ; ŠÚ and GE₆ grow and na and ME shrink by 0.6–0.8 UŠ; in the month of 14 Mar 567 BCE the change-over moves a day (ŠÚ 0.06 on day 12, na 7.79 on day 13).
+- Skyline 2° all round, month of 22 Apr 568 BCE: NA 15.77, ŠÚ day 14 1.87, na day 15 5.88, ME day 14 4.25, GE₆ day 15 9.31; skyline 3° between azimuth 240° and 300° only: NA 15.70, ŠÚ day 14 0.38, na day 15 7.34; a body that never crosses the skyline within 4 hours falls back to the level-horizon time.
+- Refraction: 35 °C and 1000 hPa change ŠÚ, na, ME, GE₆ of that month by 0.12–0.13 UŠ and NA by under 0.02.
+- Lunar Six ΔT spread: ± 0.03 UŠ at 568 BCE; larger at 2000 BCE (σ 62 min), with "another day" where the change-over moves; none shown for modern dates.
+- ŠÚ + na and ME + GE₆ are each between 5 and 25 UŠ at Babylon through 568/567 BCE; every interval is positive; the days of ŠÚ and na differ by 1, of ME and GE₆ by 1 (both dated by the day beginning at their sunset).
+- High latitude (65° N, 2000–2005) and southern (−45°, 3001 BCE): `Find` and `LunarSix` return without exception; midsummer months with no sunset give fewer evenings, not a crash; `MonthStarts` skips a lunation without evenings.
+- Cancelling `Find` mid-run throws `OperationCanceledException`; progress reaches 1.
+- Card: Tools shows "Lunar crescent and Lunar Six" between the lunar extremes and heliacal cards; default From is the current month and year, 13 months; "Find crescents" lists 13–14 months with the month in progress first.
+- Card: Babylon chip sets 32.55, 44.42; From Mar 568 BCE, 14 months, names ticked: a row reads "Sat 22 Apr 568 BCE · I Nisannu · 30 days" (weekday as the app gives it) with sunset, lag in min and UŠ, age, q, V, Schaefer; DateNotice shows the ΔT caution.
+- Card: tapping a month opens conjunction, the evenings table (first passing evening highlighted) and the mornings table; columns scroll sideways on a 411 px phone; the "q at ΔT ∓ σ" column only for ancient dates; hover or long-press on the q, V and Schaefer cells gives the wording.
+- Card: "Lunar Six of this month" fills the table (six rows: day, date, from–to, min, UŠ, ΔT ± σ), the two sums and the month length; switching to Centres or Site skyline and pressing again changes the heading and the values.
+- Card: 2000 BCE, 26 months from Jan: the month of 23 Jun 2001 BCE shows the amber "Hangs on ΔT" line.
+- Card: "Sky ›" on a month row opens the sky at the best moment with the Moon selected, as a visit when the place was typed (amber "Viewing from" button).
+- Card: 1300 months runs with a moving percentage and Cancel works; 1301 is cut to 1300 with the message; an invalid latitude gives the message and no search.
+- Card: a site without a skyline, or "Other place", has the Site skyline box disabled; with Old crescent unticked there is no mornings table and KUR says why.
+- Card: the "Sky and horizon settings" fold opens and closes and reads well in the dark theme (it borrows the DateNotice style).
+- Phone: time for 13 months and for 1300 months today and at 2000 BCE (PC: 0.1 s, 8 s, 29 s); Lunar Six of one month (PC 25–155 ms).
+- Android build compiles (only the Windows target and the tests project were compiled).
