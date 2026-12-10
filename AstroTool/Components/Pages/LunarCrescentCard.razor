@@ -1,0 +1,512 @@
+@using System.Globalization
+@using AstroTool.Components.Sky
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@inject AstroTool.Services.LocationService Places
+@implements IDisposable
+
+@* First and last lunar crescent, month beginnings and the Babylonian Lunar Six (AstroTool.Core/Sky/LunarCrescent.cs). *@
+<section class="card" id="crescent">
+    <div class="card-title">Lunar crescent and Lunar Six</div>
+    <p class="note-dim">When the new crescent is first seen after sunset and the old one last seen before sunrise, month by month,
+        and from that the beginnings of a lunar calendar's months. Each evening is judged at the best time (sunset + 4/9 of the lag)
+        by <b>Yallop</b> 1997 (NAO Technical Note 69: q and classes A–F), <b>Odeh</b> 2004 (V and zones A–D), the app's physical
+        <b>Schaefer</b> model, and the older rules of thumb. For a chosen month the <b>Lunar Six</b> of the Babylonian Astronomical
+        Diaries are worked out: the intervals between Sun and Moon at the horizon around new and full moon, in minutes and in
+        UŠ (time degrees, 1 UŠ = 4 minutes).</p>
+    <div class="row">
+        <span class="field-label">Place</span>
+        <button class="chip @(!_custom ? "on" : "")" @onclick="() => _custom = false">@(Astronomy.Location.Name ?? "Current site")</button>
+        <button class="chip @(_custom ? "on" : "")" @onclick="() => _custom = true">Other place</button>
+        <button class="chip" title="Babylon: 32.55° N, 44.42° E" @onclick="UseBabylon">Babylon</button>
+    </div>
+    @if (_custom)
+    {
+        <div class="row">
+            <label class="check">Lat <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6.5em" @bind="_lat" />° N</label>
+            <label class="check">Lon <input class="astro-input" type="number" step="0.01" min="-180" max="180" style="width:6.5em" @bind="_lon" />° E</label>
+            <label class="check">Height <input class="astro-input" type="number" step="10" style="width:5.5em" @bind="_height" /> m</label>
+        </div>
+    }
+    <div class="row">
+        <span class="field-label">From</span>
+        <select class="astro-input" style="flex:0 0 5em" @bind="_fromMonth" aria-label="From month">
+            @for (int m = 1; m <= 12; m++)
+            {
+                <option value="@m">@TimeText.MonthName(m)</option>
+            }
+        </select>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_fromYear)" @onchange="e => _fromYear = Astro(Int(e), _fromYear <= 0)" aria-label="From year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_fromYear)" @onchange="e => _fromYear = Astro(Hist(_fromYear), IsBce(e))" aria-label="From era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <label class="check">for <input class="astro-input" type="number" min="1" max="@MaxMonths" style="width:5em" @bind="_months" /> months</label>
+    </div>
+    <div class="row">
+        <span class="field-label">Seen when</span>
+        <select class="astro-input" style="flex:1 1 12em" @bind="_criterion" aria-label="Visibility rule">
+            @foreach (var c in Enum.GetValues<CrescentCriterion>())
+            {
+                <option value="@c">@LunarCrescent.CriterionName(c)</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <label class="check" title="A month has 29 or 30 days whatever the sky does: after day 30 the next month begins even if the rule says the crescent was not yet seen"><input type="checkbox" @bind="_thirty" /> 29 or 30 days</label>
+        <label class="check" title="Number the months from Nisannu, taken as the first month beginning on or after the spring equinox. Intercalary months are not predicted."><input type="checkbox" @bind="_names" /> Babylonian month names</label>
+        <label class="check" title="Also the old crescent on the mornings before conjunction (needed for KUR)"><input type="checkbox" @bind="_mornings" /> Old crescent</label>
+    </div>
+    <details class="date-notice">
+        <summary>Sky and horizon settings <span class="dn-more">Open</span></summary>
+        <div class="row">
+            <label class="check" title="Zenith extinction, V magnitudes per air mass, for the Schaefer model. Blank: derived from temperature, humidity, height, latitude and season.">k <input class="astro-input" type="number" step="0.01" min="0.05" max="1.5" placeholder="auto" style="width:5em" @bind="_k" /></label>
+            <label class="check">Humidity <input class="astro-input" type="number" step="5" min="1" max="99" style="width:4.5em" @bind="_rh" /> %</label>
+            <label class="check" title="Air temperature: for the extinction and for the refraction of the Lunar Six. Blank: 15 °C less 6.5 °C per km for the extinction, 10 °C for the refraction.">Temp <input class="astro-input" type="number" step="1" placeholder="auto" style="width:4.5em" @bind="_tempC" /> °C</label>
+            <label class="check">Age <input class="astro-input" type="number" step="1" min="10" max="90" style="width:4.5em" @bind="_age" /></label>
+        </div>
+        <div class="row">
+            <span class="field-label">Lunar Six</span>
+            <label class="check" title="First and last gleam: the upper limbs of Sun and Moon on the apparent horizon"><input type="radio" name="l6limb" checked="@_upperLimb" @onchange="() => _upperLimb = true" /> Upper limbs</label>
+            <label class="check" title="The centres of Sun and Moon on the apparent horizon"><input type="radio" name="l6limb" checked="@(!_upperLimb)" @onchange="() => _upperLimb = false" /> Centres</label>
+            <label class="check" title="@(SkylineAvailable ? "Risings and settings on this site's measured skyline (Lunar Six), and the crescent must clear it (Schaefer model)" : "No skyline is set for this site, or another place is chosen")"><input type="checkbox" @bind="_useHorizon" disabled="@(!SkylineAvailable)" /> Site skyline</label>
+        </div>
+        <p>Sunset and moonset for the lag, and so the best time and every rule, are almanac ones: upper limb, 34′ refraction, level
+            horizon. The skyline is used by the Schaefer model and by the Lunar Six only.</p>
+    </details>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Working… {_progress * 100:F0} %" : "Find crescents")</button>
+        @if (_busy)
+        {
+            <button class="btn-astro" @onclick="Cancel">Cancel</button>
+        }
+    </div>
+    <DateNotice Year="@_fromYear" />
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @if (_starts != null)
+    {
+        <div class="card-title sub">@_starts.Count month beginnings · @_siteLabel</div>
+        <p class="note-dim">Day 1 begins at the sunset named, the first evening that passes “@LunarCrescent.CriterionName(_ranCriterion)”.
+            Times are local mean time at the place; dates in the @CalName. @if (_ranNames) { <span>Month names: Nisannu is taken as the first
+            month beginning on or after the spring equinox. The Babylonians' own intercalations are not predicted, so a name can be a month
+            off, and a 13th month is only marked.</span> } Tap a month for its evenings, mornings and Lunar Six.</p>
+        @foreach (var m in _starts.Take(_limit))
+        {
+            var mm = m;
+            bool open = ReferenceEquals(_open, m);
+            <div class="ev @(open ? "is-selected" : "")">
+                <span class="ev-icon">☽</span>
+                <div class="ev-main" style="cursor:pointer" @onclick="() => Toggle(mm)">
+                    <div class="ev-title">@DateOf(m.Sighting.SunEvent)@(m.BabylonianName is { } bn ? " · " + bn : "")@(m.LengthDays is { } len ? $" · {len} days" : "")</div>
+                    <div class="ev-detail">@Summary(m)</div>
+                    @if (ShiftNote(m) is { } sn)
+                    {
+                        <div class="ev-detail" style="color:#ffb35c">@sn</div>
+                    }
+                </div>
+                <button class="ev-go" @onclick="() => Show(mm.Sighting)">Sky ›</button>
+            </div>
+            @if (open)
+            {
+                var l = m.Lunation;
+                <div class="sheet-row"><span class="k">Conjunction</span><span class="v">@DateClock(l.Conjunction) local mean time · @Ut(l.Conjunction) UT</span></div>
+                @if (l.Minus != null)
+                {
+                    <div class="sheet-row"><span class="k">ΔT uncertainty <small>(σ)</small></span><span class="v">± @DateReliability.Span(l.DeltaTSigmaSeconds): the Moon ± @((l.DeltaTSigmaSeconds / 3600 * 0.508).ToString("F2", Inv))° along its path against the Sun at a given local time</span></div>
+                }
+                <div class="card-title sub">New crescent: evenings after conjunction</div>
+                @SightingTable(l, true)
+                @if (l.Mornings.Count > 0)
+                {
+                    <div class="card-title sub">Old crescent: mornings before this conjunction</div>
+                    @SightingTable(l, false)
+                }
+                <p class="note-dim">Lag: sunset to moonset (moonrise to sunrise). Age: hours from conjunction at the best time. ARCL elongation,
+                    ARCV arc of vision, DAZ azimuth of Sun − Moon, W′ crescent width (Yallop's geocentric angles, W′ topocentric).
+                    q: A easily visible, B visible under perfect conditions, C may need optical aid to find, D optical aid needed,
+                    E not with a telescope, F below the Danjon limit. V (Odeh, topocentric): A naked eye, B optical aid, perhaps naked eye,
+                    C optical aid only, D not visible. Schaefer: magnitudes by which the crescent's whole light beats the eye's limit at its
+                    best moment (negative: not seen); it treats the crescent as one source, which is generous by roughly a magnitude, so
+                    margin 0 falls near q = −0.1 rather than 0. Rules: L12 lag ≥ 12 UŠ (48 min), L10 lag ≥ 10 UŠ (TU 11), I Indian/Schoch,
+                    M Maunder, B Bruin, F Fotheringham; a dot means not passed.@if (l.Minus != null) { <span> q at ΔT ∓ σ shows how far the
+                    verdict hangs on the Earth's rotation.</span> }</p>
+
+                <div class="row">
+                    <button class="btn-astro" @onclick="() => RunSix(mm)" disabled="@_sixBusy">@(_sixBusy ? "Working…" : "Lunar Six of this month")</button>
+                </div>
+                @if (_sixMessage != null) { <div class="note">@_sixMessage</div> }
+                @if (_six is { } six && ReferenceEquals(_sixFor, m))
+                {
+                    var n = six.Nominal;
+                    <div class="card-title sub">Lunar Six <small>(@(_sixUpper ? "upper limbs" : "centres") on the @(_sixSkyline ? "site skyline" : "level apparent horizon"), @_sixPressure.ToString("F0", Inv) hPa, @_sixTemp.ToString("F0", Inv) °C)</small></div>
+                    <div class="data-wrap">
+                        <table class="data-table">
+                            <thead><tr><th></th><th>Interval</th><th>Day</th><th>Date</th><th>From – to</th><th>min</th><th>UŠ</th>@if (six.Minus != null) { <th>ΔT ± σ</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var (v, lo, hi, what) in SixRows(six))
+                                {
+                                    <tr>
+                                        <td><b>@what.Name</b></td>
+                                        <td>@what.Meaning</td>
+                                        @if (v != null)
+                                        {
+                                            <td>@(v.Day?.ToString(Inv) ?? "?")</td>
+                                            <td>@ShortDate(Earlier(v))</td>
+                                            <td>@Clock(Earlier(v))–@Clock(Later(v))</td>
+                                            <td>@v.Minutes.ToString("F1", Inv)</td>
+                                            <td><b>@v.Us.ToString("F2", Inv)</b></td>
+                                            @if (six.Minus != null) { <td>@SixSpread(v, lo, hi)</td> }
+                                        }
+                                        else
+                                        {
+                                            <td colspan="@(six.Minus != null ? 6 : 5)" class="note-dim">@what.Missing</td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="sheet-row"><span class="k">Full moon <small>(opposition in longitude)</small></span><span class="v">@DateClock(n.FullMoon)</span></div>
+                    @if (n.Su != null && n.Na != null)
+                    {
+                        <div class="sheet-row"><span class="k">ŠÚ + na</span><span class="v">@((n.Su.Us + n.Na.Us).ToString("F2", Inv)) UŠ</span></div>
+                    }
+                    @if (n.Me != null && n.Ge6 != null)
+                    {
+                        <div class="sheet-row"><span class="k">ME + GE₆</span><span class="v">@((n.Me.Us + n.Ge6.Us).ToString("F2", Inv)) UŠ</span></div>
+                    }
+                    @if (n.LengthDays is { } ld)
+                    {
+                        <div class="sheet-row"><span class="k">Month length <small>(first crescent to first crescent, by the rule alone)</small></span><span class="v">@ld days</span></div>
+                    }
+                    <p class="note-dim">Definitions after Sachs and Hunger (Diaries, vol. I) and Brack-Bernsen: NA on the evening of first
+                        visibility; ŠÚ at the last moonset before sunrise and na at the first moonset after sunrise; ME at the last moonrise
+                        before sunset and GE₆ at the first moonrise after sunset; KUR on the last morning the Moon is seen. Day 1 begins at
+                        the sunset of first visibility by the rule chosen; ME and GE₆ are dated, as in the Diaries and Goal-Year texts, by
+                        the day that begins at their sunset (ME is measured just before it), so they fall on consecutive days. Topocentric Moon, refraction by Bennett's formula; the dip of the horizon for a raised observer is not
+                        included. The Diaries' own measurements scatter by a degree or two about such values, more for long intervals.</p>
+                }
+            }
+        }
+        @if (_starts.Count > _limit)
+        {
+            <div class="row"><button class="btn-astro" @onclick="() => _limit += 240">Show more (@(_starts.Count - _limit) left)</button></div>
+        }
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>Most months in one search (105 years).</summary>
+    public const int MaxMonths = 1300;
+
+    private bool _custom, _ranCustom, _ranNames;
+    private double _lat, _lon, _height;
+    private int _fromYear, _fromMonth = 1, _months = 13;
+    private CrescentCriterion _criterion = CrescentCriterion.Yallop, _ranCriterion;
+    private bool _thirty = true, _names, _mornings = true, _upperLimb = true, _useHorizon = true;
+    private double? _k, _tempC;
+    private double _rh = 40, _age = 36;
+    private bool _busy, _sixBusy;
+    private double _progress;
+    private string? _message, _sixMessage;
+    private List<MonthStart>? _starts;
+    private MonthStart? _open, _sixFor;
+    private LunarSixMonth? _six;
+    private bool _sixUpper, _sixSkyline;
+    private double _sixPressure, _sixTemp;
+    private int _limit = 120;
+    private GeoLocation _site;
+    private string _siteLabel = "";
+    private DeltaTModel _model;
+    private CrescentOptions _options = new();
+    private HorizonProfile? _ranHorizon;
+    private CancellationTokenSource? _cts, _sixCts;
+    private long _lastProgressTick;
+
+    private bool SkylineAvailable => !_custom && Astronomy.Horizon != null;
+
+    protected override void OnInitialized()
+    {
+        var now = Astronomy.Clock.Local(Astronomy.Now);
+        _fromYear = Math.Clamp(now.Year, DateReliability.FirstYear, DateReliability.LastYear);
+        _fromMonth = now.Month;
+        var w = Astronomy.Where;
+        (_lat, _lon, _height) = (Math.Round(w.LatitudeDeg, 4), Math.Round(w.LongitudeDeg, 4), Math.Round(w.HeightM));
+        _model = DeltaT.Current;
+    }
+
+    public void Dispose() { _cts?.Cancel(); _sixCts?.Cancel(); }
+
+    private void UseBabylon()
+    {
+        _custom = true;
+        (_lat, _lon, _height) = (32.55, 44.42, 30);
+    }
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+
+    private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian calendar before 1582, Gregorian after" : Astronomy.Calendar + " calendar";
+
+    private async Task Run()
+    {
+        if (_busy) return;
+        _message = null;
+        if (_custom && (!(Math.Abs(_lat) <= 90) || !(Math.Abs(_lon) <= 180) || !double.IsFinite(_height)))
+        {
+            _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
+            return;
+        }
+        int months = Math.Clamp(_months, 1, MaxMonths);
+        if (months != _months) _message = $"Limited to {MaxMonths} months at a time.";
+        var site = _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
+        string label = _custom ? LatLon(_lat, _lon) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+        var cal = Astronomy.Calendar;
+        // Local mean midnight on the 1st of the month named.
+        double startUt = AstroCalendar.UtDays(new CalendarDate(_fromYear, Math.Clamp(_fromMonth, 1, 12), 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360;
+        double endUt = startUt + months * 29.530589;
+        bool names = _names, thirty = _thirty;
+        // The month in progress on the 1st, and with names the year back to its Nisannu.
+        double searchFrom = startUt - 31 - (names ? 400 : 0);
+        var horizon = _useHorizon && SkylineAvailable ? Astronomy.Horizon : null;
+        var options = new CrescentOptions
+        {
+            Mornings = _mornings,
+            Conditions = new VisibilityConditions
+            {
+                ExtinctionV = _k is > 0 ? _k : null,
+                TemperatureC = _tempC,
+                RelativeHumidityPct = Math.Clamp(_rh, 1, 99),
+                ObserverAgeYears = Math.Clamp(_age, 10, 90),
+                Horizon = horizon,
+            },
+        };
+        var criterion = _criterion;
+        var model = DeltaT.Current;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound (5–15 ms per month on a PC): off the UI thread, with progress and cancel.
+            var starts = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                var lunations = LunarCrescent.Find(site, new SkyTime(searchFrom), new SkyTime(endUt), options, Progress, cts.Token);
+                var all = LunarCrescent.MonthStarts(lunations, criterion, thirty, names);
+                // Keep the month in progress at the start and those that begin in the span asked for.
+                int first = all.FindLastIndex(m => m.Sighting.SunEvent.Ut <= startUt);
+                return all.Skip(Math.Max(first, 0)).ToList();
+            }, cts.Token);
+            (_starts, _site, _siteLabel, _ranCustom, _model) = (starts, site, label, _custom, model);
+            (_ranCriterion, _ranNames, _options, _ranHorizon) = (criterion, names, options, horizon);
+            (_open, _six, _sixFor, _sixMessage, _limit) = (null, null, null, null, 120);
+            if (starts.Count == 0) _message = "No month begins in that span here (the Sun or the Moon may not rise or set at this latitude then).";
+        }
+        catch (OperationCanceledException) { _message = "Search cancelled."; }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.LunarCrescent", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        // From the worker thread: redraw at most five times a second.
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private void Toggle(MonthStart m)
+    {
+        _open = ReferenceEquals(_open, m) ? null : m;
+        _sixCts?.Cancel();
+        _sixMessage = null;
+    }
+
+    /// <summary>The Lunar Six of the opened month, off the UI thread (25–130 ms on a PC).</summary>
+    private async Task RunSix(MonthStart m)
+    {
+        if (_sixBusy) return;
+        _sixMessage = null;
+        var site = _site;
+        var model = _model;
+        var criterion = _ranCriterion;
+        var options = _options;
+        bool upper = _upperLimb;
+        var skyline = _useHorizon ? _ranHorizon : null;
+        double pressure = Archaeo.PressureAtHeight(site.HeightM), temp = _tempC ?? Archaeo.StandardTemperatureC;
+        var horizon = new LunarSixOptions { UpperLimb = upper, Horizon = skyline, PressureHPa = pressure, TemperatureC = temp };
+        var inMonth = m.Lunation.Conjunction.AddDays(2);
+        var cts = _sixCts = new CancellationTokenSource();
+        _sixBusy = true;
+        try
+        {
+            var six = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return LunarCrescent.LunarSix(site, inMonth, criterion, horizon, options);
+            }, cts.Token);
+            if (!cts.IsCancellationRequested)
+                (_six, _sixFor, _sixUpper, _sixSkyline, _sixPressure, _sixTemp) = (six, m, upper, skyline != null, pressure, temp);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _sixMessage = "Could not compute: " + ex.Message; AppLog.Error("Tools.LunarSix", ex); }
+        finally { _sixBusy = false; }
+    }
+
+    private sealed record SixRow(string Name, string Meaning, string Missing);
+
+    private static readonly SixRow[] SixInfo =
+    {
+        new("NA", "sunset → moonset, first evening", "no evening passes the rule"),
+        new("ŠÚ", "moonset → sunrise, last moonset before sunrise", "not found around this full moon"),
+        new("na", "sunrise → moonset, first moonset after sunrise", "not found around this full moon"),
+        new("ME", "moonrise → sunset, last moonrise before sunset", "not found around this full moon"),
+        new("GE₆", "sunset → moonrise, first moonrise after sunset", "not found around this full moon"),
+        new("KUR", "moonrise → sunrise, last morning seen", "no morning passes the rule (is “Old crescent” ticked?)"),
+    };
+
+    private static IEnumerable<(LunarSixValue? V, LunarSixValue? Lo, LunarSixValue? Hi, SixRow What)> SixRows(LunarSixMonth six)
+    {
+        var n = six.Nominal.All.ToArray();
+        var lo = six.Minus?.All.ToArray();
+        var hi = six.Plus?.All.ToArray();
+        for (int i = 0; i < 6; i++) yield return (n[i], lo?[i], hi?[i], SixInfo[i]);
+    }
+
+    /// <summary>How far the interval moves between ΔT − σ and ΔT + σ, or that it falls on another day there.</summary>
+    private static string SixSpread(LunarSixValue v, LunarSixValue? lo, LunarSixValue? hi)
+    {
+        bool Same(LunarSixValue? o) => o != null && Math.Abs(o.SunEvent.Ut - v.SunEvent.Ut) < 0.5;
+        if (!Same(lo) || !Same(hi)) return "another day";
+        double half = Math.Abs(hi!.Us - lo!.Us) / 2;
+        return "± " + half.ToString(half < 0.095 ? "F2" : "F1", Inv) + " UŠ";
+    }
+
+    private static SkyTime Earlier(LunarSixValue v) => v.SunEvent.Ut <= v.MoonEvent.Ut ? v.SunEvent : v.MoonEvent;
+    private static SkyTime Later(LunarSixValue v) => v.SunEvent.Ut <= v.MoonEvent.Ut ? v.MoonEvent : v.SunEvent;
+
+    // ---------- evenings and mornings ----------
+
+    private RenderFragment SightingTable(Lunation l, bool evening) => __builder =>
+    {
+        var rows = evening ? l.Evenings : l.Mornings;
+        var lo = evening ? l.Minus?.Evenings : l.Minus?.Mornings;
+        var hi = evening ? l.Plus?.Evenings : l.Plus?.Mornings;
+        bool variants = lo != null && hi != null && lo.Count == rows.Count && hi.Count == rows.Count;
+        var pick = evening ? l.First(_ranCriterion) : l.Last(_ranCriterion);
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>@(evening ? "Evening" : "Morning")</th><th>@(evening ? "Sunset" : "Sunrise")</th><th>Lag min</th><th>UŠ</th><th>Age h</th><th>ARCL</th><th>ARCV</th><th>DAZ</th><th>W′</th><th>Lit %</th><th>q</th>@if (variants) { <th>q at ΔT ∓ σ</th> }<th>V</th><th>Schaefer</th><th>Rules</th><th></th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < rows.Count; i++)
+                    {
+                        var s = rows[i];
+                        <tr class="@(ReferenceEquals(s, pick) ? "is-event" : "")">
+                            <td>@ShortDate(s.SunEvent)</td>
+                            <td>@Clock(s.SunEvent)</td>
+                            <td>@Num(s.LagMinutes, "F0")</td>
+                            <td>@Num(s.LagMinutes / 4, "F1")</td>
+                            <td>@s.AgeHours.ToString("F1", Inv)</td>
+                            <td>@s.ArclDeg.ToString("F1", Inv)°</td>
+                            <td>@s.ArcvDeg.ToString("F1", Inv)°</td>
+                            <td>@s.DazDeg.ToString("F1", Inv)°</td>
+                            <td>@s.WidthArcmin.ToString("F2", Inv)′</td>
+                            <td>@s.IlluminatedPct.ToString("F1", Inv)</td>
+                            <td title="@LunarCrescent.YallopText(s.YallopClass)"><b>@s.YallopClass</b> @Signed(s.Q, "F3")</td>
+                            @if (variants)
+                            {
+                                <td>@lo![i].YallopClass @Signed(lo[i].Q, "F3") … @hi![i].YallopClass @Signed(hi[i].Q, "F3")</td>
+                            }
+                            <td title="@LunarCrescent.OdehText(s.OdehZone)"><b>@s.OdehZone</b> @Signed(s.OdehV, "F1")</td>
+                            <td title="@PhysTitle(s)">@(s.Physical is { } p ? Signed(p.Margin, "F1") + " mag" : "—")</td>
+                            <td>@Rules(s)</td>
+                            <td><button class="ev-go" @onclick="() => Show(s)">Sky ›</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    };
+
+    private static string Rules(CrescentSighting s) =>
+        $"{(s.Meets(CrescentCriterion.Lag48) ? "L12" : "·")} {(s.Meets(CrescentCriterion.Lag40) ? "L10" : "·")} {(s.Indian ? "I" : "·")} {(s.Maunder ? "M" : "·")} {(s.Bruin ? "B" : "·")} {(s.Fotheringham ? "F" : "·")}";
+
+    private string PhysTitle(CrescentSighting s) => s.Physical is { } p
+        ? $"Best at {Clock(p.Time)}: Moon {p.MoonAltDeg.ToString("F1", Inv)}° up, Sun {p.SunAltDeg.ToString("F1", Inv)}°, crescent {p.Magnitude.ToString("F1", Inv)} mag, {p.MagAtEye.ToString("F1", Inv)} after {p.ExtinctionMag.ToString("F1", Inv)} mag of extinction (k = {p.ZenithExtinction.ToString("F2", Inv)}); eye's limit {p.LimitingMag.ToString("F1", Inv)} against a sky of {p.SkyMagPerArcsec2.ToString("F1", Inv)} mag/arcsec²"
+        : "The Moon sets before the Sun, or the model was not run";
+
+    private string Summary(MonthStart m)
+    {
+        var s = m.Sighting;
+        string phys = s.Physical is { } p ? $" · Schaefer {Signed(p.Margin, "F1")} mag" : "";
+        string forced = m.Forced ? (s.Meets(_ranCriterion) ? " · moved by the 29-or-30-day rule" : " · not seen by the rule: begun by the 29-or-30-day rule") : "";
+        return $"sunset {Clock(s.SunEvent)} · lag {Num(s.LagMinutes, "F0")} min ({Num(s.LagMinutes / 4, "F1")} UŠ) · age {s.AgeHours.ToString("F1", Inv)} h · q {Signed(s.Q, "F2")} {s.YallopClass} · V {Signed(s.OdehV, "F1")} {s.OdehZone}{phys}{forced}";
+    }
+
+    /// <summary>Says so when ΔT ± σ moves the first evening.</summary>
+    private string? ShiftNote(MonthStart m)
+    {
+        if (m.Forced || m.Lunation.FirstEveningShift(_ranCriterion) is not { } sh || sh == (0, 0)) return null;
+        string One(int d) => d == 0 ? "the same evening" : d == 99 ? "no evening" : d < 0 ? $"{-d} day{(d < -1 ? "s" : "")} earlier" : $"{d} day{(d > 1 ? "s" : "")} later";
+        return $"Hangs on ΔT (± {DateReliability.Span(m.Lunation.DeltaTSigmaSeconds)}): at ΔT − σ {One(sh.Minus)}, at ΔT + σ {One(sh.Plus)}.";
+    }
+
+    private void Show(CrescentSighting s)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(s.Physical is { Margin: >= 0 } p ? p.Time : s.BestTime);
+        Astronomy.SetRate(0);
+        // A crescent found for a typed place is shown from that place: a visit for this session, nothing saved.
+        if (_ranCustom)
+        {
+            var here = Astronomy.Location;
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest)
+                Places.VisitAsGuest(new ObserverLocation
+                {
+                    Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                });
+        }
+        Nav.NavigateTo("/?select=moon");
+    }
+
+    // ---------- text ----------
+
+    private CalendarDate LocalDate(SkyTime t) => AstroCalendar.FromUtDays(t.Ut + _site.LongitudeDeg / 360, Astronomy.Calendar);
+
+    private string DateOf(SkyTime t) => TimeText.DateLine(LocalDate(t));
+
+    private string ShortDate(SkyTime t)
+    {
+        var d = LocalDate(t);
+        return $"{d.Day} {TimeText.MonthName(d.Month)} {AstroCalendar.YearText(d.Year)}";
+    }
+
+    private string Clock(SkyTime t) => TimeText.Clock(LocalDate(t.AddSeconds(30)));
+
+    private string DateClock(SkyTime t) => $"{ShortDate(t)} {Clock(t)}";
+
+    private string Ut(SkyTime t)
+    {
+        var d = AstroCalendar.FromUtDays(t.Ut + 0.5 / 1440, Astronomy.Calendar);
+        return $"{d.Day} {TimeText.MonthName(d.Month)} {TimeText.Clock(d)}";
+    }
+
+    private static string Num(double v, string format) => double.IsFinite(v) ? v.ToString(format, Inv).Replace("-", "−") : "—";
+
+    private static string Signed(double v, string format) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString(format, Inv);
+
+    private static string LatLon(double lat, double lon) =>
+        $"{Math.Abs(lat).ToString("F2", Inv)}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon).ToString("F2", Inv)}° {(lon >= 0 ? "E" : "W")}";
+}

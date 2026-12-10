@@ -486,3 +486,25 @@ Both round-7 Fable agents hit the Fable limit (resets Fri 2026-12-11 15:00 PT) p
 - Normal Stars: branch worktree-agent-affb4b2fbc3292b57 (table+engine 7df2f27, card ac3392d; ToolsPage line,
   build, docs, validation missing; uncommitted doc edits in its worktree)
 Finishing both on Opus subagents (owner chose Opus at the previous limit).
+
+
+## Lunar crescent and Lunar Six (Fable round 7, branch worktree-agent-a157bf2ecf1a1dd65)
+Based on feat/make-functional 326af2b. No tests written or run, app not launched (rule until 2026-12-11); checks go to
+TESTS-DEFERRED.md under the same heading; physics checked with a console harness in the session scratchpad (`lc/`).
+- Goal: Tools card "Lunar crescent and Lunar Six": first/last crescent per lunation (Yallop q, Odeh V, Schaefer
+  physical, lag rules, Maunder/Indian/Bruin), month starts (optional Babylonian month names), Lunar Six of a month.
+- Sources fetched and read (scratchpad `lc/dl`): Yallop NAO TN 69; Odeh 2004; Sachs–Hunger Diaries introduction
+  (Lunar Six definitions, month names); Brack-Bernsen & Hunger 2002 (TU 11, 10 UŠ rule); Brack-Bernsen (Brill chapter).
+- **Done:** core `AstroTool.Core/Sky/LunarCrescent.cs` (`Find`, `MonthStarts`, `LunarSix`); card
+  `AstroTool/Components/Pages/LunarCrescentCard.razor` + one ToolsPage line (after the lunar extremes card); DECISIONS
+  entry "Lunar crescent visibility, month starts and the Lunar Six (Fable round 7)"; checks in TESTS-DEFERRED. Both
+  compile checks pass (Windows target, tests project). Not merged into feat/make-functional.
+- **Harness results:** Yallop TN 69 Table 4, 8 rows: q within 0.001. Huber GN 10767: days exact, ± 0.2 UŠ. VAT 4956 (568/567 BCE): Nisannu 1 on 22 April,
+  every recorded day number reproduced, na within 0.2–0.9 UŠ, NA 2.7–2.8 UŠ above the record. Schaefer (crescent's
+  whole light as one source) sits at q ≈ −0.1, about a magnitude generous. PC: 6–22 ms per lunation.
+- **Finished on Opus after the Fable limit:** reviewed the diff (no network calls, no file operations, nothing odd);
+  fixed the day of ME (now the day beginning at its sunset, as the Diaries and Huber; was a day early); constants of
+  Yallop and Odeh checked against the fetched papers (DECISIONS); Lunar Six checked against Huber's computed month
+  GN 10767 (all days exact, values within 0.2 UŠ with upper limbs).
+- **Left:** horizon dip; real Babylonian intercalations; a line-source threshold for the crescent; more of Huber's or
+  Huber–Steele's computed tables; everything in the app unseen (no launch allowed); merge into feat/make-functional.
