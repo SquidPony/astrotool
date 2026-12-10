@@ -28,13 +28,13 @@
     }
     <div class="row">
         <span class="field-label">Years</span>
-        <input class="astro-input" type="number" min="1" max="9501" style="flex:0 0 5.5em" value="@Hist(_fromYear)" @onchange="e => _fromYear = Astro(Int(e), _fromYear <= 0)" aria-label="From year" />
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_fromYear)" @onchange="e => _fromYear = Astro(Int(e), _fromYear <= 0)" aria-label="From year" />
         <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_fromYear)" @onchange="e => _fromYear = Astro(Hist(_fromYear), IsBce(e))" aria-label="From era">
             <option value="CE">CE</option>
             <option value="BCE">BCE</option>
         </select>
         <span class="to">to</span>
-        <input class="astro-input" type="number" min="1" max="9501" style="flex:0 0 5.5em" value="@Hist(_toYear)" @onchange="e => _toYear = Astro(Int(e), _toYear <= 0)" aria-label="To year" />
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_toYear)" @onchange="e => _toYear = Astro(Int(e), _toYear <= 0)" aria-label="To year" />
         <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_toYear)" @onchange="e => _toYear = Astro(Hist(_toYear), IsBce(e))" aria-label="To era">
             <option value="CE">CE</option>
             <option value="BCE">BCE</option>

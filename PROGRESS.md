@@ -425,14 +425,20 @@ Decisions and numbers: DECISIONS.md, three entries dated 2026-12-10 "(Fable roun
   runs fast (1.4 ms); tests pinned to ancient UT dates need a rerun and some re-pinning (listed).
 
 ## DE441 fit extended (Fable round 6)
-Branch `worktree-agent-aeeda8b7b97142052` (on feat/make-functional 45e42a8). Goal: corrections and Pluto series over all
-of DE441 that JPL Horizons serves. Horizons refuses anything before 9999 BCE Mar 21 and after 9999 CE Dec 30
-(asked 2026-12-10: "No ephemeris for target ... prior to B.C. 9999-MAR-21"), although DE441 itself runs 13,200 BCE –
-17,191 CE; going further needs the DE441 kernel file itself (1.5 GB per half), not done.
-- HALF-STATE after commit d14c313: span constants and segment edges are the new ones but
-  `LongTermFit.Coefficients.cs` still holds the 5 old segments, so `LongTermFit` returns zero corrections (stock engine)
-  until `WriteCoefficients` has run on the new samples. Pluto series already regenerated (200 pieces, 70 KB).
-- [ ] fetch samples (scratch dir outside the repo; `scripts/data/fetch_de441_samples.py`, `build_pluto_fit.py`)
-- [ ] refit LongTermFit in segments over T = −119.977 … +79.998; Pluto series over the same span
-- [ ] DateReliability range and table, README tables, DECISIONS entry, TESTS-DEFERRED section
-- [ ] both compile checks
+Done 2026-12-10 in worktree branch `worktree-agent-aeeda8b7b97142052` (on feat/make-functional 45e42a8; not merged,
+no test run, both compile checks pass). Details: DECISIONS.md "DE441 corrections and Pluto series extended";
+tables in `AstroTool.Core/Vendor/AstronomyEngine/README.md`; checks in TESTS-DEFERRED.md under the same heading.
+- JPL Horizons serves DE441 only for 9999 BCE Mar 21 – 9999 CE Dec 30 (DE441 itself: 13,200 BCE – 17,191 CE). The
+  corrections and the Pluto series now cover all of that (T = −119.977 … +79.998), which is also all the date fields
+  accept. Before 10,000 BCE needs the DE441 kernel file (1.5 GB) and a reader: owner question below.
+- `LongTermFit`: nine segments (two of 1,500 years before 8001 BCE), 8,600 fit instants, 1,310 check instants.
+  Worst cases: 9999–9501 BCE Moon 2.4′, Jupiter 4.8′, Saturn 3.1′; 9501–7001 BCE Moon 2.6′, Jupiter 3.0′;
+  3000–9999 CE Moon ≤ 0.4′, Jupiter and Saturn ≤ 1.5′; 6501 BCE – 3000 CE as before.
+- Pluto: 200 pieces, 0.004′ worst everywhere. Source data +115 KB (313 KB + 70 KB). Speed unchanged.
+- `DateReliability`: range 9999 BCE – 9999 CE, ten-era accuracy table; Settings text; eclipse card year limit.
+- ΔT back to 9999 BCE looked at only (127.6 h ± 28.6 h; finite and smooth); `DeltaT.cs` not touched.
+- Fit data and the console harness: scratchpad `de441x/`, `plutox/`, `fitx/` (outside the repo; can be refetched
+  with the two scripts in about 15 minutes).
+- Owner question 11: download the DE441 kernel (`de441_part-1.bsp`, about 1.5 GB, from ssd.jpl.nasa.gov) to carry the
+  fit back to 13,200 BCE for Upper Palaeolithic work? Default: no, until asked; the date fields would also need
+  five-digit years.

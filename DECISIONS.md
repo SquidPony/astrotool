@@ -816,3 +816,56 @@ with astronomical year numbering; the observer clock uses the time zone 1900–2
 - **Speed:** nothing new on the per-frame path (stars are placed once per 0.1-year step of the date, in .NET).
   Placing all 41,095 stars: 4–5 ms on this PC with or without radial velocities (same arithmetic; the value was
   a zero before).
+
+## 2026-12-10: DE441 corrections and Pluto series extended to 9999 BCE – 9999 CE (Fable round 6)
+- **How far DE441 can be had.** DE441 runs from 13,200 BCE to 17,191 CE, but JPL Horizons serves it only from
+  9999 BCE Mar 21 to 9999 CE Dec 30, for every body and for vectors as well as observer tables (asked 2026-12-10:
+  "No ephemeris for target "Moon" prior to B.C. 9999-MAR-21 00:00:00.0006 TT", "... after A.D. 9999-DEC-30
+  12:00:00.0011 TT"). The fit now covers all of that: T = −119.977 … +79.998 (7 April 9999 BCE – 18 December 9999 CE).
+  That is also everything the app's date fields accept (years 1–9999, BCE or CE). The Upper Palaeolithic
+  (before 10,000 BCE) is still out of reach: it needs the DE441 kernel files themselves (`de441_part-1.bsp`,
+  about 1.5 GB, public on JPL's ftp area) and a Chebyshev reader for them. Not done: the task allowed Horizons only,
+  and a download of that size wants the owner's word. The fitting code would take such samples unchanged.
+- **Segments.** Nine instead of five: edges at T = −119.977, −105, −90, −65, −40, −15, +10, +35, +60, +79.998. The four
+  from 6501 BCE to 3000 CE are the 2026-12-09 ones, refitted on the same instants (results there differ by a few
+  hundredths of an arcminute at most). Before 8001 BCE the segments are 1,500 years and the sampling is doubled: the
+  stock engine's errors grow fastest there (Moon 14° RMS at 9999–9501 BCE) and the Moon's worst case in a 2,500-year
+  segment was already 2.7′. Same basis, same blend (±250 years), same fit (normal equations, 1e-9 ridge).
+- **Result** (worst case on 1,310 held-out instants, arcminutes; full table in `Vendor/AstronomyEngine/README.md`):
+  9999–9501 BCE Moon 2.4, Jupiter 4.8, Saturn 3.1, Sun 0.13; 9501–7001 BCE Moon 2.6, Jupiter 3.0, Saturn 2.6;
+  3000–5500 CE Moon 0.10, Jupiter 0.5, Saturn 0.6; 5500–8000 CE Moon 0.19, Jupiter 1.1, Saturn 0.8; 8000–9999 CE
+  Moon 0.40, Jupiter 1.5, Saturn 1.3. Before: held at the 9501 BCE edge, 9990–9510 BCE was Moon 62′ RMS / 138′ worst,
+  Jupiter 3.6° / 8.4°, Saturn 8° / 17°; after 3000 CE was never measured (stock engine there: Moon 15′ RMS at
+  3000–5500 CE, 106′ at 8000–9999 CE; Saturn 6.6′ and 116′).
+- **Jupiter's 4.8′ at 9999–9501 BCE** is the largest figure in the table (RMS 1.8′) and sits at the outer edge of
+  the data, where a segment has samples on one side only. Left as measured: it is the same class as the neighbouring
+  era (3.0′), and nothing earlier can be fetched to pin the edge.
+- **Size.** `LongTermFit.Coefficients.cs` 220 → 313 KB, `PlutoFit.Coefficients.cs` 48 → 70 KB: +115 KB of source.
+  Coefficients are now written with 12 significant digits instead of 17 (the largest are a few thousand arcminutes,
+  so 1e-8′ is kept); with 17 the nine segments would have taken about 400 KB.
+- **Speed** unchanged: one more comparison per call to find the segment. Measured (microseconds, Release, 20,000
+  random instants, before → after, same run-to-run scatter of about 20 %): `GeoMoon` 5.6–8.0 → 5.5–6.8;
+  `HelioVector(Jupiter)` 2.9–5.3 → 2.6–2.9; `HelioVector(Pluto)` 10.2–14.8 → 9.2–10.0.
+- **Joins.** Smoothstep blend as before. Measured end to end: the second difference of each body's geocentric
+  direction over one minute at every edge and blend limit equals that 15 minutes away (Moon 0.006″).
+- **Pluto.** The series now has 200 pieces of 36,520.43 days over the same span (was 136 centuries, 9551 BCE –
+  4050 CE), same 16 terms; 0.27″ worst from DE441 as seen from the barycentre, heliocentric 0.004′ worst in every
+  era on 3,000 held-out instants. The integrator is now needed only outside 9999 BCE – 9999 CE.
+- **How it was run.** No test was run (tests are deferred until 2026-12-11). `DeepTimeDiagnostics.WriteCoefficients`
+  and `ReportCheckSet` were called from a small console program outside the repo that references the test assembly
+  (`ASTROTOOL_REPO` tells `WriteCoefficients` which checkout to write into); they are the fit's build and check
+  tools, not assertions. The Horizons samples and that program are in the session scratch folder, not in the repo.
+- **Date notice.** `DateReliability.FirstYear/LastYear` = 9999 BCE / 9999 CE; the accuracy table has ten eras. The
+  "outside checked range" notice can now only appear for dates entered some other way than the date fields; its text
+  no longer quotes measured errors (none can be measured there) but says the drift is unmeasured.
+  The historical-eclipse card's year fields accept up to 9999.
+- **ΔT that far back** (looked at, not changed; `DeltaT.cs` untouched): both models continue their parabola. At
+  9999 BCE ΔT = 127.6 h (SMH 2016/2020) or 125.8 h (Espenak & Meeus), with σ = 28.6 h from Huber's extrapolation
+  formula for both; 9501 BCE 116.9 h ± 25.8 h; 8000 BCE 87.8 h ± 18.3 h; 5000 BCE 42.1 h ± 7.1 h. Forward: 5000 CE
+  9.1 h ± 3.4 h (SMH) or 9.0 h ± 7.4 h (E&M); 9999 CE 60.2 h ± 20.6 h or 59.5 h ± 53.2 h. The uncertainty stays
+  finite and grows smoothly; from about 7000 BCE back it exceeds 12 h, where the notice already says the time of
+  day of an eclipse or Moon phase is not known and gives the Moon's place at a clock time as ± 8° to ± 16°. The two
+  models' σ differ after 3000 CE by a factor of 2 or more (SMH's own formula against Huber's); left for the
+  ΔT work in progress. Positions at a TT instant do not depend on any of this.
+- **Tests:** `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges` edge list changed on purpose (the series' ends and
+  piece length moved); comments there updated. `DeepTimeDiagnostics` era list follows the new span. Nothing run.
