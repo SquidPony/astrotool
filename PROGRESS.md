@@ -246,6 +246,10 @@ Three Fable agents in worktrees, in parallel: (1) Pluto corrected against DE441 
 date is outside 9501 BCE - 3000 CE (plus ΔT uncertainty), (3) Tycho-2 stars to about V 10. If a session resumes
 with these unmerged: `git worktree list`, merge what finished (--no-ff, keep both sides of PROGRESS/DECISIONS/
 TESTS-DEFERRED conflicts), rerun the compile checks.
+Merged 2026-12-10: date-range notice (058d59a), Pluto Chebyshev fit (0b66a5f; date notice's Pluto caveat set to null),
+Tycho-2 (e4df33d). 1.10.0 built and on the phone (cold start ok). Follow-up agent running: restore ~31 naked-eye stars
+missing from stars.csv (ξ UMa, ξ Sco, γ¹ Vel...), Hipparcos licence credit, deep-sky marking cap at limit 10.
+Open: Huber 2006 ΔT-σ constants were written from memory (DECISIONS 2026-12-10) - check against the paper.
 
 ## Date-range warning (Fable round 3)
 Done 2026-12-10 in worktree branch `worktree-agent-affed6b4ee30f5e33` (not merged, not run; both compile checks pass).
