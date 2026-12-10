@@ -250,3 +250,34 @@ list after the reset and delete lines as they are done.
 - Settings > Data and accuracy: the Stars line names the licence, the changes and the fallback sources and wraps cleanly on the phone.
 - Deep-sky marks: Atlas with Settings > Faintest stars at 10, 10° field in Virgo: galaxies to magnitude 12 only (none of 12.1 to 14), Messier objects all present; default settings at 110°, 60° and 10° fields, and limit 8 at 27°: the same marks as the previous build; Match my sky unchanged.
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Historical eclipse tool (Fable round 4)
+- `HistoricalEclipses.Find` at Babylon (32.542°N, 44.421°E), 136 BCE: one solar eclipse on 15 Apr, total at nominal ΔT, one central window 11,258–12,181 s (± 5 s), probability over 0.95, maximum at 08:26 sundial time with the Sun 35° up.
+- Same at Nineveh (36.36°N, 43.15°E), 763 BCE: 15 Jun eclipse partial 0.983 at nominal, central window 21,868–23,686 s; summary says "not total unless ΔT is 2.3σ".
+- Ugarit 1223 BCE (window 30,857–31,702 s), Qufu 709 BCE (20,282–21,217 s), Chang'an 181 BCE (11,828–12,751 s), Carbondale 2017 (total, 2 min 42 s ± 2 s, magnitude 1.0315).
+- Sign of the ΔT shift: for δ = −2000, 0, +1500 s, `SolarAt(site, t, δ)` and the engine's `SearchLocalSolarEclipse` inside `DeltaT.ShiftOnThisThread(δ)` give the same type, first/last contact within 1 s, Sun altitude within 0.02°.
+- `DeltaT.ShiftOnThisThread`: `Seconds(ut)` rises by the shift inside the scope and returns to the model after dispose; nested scopes restore in order; another thread sees no shift; `Seconds(model, ut)` and the sigma functions are unchanged.
+- Each variant's `DeltaTSeconds` = nominal + n σ and `SiteShiftDeg` = −0.0041781 × shift; every moment's UT is the nominal UT minus the shift; mean time − sundial time = minus the equation of time at that date.
+- Magnitude and obscuration: partial case against `SearchLocalSolarEclipse` (obscuration within 0.001); total gives obscuration 1 and magnitude > 1; annular magnitude < 1 and obscuration = magnitude².
+- Sunrise/sunset case: 585 BCE at 40°N 34.5°E has a Sunset row between maximum and last contact at nominal ΔT; an eclipse with maximum below the horizon reports `Seen` partial with `SeenMagnitude` below `Magnitude` and the row "Largest phase seen".
+- An eclipse wholly at night at the site: `Type` not None, `Seen` None, summary "Sun below the horizon"; hidden by "Seen here only".
+- Central window clipped by the horizon carries "sunrise" or "sunset" and the Sun's airless altitude at mid-eclipse at that end is −0.83° ± 0.05°.
+- A narrow path (a hybrid eclipse, width under 10 km) still yields a window (the 20 s scan plus refinement does not step over it).
+- Lunar: 721 BCE 19 Mar at Babylon is total, umbral magnitude 1.53, U1 19:47 and U4 23:33 mean time, all contacts up at all five ΔT; 2025 Mar 14 at New York: greatest 06:58:46 UT, umbral 1.184.
+- Lunar eclipse in progress at moonrise: summary says "Moon rises eclipsed, between …", altitude cells of the contacts before moonrise are in brackets, and `MaxUpWindows` ends where the Moon's airless altitude at maximum is −0.83°.
+- Moon's altitude at a lunar maximum for ± 2σ equals the altitude computed inside `DeltaT.ShiftOnThisThread` at the true site to 0.001°.
+- `Find` returns eclipses sorted by time, none outside [from, to]; cancelling the token throws `OperationCanceledException` promptly; progress rises to 1.
+- No exception for a century at 89.9°S, at 78°N, at longitude 179.99°, at 9500 BCE and at 3000 CE (ran clean in the harness; make it a test).
+- Tools page: the card shows after the heliacal card; default years are the clock's year ± 25; BCE/CE selects work (1 BCE = astronomical 0); swapping from and to still searches the right span.
+- "Other place" shows lat/lon/height fields prefilled with the site; a latitude of 95 gives the message and no search.
+- A span over 500 years is cut to 500 with the message naming the years searched.
+- Find eclipses: the button shows "Searching… n %", the page stays responsive (scrolls) meanwhile, Cancel stops it with "Search cancelled", leaving the page mid-search does not throw.
+- Results: count line "n of m eclipses · place"; "Seen here only" and "Penumbral" filter without a new search; more than 200 rows shows "Show more".
+- Tap a solar row: greatest eclipse, kind, ΔT, window rows with percentages, the five-row ΔT table (tap a row: contacts table follows it), totality duration; text wraps and the tables scroll sideways on the phone.
+- Tap a lunar row: contacts table with five altitude columns and the Sun column; P/U notes readable on the phone.
+- "Sky ›" on a solar row opens the sky view paused at the local maximum with the Sun selected, and the Sun is visibly eclipsed for a place inside the path; on a lunar row the Moon is selected at greatest eclipse.
+- With "Other place" the note under the list says the sky is drawn for the app's site.
+- DateNotice under the buttons warns for a span centred before about 1300 BCE and is silent for modern years.
+- Changing the ΔT model in Settings and searching again changes the nominal ΔT and σ on the card (model name shown).
+- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there.
+- Android build compiles (only the Windows target and the tests project were compiled).

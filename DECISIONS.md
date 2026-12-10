@@ -2,6 +2,94 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Historical eclipse tool: ΔT sweeps by turning the site, and what the numbers agree with
+- **What:** Tools › Historical eclipses (`AstroTool.Core/Sky/HistoricalEclipses.cs`, `Components/Pages/HistoricalEclipsesCard.razor`).
+  For a place and a span of years: every solar and lunar eclipse with local circumstances at ΔT − 2σ, − σ, nominal,
+  + σ, + 2σ (σ = `DeltaT.CautiousSigmaSeconds`), and for central solar eclipses the ΔT range that puts the place inside
+  the path of totality or annularity (searched over ± 5σ, at least ± 2 h, at most ± 6 h).
+- **ΔT as a rotation of the site.** Sun, Moon and shadow are functions of TT; ΔT only sets the Earth's rotation angle
+  at a given TT. ΔT + δ means an earlier UT, so the Earth has turned 360.9856°/day × δ less: the site stands
+  0.0041781°/s × δ (15.041°/h) further **west** in space and the eclipse falls that much further **east** on the
+  map; every event is δ earlier on the local clock. The tool computes "ΔT + δ here" as "nominal ΔT at a site moved
+  west by that angle". In this engine that is exact, not an approximation: precession and nutation depend on TT, only
+  the Earth rotation angle on UT. Left out is only what the engine does not model at all (polar motion, ΔT changing
+  within the hours of one eclipse): far below a second.
+- **Checked against a real ΔT change.** `DeltaT.ShiftOnThisThread(seconds)` (new, thread-static, in our `DeltaT.cs`,
+  not in the vendored file) adds a constant to the ΔT the engine uses. With it, the engine's own
+  `SearchLocalSolarEclipse` at the true site for δ = −2000, 0, +1500 s, ten place-and-eclipse cases from 1223 BCE to
+  2017: same type every time (e.g. 763 BCE Nineveh partial, partial, total; 136 BCE Babylon partial, total, partial),
+  first and last contact within 0.02 s (one case 0.6 s), Sun altitude at maximum equal to 0.01°, time of maximum
+  within 0.7 s (the minimum is flat). The Moon's altitude at a lunar maximum under ± 2σ: equal to 0.0001°. So the
+  sign and the rate are right.
+- **A finding about the engine:** for ancient dates its second and third contacts are each 0.15–0.17 s too far out
+  (|umbra radius| − distance = −100 to −125 m at its contact times, against ± 8 m at ours, evaluated without
+  interpolation from the public API; for 2017 both are within 1 m). Harmless, not fixed (vendored file).
+- **Own geometry class instead of calling the engine per ΔT.** The engine's local search skips eclipses not seen at
+  the site (it runs on to the next visible one, years away) and cannot say "partial, but the Sun was down". So Sun and
+  Moon are tabulated once per eclipse (TT, every 6 min for ± 4 h, cubic interpolation, under a metre) and the site is
+  turned analytically; one shadow evaluation costs tens of nanoseconds, a full ΔT scan (every 20 s of ΔT, minima
+  refined so a path a few km wide is not stepped over) a few milliseconds. Shadow cone as the engine: Moon's mean radius
+  1737.4 km, Sun 695,700 km; no lunar limb profile, so a path edge is good to a few km (1–2 s of ΔT).
+- **Conventions:** magnitude = fraction of the Sun's diameter covered (diameter ratio when central); obscuration = area;
+  both at geometric maximum, with the largest phase actually above the horizon given separately when the Sun rises or
+  sets eclipsed. "Up" = upper limb above a flat horizon with standard refraction (centre above −0.833° airless).
+  Times: local apparent solar time (sundial) and local mean time, labelled as such; never zone time. Lunar: Earth's
+  shadow with the engine's 88 km atmosphere.
+- **Validation (harness outside the repo, numbers of 2026-12-10; ΔT model SMH 2016/2020):**
+
+  | Eclipse, place | Nominal ΔT ± σ | At nominal ΔT | Central here for ΔT | Note |
+  |---|---|---|---|---|
+  | 15 Jun 763 BCE, Nineveh 36.36°N 43.15°E | 21,205 ± 294 s | partial, magnitude 0.983, sundial 10:51, Sun 70° | 21,868–23,686 s | total needs +2.3σ (1 %); 0.998 at +2σ |
+  | same, Ashur 35.46°N 43.26°E | same | partial 0.954 | 22,823–24,398 s | +5.5σ |
+  | 5 Mar 1223 BCE, Ugarit 35.60°N 35.78°E | 29,506 ± 700 s | partial 0.928, sundial 13:40, Sun 38° | 30,857–31,702 s | +1.9σ (3 %); total at +2σ, sundial 13:07 |
+  | 28 May 585 BCE, 40.0°N 34.5°E on the Halys (battle site unknown) | 18,213 ± 158 s | partial 0.949, sundial 18:27, Sun 8°, sets eclipsed | 19,520–21,396 s | +8σ |
+  | same, Miletus 37.53°N 27.28°E | same | partial 0.981, Sun 12° | 16,090–17,711 s | −3.2σ; the path runs south-east across Anatolia at sunset |
+  | 15 Apr 136 BCE, Babylon 32.54°N 44.42°E | 11,968 ± 103 s | total 2 min 48 s, sundial 08:26, Sun 35° | **11,258–12,181 s** | 98 %. Stephenson 1997: 11,210–12,140 s (from memory, not re-read) |
+  | 17 Jul 709 BCE, Qufu 35.60°N 116.99°E | 20,169 ± 174 s | partial 0.993, Sun 41° | 20,282–21,217 s | +0.65σ (26 %). Stephenson: 20,230–21,170 s (from memory) |
+  | 4 Mar 181 BCE, Chang'an 34.35°N 108.88°E | 12,519 ± 108 s | total 2 min 46 s, Sun 34° | 11,828–12,751 s | 98 % |
+  | 2 Aug 1133, Salzburg 47.80°N 13.04°E | 1,108 ± 15 s | total 4 min 13 s | 262–1,440 s | |
+  | 21 Aug 2017, Carbondale 37.727°N 89.217°W | 68.8 ± 0.05 s | total 2 min 42 s, magnitude 1.0315 | −217–480 s | NASA: 2 min 40 s and 1.0306 at greatest eclipse |
+
+  The two limits remembered from Stephenson are 40–50 s below ours at both ends, the size of the ephemeris difference
+  described next; the Royal Society page refused the fetch (403), so those two rows are not a checked comparison.
+  None of the three famous "candidates" (763, 1223, 585 BCE) is total at the usual site with the nominal ΔT; each
+  is a deep partial eclipse (0.93–0.98), and the table says how far ΔT would have to move.
+- **Against NASA's Five Millennium Canon (Espenak & Meeus; catalogue pages fetched 2026-12-10):**
+
+  | Eclipse | TD of greatest: Canon / ours | γ: Canon / ours | Central point: Canon / ours (with Espenak–Meeus ΔT) |
+  |---|---|---|---|
+  | −1222 Mar 05 | 18:48:58 / 18:51:40 (+162 s) | 0.6280 / 0.6280 | 27N 14E / 27.21N 13.41E |
+  | −762 Jun 15 | 14:07:32 / 14:09:08 (+96 s) | 0.2715 / 0.2715 | 39N 54E / 38.86N 54.33E |
+  | −708 Jul 17 | 12:28:51 / 12:30:22 (+91 s) | 0.4756 / 0.4755 | 50N 87E / 50.45N 86.94E |
+  | −584 May 28 | 19:28:50 / 19:29:55 (+65 s) | 0.3201 / 0.3198 | 38N 45W / 38.14N 44.93W |
+  | −180 Mar 04 | 09:53:23 / 09:54:03 (+40 s) | 0.4546 / 0.4545 | 18N 79E / 18.32N 79.43E |
+  | −135 Apr 15 | 09:27:08 / 09:27:39 (+31 s) | 0.7119 / 0.7119 | 47N 59E / 46.85N 59.03E |
+  | 2017 Aug 21 | 18:26:40 / 18:26:38 (−2 s) | 0.4367 / 0.4367 | 37N 88W / 36.97N 87.65W |
+  | −720 Mar 20 (lunar) | 00:20:20 / 00:21:55 (+95 s) | umbral magnitude 1.5227 / 1.5295 | durations 356.8, 225.6, 96.7 / 357.7, 226.4, 97.5 min |
+  | 2025 Mar 14 (lunar) | 06:59:56 / 06:59:54 (−2 s) | umbral 1.1784 / 1.1837 | 362.6, 218.3, 65.4 / 363.3, 219.0, 66.5 min |
+
+  Geometry (γ, magnitudes, where the axis lands) agrees to the Canon's printed precision. The time of greatest eclipse
+  runs later than the Canon's by an amount that grows into the past: 31 s at 136 BCE, 96 s at 763 BCE, 162 s at
+  1223 BCE. That is the lunar ephemeris, not this tool: the Canon uses ELP2000-82 with a tidal acceleration of
+  −25.858″/cy², we follow DE441. Checked directly: the engine's geometric Moon and Sun against JPL Horizons (DE441)
+  at JD(TT) 1442903.0 (763 BCE), 1274863.25 (1223 BCE), 1671884.0 (136 BCE): elongation within 1.2″, 0.9″, 0.3″ (about
+  2 s of time); Moon's latitude within 2.4″; its distance 130–310 km off (the long-term fit corrects longitude and
+  latitude only; worth a few km at a path edge). So a ΔT limit from this tool is on the DE441 Moon and sits 30–160 s
+  above one worked on the Canon's ephemeris for the same record; the tool's own uncertainty is estimated (not
+  measured) at 10–20 s of ΔT, from the Moon's distance and latitude errors and the missing limb profile.
+- **Also found:** the engine's `DeltaT_EspenakMeeus` (our "Espenak–Meeus 2006" model) leaves out the Canon's own
+  correction c = −0.000012932 (y − 1955)² s for its lunar ephemeris. The Canon's catalogue prints 21,211 s for
+  763 BCE and 11,969 s for 136 BCE; the model here gives 21,307 and 12,026. Not changed (vendored file, and whether
+  the correction belongs depends on the ephemeris, which here is DE441); the card shows the model's value as it is.
+- **Lunar eclipses** come out 0.005–0.007 larger in magnitude and about a minute longer in each phase than the Canon
+  (different rule for the size of the Earth's shadow). Said on the card.
+- **Speed** (this PC, Release, one thread): a century of solar eclipses (237) 1.0–1.6 s, of lunar (239) 0.4 s; 500 years
+  of both 9 s; 3100–3000 BCE at 58°N, where ± 2σ is ± 4.6 h, 3.7 s. Runs in `Task.Run` with progress and Cancel; one
+  search is capped at 500 years; the list shows 200 rows at a time. Not measured on the phone.
+- **Not done:** no path map; no horizon profile (flat horizon only); no ΔT limits from partial-eclipse records
+  ("the Sun was not wholly covered") or from timed contacts, which is the other half of Stephenson's method; hybrid
+  eclipses are typed by what the site sees; "Sky ›" shows the app's site, not a place typed into the card.
+
 ## 2026-12-10 Missing bright stars restored (stars.csv), and the deep-sky marking limit
 - **Cause.** `stars.csv` was the join of Hipparcos magnitudes (I/239) with new-reduction astrometry (I/311), and both
   build scripts skipped any star without an I/311 row. Three kinds of bright star cannot come out of that join:
