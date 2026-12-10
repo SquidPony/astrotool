@@ -2,6 +2,112 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 ΔT and the lunar ephemeris: a measured term before 755 CE, both models (Fable round 5)
+- **The question.** A ΔT taken from ancient eclipses is the clock offset that puts the *authors'* Moon where the
+  record needs it. Use it with another Moon and the eclipse lands elsewhere. The Canon (Espenak & Meeus) therefore
+  adds c = −0.000012932 (y − 1955)² s to Morrison & Stephenson's values, from the two theories' nominal tidal
+  accelerations (−26 against −25.858″/cy²), and the engine's `DeltaT_EspenakMeeus` leaves that out.
+- **What the two models rest on (read today, SMH 2016 §3a, Europe PMC copy PMC5247521).** Before 1600 *both* use the
+  same Moon: the analytical theory "j = 2" with −26.00″/cy² (Morrison & Stephenson 2004, which Espenak & Meeus
+  fitted; SMH 2016: "used here and in previous work"). SMH use DE430 only for the occultations after 1600. And the
+  nominal numbers are not comparable between theories: SMH's figure 1 has DE430 (−25.82) within about 10″ (20 s of
+  ΔT) of j = 2 (−26) back to 700 BCE, where a real difference of 0.18″/cy² would be 65″. So a correction worked
+  out from nominal accelerations (the Canon's c; or "DE441 is about −25.82, SMH is −25.82, so nothing") is not safe.
+- **What was measured instead** (the app's Moon is DE441 to 1–2″ at these dates, checked against Horizons in round 4):
+  1. The eclipse tool's central-path ΔT limits against SMH's own (their table S10; the source-check agent's
+     comparison): ours are higher by 38–41 s (136 BCE Babylon), 48–51 s (181 BCE), 117–122 s (709 BCE), with the
+     same widths. A pure shift: the DE441 Moon runs behind j = 2.
+  2. Times of greatest eclipse against the Canon (ELP-2000/82, round 4): ours later by 31, 40, 65, 91, 96, 162 s at
+     136, 181, 585, 709, 763, 1223 BCE. Adding 0.0346 u² (from −25.858 to a −25.82-like Moon, which is what SMH say
+     j = 2 amounts to) gives 46, 56, 87, 116, 122, 197 s: the same curve as (1) within 7 s where both exist.
+  So the offset the source check found is the lunar ephemeris, and it has the sign opposite to the Canon's c
+  (applying c here would have made the 709 BCE limits 92 s worse).
+- **Decision.** `DeltaT.Seconds(model, ut)` = the published value + `DeltaT.LunarEphemerisCorrection(year)` =
+  0.53 s × ((755 − year)/100)² before 755 CE, 0 after, for **both** models (they share the pre-telescopic Moon).
+  It follows the six epochs above to 10 s (42, 46, 95, 113, 122, 207 s). `PublishedSeconds` and
+  `StephensonMorrisonHohenkerk(year)` still give the authors' numbers; astronomy.cs is untouched. After 755 nothing
+  was measured and nothing is added (SMH: the difference there is "negligible", about 20 s, sign not given).
+- **Effect:** +122 s at 763 BCE, +207 s at 1223 BCE, +747 s at 3000 BCE (ΔT's own uncertainty there: about 300 s,
+  700 s, 2.3 h). At 763 BCE that moves an eclipse track 0.5° in longitude and the Moon 1.1′ at a given local time.
+  In the round-4 table the nominal ΔT now sits inside the windows of 136 BCE (12,010 in 11,258–12,181) and 181 BCE
+  (12,565 in 11,828–12,751) as before, and reaches the lower limit of 709 BCE Qufu (20,282 against 20,282–21,217;
+  it was 113 s short, "partial 0.993"). The round-4 numbers in this file were made without the term.
+- **What is weak.** The shape. Six epochs, two parameters; the curve is steeper than a parabola from 1955 (a plain
+  −0.91 Δṅ u² fits them only to 25–30 s, with Δṅ about −0.16″/cy²), and why DE441 runs behind DE430-like Moons by
+  this much is not explained (DE441 leaves out the Moon's core–mantle damping; Park et al. 2021 give no tidal
+  acceleration). Before 1223 BCE it is an extrapolation: a cubic through the same points gives about the same
+  750 s at 3000 BCE, a parabola from 1955 half of it; all far inside ΔT's uncertainty there. Not checked between
+  755 and 1600. The S10 offsets themselves are the source-check agent's, not recomputed here.
+  **Next:** run every solar record of S10/S11 through the eclipse tool and refit (after Friday).
+- **Tests:** `DeltaTTests.SMH_matches_the_published_table` compares `Seconds` with published + correction (one line
+  edited, compiled, not run). Tests pinned to places at ancient UT dates will move by ΔT's change (Moon 1′ at
+  763 BCE, 7′ at 3000 BCE): listed in TESTS-DEFERRED.md.
+- Owner question 10 (default applied: on): keep this measured term, or show the authors' ΔT unchanged and accept
+  eclipse limits 40–120 s off Stephenson's.
+
+## 2026-12-10 Binary stars: centre-of-mass and 25-year proper motions (Fable round 5)
+- **What:** 135 rows of `stars.csv` have a new proper motion (three also a parallax or radial velocity), written by
+  `scripts/data/apply_binary_motions.py` (run last; idempotent; it asserts that no other cell changes). The list with
+  old and new values, source and effect is `scripts/data/binary_motions.csv`. α Cen untouched.
+- **Explicit systems** (shift of the J2000-frame place):
+
+  | Star | V | Hipparcos pm (mas/yr) | New | 3000 BCE | 10,000 BCE | Source |
+  |---|---|---|---|---|---|---|
+  | Sirius | −1.44 | −546.01, −1223.07 | −544.25, −1202.31; RV −5.5 → −7.7 | 2.2′ | 6.5′ | Hipparcos place 1991.25 → Gaia DR3 place of Sirius B 2016.0 less B's orbital offset (orbit, a_A/a, system velocity: Bond et al. 2017, ApJ 840, 70) |
+  | Procyon | 0.40 | −714.59, −1036.80 | −710.29, −1022.90 | 1.2′ | 2.9′ | FK5 (Fricke et al. 1988, I/149A): −4.755 s/cy, −102.29″/cy |
+  | η Cas | 3.46 | 1086.59, −559.43 | 1103.09, −521.04 | 3.5′ | 8.5′ | Gaia DR3 A, B; masses 0.972 (Boyajian et al. 2012), 0.57 |
+  | 70 Oph | 4.03 | 124.16, −962.82 | 263.64, −1089.80 | 15.6′ | 36.9′ | Gaia DR3 A, B; masses 0.89, 0.73 (Eggenberger et al. 2008) |
+  | 36 Oph A | 4.33 | −465.31, −1140.97 | −482.23, −1145.16 | 1.5′ | 3.5′ | Gaia DR3 A, B; equal stars |
+  | ξ Boo | 4.54 | 154.98, −66.43 | 129.97, −100.43 | 3.5′ | 8.5′ | Gaia DR3 A, B; masses 0.90, 0.66 |
+  | 61 Cyg A | 5.20 | 4168.31, 3269.20 | 4134.48, 3203.90; plx 286.00; RV −65.2 | 5.1′ | 9.5′ | Gaia DR3 A, B; masses 0.690, 0.605 (Kervella et al. 2008) |
+  | 61 Cyg B | 6.05 | 4106.90, 3144.68 | same as A | 4.5′ | 8.3′ | the pair now keeps its J2000 offset (31″) at every date; it was 9′ apart at 3000 BCE |
+
+  A pair's centre of mass from Gaia is exact whatever the orbit: pm_A + f (pm_B − pm_A), f = M_B/(M_A + M_B); taken
+  from 2016.0 to 2000.0 with the perspective term (2.5 mas/yr for 61 Cyg, nothing for the rest). Checks against the
+  classical values: 70 Oph 1.121″/yr towards 166.4° (1.12″, 167°), η Cas 1.220″ towards 115.3° (1.22″, 115°), 61 Cyg
+  5.231″ towards 52.2° (5.22″, 52°). Mass-ratio uncertainty: ± 3–4 mas/yr (20″ at 3000 BCE).
+  The masses (70 Oph, 61 Cyg, η Cas A, ξ Boo) and the classical proper motions are the published values as
+  remembered; those papers were **not re-read today**. Read today: the Gaia DR3 rows, the FK5 rows, Bond et al.
+  2015 and 2017 (arXiv:1510.00485, 1703.10625).
+- **Sirius, what Hipparcos did.** Sirius A's orbital motion in 1991 was 300, 365 mas/yr (Bond's orbit), yet
+  Hipparcos's proper motion is within 21 mas/yr of the centre of mass: its entry evidently has the orbit taken out,
+  and its place is the centre of mass, not the star. Evidence: joining the Hipparcos place to the 2016 centre of
+  mass gives −1202.3 in declination if the place is the centre of mass, −1249.8 if it is star A; Gaia's proper
+  motion of B less B's orbital velocity gives −539.5, −1202.1; FK5 gives −552.7, −1205.3. Declination is settled
+  (21 mas/yr from Hipparcos); right ascension is not known better than ± 5 mas/yr (0.4′ at 3000 BCE) and stays
+  near Hipparcos. Bond et al. give no centre-of-mass proper motion (neither paper), so none could be quoted.
+  Procyon is not in Gaia; FK5 is the only long-baseline value at hand (same sense and size of correction as for
+  Sirius; uncertainty about 4 mas/yr, 0.3′ at 3000 BCE).
+- **The rule for the rest:** V < 6.5, Hipparcos proper motion at least 12 mas/yr (1′ at 3000 BCE) from the
+  Hipparcos–Gaia 25-year proper motion in Brandt's catalogue, error under 1 mas/yr: 127 stars get the 25-year
+  value. Largest: Ankaa 4.2′ at 3000 BCE (10.2′ at 10,000 BCE), b Her 4.1′, 36 Dor 3.5′, Errai (γ Cep) 3.4′,
+  ε Cep 2.9′, ι Cas 2.8′, χ¹ Ori 2.4′; all 127 move 1.0–4.2′. Not applied where Gaia's and Hipparcos's own proper
+  motions agree with each other better than with the 25-year one (the two places are then not of the same point:
+  a close pair blended by Hipparcos); Porrima left out by hand for the same reason. For periods under about 25
+  years this is the centre of mass; for longer ones an average over eight times more of the orbit than Hipparcos
+  had. The blend test is a heuristic: a resolved pair it misses would get a wrong 25-year value of this size.
+- **Licence gate.** Gaia DR3 (VizieR I/355): ESA's Gaia data are free to use with the acknowledgement now in
+  Settings (ESA's terms page was not re-read today). Hipparcos–Gaia Catalog of Accelerations (Brandt 2021, ApJS
+  254, 42; VizieR J/ApJS/254/42) and FK5 (I/149A): CDS catalogues; no licence line seen (the CfA mirror's ftp tree
+  does not carry their ReadMe files, CDS itself answered 404 again; the tables came through the mirror's VizieR
+  query service), the same position as III/252 and V/50: measurements, credited. Only derived numbers for 135
+  stars are in the repo, no catalogue file. Kervella et al. 2022 (J/A+A/657/A7) and FK6 (I/264; it has no Sirius
+  or Procyon) were read for comparison and are not used. Owner question 9 covers these too.
+- **Not done:** Castor (A–B 460 years, about 3′ at 3000 BCE: neither star is in Gaia DR3), γ Vir, ζ Her, ξ UMa
+  (Tycho-2 motion, already long-baseline), stars fainter than 6.5 (about 250 more over the threshold; more blended
+  pairs among them). Orbital motion itself is still ignored (a few arcseconds).
+
+## 2026-12-10 Grid lines culled to the view (Fable round 5)
+- A grid line is skipped whole when its circle is farther from the view's centre than the view's corner (one
+  arcsine per line); otherwise only the points inside that cone, and their neighbours, are projected. The
+  equatorial grids keep their points as horizon vectors (matrix and refraction already applied) until the sky's
+  matrix or the refraction option changes: turning and zooming the view then costs a projection per visible point.
+- Same picture: the grid segments that touch the screen are identical, coordinate for coordinate, to the old
+  code's in 72 views (48,580 segments; fields 1° to 185°, three grids, rolled and unrolled).
+- Cost of the grid per draw (Node, do-nothing canvas, 411 × 755, panning; before → after): RA/Dec at 110° 1.7 → 0.23 ms,
+  at 60° 1.6 → 0.10, at 30° and under 1.6–1.9 → 0.01–0.06, at 185° 1.7 → 0.35; alt/az 0.5 → 0.22 (110°), 0.03 (≤ 30°).
+  While the clock runs fast (a new matrix every draw) the RA/Dec grid still costs 1.4 ms (was 1.7): left.
+
 ## 2026-12-10 Sky view observing aids: field of view, moonlight, grid of date, idle redraw
 - **Field of view.** One instrument at a time, chosen in Layers; the list lives in Settings and in `SkyOptions`
   (same JSON blob as every other sky option: a missing property keeps its initial value, so options saved by older

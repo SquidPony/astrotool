@@ -189,6 +189,11 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid not added yet.
 9. Star radial velocities come from the Pulkovo compilation (CDS VizieR III/252), whose ReadMe states no licence
    (as with I/311 and V/50, already used): bundled with a citation in Settings. OK? (DECISIONS.md 2026-12-10.)
+   Round 5: the same position covers Gaia DR3 (I/355), Brandt 2021 (J/ApJS/254/42) and FK5 (I/149A), used for the
+   proper motions of 135 binary stars.
+10. ΔT before 755 CE has a measured term added (0.53 s x centuries before 755, squared; +122 s at 763 BCE) so that it
+    goes with the app's DE441 Moon; without it the eclipse tool's ΔT limits sit 40-120 s above Stephenson's.
+    Keep it? (DECISIONS.md 2026-12-10 "ΔT and the lunar ephemeris"; the shape rests on six epochs.)
 
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid: added 2026-12-10 (observing aids).
 
@@ -385,3 +390,19 @@ Compiled (Windows target + tests project); nothing run except a Node timing of s
 - Open: checks in TESTS-DEFERRED.md under the same heading (nothing run in the app); Stephenson's published limits
   for 136 BCE and 709 BCE are quoted from memory in DECISIONS.md and want a look at the book; partial-eclipse and
   timed-contact limits, a path map and the site's skyline are not done.
+
+## Binary motions, ΔT lunar correction, grid culling (Fable round 5, 2026-12-10, branch worktree-agent-af4639bebf1ce0b89)
+Compiled (Windows target + tests project); nothing run except numeric scripts and a Node timing. Checks: TESTS-DEFERRED.md.
+Decisions and numbers: DECISIONS.md, three entries dated 2026-12-10 "(Fable round 5)".
+- **Binary stars**: `scripts/data/apply_binary_motions.py <dir with hgca.tsv>` (run last, after add_radial_velocities.py)
+  rewrote 135 proper motions in stars.csv; list in `scripts/data/binary_motions.csv`. Sirius 2.2′ and Procyon 1.2′ at
+  3000 BCE, 70 Oph 15.6′, 61 Cyg A/B 5′ (pair stays together), η Cas and ξ Boo 3.5′, 36 Oph 1.5′, 127 more by the
+  Hipparcos–Gaia rule (1.0–4.2′). Settings credits extended. α Cen untouched.
+- **ΔT**: `DeltaT.Seconds` adds `LunarEphemerisCorrection` = 0.53 s × (centuries before 755 CE)², both models:
+  +122 s at 763 BCE, +207 s at 1223 BCE, +747 s at 3000 BCE. It accounts for the 38–122 s by which the eclipse
+  tool's ΔT limits sat above SMH's table S10. `PublishedSeconds` keeps the authors' values. astronomy.cs not touched.
+- **Grid**: culled and cached in sky.js; RA/Dec grid 1.7 → 0.23 ms per draw at 110°, 0.1 ms at 60°, less below.
+  Bench kept outside the repo: scratchpad `r5/scripts/gridbench.js` (same harness as round 4's bench.js).
+- Owner questions: 9 (catalogue licences, now also Gaia DR3 / Brandt 2021 / FK5), 10 (keep the measured ΔT term?).
+- Left: refit the ΔT term on all of S10/S11; Castor, γ Vir; stars fainter than 6.5; RA/Dec grid while the clock
+  runs fast (1.4 ms); tests pinned to ancient UT dates need a rerun and some re-pinning (listed).
