@@ -429,6 +429,9 @@ Branch `worktree-agent-aeeda8b7b97142052` (on feat/make-functional 45e42a8). Goa
 of DE441 that JPL Horizons serves. Horizons refuses anything before 9999 BCE Mar 21 and after 9999 CE Dec 30
 (asked 2026-12-10: "No ephemeris for target ... prior to B.C. 9999-MAR-21"), although DE441 itself runs 13,200 BCE –
 17,191 CE; going further needs the DE441 kernel file itself (1.5 GB per half), not done.
+- HALF-STATE after commit d14c313: span constants and segment edges are the new ones but
+  `LongTermFit.Coefficients.cs` still holds the 5 old segments, so `LongTermFit` returns zero corrections (stock engine)
+  until `WriteCoefficients` has run on the new samples. Pluto series already regenerated (200 pieces, 70 KB).
 - [ ] fetch samples (scratch dir outside the repo; `scripts/data/fetch_de441_samples.py`, `build_pluto_fit.py`)
 - [ ] refit LongTermFit in segments over T = −119.977 … +79.998; Pluto series over the same span
 - [ ] DateReliability range and table, README tables, DECISIONS entry, TESTS-DEFERRED section
