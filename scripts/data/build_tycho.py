@@ -16,7 +16,10 @@ https://vizier.cfa.harvard.edu/viz-bin/asu-tsv serves the same tables as CDS; ab
 
 What this does (the changes made to the source, as the licence asks to be stated):
   1. Leaves out every star whose Hipparcos number is already in AstroTool.Core/Data/stars.csv (the app draws those
-     from Hipparcos, with Hipparcos astrometry), and every star with no VT magnitude.
+     from Hipparcos, with Hipparcos astrometry), every star stars.csv has under its Tycho-2 name (bright stars that
+     are not in Hipparcos: scripts/data/star_fallbacks.py), every star within 3 arcsec of a stars.csv star that is
+     brighter or no more than 0.3 mag fainter (a component of it: the stars.csv magnitude is the combined light),
+     and every star with no VT magnitude.
   2. Johnson V = VT - 0.090 (BT - VT) and B-V = 0.850 (BT - VT): the catalogue's own approximate relation (ReadMe
      note 7; ESA SP-1200 vol. 1 sect. 1.3). With no BT: V = VT (or Hp, supplement-1 flag H), colour unknown.
      Keeps V_MIN <= V < V_LIMIT.
@@ -45,6 +48,9 @@ import os
 import struct
 import sys
 from array import array
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script's folder off the path
+from star_fallbacks import COMPONENT_ARCSEC, COMPONENT_MAG, tyc_id  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "AstroTool", "wwwroot", "data", "tycho2.bin")
@@ -100,14 +106,17 @@ def main(src):
         ra, dec = float(r[1]), float(r[2])
         bright.setdefault((int(ra * 20), int((dec + 90) * 20)), []).append((ra, dec, float(r[6]), int(r[0])))
 
-    stats = dict(main=0, suppl=0, in_stars_csv=0, no_vt=0, too_faint=0, too_bright=0, no_mean_pos=0, no_colour=0,
-                 pm_clamped=0, bv_clamped=0, hip_kept=0)
+    stats = dict(main=0, suppl=0, in_stars_csv=0, in_stars_csv_by_tyc_name=0, component_of_a_stars_csv_star=0, no_vt=0,
+                 too_faint=0, too_bright=0, no_mean_pos=0, no_colour=0, pm_clamped=0, bv_clamped=0, hip_kept=0)
     tiles = [[] for _ in range(TILES)]
-    brights = []
+    brights, merged = [], []
 
     def take(tyc1, tyc2, tyc3, ra, dec, pmra, pmdec, vt, bt, hip, v_is_hp=False):
         if hip and hip in have:
             stats["in_stars_csv"] += 1
+            return False
+        if tyc_id(tyc1, tyc2, tyc3) in have:
+            stats["in_stars_csv_by_tyc_name"] += 1
             return False
         if vt is None:
             stats["no_vt"] += 1
@@ -120,6 +129,14 @@ def main(src):
         if v >= V_LIMIT or mag > 511:
             stats["too_faint"] += 1
             return False
+        cx, cy = int((ra % 360.0) * 20), int((dec + 90) * 20)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for (bra, bdec, bv_, bhip) in bright.get((cx + dx, cy + dy), ()):
+                    if bv_ <= v + COMPONENT_MAG and sep_arcsec(ra, dec, bra, bdec) < COMPONENT_ARCSEC:
+                        stats["component_of_a_stars_csv_star"] += 1
+                        merged.append((v, f"TYC {tyc1}-{tyc2}-{tyc3}", hip, sep_arcsec(ra, dec, bra, bdec), bhip, bv_))
+                        return False
         if mag < 0:
             stats["too_bright"] += 1
             brights.append((v, f"TYC {tyc1}-{tyc2}-{tyc3}", hip, ra, dec))
@@ -168,7 +185,10 @@ def main(src):
                 v_is_hp=r["mflag"] == "H"):
             stats["suppl"] += 1
 
-    # Stars with no Hipparcos number that sit on a stars.csv star: the same star twice, or a close companion?
+    for m in sorted(merged):
+        print(f"  component of a stars.csv star, left out: {m[1]} V {m[0]:.2f} HIP {m[2] or '-'}, {m[3]:.1f} arcsec from "
+              f"{m[4]} V {m[5]:.2f}")
+    # What is left within 3 arcsec of a stars.csv star: brighter than it by more than 0.3 mag (it stays).
     near = 0
     for ti, t in enumerate(tiles):
         for (mag, sid, ra, dec, *_rest) in t:
@@ -227,7 +247,7 @@ def main(src):
         "Adapted from: The Tycho-2 Catalogue (Hog E., Fabricius C., Makarov V.V., Urban S., Corbin T., Wycoff G.,\n"
         "Bastian U., Schwekendiek P., Wicenec A., 2000, Astron. Astrophys. 355, L27), CDS VizieR I/259. Credit: ESA.\n"
         "Licence: CC BY-NC 3.0 IGO (https://creativecommons.org/licenses/by-nc/3.0/igo/). Non-commercial use only.\n"
-        "Changes: selection by magnitude, Hipparcos stars of the app's own list left out, Johnson V and B-V from\n"
+        "Changes: selection by magnitude, stars of the app's own list and their components left out, V and B-V from\n"
         "BT and VT, positions at epoch J2000, values rounded and packed. See scripts/data/build_tycho.py.\n"
         "This adapted file is shared under the same licence.\n"
     ).encode("ascii")
