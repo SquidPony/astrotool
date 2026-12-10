@@ -2,9 +2,11 @@
 
 Usage: python -I scripts/data/build_sky_data.py <download-dir>
 
-<download-dir> must contain (see scripts/data/README.md for where each comes from):
-  hipmain.tsv   VizieR I/239/hip_main  (HIP, Vmag, B-V, SpType, HD), Vmag < 6.6
+<download-dir> must contain (VizieR ASU-TSV, whole tables; the CfA mirror vizier.cfa.harvard.edu serves them too):
+  hipmain.tsv   VizieR I/239/hip_main  (at least HIP, Vmag, B-V, SpType, HD); this script keeps Vmag < 6.6
   hip2.tsv      VizieR I/311/hip2      (_RAJ2000, _DEJ2000, HIP, Plx, pmRA, pmDE, Hpmag, B-V), epoch J2000 positions
+                ?-source=I/311/hip2&-out.add=_RAJ2000,_DEJ2000&-oc.form=d&-out=HIP,Plx,pmRA,pmDE,Hpmag,B-V&-out.max=unlimited
+  hip_noastro.tsv, tyc2_vt.tsv, suppl_1.tsv, bsc.tsv   for the bright stars that join cannot give: star_fallbacks.py
   starnames.json, constellations.json, constellations.lines.json, constellations.bounds.json, messier.json
                 from github.com/ofrohn/d3-celestial (BSD-3-Clause)
 
@@ -18,6 +20,9 @@ import csv
 import json
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script's folder off the path
+import star_fallbacks  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -42,11 +47,22 @@ def ra_from_lon(lon):
 
 # Corrections to the upstream sources (d3-celestial names, Hipparcos spectral types), checked against SIMBAD/IAU WGSN.
 NAME_FIXES = {97804: "", 26221: ""}  # eta Aql was labelled Tarazed (that is gamma Aql); theta1 Ori C was "Becklin's Star"
+NAME_FIXES[78727] = ""  # xi Sco was labelled Grafias, as zeta2 Sco (HIP 82729) already is; the IAU list has no name for it
 SPTYPE_FIXES = {72105: "K0II-III+A2V"}  # epsilon Boo: Hipparcos field gave only "A0" (the companion)
 
 
+LIMIT = star_fallbacks.NAKED_EYE_LIMIT  # V < this here; extend_stars.py adds the Hipparcos stars from here to V 8
+
+FALLBACK_NOTE = (
+    "# Hipparcos entries with no astrometric solution (plx_mas 0): position and motion from Tycho-2 (Hog et al. 2000,\n"
+    "# VizieR I/259). Stars not in Hipparcos (hip >= 1000000000 = 1e9 + ((TYC1 * 16384 + TYC2) * 4 + TYC3 - 1)):\n"
+    "# Tycho-2 astrometry; V, type, HD and designation from the Bright Star Catalogue (Hoffleit & Warren 1991, V/50)\n"
+    "# where it lists them. See scripts/data/star_fallbacks.py.\n")
+
+
 def main(src):
-    main_rows = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hipmain.tsv")) if r["Vmag"]}
+    all_rows = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hipmain.tsv")) if r["Vmag"]}
+    main_rows = {hip: r for hip, r in all_rows.items() if float(r["Vmag"]) < LIMIT}
     astro = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hip2.tsv"))}
     names = json.load(open(os.path.join(src, "starnames.json"), encoding="utf-8"))
 
@@ -55,7 +71,7 @@ def main(src):
     for hip, m in main_rows.items():
         a = astro.get(hip)
         if a is None or not a["_RAJ2000"]:
-            missing += 1
+            missing += 1  # no astrometric solution: star_fallbacks, below
             continue
         n = names.get(str(hip), {})
         bv = a["B-V"] or m["B-V"] or ""
@@ -70,17 +86,29 @@ def main(src):
             (n.get("flam") or "").strip(),
             (n.get("c") or "").strip(),
         ])
+    # The stars this join cannot give: Hipparcos entries with no astrometric solution, and stars not in Hipparcos.
+    added = []
+    tycho = star_fallbacks.load_tycho(src)
+    out += star_fallbacks.hipparcos_without_astrometry(src, all_rows, out, LIMIT, names, NAME_FIXES, SPTYPE_FIXES,
+                                                       tycho, added)
+    solved = [(float(a["_RAJ2000"]), float(a["_DEJ2000"]), float(all_rows[hip]["Vmag"]))
+              for hip, a in astro.items() if a["_RAJ2000"] and hip in all_rows]
+    out += star_fallbacks.not_in_hipparcos(src, out, all_rows, solved, tycho, added)
+    for v, ident, row, why in sorted(added, key=lambda a: a[0]):
+        label = " ".join(x for x in (row[10], row[11], row[12], row[13]) if x) or "-"
+        print(f"  added V {v:5.2f} {ident:<18} HD {row[9] or '-':<7} {label:<14} {why}")
     out.sort(key=lambda r: float(r[6]))  # brightest first: renderers can stop early
     data_dir = os.path.join(ROOT, "AstroTool.Core", "Data")
     os.makedirs(data_dir, exist_ok=True)
     with open(os.path.join(data_dir, "stars.csv"), "w", encoding="utf-8", newline="\n") as f:
         f.write("# Hipparcos (ESA 1997, VizieR I/239) V mag/spectral type + Hipparcos new reduction (van Leeuwen 2007,\n")
         f.write("# VizieR I/311) astrometry at epoch J2000; names via d3-celestial starnames (BSD-3). See DECISIONS.md.\n")
+        f.write(FALLBACK_NOTE)
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["hip", "ra_deg", "dec_deg", "pmra_mas", "pmdec_mas", "plx_mas", "vmag", "bv", "sptype", "hd",
                     "name", "bayer", "flamsteed", "con"])
         w.writerows(out)
-    print(f"stars: {len(out)} written, {missing} without hip2 astrometry")
+    print(f"stars: {len(out)} written; {missing} had no hip2 astrometry, {len(added)} added from the fallback sources")
 
     messier = json.load(open(os.path.join(src, "messier.json"), encoding="utf-8"))["features"]
     with open(os.path.join(data_dir, "messier.csv"), "w", encoding="utf-8", newline="\n") as f:

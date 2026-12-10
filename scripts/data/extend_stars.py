@@ -4,16 +4,20 @@ Usage: python -I scripts/data/extend_stars.py <download-dir>
 
 build_sky_data.py writes the naked-eye catalogue (V < 6.6, with names). This adds the stars binoculars reach, for the
 sky view's "look deeper" setting. Existing rows (and their names) are kept as they are; new rows have no names.
-<download-dir> must contain (VizieR ASU-TSV; the CfA mirror vizier.cfa.harvard.edu serves the same tables):
-  hipmain.tsv  ?-source=I/239/hip_main&-out=HIP,Vmag,B-V,SpType,HD&Vmag=6.6..7.99&-out.max=unlimited
-  hip2.tsv     ?-source=I/311/hip2&-out.add=_RAJ2000,_DEJ2000&-oc.form=d&-out=HIP,Plx,pmRA,pmDE,Hpmag,B-V
-               &Hpmag=<9.6&-out.max=unlimited      (epoch J2000 positions, as build_sky_data.py uses)
+<download-dir> is the one build_sky_data.py uses (VizieR ASU-TSV; the CfA mirror vizier.cfa.harvard.edu serves the
+same tables): whole hipmain.tsv and hip2.tsv, plus the files star_fallbacks.py names. Hipparcos entries of V < 8 with
+no astrometric solution (absent from I/311) get their position from Tycho-2: see star_fallbacks.py. Stars that are
+not in Hipparcos at all are only added by build_sky_data.py (V < 6.6); fainter ones are in tycho2.bin.
 Hipparcos is complete to about V 7.3 to 9 depending on colour and latitude, so the faintest half-magnitude is thinner
 than the real sky.
 """
 import csv
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leaves the script's folder off the path
+import star_fallbacks  # noqa: E402
+from build_sky_data import FALLBACK_NOTE  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIMIT = 8.0
@@ -39,7 +43,8 @@ def main(src):
     have = {int(r[0]) for r in old}
     astro = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hip2.tsv"))}
     new, missing = [], 0
-    for m in read_tsv(os.path.join(src, "hipmain.tsv")):
+    hipmain = read_tsv(os.path.join(src, "hipmain.tsv"))
+    for m in hipmain:
         if not m["Vmag"] or float(m["Vmag"]) >= LIMIT:
             continue
         hip = int(m["HIP"])
@@ -52,16 +57,22 @@ def main(src):
         new.append([hip, f"{float(a['_RAJ2000']):.7f}", f"{float(a['_DEJ2000']):.7f}",
                     a["pmRA"] or "0", a["pmDE"] or "0", a["Plx"] or "0",
                     m["Vmag"], a["B-V"] or m["B-V"] or "", m["SpType"].strip(), m["HD"], "", "", "", ""])
+    added = []
+    new += star_fallbacks.hipparcos_without_astrometry(src, {int(m["HIP"]): m for m in hipmain}, old, LIMIT, log=added)
+    for v, ident, row, why in sorted(added, key=lambda a: a[0]):
+        print(f"  added V {v:5.2f} {ident:<18} HD {row[9] or '-':<7} {why}")
     out = old + new
     out.sort(key=lambda r: float(r[6]))  # brightest first: renderers stop early
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("# Hipparcos (ESA 1997, VizieR I/239) V mag/spectral type + Hipparcos new reduction (van Leeuwen 2007,\n")
         f.write("# VizieR I/311) astrometry at epoch J2000, V < 8.0; names (V < 6.6 only) via d3-celestial starnames\n")
         f.write("# (BSD-3). See DECISIONS.md and scripts/data/extend_stars.py.\n")
+        f.write(FALLBACK_NOTE)
         w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         w.writerows(out)
-    print(f"stars: {len(old)} kept, {len(new)} added, {missing} without hip2 astrometry, {len(out)} total")
+    print(f"stars: {len(old)} kept, {len(new)} added ({len(added)} of them with fallback astrometry), "
+          f"{missing} had no hip2 astrometry, {len(out)} total")
 
 
 if __name__ == "__main__":
