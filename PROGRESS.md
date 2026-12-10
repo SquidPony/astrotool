@@ -481,3 +481,20 @@ written or run. Checks: TESTS-DEFERRED.md, same heading. Reasons and tables: DEC
 Two Fable agents: (A) new-crescent visibility (Yallop, Odeh, Schaefer physical) + month starts + Babylonian Lunar Six,
 (B) Normal Star passages and Moon/planet conjunctions and occultations in cubits/fingers (Astronomical Diaries style).
 Each puts its card in its own component; ToolsPage gets one line each. 1.12.0 APK built, phone still not on adb.
+
+## Normal Stars and close approaches (Fable round 7, branch worktree-agent-affb4b2fbc3292b57)
+Fable agent stopped at its limit; finished on Opus 2026-12-10. Not merged yet.
+- Done: `AstroTool.Core/Sky/NormalStars.cs` (37 entries: Sachs & Hunger's 32 default, Jones's 28 core, all 37;
+  HIP ids checked against stars.csv; cubit presets 2.3°/24 default, 2°/24, 2½°/30, 2½°/24, custom),
+  `Sky/CloseApproaches.cs` (longitude / right ascension / least separation; topocentric; occultation contacts;
+  night views; ΔT ± σ variants), `Components/Pages/NormalStarsCard.razor` on the Tools page after Historical
+  eclipses (off-thread search with progress/cancel, phone table, detail, "Sky ›" with a session visit).
+  Opus review: fixed the planet turning-point search (signed extreme instead of |difference|), corrected the
+  Jones/Bremner comparison instant and several validation notes in DECISIONS; validation rerun (same results).
+  Windows target and tests project compile; Android target not compiled.
+- Validation (DECISIONS 2026-12-10 entry): Gray's Cancer/Scorpius star places within 0.05°; Jones's −270 Mars/Spica
+  to 0.013°; all six Gonzalez star occultations and five of six planet ones reproduced at Babylon; −123 Saturn
+  misses by 0.8′ (Gonzalez's discordant cluster); −226 θ Leo and −84 ρ Leo only partly fit.
+- Left: the checks logged in TESTS-DEFERRED ("Normal Stars and close approaches") after 2026-12-11; Android
+  build; phone speed; merge into feat/make-functional; Babylonian calendar dates on rows (needs the lunar-calendar
+  agent's month starts); stations / first-last visibilities vs Normal Stars.
