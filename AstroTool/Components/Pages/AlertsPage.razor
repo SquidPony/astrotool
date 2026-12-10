@@ -1,11 +1,14 @@
 @page "/alerts"
 @using AstroTool.Core.Sky
+@using AstroTool.Components.Sky
 @inject AstronomyService Astronomy
 @inject NavigationManager Nav
 @inject AstroTool.Services.AlertService Alerts
 
 <div class="page">
     <h2 class="page-h">Events <small class="sub">@Astronomy.Location.Name · @_clock.Offset(_now).Label</small></h2>
+
+    <DateNotice Time="_now" />
 
     <details class="card alerts-card">
         <summary class="card-title">Alerts @(Alerts.Settings.Enabled.Count > 0 ? $"· {Alerts.Settings.Enabled.Count} on" : "")</summary>

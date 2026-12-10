@@ -164,3 +164,28 @@ list after the reset and delete lines as they are done.
 - RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
 - sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
 - A declination line over a skyline at −1.5° apparent meets the horizon where the Sightline panel's reading says.
+
+## Date-range warning (Fable round 3)
+- `DeltaT.ExtrapolationSigmaSeconds`: 0 from −720 to 2019; 1,500 years out gives 3,900–4,100 s (Huber's "1 h"); grows with distance on both sides.
+- `DeltaT.CautiousSigmaSeconds` equals `SigmaSeconds` inside −720…2019 and is never smaller outside; both ΔT models; continuous at −720 and 2019.
+- Values by year (SMH): −1000 → 700 s, −2000 → 3,000–3,150 s, −3000 → 8,200–8,600 s, −5000 → 7.1–7.5 h, 3000 → 1,800–2,100 s.
+- `DateReliability.Describe(year)` levels: 2026 Ok, 1 BCE (0) Ok, −1000 Ok, −1500 Caution, −3000 Caution, −9500 Caution, −9501 Outside, 3000 Caution, 3001 Outside.
+- The caution starts between 1350 and 1250 BCE and between 2550 and 2700 CE (σ crosses 900 s once on each side).
+- `Describe(SkyTime)` uses the calendar year shown to the user: 31 Dec 9501 BCE and 1 Jan 9502 BCE (Julian) fall on different sides.
+- RotationDeg = σ h × 15.041 and MoonDeg = σ h × 0.549 (−3000: about 35° and 1.3°).
+- Wording: years print as BCE through `AstroCalendar.YearText` ("9501 BCE", "3000 CE" in the span text); numbers use invariant culture under a comma-decimal culture.
+- σ ≥ 12 h (before about 6300 BCE): the detail says the time of day is not known and gives no rotation figure.
+- Pluto: the caveat appears for years < 1 only, and nowhere when `PlutoCaveat` is null.
+- Ok dates: `Badge` and `Message` empty; Details still filled.
+- `Describe(new SkyTime(NaN))` does not throw.
+- `DateReliability.Span`: 0.05 → "0.05 s", 40 → "40 s", 1500 → "25 min", 8400 → "2.3 h", 100000 → "1.2 days".
+- App, sky view at 3000 BCE: time bar third line reads "<rate> · ΔT ± 2.3 h" in the dim colour; at 9600 BCE "⚠ outside checked range" in red; at today's date nothing added.
+- App, phone width (360 and 411 px): the time bar line with the flag fits or ends in "…" without pushing the buttons; the flag stays readable at each rate label (Live, Paused, −10 min/s, 1 yr/s).
+- App: animating by years across 1300 BCE and across 9501 BCE, the flag appears and changes without a visible stall.
+- App: tapping the time bar opens the Time panel with the DateNotice line under the date fields; "Why" opens the paragraphs in place and the panel scrolls; closing works by a second tap.
+- App: typing 9600 BCE into the date fields shows the Outside notice before Go; a range 2000 BCE to 1990 BCE shows a caution under the range fields.
+- App: the Time panel's ΔT line and the Tools "Epoch" ΔT row show the same ± as the notice (2.3 h at 3000 BCE), in both ΔT models.
+- App: Tools and Events pages at 3000 BCE show the notice under the heading; at today's date there is no gap or empty box.
+- App: solar-system view shows the same time-bar flag and Time panel notice.
+- App: changing the ΔT model in Settings changes the flag's figure on return to the sky.
+- Looks: notice colours against app.css surfaces (contrast of the dim text on the tinted background ≥ 5:1); the ⚠ glyph renders on Android.

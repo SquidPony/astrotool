@@ -2,6 +2,42 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Date-range warning and the ΔT uncertainty shown to the user
+- **What:** `AstroTool.Core/Sky/DateReliability.cs` rates a date Ok / Caution / Outside. Outside = before 9501 BCE or
+  after 3000 CE (astronomical years −9500…3000, the span of `LongTermFit`), where the README's measurements apply
+  (Moon about 1°, Jupiter and Saturn degrees). Caution = inside the span but ΔT uncertain by more than 15 minutes.
+- **ΔT uncertainty.** The SMH 2016/2020 table gives the authors' own error to 2000 BCE (1,000 s there); the app
+  scaled it by t² beyond (27 min at 3000 BCE, 53 min at 5000 BCE). That is optimistic for an extrapolation. P. J. Huber,
+  "Modeling the length of day and extrapolating the rotation of the Earth", J. Geodesy 80 (2006) 283–303,
+  doi:10.1007/s00190-006-0067-3, models the length of day as a Brownian motion plus decadal terms and gives the
+  standard error of ΔT extrapolated N years beyond the data: σ = 365.25 · N · √(N·Q/3 · (1 + N/N₀)) ms, with
+  Q = 0.058 ms²/yr and N₀ = 1750 yr. Shown to the user: the larger of the model's figure and Huber's, with N counted
+  from the ends of the observations (720 BCE, 2019): `DeltaT.CautiousSigmaSeconds`. Values: 12 min at 1000 BCE
+  (SMH's), 22 min at 1500 BCE, 51 min at 2000 BCE, 2.3 h at 3000 BCE, 7.3 h at 5000 BCE, over a day before about
+  8800 BCE; 32 min at 3000 CE. `DeltaT.SigmaSeconds` itself is unchanged (tests pin it).
+- **How the formula was checked.** The paper is behind a paywall; I could read only its abstract (Springer page,
+  2026-12-10), which says the model "predicts a standard error of 1 h" in ΔT "for extrapolation by 1,500 years from
+  500 to 2000 BC". The formula and constants above are as I know them from secondary use (not re-read in the paper);
+  with N = 1500 they give 4,020 s = 1.1 h, which matches. If someone has the paper, check Q and N₀ against it.
+  Huber anchors at 500 BCE; we anchor at 720 BCE, the start of the SMH spline (12% less at 2000 BCE).
+- **What ΔT moves (wording in the app).** The user picks a clock time (UT side). An error in ΔT shifts the instant of
+  uniform time, so the Moon's place at that clock time moves by σ × 0.549°/h and the Sun's by σ × 0.041°/h; and an
+  event fixed by orbital motion (eclipse, phase, conjunction) falls at a clock time uncertain by σ, when the Earth is
+  turned by σ × 15.04°/h. Not moved: sunrise, sunset and star risings on the local clock, rising and setting
+  directions of Sun and stars, declinations (solstices, lunar extremes, standstill limits), star positions.
+- **Why 15 minutes for the caution.** The Moon moves a quarter of its width (0.14°) and the Earth turns 3.8°: about
+  where an occultation, a close conjunction or an eclipse at the horizon starts to change. It puts the caution from
+  about 1300 BCE back and from about 2600 CE on. Earlier dates with a smaller error show nothing, to keep the notice
+  worth reading.
+- **Where it shows.** Nothing new covers the sky: a few words after the rate in the time bar (sky and solar-system
+  views; "ΔT ± 2.3 h", or red "⚠ outside checked range"), and `Components/Sky/DateNotice.razor` (one line that
+  opens in place, a `<details>`) in the Time panel (for the date being typed, and for a range's far end), at the top
+  of Tools and of Events. Not in the Sightline panel: it sits on the sky view under the same time bar, and its
+  numbers (obliquity, precession) do not depend on the fit or on ΔT.
+- **Pluto.** One string, `DateReliability.PlutoCaveat`, shown in the detail text for dates before 1 CE. Set it to
+  null when Pluto is corrected. It does not raise the level (so 1–1300 BCE shows nothing about Pluto).
+- **Rejected:** a banner over the sky (covers it on a phone); a modal; changing `DeltaT.SigmaSeconds` itself.
+
 ## 2026-12-09 Milky Way layer: brightness map from ESA's Gaia EDR3 all-sky picture
 - **What:** the sky view draws the Milky Way under the stars from a bundled brightness map
   (`AstroTool/wwwroot/data/milkyway.bin`, 102 KB), fetched by `sky.js` after the first full picture of the sky.
