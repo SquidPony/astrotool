@@ -6,8 +6,8 @@ namespace CosineKitty
 {
     /// <summary>
     /// Pluto (the Pluto system's barycentre) from the solar-system barycentre, J2000 equator (ICRF), from JPL DE441:
-    /// one Chebyshev series per century and coordinate for T = <see cref="MinT"/> … <see cref="MaxT"/> TT centuries
-    /// from J2000 (9551 BCE – 4050 CE). The series is within 0.25″ of DE441 as seen from the barycentre.
+    /// one Chebyshev series per piece (36,520.4 days) and coordinate for T = <see cref="MinT"/> … <see cref="MaxT"/> TT centuries
+    /// from J2000 (April 9999 BCE – December 9999 CE, all of DE441 that JPL Horizons serves). The series is within 0.25″ of DE441 as seen from the barycentre.
     /// </summary>
     internal static partial class PlutoFit
     {

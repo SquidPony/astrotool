@@ -14,6 +14,7 @@ namespace AstroTool.Core.Tests;
 /// Vendor/AstronomyEngine/LongTermFit.Coefficients.cs when ASTROTOOL_WRITE_COEFFS=1; <see cref="ReportCheckSet"/>
 /// prints raw and corrected errors for every body on the held-out epochs, by era; <see cref="CompareSegmentations"/>
 /// (ASTROTOOL_SEGMENT_TRIALS="5,4,3;10,3,2") shows what other segment lengths and basis orders would leave.
+/// ASTROTOOL_REPO names the checkout to write into when the assembly runs from somewhere else.
 /// </summary>
 public class DeepTimeDiagnostics
 {
@@ -166,11 +167,11 @@ public class DeepTimeDiagnostics
             key == "moon" ? Array.Empty<double>() : LinFit(rl, inside.Select(e => e.Rad).ToArray()));
     }
 
-    private static readonly double[] Eras = { -115, -90, -70, -50, -30, -10, 10 };
+    private static readonly double[] Eras = { LongTermFit.MinT, -115, -105, -90, -70, -50, -30, -10, 10, 35, 60, LongTermFit.MaxT };
 
     private static string EraName(int i)
     {
-        static string Y(double t) { int y = (int)Math.Round(2000 + 100 * t); return y <= 0 ? $"{1 - y} BCE" : $"{y} CE"; }
+        static string Y(double t) { int y = (int)Math.Floor(2000 + 100 * t); return y <= 0 ? $"{1 - y} BCE" : $"{y} CE"; }
         return $"{Y(Eras[i])} to {Y(Eras[i + 1])}";
     }
 
@@ -256,7 +257,8 @@ public class DeepTimeDiagnostics
     {
         if (string.IsNullOrEmpty(Dir) || Environment.GetEnvironmentVariable("ASTROTOOL_WRITE_COEFFS") != "1") return;
         var fit = RawErrors("fit");
-        static string Arr(double[] c) => "new double[] { " + string.Join(", ", c.Select(x => x.ToString("R", CultureInfo.InvariantCulture))) + " }";
+        // 12 significant digits: the largest coefficients are a few thousand, so this keeps 1e-8 arcminute.
+        static string Arr(double[] c) => "new double[] { " + string.Join(", ", c.Select(x => x.ToString("G12", CultureInfo.InvariantCulture))) + " }";
         static string Jag(double[][] a) => "new double[][] { " + string.Join(", ", a.Select(Arr)) + " }";
         var lines = new List<string>
         {
@@ -300,6 +302,8 @@ public class DeepTimeDiagnostics
     /// <summary>The checkout this test assembly was built from: the nearest folder above it holding ".git", which is a folder in a main checkout and a file in a git worktree.</summary>
     private static string FindRepo()
     {
+        string? given = Environment.GetEnvironmentVariable("ASTROTOOL_REPO"); // when run from outside the checkout
+        if (!string.IsNullOrEmpty(given)) return given;
         var d = new DirectoryInfo(AppContext.BaseDirectory);
         while (d != null && !Directory.Exists(Path.Combine(d.FullName, ".git")) && !File.Exists(Path.Combine(d.FullName, ".git"))) d = d.Parent;
         return d?.FullName ?? throw new InvalidOperationException("repo root not found");

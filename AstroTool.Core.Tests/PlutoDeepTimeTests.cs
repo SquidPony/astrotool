@@ -6,7 +6,7 @@ using Xunit.Abstractions;
 namespace AstroTool.Core.Tests;
 
 /// <summary>
-/// Pluto from the DE441 series (AstroTool patch, 9551 BCE – 4050 CE: Vendor/AstronomyEngine/PlutoFit.cs) and from the
+/// Pluto from the DE441 series (AstroTool patch, 9999 BCE – 9999 CE since 2026-12-10, 9551 BCE – 4050 CE before: Vendor/AstronomyEngine/PlutoFit.cs) and from the
 /// engine's integrator beyond it, which starts at the series' end states and remembers its steps.
 /// Reference values changed on purpose 2026-12-10: they were the stock engine's own crawl from its 0000–4000 state
 /// table (up to 1.5° from DE441 in deep time); they are now JPL Horizons DE441 heliocentric positions of the Pluto
@@ -18,7 +18,7 @@ public class PlutoDeepTimeTests
     public PlutoDeepTimeTests(ITestOutputHelper output) { _out = output; }
 
     // tt (days from J2000), heliocentric EQJ x, y, z (AU) from JPL Horizons (DE441), tolerance (AU).
-    // 5e-5 AU is 0.3″ at Pluto's distance. The last row (4190 CE) is past the series: 140 years of the integrator.
+    // 5e-5 AU is 0.3″ at Pluto's distance. The last row (4190 CE) was past the first series (140 years of the integrator); it is inside the series now.
     public static readonly TheoryData<double, double, double, double, double> Reference = new()
     {
         { -3650000.5, 34.77008539855226, 34.52931976152915, 0.2279048301814150, 5e-5 },      // 7995 BCE
@@ -55,7 +55,7 @@ public class PlutoDeepTimeTests
     [Fact]
     public void ReadyCheckReportsTheCrawlWithoutDoingIt()
     {
-        // Before the series (it starts at tt -4,218,637.5 = 9551 BCE) and further back than any other test asks for,
+        // Before the series (it starts at tt -4,382,159.9 = April 9999 BCE) and further back than any other test asks for,
         // so nothing has crawled this far yet.
         double tt = -4_500_000.5;
         Assert.True(Astronomy.PlutoReadyAt(0));                 // inside the series
@@ -69,9 +69,10 @@ public class PlutoDeepTimeTests
     [Fact]
     public void ContinuousAcrossSegmentEdges()
     {
-        // The series has one piece per 36,525 days from tt -4,218,637.5 to +748,762.5; the integrator takes over at
-        // both ends. Position steps stay smooth across the ends and across a few inner edges.
-        foreach (double edge in new[] { -4218637.5, -4218637.5 + 40 * 36525.0, -730000.0, 18262.5, 748762.5 })
+        // The series has 200 pieces of 36,520.434375 days from tt -4,382,159.925 to +2,921,926.95 (edges changed on
+        // purpose 2026-12-10: the first series ran from -4,218,637.5 to +748,762.5 in pieces of 36,525 days); the
+        // integrator takes over at both ends. Position steps stay smooth across the ends and across an inner edge.
+        foreach (double edge in new[] { -4382159.925, -4382159.925 + 40 * 36520.434375, -730000.0, 18262.5, 2921926.95 })
         {
             var a = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(edge - 0.5));
             var b = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(edge + 0.5));

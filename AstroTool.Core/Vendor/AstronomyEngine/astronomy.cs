@@ -4735,7 +4735,7 @@ namespace CosineKitty
 
         /// <summary>
         /// AstroTool patch: true when Pluto at <paramref name="tt"/> needs no first-time crawl (inside the DE441 series,
-        /// 9551 BCE – 4050 CE, or the crawl beyond it already reaches there). Never blocks: false while another
+        /// 9999 BCE – 9999 CE, or the crawl beyond it already reaches there). Never blocks: false while another
         /// thread is crawling.
         /// </summary>
         public static bool PlutoReadyAt(double tt)
@@ -4782,7 +4782,7 @@ namespace CosineKitty
         {
             body_grav_calc_t calc;
             var bary = new major_bodies_t();
-            // AstroTool patch: inside 9551 BCE – 4050 CE Pluto comes from a Chebyshev series fitted to JPL DE441
+            // AstroTool patch: inside 9999 BCE – 9999 CE Pluto comes from a Chebyshev series fitted to JPL DE441
             // (PlutoFit), barycentric; the Sun's place about the barycentre comes from the engine's (corrected)
             // giant planets. Outside, the engine's integrator carries on from the series' end states.
             // RawEngineOnThisThread gives the stock engine: its state table, and crawls from the table's ends.
