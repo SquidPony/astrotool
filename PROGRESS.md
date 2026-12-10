@@ -334,6 +334,11 @@ Agent notes to follow up: 61 Cyg (9′) and maybe Sirius/Procyon (~1′) still u
 proper motions; Pulkovo RV licence: CDS rules page unread (CDS down); eclipse tool: Stephenson ΔT limits for 136/709
 BCE quoted from memory, `DeltaT_EspenakMeeus` lacks the Canon's lunar correction (~95 s at 763 BCE); moonlight is ON
 by default (owner question); grid lines not culled to the view (2-3.5 ms/frame with a grid on).
+Fable round 5 merged 2026-12-10: source check (ΔT extrapolation σ now per NASA/Huber M=2500, -500; SMH 2016 S10
+eclipse limits cited; α Cen confirmed; Hipparcos/Tycho-2 CC BY-NC confirmed; Pulkovo terms still open = Q9) and
+binary motions (135 rows; Sirius, Procyon, 70 Oph, 61 Cyg...), ΔT + 0.53 s·c² before 755 CE so ΔT goes with the DE441
+Moon (Q10, default on; `DeltaT.PublishedSeconds` keeps the authors' value), grid culling (1.7 -> 0.23 ms at 110°).
+1.11.1 = 1fa55ee. Phone still unreachable at last try: install 1.11.1 when it's back.
 
 ## Radial velocities and space motion (Fable round 4)
 Branch `worktree-agent-a302dd8b627195eb2` (on feat/make-functional 1918738). Done, compiled, nothing run in the app.
