@@ -1363,7 +1363,9 @@
         for (const d of S.cat.deep) {
             if (!d.messier && d.mag > ngcLimit) continue;
             if (d.messier && fov > 70 && d.mag > 5.5) continue;
-            if (!match && d.mag > limit + 4) continue;
+            // Against the star limit: 4 mag past it (10.5 at the default 6.5, which keeps every Messier object), but
+            // never beyond 12: a chart with stars to 10 is not to be crowded with 13th and 14th magnitude galaxies.
+            if (!match && d.mag > Math.min(limit + 4, 12)) continue;
             if (!projEq(d.v[0], d.v[1], d.v[2]) || P.x < -30 || P.x > S.w + 30 || P.y < -30 || P.y > S.h + 30) continue;
             // Matching the user's sky: an extended object needs about a magnitude more than a star of the same total
             // brightness (a rough allowance for its surface brightness); beyond the eye but within reach it is faint.

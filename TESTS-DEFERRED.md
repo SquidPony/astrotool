@@ -231,3 +231,22 @@ list after the reset and delete lines as they are done.
 - Phone (S24 Ultra, measuring build): cold start unchanged at defaults; perf.log `faint` phase and `faintMax` at a 10° field with limit 10, and in Match my sky with reach 4 at a wide field; frame rate while panning both; memory after the file loads (file 3.3 MB + 3.8 MB of unpacked directions).
 - Android: `fetch('data/tycho2.bin')` works from the APK's assets (as `milkyway.bin` does) and the APK grew by about 2.9 MB.
 - Leave the sky page and come back: the file is not fetched again; live sky and camera mode draw faint stars in place over the picture.
+
+## Missing bright stars restored
+- `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` (already stale: asserts 9,000-10,000 stars): the count is now 41,095 (`BrightStars` 9,859); bring it up to date.
+- Every line above that quotes 41,057 / 9,827 / 31,230 stars or a 314,330-star `tycho2.bin` now reads 41,095 / 9,859 / 31,236 and 314,300 (3,296,332 bytes).
+- Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V; `build_tycho.py` gives a byte-identical `tycho2.bin`.
+- `SkyCatalog.Stars`: ids unique; ξ UMa (hip:55203) at RA 169.5455°, Dec +31.5292°, V 3.79, proper motion −453.7, −591.4 mas/yr, named Alula Australis; ξ Sco (hip:78727) V 4.16, no proper name, designation "ξ Sco"; "Grafias" belongs to one star only.
+- `CatalogStar` for γ¹ Vel: `Hip` = 1533489176, `HasHip` false, `TychoName` "TYC 8140-6534-1", `DisplayName` "γ1 Vel", `CatalogueIds` "TYC 8140-6534-1 · HD 68243"; `PackTycho(8140, 6534, 1)` gives the same number; a Hipparcos star still reads "HIP n · HD n".
+- A star with no designation and no HIP number shows as "HD 108250" (the star beside Acrux); one with no HD number as "TYC 8745-250-1".
+- No stars.csv star lies within 3″ of another (no star twice); Mizar A and B are 14.4″ apart with V 2.23 and 3.95; γ² and γ¹ Vel 41″ apart.
+- `tycho2.bin`: no star brighter than V 6.6; none whose packed TYC id is in `stars.csv`; none within 3″ of a `stars.csv` star of equal or greater brightness; TYC 3732-1027-1 (1 Cam B, V 6.81) is in it although HIP 21148 is in `stars.csv`.
+- Sky view at default settings (limit 6.5), no faint file loaded: ξ UMa closes the Great Bear's hind foot (figure line ends on the star), ξ Sco, γ¹ Vel beside γ², the star 90″ south-west of Acrux, η Car in the nebula, Mizar B beside Mizar at a 1° field; first frame time as before.
+- Tap γ¹ Vel: sheet shows magnitude 4.27, type B1IV, Catalogue "TYC 8140-6534-1 · HD 68243", the Source row, no distance rows, rise/set; the selection mark follows the star; survey photo opens at its position.
+- Tap ξ UMa: sheet shows HIP 55203 · HD 98230, no distance (no parallax), proper motion 0.745″ per year; at 3000 BCE the star has moved about 1° and the figure line follows it.
+- Search: "xi UMa"/"ξ UMa" and "Alula" find ξ UMa; "HD 68243" finds γ¹ Vel; "TYC 8140-6534-1" returns the main-list star (id hip:1533489176), "TYC 4745-785-1" still returns the faint-file star; "HIP 1533489176" finds nothing.
+- Tools page star picker and Showpieces still resolve every "hip:" id (none of the old ids changed).
+- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star.
+- Settings > Data and accuracy: the Stars line names the licence, the changes and the fallback sources and wraps cleanly on the phone.
+- Deep-sky marks: Atlas with Settings > Faintest stars at 10, 10° field in Virgo: galaxies to magnitude 12 only (none of 12.1 to 14), Messier objects all present; default settings at 110°, 60° and 10° fields, and limit 8 at 27°: the same marks as the previous build; Match my sky unchanged.
+- Android build compiles (only the Windows target and the tests project were compiled).

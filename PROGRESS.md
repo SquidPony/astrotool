@@ -293,3 +293,19 @@ Done 2026-12-10; compiled (both checks), not run in the app, not on the phone. D
   Settings does not name its licence (same CC BY-NC 3.0 IGO). (3) Atlas mode shows deep-sky objects to limit + 4,
   so a zoomed view at limit 10 marks objects to magnitude 14: cap it if it looks crowded.
 - Next: merge, then the deferred checks, first of all a look on the phone (perf.log: `faint`, `faintMax`).
+
+## Missing bright stars restored (Fable subagent, 2026-12-10, branch worktree-agent-a1250f6953c322a20)
+- Done, compiled (Windows app + tests project), not run. DECISIONS.md "Missing bright stars restored" has the cause,
+  the rules, the list of all 38 stars and the Bright Star Catalogue comparison.
+- Cause: stars.csv = Hipparcos magnitudes joined to I/311 astrometry; entries with no astrometric solution, stars
+  Hipparcos never observed and wide companions under one HIP number fell through. Fixed in
+  `scripts/data/star_fallbacks.py` (Tycho-2 astrometry; V/type from I/239 or the Bright Star Catalogue), called by
+  `build_sky_data.py`, `extend_stars.py` and `build_tycho.py`.
+- stars.csv 41,057 -> 41,095 rows (9,827 -> 9,859 brighter than 6.6): ξ UMa, ξ Sco, γ¹ Vel, Mizar B, η Car, the
+  star beside Acrux, p Eri B ... Stars with no HIP number have ids from 1e9 up (packed TYC name): `CatalogStar.HasHip`.
+- tycho2.bin rebuilt: 314,300 stars; nothing brighter than V 6.6 left in it, nothing in both files.
+- Settings: Hipparcos credit names its licence (CC BY-NC 3.0 IGO). Atlas: deep-sky marks to star limit + 4, at most 12.
+- Still open: seven Miras and T CrB that the Bright Star Catalogue lists at maximum (R Leo, R Cas ...) are not in
+  the main list (Hipparcos V 9 to 10.6); ten of the new stars show as "TYC …" for want of an HD number;
+  η Car is listed at 6.21 (it is about 4.5 now).
+- Tests: none written or run; list in TESTS-DEFERRED.md under the same heading.
