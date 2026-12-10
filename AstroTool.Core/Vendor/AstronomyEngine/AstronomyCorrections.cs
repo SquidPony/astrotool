@@ -77,10 +77,12 @@ namespace CosineKitty
     public static partial class LongTermFit
     {
         /// <summary>
-        /// Corrections are fitted on 9501 BCE – 3000 CE (TT centuries from J2000). Beyond that the whole correction is
-        /// held at its value at the edge. (Holding only part of it is not safe: slowly turning terms and the
-        /// polynomial cancel to several degrees, and letting one run on without the other throws the giant planets
-        /// tens of degrees off within decades.)
+        /// Corrections are fitted on 9501 BCE – 3000 CE (TT centuries from J2000). Beyond that the polynomial and the
+        /// size of every periodic term are held at their values at the edge. For the Sun, the Moon and the inner
+        /// planets the periodic terms keep turning (they are all fast: a year or less, Mars-Jupiter terms a few
+        /// years). For Jupiter to Neptune the whole correction is held still: their slow resonant terms (periods of
+        /// 900 to 4,300 years) partly cancel against the polynomial, and letting one run on without the other throws
+        /// those planets tens of degrees off within decades.
         /// </summary>
         public const double MinT = -115.0, MaxT = 10.0;
 
@@ -145,11 +147,11 @@ namespace CosineKitty
             if (Segments.Length != SegmentEdges.Length - 1) return (0, 0, 0); // coefficients not generated yet
             double t = Clamp(T);
             var (k, other, w) = Locate(t);
-            var b = SunBasis(t, U(k, t));
+            var b = SunBasis(T, U(k, t));
             double lon = Dot(Segments[k].SunLon, b), lat = Dot(Segments[k].SunLat, b), rad = Dot(Segments[k].SunRad, b);
             if (other >= 0)
             {
-                b = SunBasis(t, U(other, t));
+                b = SunBasis(T, U(other, t));
                 lon += w * (Dot(Segments[other].SunLon, b) - lon);
                 lat += w * (Dot(Segments[other].SunLat, b) - lat);
                 rad += w * (Dot(Segments[other].SunRad, b) - rad);
@@ -163,12 +165,12 @@ namespace CosineKitty
             if (Segments.Length != SegmentEdges.Length - 1) return (0, 0);
             double t = Clamp(T);
             var (k, other, w) = Locate(t);
-            double lon = Dot(Segments[k].MoonLon, MoonBasis(t, U(k, t), false));
-            double lat = Dot(Segments[k].MoonLat, MoonBasis(t, U(k, t), true));
+            double lon = Dot(Segments[k].MoonLon, MoonBasis(T, U(k, t), false));
+            double lat = Dot(Segments[k].MoonLat, MoonBasis(T, U(k, t), true));
             if (other >= 0)
             {
-                lon += w * (Dot(Segments[other].MoonLon, MoonBasis(t, U(other, t), false)) - lon);
-                lat += w * (Dot(Segments[other].MoonLat, MoonBasis(t, U(other, t), true)) - lat);
+                lon += w * (Dot(Segments[other].MoonLon, MoonBasis(T, U(other, t), false)) - lon);
+                lat += w * (Dot(Segments[other].MoonLat, MoonBasis(T, U(other, t), true)) - lat);
             }
             return (lon, lat);
         }
@@ -181,12 +183,13 @@ namespace CosineKitty
             var (k, other, w) = Locate(t);
             var s = Segments[k];
             if (s.PlanetLon[index].Length == 0) return (0, 0, 0);
-            var b = PlanetBasis(index, t, U(k, t));
+            double phase = index < 4 ? T : t; // see MinT: the giant planets' terms stop at the edge, the others turn on
+            var b = PlanetBasis(index, phase, U(k, t));
             double lon = Dot(s.PlanetLon[index], b), lat = Dot(s.PlanetLat[index], b), rad = Dot(s.PlanetRad[index], b);
             if (other >= 0)
             {
                 s = Segments[other];
-                b = PlanetBasis(index, t, U(other, t));
+                b = PlanetBasis(index, phase, U(other, t));
                 lon += w * (Dot(s.PlanetLon[index], b) - lon);
                 lat += w * (Dot(s.PlanetLat[index], b) - lat);
                 rad += w * (Dot(s.PlanetRad[index], b) - rad);
