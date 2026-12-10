@@ -69,6 +69,10 @@
                 <input class="astro-input" placeholder="Planet, star, M31…" @bind="_query" @bind:event="oninput" @bind:after="DoSearch" autofocus />
                 <button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button>
             </div>
+            @if (O.Targets)
+            {
+                <button class="chip" title="Famous deep-sky objects, double and variable stars: what is up tonight, with observing notes" @onclick="OpenTargets">Telescope targets ›</button>
+            }
             @foreach (var r in _results)
             {
                 <button class="result" @onclick="() => Select(r.Id, center: true)"><b>@r.Name</b><small>@r.Detail</small></button>
@@ -138,6 +142,55 @@
             </label>
         </div>
     }
+    else if (_panel == Panel.Targets)
+    {
+        <div class="panel targets-panel">
+            <div class="panel-head"><span>Telescope targets</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            @if (_night is not { } night)
+            {
+                <div class="note-dim">Working out tonight…</div>
+            }
+            else
+            {
+                <div class="targets-window">@DarkText(night.Window)</div>
+                @if (night.Window.Note.Length > 0) { <div class="targets-note">@night.Window.Note</div> }
+                <div class="row">
+                    <select class="astro-input" value="@_tEquip" @onchange="SetEquip" aria-label="Best with">
+                        <option value="">Best with: any</option>
+                        <option value="Eye">Naked eye</option>
+                        <option value="Binoculars">Binoculars</option>
+                        <option value="SmallScope">Small scope (70–100 mm)</option>
+                        <option value="LargeScope">Larger scope (150 mm+)</option>
+                    </select>
+                    <select class="astro-input" value="@_tCat" @onchange="SetCat" aria-label="Kind of object">
+                        <option value="">All kinds</option>
+                        @foreach (var c in Showpieces.Categories)
+                        {
+                            <option value="@c.Key">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                var shown = night.Items.Where(TargetMatches).ToList();
+                var low = shown.Count(s => !s.UsefulTonight);
+                @foreach (var s in shown.Where(s => s.UsefulTonight))
+                {
+                    <button class="result target" @onclick="() => Select(s.Item.Id, center: true)"><b>@s.Item.Title</b><small>@TargetLine(s, night)</small></button>
+                }
+                @if (shown.Count == low) { <div class="note-dim">Nothing of this kind climbs above @Showpieces.UsefulAltitudeDeg.ToString("0")° in the dark tonight.</div> }
+                @if (low > 0)
+                {
+                    <label class="check"><input type="checkbox" checked="@_tAll" @onchange="e => _tAll = (bool)e.Value!" /> Show the @low that stay below @Showpieces.UsefulAltitudeDeg.ToString("0")° tonight</label>
+                    @if (_tAll)
+                    {
+                        @foreach (var s in shown.Where(s => !s.UsefulTonight))
+                        {
+                            <button class="result target low" @onclick="() => Select(s.Item.Id, center: true)"><b>@s.Item.Title</b><small>@TargetLine(s, night)</small></button>
+                        }
+                    }
+                }
+            }
+        </div>
+    }
     else if (_panel == Panel.Time)
     {
         <TimeSheet OnClose="() => _panel = Panel.None" />
@@ -190,7 +243,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline, Seeing }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -279,6 +332,7 @@
                     _infoAt = DateTime.UtcNow;
                     StateHasChanged();
                 }
+                if (_panel == Panel.Targets) _ = RefreshTargets();
             }
             catch (Exception ex) when (ex is not TaskCanceledException) { AppLog.Error("Sky.Loop", ex); }
         }
@@ -311,6 +365,7 @@
             await PushFrame();
             if (_selected != null) { _info = Astronomy.Describe(_selected); _infoAt = DateTime.UtcNow; }
             StateHasChanged();
+            if (_panel == Panel.Targets) _ = RefreshTargets();
         }
         catch (Exception ex) { AppLog.Error("Sky.OnClockChanged", ex); }
     });
@@ -471,6 +526,74 @@
     }
 
     private void DoSearch() => _results = Astronomy.Search(_query);
+
+    // ---------- telescope targets (Settings › Telescope targets list) ----------
+    private ShowpieceNight? _night;
+    private bool _nightBusy, _nightAgain;
+    private DateTime _nightRealAt;
+    // Filters stay as they were for the rest of the session.
+    private static string _tEquip = "", _tCat = "";
+    private static bool _tAll;
+
+    private async Task OpenTargets()
+    {
+        _panel = Panel.Targets;
+        await RefreshTargets();
+    }
+
+    /// <summary>
+    /// Recompute tonight's list off the UI thread when the place changed, the clock moved by 5 minutes, or the window
+    /// is over; at most every 2 s of real time so a running clock does not keep a core busy.
+    /// </summary>
+    private async Task RefreshTargets()
+    {
+        if (_panel != Panel.Targets) return;
+        var now = Astronomy.Now;
+        if (_night is { } n && n.Where == Astronomy.Where && Math.Abs(now - n.ComputedAt) < 5.0 / 1440 && now < n.Window.End) return;
+        if ((DateTime.UtcNow - _nightRealAt).TotalSeconds < 2 && _night != null) return;
+        if (_nightBusy) { _nightAgain = true; return; }
+        _nightBusy = true;
+        try
+        {
+            do
+            {
+                _nightAgain = false;
+                _nightRealAt = DateTime.UtcNow;
+                var (at, where) = (Astronomy.Now, Astronomy.Where);
+                _night = await Task.Run(() => Showpieces.Tonight(at, where));
+                StateHasChanged();
+            } while (_nightAgain);
+        }
+        catch (Exception ex) { AppLog.Error("Sky.Targets", ex); }
+        finally { _nightBusy = false; }
+    }
+
+    private static bool TargetMatches(ShowpieceSight s) =>
+        (_tEquip.Length == 0 || s.Item.Equipment.ToString() == _tEquip) && (_tCat.Length == 0 || s.Item.Category == _tCat);
+
+    private static void SetEquip(ChangeEventArgs e) => _tEquip = e.Value?.ToString() ?? "";
+    private static void SetCat(ChangeEventArgs e) => _tCat = e.Value?.ToString() ?? "";
+
+    private string ClockText(SkyTime t) => TimeText.Clock(Astronomy.Clock.Local(t));
+
+    private string DarkText(DarkWindow w)
+    {
+        string rule = double.IsNaN(w.SunLimitDeg) ? "Sun at its lowest" : w.SunLimitDeg == 0 ? "Sun below the horizon" : $"Sun below −{-w.SunLimitDeg:0}°";
+        var c = Astronomy.Clock;
+        return w.DarkNow
+            ? $"Dark now until {TimeText.When(w.End, Astronomy.Now, c)} ({rule})"
+            : $"Dark {TimeText.When(w.Start, Astronomy.Now, c)} to {TimeText.When(w.End, Astronomy.Now, c)} ({rule})";
+    }
+
+    /// <summary>"Globular cluster · now 34° · highest 61° at 22:10" (altitudes apparent, times on the observer's clock).</summary>
+    private string TargetLine(ShowpieceSight s, ShowpieceNight night)
+    {
+        string now = s.UpNow ? $"now {s.AltitudeNowDeg:0}°" : "below the horizon now";
+        string best = s.MaxAltitudeDeg <= 0 ? "does not rise in the dark"
+            : night.Window.DarkNow && s.BestTime == night.Window.Start ? $"highest now, {s.MaxAltitudeDeg:0}°"
+            : $"highest {s.MaxAltitudeDeg:0}° at {ClockText(s.BestTime)}";
+        return $"{s.Item.CategoryName} · {now} · {best}";
+    }
 
     /// <summary>Declination of the view centre (apparent altitude reduced for refraction).</summary>
     private string CenterDec

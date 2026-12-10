@@ -163,6 +163,7 @@ public static class ObjectDescriber
         string ids = $"HIP {s.Hip}" + (s.Hd > 0 ? $" · HD {s.Hd}" : "");
         star.Add(new("Catalogue", ids));
         sections.Add(new InfoSection("Star", star));
+        if (ObservingSection(s.Id) is { } obsStar) sections.Add(obsStar);
         string subtitle = string.Join(" · ", new[] { s.ProperName.Length > 0 ? s.Designation : null, $"Star in {r.Constellation}" }.Where(x => x != null));
         return new ObjectInfo(s.Id, s.DisplayName, subtitle, "Star", StarColor(s.BV ?? 0.6), r.AltDeg, r.AzDeg, raNow, decNow, sections);
     }
@@ -183,11 +184,24 @@ public static class ObjectDescriber
         if (d.Ngc.Length > 0) rows.Add(new("Also", d.Ngc));
         rows.Add(new("Source", d.Ngc.Length > 0 || d.Id.StartsWith("NGC") || d.Id.StartsWith("IC") ? "OpenNGC (Mattia Verga), CC BY-SA 4.0" : "Messier catalogue"));
         sections.Add(new InfoSection("Deep sky", rows));
+        if (ObservingSection(d.Id) is { } obsDeep) sections.Add(obsDeep);
         return new ObjectInfo(d.Id, d.DisplayName, $"{d.TypeName} in {r.Constellation}", "Deep sky", "#9fd0ff",
             r.AltDeg, r.AzDeg, d.RaDeg, d.DecDeg, sections);
     }
 
     // ---------- shared sections ----------
+
+    /// <summary>For a showpiece (Data/showpieces.csv): what equipment shows it well and what to look for.</summary>
+    private static InfoSection? ObservingSection(string id)
+    {
+        if (Showpieces.Find(id) is not { } s) return null;
+        return new InfoSection("Observing", new List<InfoRow>
+        {
+            new("Showpiece", s.CategoryName),
+            new("Shows well in", s.EquipmentName),
+            new("What to see", s.Note),
+        });
+    }
 
     private static InfoSection PositionSection(double alt, double altAirless, double az, double raHoursDate, double decDate,
         double raHoursJ2000, double decJ2000, string constellation, SkyTime utc, GeoLocation where)

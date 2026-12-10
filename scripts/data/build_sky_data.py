@@ -40,6 +40,11 @@ def ra_from_lon(lon):
     return lon % 360.0
 
 
+# Corrections to the upstream sources (d3-celestial names, Hipparcos spectral types), checked against SIMBAD/IAU WGSN.
+NAME_FIXES = {97804: "", 26221: ""}  # eta Aql was labelled Tarazed (that is gamma Aql); theta1 Ori C was "Becklin's Star"
+SPTYPE_FIXES = {72105: "K0II-III+A2V"}  # epsilon Boo: Hipparcos field gave only "A0" (the companion)
+
+
 def main(src):
     main_rows = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hipmain.tsv")) if r["Vmag"]}
     astro = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hip2.tsv"))}
@@ -59,8 +64,8 @@ def main(src):
             f"{float(a['_RAJ2000']):.7f}",
             f"{float(a['_DEJ2000']):.7f}",
             a["pmRA"] or "0", a["pmDE"] or "0", a["Plx"] or "0",
-            m["Vmag"], bv, m["SpType"].strip(), m["HD"],
-            (n.get("name") or "").strip(),
+            m["Vmag"], bv, SPTYPE_FIXES.get(hip, m["SpType"].strip()), m["HD"],
+            NAME_FIXES.get(hip, (n.get("name") or "").strip()),
             (n.get("bayer") or "").strip(),
             (n.get("flam") or "").strip(),
             (n.get("c") or "").strip(),

@@ -83,5 +83,27 @@ list after the reset and delete lines as they are done.
 - Phone (S24 Ultra, measuring build, three cold starts): `catalogBuild` + `catalogSend` against 180 ms + 240 ms before;
   time to first full draw; no long frame when the fainter part lands.
 
+## Telescope targets: showpieces list (2026-12-09)
+- showpieces.csv: every id resolves (SkyCatalog.DeepSky / SkyCatalog.Star), no duplicates, category and equipment from the allowed sets, all 110 Messier objects present (221 rows).
+- `Showpieces.Find`: "M42", "NGC 1976" and "hip:95947" resolve; a deep-sky object not on the list (IC 10) gives null.
+- `FindDarkWindow`, 51.5° N on 2026-12-21: at 12:00 UT the window runs from nautical dusk to nautical dawn (match `EventEngine` twilight events within 1 min), DarkNow false.
+- Same place at 23:00 UT: DarkNow, Start = now, End = nautical dawn; at 07:00 UT (after dawn) the next evening's window.
+- 60° N at the June solstice: no −12° darkness, falls back to −6° with its note; 66° N: horizon fallback; 70° N: midnight sun, 6 h around the Sun's lowest point, SunLimitDeg NaN.
+- 78° N in December (polar night): window is the next 24 h with the polar-night note; southern site (−33.4°) in December: short summer night.
+- `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°.
+- `Tonight`: for an object transiting in the window, max altitude equals the transit altitude within 0.1° and the best time is within 5 min of transit; for one setting at dusk, best time = window start.
+- `Tonight`: 47 Tuc from 51.5° N has a negative max altitude, sorts at the bottom and reads "does not rise in the dark"; order is reaching 10° first, then by max altitude.
+- `Tonight` at 3000 BCE and 5000 CE: no exception, altitudes sane (stars with proper motion, deep sky precessed).
+- `StarProjector.Altitude` equals `Project(...).AltDeg` for stars with proper motion and parallax (61 Cyg, Barnard's Star) at 2026 and 3000 BCE.
+- Phone: `Tonight` for a 24 h polar window off the UI thread, no stall in the sky view; time it.
+- Details sheet: M13, Albireo, the LMC (ESO056-115) and NGC 2239 show an "Observing" section (equipment, note); IC 10 and Sirius do not.
+- Settings: "Telescope targets list" off by default (also for options saved by 1.7.x); on shows the chip in Search, off hides it; kept across restarts.
+- Panel: the dark-window line and any fallback note; equipment (exact match) and kind filters combine; "Show the N that stay below 10°" lists the rest, dimmed; an empty filter says so.
+- Panel: tapping a row selects and centres the object (stars and NGC/ESO/Mel/C/Cl ids too) and closes the panel; reopening keeps the filters.
+- Panel: changing the place or jumping the time recomputes; the clock running at 1 h/s recomputes at most every 2 s; the list does not flicker.
+- Panel at phone size: fits left of the button column, rows wrap without overflow; at desktop width matches the Search and Layers panels.
+- deepsky.csv: the 8 added rows (NGC 281, 1851, 2359, 2362, 2808, 3201, 6541, 6723, no magnitude) draw in the deep-sky layer like other magnitude-less rows (Hyades, NGC 4755) and are found by Search.
+- Data: a second look at the double-star figures against WDS and the variable ranges and periods against GCVS/VSX (owner or a second source).
+
 ## Earlier, still not seen on screen
 - Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.

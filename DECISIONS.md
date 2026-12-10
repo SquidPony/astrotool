@@ -41,6 +41,18 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Load:** one request of about 100 KB per tap, cached so that each field is fetched once. That is less than a
   browser session in Aladin Lite.
 
+## 2026-12-09 Telescope targets: the dark window and the list
+- **Dark window:** Sun's centre (geometric) below −12°, i.e. from nautical dusk to nautical dawn; astronomical darkness
+  (−18°) never comes in summer at the latitudes of Britain and north, so −12° keeps a usable list all year. If it is
+  already dark, from now to dawn; otherwise the next window within 24 h. No −12° night: −6°, then the horizon, each with
+  a note; midnight sun: the 6 h around the Sun's lowest point; polar night: 24 h. Sun sampled every 10 min, crossings
+  bisected to ~10 s; objects sampled every 10 min plus the window's ends (apparent altitude, refraction on).
+- **Equipment filter is an exact match** on the least equipment that shows an object well (eye / binoculars / small
+  70-100 mm / larger 150 mm+), not "everything this equipment can reach": with "up to" semantics the largest class
+  would be the whole list.
+- **Notes only state figures we are sure of** (WDS separations and magnitudes, GCVS ranges and periods, rounded);
+  others are left out. Objects missing from the app's catalogues were added from OpenNGC (deep sky) or dropped (stars).
+
 ## 2026-12-03 Replace the hand-rolled ephemeris with Astronomy Engine
 - **What:** AstroTool.Core computes Sun/Moon/planet/Galilean-moon positions, rise/set/culmination, moon phases,
   eclipses and seasons with Astronomy Engine (`CosineKitty.AstronomyEngine` 2.1.19, MIT, zero dependencies).

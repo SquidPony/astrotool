@@ -121,7 +121,7 @@ public static class SkyCatalog
     /// <summary>By id: "M31", "NGC 224", "IC 434".</summary>
     public static DeepSkyObject? DeepSky(string id) => _deepById.Value.GetValueOrDefault(id);
 
-    private static IEnumerable<string[]> ReadCsv(string resource)
+    internal static IEnumerable<string[]> ReadCsv(string resource)
     {
         using var stream = typeof(SkyCatalog).Assembly.GetManifestResourceStream("AstroTool.Core.Data." + resource)
             ?? throw new InvalidOperationException("Missing embedded resource " + resource);
