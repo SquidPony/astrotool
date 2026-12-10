@@ -75,8 +75,10 @@ public sealed record CloseApproach(
 }
 
 /// <summary>The relative position at a twilight instant near a passage: what an observer could have noted that night.</summary>
+/// <param name="DRaDeg">Difference in right ascension as an arc on the sky (× cos declination), east positive.</param>
+/// <param name="DDecDeg">Difference in declination.</param>
 public sealed record NightView(SkyTime Time, bool Evening, double DLonDeg, double DLatDeg, double SeparationDeg,
-    double MoverAltDeg, double TargetAltDeg)
+    double MoverAltDeg, double TargetAltDeg, double DRaDeg, double DDecDeg)
 {
     public bool BothUp => MoverAltDeg > 0 && TargetAltDeg > 0;
 }
@@ -164,7 +166,8 @@ public static class CloseApproaches
     // ---------- one pair at one instant ----------
 
     private readonly record struct Rel(double DLon, double DLat, double DRa, double DDec, double Sep,
-        double MoverLon, double MoverLat, double TargetLon, double TargetLat, V3 MoverTopo, V3 TargetDir, double MoverTopoDistAu);
+        double MoverLon, double MoverLat, double TargetLon, double TargetLat, V3 MoverTopo, V3 TargetDir, double MoverTopoDistAu,
+        double CosDec);
 
     private sealed class Pair(SkyEngine.SolarSystemBody mover, ApproachTarget target, Observer obs, ApproachOptions options)
     {
@@ -195,7 +198,7 @@ public static class CloseApproaches
             var (mr, md) = frame.Equator(m);
             var (tr, td) = frame.Equator(t);
             return new Rel(Wrap(ml - tl), mb - tb, Wrap(mr - tr), md - td, Angle(m, t),
-                (ml + 360) % 360, mb, (tl + 360) % 360, tb, moverTopo.Unit(), t, moverTopo.Length);
+                (ml + 360) % 360, mb, (tl + 360) % 360, tb, moverTopo.Unit(), t, moverTopo.Length, Math.Cos(td / Deg));
         }
 
         /// <summary>The function whose zero is the passage (longitude or right ascension mode).</summary>
@@ -500,7 +503,7 @@ public static class CloseApproaches
             var toHor = AE.Rotation_EQJ_HOR(time, obs);
             var targetTopo = pair.Target.Star != null ? r.TargetDir : pair.Measure(ut, true).TargetDir;
             list.Add(new NightView(new SkyTime(ut), evening, r.DLon, r.DLat, r.Sep,
-                Altitude(toHor, r.MoverTopo, time), Altitude(toHor, targetTopo, time)));
+                Altitude(toHor, r.MoverTopo, time), Altitude(toHor, targetTopo, time), r.DRa * r.CosDec, r.DDec));
         }
         return list;
     }
@@ -515,7 +518,7 @@ public static class CloseApproaches
         var toHor = AE.Rotation_EQJ_HOR(time, obs);
         var targetTopo = target.Star != null ? r.TargetDir : pair.Measure(when.Ut, true).TargetDir;
         return new NightView(when, SunAltitude(obs, when.Ut + 0.01) < SunAltitude(obs, when.Ut - 0.01), r.DLon, r.DLat, r.Sep,
-            Altitude(toHor, r.MoverTopo, time), Altitude(toHor, targetTopo, time));
+            Altitude(toHor, r.MoverTopo, time), Altitude(toHor, targetTopo, time), r.DRa * r.CosDec, r.DDec);
     }
 
     /// <summary>Ecliptic longitude and latitude of date (mean ecliptic, no aberration) of a catalogue star.</summary>
