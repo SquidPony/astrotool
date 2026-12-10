@@ -89,3 +89,28 @@ A regular sampling grid was tried first and aliased the periodic errors into the
 Alternatives rejected for now: shipping Chebyshev fits of DE441 (tens of MB), porting ELP/MPP02 (large, slower to verify).
 Also: time is `SkyTime` (UT days since J2000) everywhere, so BCE dates work; calendars are proleptic Julian/Gregorian
 with astronomical year numbering; the observer clock uses the time zone 1900–2200 and local mean time otherwise.
+
+## 2026-12-09: Engine precession on Vondrák 2011; corrections refitted in segments to 9501 BCE
+- **Precession.** The engine's `precession_rot`, mean obliquity and sidereal time now use Vondrák, Capitaine & Wallace
+  2011 (`Sky/Precession.cs`), which the ecliptic of date already used. IAU 2006 is a polynomial: against Vondrák its
+  pole is 0.5' off at 3000 BCE and 3.6' at 5000 BCE, almost all in declination, so in rising and setting azimuths.
+  Near the present the two agree to 0.001". Sidereal time is the integral of the equinox's motion along the equator
+  from the same matrix, so hour angles stay consistent (an IAU 2006 sidereal-time polynomial with a Vondrák matrix
+  would be 10" out at 3000 BCE). The IAU code stays in the file behind `Astronomy.Iau2006PrecessionOnThisThread`.
+- **The old fit failed outside its span.** Holding only the polynomial at the edge let slow resonant terms run on:
+  Jupiter and Saturn were tens of degrees off within decades of 3000 BCE, over 100° near 5000 BCE. The main user works
+  at 3000-5000 BCE, so this was fixed here and not left as a note. Now the fit runs from 9501 BCE (Horizons serves
+  DE441 from 9999 BCE) to 3000 CE in five 2,500-year segments (one polynomial cannot follow 125 centuries), and
+  outside it the correction is held in a way that stays bounded (see `LongTermFit.MinT`).
+- **More terms.** Trials on held-out instants showed the error floor came from missing arguments, not from segment
+  length: adding lunar arguments, harmonics of each planet's anomaly and great-inequality combinations cut Saturn's
+  worst case for 3000 BCE - 3000 CE from 13.5' to 1.3', Mercury's from 4.7' to 0.5', the Moon's from 1.1' to 0.2'.
+  Rejected: one segment for the whole span (with the old terms the Moon was 28' off at worst), 10 or more segments (no gain).
+- **Moon target.** The Moon is fitted to DE441's geometric vector. The old samples were astrometric directions, 20"
+  away (Earth's motion during the light time); once the basis had a term at the lunar month it fitted that offset
+  and the apparent Moon came out 0.36' wrong at the present, which is how it was found.
+- **Earth-Sun distance** is corrected too: its error (245 ppm RMS at 5000-3000 BCE) moved Venus by up to 2'.
+- **Fit method.** Normal equations on unit-length columns with a 1e-9 ridge: in the old fit slow terms and the
+  polynomial cancelled by thousands of arcminutes, which is what ran away outside the span.
+- **Reference for the frame of date.** No outside check of Vondrák was possible: Horizons' apparent places use its
+  own long-term frame, which differs from Vondrák by 0.4' in declination at 5000 BCE (IAU 2006 differs by 3.4').

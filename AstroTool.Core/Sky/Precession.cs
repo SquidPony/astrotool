@@ -192,7 +192,7 @@ public static class Precession
     /// to the non-rotating origin, so hour angles stay consistent with <see cref="Matrix"/> at any epoch, less
     /// 0.0038087″ per century: the slow turn of that origin caused by nutation (the secular term of the CIO locator
     /// s, IERS Conventions 2010 eq. 5.16), which the IAU expression also contains. Near J2000 it follows the IAU 2006
-    /// polynomial of Capitaine, Wallace &amp; Chapront (2003): within 0.001″ from 1800 to 2200, 0.02″ at 1500.
+    /// polynomial of Capitaine, Wallace &amp; Chapront (2003): within 0.0015″ from 1800 to 2200, 0.01″ at 1500.
     /// The integral is tabulated per century on first use and interpolated (cubic Hermite).
     /// </summary>
     public static double SiderealAdvanceArcsec(double t)

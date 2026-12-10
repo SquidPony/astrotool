@@ -10,7 +10,8 @@ Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, h
 
 ## Done (branch feat/make-functional, pushed to origin; no PR)
 - Engines: SkyEngine/EventEngine on a vendored, DE441-corrected Astronomy Engine (Vendor/AstronomyEngine/README.md):
-  present-day JPL checks pass (bodies < 1', rise/set < 90 s); 3000 BCE-3000 CE worst cases Sun 0.1', Moon 1.1'.
+  present-day JPL checks pass (bodies < 1', rise/set < 90 s); since 2026-12-09 corrected from 9501 BCE to 3000 CE
+  (5000-3000 BCE worst cases: Sun 0.12', Moon 0.63', Jupiter and Saturn 1.4') on Vondrák 2011 precession.
 - Time: SkyTime (UT days) everywhere, BCE dates, proleptic Julian/Gregorian, ΔT +- sigma, LMT for historical dates.
 - Data: Hipparcos V<6.6 (9,827 stars, 3D space motion), constellation figures tied to stars, OpenNGC deep sky
   (2,375 objects, CC BY-SA 4.0) + Messier.
@@ -139,8 +140,9 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
   android36.1, debug keystore). Don't edit sources while it builds (a build collided with edits once).
 - Phone: Wi-Fi adb, `adb mdns services` for the port; StudioKit tools/android-and-adb.md (message other sessions
   before launch/screencap). Not yet launched on the phone by me (it was in use).
-- Refit long-term corrections: `python -I scripts/data/fetch_de441_samples.py <dir>` then
-  `ASTROTOOL_DE441_DIR=<dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test --filter WriteCoefficients`.
+- Refit long-term corrections: `python -I scripts/data/fetch_de441_samples.py <dir>` (about 160 Horizons requests,
+  20 min) then `ASTROTOOL_DE441_DIR=<dir> ASTROTOOL_WRITE_COEFFS=1 dotnet test AstroTool.Core.Tests --filter
+  WriteCoefficients`; `--filter ReportCheckSet` with `--logger "console;verbosity=detailed"` prints the accuracy by era.
 
 ## Evening batch 2026-12-03 (merged into feat/make-functional; PR SquidPony/astrotool#12)
 - Fable: sky look (gradient, B-V star colours, skyline silhouette + azimuth scale, label priorities; projection maths
@@ -188,7 +190,7 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 
 ## Next (in order)
 1. On-device check by the owner (window mode, notifications, GPS, tours at phone size) - not testable on desktop.
-2. RA/Dec-of-date grid option; engine precession -> Vondrak too (0.5' at 3000 BCE, 3.6' at 5000 BCE; needs Moon refit).
+2. RA/Dec-of-date grid option. (Engine precession -> Vondrák: done 2026-12-09, see the section at the end.)
 3. Sesame/hips2fits (verified, CORS-open) for object details and survey cut-outs; retest SIMBAD/VizieR from the phone.
 4. SkyScene.Bodies cost at ancient epochs (re-measure after the Pluto cache); sky labels avoid the header line and the
    right-hand button column; alignment-line labels on narrow screens.
@@ -204,15 +206,17 @@ Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in th
 layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
 these unmerged: check `git worktree list` for their branches and merge what finished.
 
-## Vondrák precession in the engine (Fable agent, branch worktree-agent-a379e13a2c14b6654, started 2026-12-09)
-Goal: engine precession_rot, mean obliquity and sidereal time on Vondrák 2011 (Sky/Precession.cs), then Moon refit
-against DE441 and before/after numbers. Steps: (1) baseline numbers with the old path [in progress]; (2) engine patch;
-(3) refit (`ASTROTOOL_DE441_DIR`, WriteCoefficients); (4) README/DECISIONS/TESTS-DEFERRED numbers.
-- Engine patch done and committed (Vondrák matrix, obliquity, sidereal time; IAU 2006 behind
-  `Astronomy.Iau2006PrecessionOnThisThread`). Near J2000 it equals IAU 2006 to < 1 mas (1900-2100).
-- FOUND while measuring 5000 BCE: outside the fitted 3000 BCE-3000 CE span the planet corrections run away (slow
-  resonant terms keep turning while the polynomial is held): Jupiter up to 126°, Saturn 173° off near 5000 BCE, Moon
-  2.8°. Fix in progress: hold the whole correction outside the span, and fit in time segments out to 9501 BCE.
-  New samples: `python -I scripts/data/fetch_de441_samples.py <dir>` (range changed in the script, ~130 requests).
-- HAZARD: `DeepTimeDiagnostics.WriteCoefficients` looked for a `.git` DIRECTORY, so from a worktree it wrote the
-  main checkout's LongTermFit.Coefficients.cs (restored by hand to the committed text). Fix FindRepo first.
+## Vondrák precession in the engine + corrections to 9501 BCE (Fable agent, 2026-12-09, DONE, not merged)
+Branch `worktree-agent-a379e13a2c14b6654` (worktree .claude/worktrees/agent-a379e13a2c14b6654). Numbers and method:
+AstroTool.Core/Vendor/AstronomyEngine/README.md; reasons: DECISIONS.md 2026-12-09; open checks: TESTS-DEFERRED.md.
+- Engine precession, mean obliquity and sidereal time now come from Sky/Precession.cs (Vondrák 2011). Equal to IAU
+  2006 to < 0.001" for 1900-2100; star places of date move 0.5' at 3000 BCE, 3.6' at 5000 BCE.
+- Found on the way: outside the old fitted span (3000 BCE - 3000 CE) the planet corrections ran away. Around 5000 BCE
+  the app showed Jupiter up to 126°, Saturn 173°, Uranus 124°, Neptune 71° from DE441, Moon 2.8°, Venus 1°; the
+  breakdown began within decades of 3000 BCE. Fixed: corrections refitted in five 2,500-year segments from 9501 BCE
+  with more lunar and planetary terms, Moon fitted to its geometric position, Earth-Sun distance corrected.
+- Existing tests: all pass except the known stale catalogue count. PlutoDeepTimeTests reference values regenerated
+  (Pluto's integration follows the corrected giant planets). No tolerances changed.
+- Not solved: Pluto (0.7° off at 1000 BCE, 1.4° at 3000 BCE; never corrected). Before 9501 BCE Jupiter and Saturn are
+  degrees off and the Moon about 1°: the app could say so when the date is outside 9501 BCE - 3000 CE.
+- Next for whoever merges: nothing pending in this branch. The app was built for Windows but not run.
