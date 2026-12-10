@@ -486,6 +486,9 @@ Both round-7 Fable agents hit the Fable limit (resets Fri 2026-12-11 15:00 PT) p
 - Normal Stars: branch worktree-agent-affb4b2fbc3292b57 (table+engine 7df2f27, card ac3392d; ToolsPage line,
   build, docs, validation missing; uncommitted doc edits in its worktree)
 Finishing both on Opus subagents (owner chose Opus at the previous limit).
+Both finished on Opus and merged (f9fafc1 crescent/Lunar Six: ME dating fixed, Yallop/Odeh verified from the papers;
+3d22195 Normal Stars: stationary-point search fixed, Jones/Gonzalez checks). 1.13.0 = a8920c6, APK building.
+Next: install on the phone when adb sees it; deferred tests after the Fri 2026-12-11 reset; then a 1.13.x release.
 
 
 ## Lunar crescent and Lunar Six (Fable round 7, branch worktree-agent-a157bf2ecf1a1dd65)
