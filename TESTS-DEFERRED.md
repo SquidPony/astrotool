@@ -324,3 +324,13 @@ list after the reset and delete lines as they are done.
 - Changing the ΔT model in Settings and searching again changes the nominal ΔT and σ on the card (model name shown).
 - Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there.
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Source check of from-memory values
+- `DeltaT.ExtrapolationSigmaSeconds` reproduces NASA's Table 3 (Espenak & Meeus after Huber) for the past: −1000 → 622 s, −1500 → 1,900, −2000 → 3,732, −2500 → 6,094, −3000 → 8,978, −3500 → 12,378, −4000 → 16,291 (± 1 s); 0 from −500 to 2019; 3000 → 1,841 s.
+- Supersedes under "Date-range warning (Fable round 3)": "0 from −720 to 2019" (now 0 from −500; 173 s at −720) and "1,500 years out gives 3,900–4,100 s" (now 3,700–3,760 s).
+- `DeltaT.CautiousSigmaSeconds` still equals `SigmaSeconds` from −720 to 2019 for both ΔT models (Huber's figure between −720 and −500 stays below each).
+- Supersedes the values by year (SMH): −1000 → 700 s, −1500 → 1,900 s, −2000 → 3,732 s, −3000 → 8,978 s, −5000 → 7.0–7.2 h, 3000 → 1,800–1,900 s.
+- `DateReliability.Describe(year)` levels: −1100 Ok, −1150 Caution, 2600 Ok, 2700 Caution (SMH model); the levels listed under "Date-range warning" are unchanged (−1000 Ok, −1500 Caution).
+- App: the caution flag now appears when animating across about 1130 BCE (not 1300 BCE); DateNotice warns for a span centred before about 1130 BCE.
+- Historical eclipses: 1223 BCE at Ugarit, σ = 1,119 s (was 700); central window 30,857–31,702 s unchanged, so total lies between +1.2σ and +2.0σ and not at exactly +2σ.
+- stars.csv: HIP 71683 and 71681 both carry −3619.90, 693.80, 747.17, −22.39 (Kervella et al. 2016, confirmed; no change).

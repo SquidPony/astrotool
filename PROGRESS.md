@@ -385,3 +385,15 @@ Compiled (Windows target + tests project); nothing run except a Node timing of s
 - Open: checks in TESTS-DEFERRED.md under the same heading (nothing run in the app); Stephenson's published limits
   for 136 BCE and 709 BCE are quoted from memory in DECISIONS.md and want a look at the book; partial-eclipse and
   timed-contact limits, a path map and the site's skyline are not done.
+
+## Source check (Fable round 5)
+Done 2026-12-10 in worktree branch `worktree-agent-ae386c9d777a88a40` (based on feat/make-functional ba541a1; not
+merged, nothing run, both compile checks pass). Details: DECISIONS.md "Source check of from-memory values".
+- Huber ΔT extrapolation: N₀ = 1750 was wrong. Now as Espenak & Meeus print it (M = 2500 yr, past counted from
+  −500): `DeltaT.ExtrapolationSigmaSeconds`; caution starts about 1130 BCE / 2650 CE. Closes the "Open: Huber"
+  notes above. Only that method, its doc comment and two strings in `DateReliability.cs` changed.
+- Stephenson limits: 1997 book not available; DECISIONS now quotes SMH 2016's supplement (136, 181, 709 BCE).
+- α Cen (Kervella 2016), Hipparcos/Tycho-2 licence (ESA): confirmed, no change.
+- Pulkovo/CDS terms: read from the Internet Archive (CDS still down): free for scientific use with citation,
+  silent on redistribution. Owner question 9 stays open; data untouched.
+- Deferred tests: TESTS-DEFERRED.md "Source check of from-memory values".
