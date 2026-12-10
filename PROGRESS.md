@@ -312,3 +312,10 @@ Done 2026-12-10; compiled (both checks), not run in the app, not on the phone. D
   the main list (Hipparcos V 9 to 10.6); ten of the new stars show as "TYC …" for want of an HD number;
   η Car is listed at 6.21 (it is about 4.5 now).
 - Tests: none written or run; list in TESTS-DEFERRED.md under the same heading.
+
+## Fable round 4 (2026-12-10, owner: "please keep working")
+Owner's 1.10.1 session (perf log 07:48): 114-118 fps live and normal, wide field only (faint stars never loaded).
+The 3 h of 2-fps redraws in the log were the app left open on the charger (stay-awake-while-plugged-in on).
+Three Fable agents in worktrees: (A) radial velocities + rigorous space motion for deep-time star places,
+(B) sky.js observing aids: binocular/eyepiece circles, moonlight sky brightness, RA/Dec-of-date grid, idle redraw
+throttle, (C) historical eclipse tool with ΔT constraints (Tools page). Resume: `git worktree list`, merge finished ones.
