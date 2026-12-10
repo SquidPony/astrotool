@@ -404,6 +404,13 @@ html, body {
 .sheet-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #14223a; font-size: 14px; line-height: 1.35; }
 .sheet-row .k { color: var(--ink-dim); flex: 0 1 auto; }
 .sheet-row .v { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-photo img { display: block; width: 100%; max-width: 480px; aspect-ratio: 1; margin: 0 auto; border-radius: 6px; background: #000; }
+.sheet-photo-btn { width: 100%; min-height: var(--tap); border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--accent-ink); cursor: pointer; font-size: 14px; }
+.sheet-photo-meta { margin-top: 6px; font-size: 13px; color: var(--ink-dim); text-align: center; }
+.sheet-photo-credit { margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--ink-dim); }
+.sheet-photo-credit a { color: var(--accent-ink); }
+.sheet-photo-status { padding: 8px 0; font-size: 14px; color: var(--ink-dim); }
+.sheet-photo-status.error { color: #ffb4a8; }
 
 .panel { position: absolute; left: 8px; right: 60px; top: 44px; max-height: calc(100% - 52px - var(--timebar-h)); overflow-y: auto;
     background: rgba(7,12,26,0.97); border: 1px solid var(--line-strong); border-radius: 12px; padding: 8px 12px 12px; z-index: 5; color: var(--ink-2); }
