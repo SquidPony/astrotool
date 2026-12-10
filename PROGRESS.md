@@ -246,3 +246,12 @@ Three Fable agents in worktrees, in parallel: (1) Pluto corrected against DE441 
 date is outside 9501 BCE - 3000 CE (plus ΔT uncertainty), (3) Tycho-2 stars to about V 10. If a session resumes
 with these unmerged: `git worktree list`, merge what finished (--no-ff, keep both sides of PROGRESS/DECISIONS/
 TESTS-DEFERRED conflicts), rerun the compile checks.
+
+## Tycho-2 faint stars (Fable round 3)
+Branch `worktree-agent-a05950b606c5bd3a2` (worktree `.claude/worktrees/agent-a05950b606c5bd3a2`), on top of bdb9853.
+Goal: stars from V 8 to 10 (Tycho-2) for binocular / small-telescope views, with no cost at start-up or at default settings.
+- Licence gate: done (CC BY-NC 3.0 IGO, credit ESA; see DECISIONS.md). Raw tables are in a scratch folder, not the repo.
+- Plan: `scripts/data/build_tycho.py` -> `AstroTool/wwwroot/data/tycho2.bin` (tiles = GSC regions, 10 bytes a star);
+  `sky.js` fetches it only when the limit passes V 8 and draws only the tiles in view; taps give `tyc:R-N-C` ids, which
+  .NET describes from the record the view hands over (`FaintStars`).
+- State: in progress (see the commits on the branch).
