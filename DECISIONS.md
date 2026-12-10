@@ -40,6 +40,26 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Not done:** moonlight does not dim it (the stars' limit ignores the Moon too; do both together if wanted);
   refraction is ignored for the glow (under the map's resolution).
 
+## 2026-12-09 Archaeo audit: conventions fixed in code (full findings in docs/ARCHAEO-AUDIT.md)
+- **Arcus visionis = Sun's depression with the star at true altitude 0°** (Ptolemy, Schoch), not 1° as before. Why:
+  published AV values and the physical model's "implied arcus visionis" use that definition; the old one made the same
+  number about 1° stricter (Sirius at Memphis, AV 10°: 19 July became 18 July Julian, 2000 BCE). The default AV formula
+  (11.5 + 1.1 m) is unchanged; it is at the early end for stars of magnitude 1 and fainter (owner question in the audit).
+- **One refraction law in both directions:** Bennett 1982 for apparent to true, and its numerical inverse for true to
+  apparent (was Sæmundsson held constant below −1° true, 3′ to 11′ short for skylines at −0.5° to −1°). Pressure and
+  temperature are optional inputs of the Sightline panel only; the default stays the formula's 1010 hPa and 10 °C
+  everywhere so that the panel, the declination lines and the engine's drawn Sun and Moon agree. Site-height pressure
+  for the whole engine is proposed, not done (it belongs in SkyEngine).
+- **Lunar targets are quoted at their geocentric declination** (ε ± i) and compared with the parallax-corrected
+  Moon-centre declination of the sightline (Thom's and Ruggles' practice), instead of shifting the target by the
+  parallax and showing that shifted number under the standstill's name.
+- **Disc convention is the centre** everywhere (lines, labels, extremes); the Sightline panel and the Tools Epoch card
+  also give the upper limb (and the panel the lower limb). Mean semi-diameters 16.0′ and 15.5′, mean lunar parallax
+  57.0′, except the lunar extremes list, which uses the parallax of each night.
+- **Standstill lines stay at the mean limits ε ± i**; the ±0.15° swing is stated in the labels and the scan gives the
+  actual monthly extremes. **Cross-quarter lines stay at solar longitude 45° etc.**; the Tools page adds the
+  declinations by time (halfway between solstice and equinox; halfway between the solstices).
+
 ## 2026-12-09 Survey photo on tap: DSS2 colour via CDS hips2fits
 - **What:** the details sheet of a star or deep-sky object has a "Survey photo" button. On tap only (never
   automatically) the phone fetches one JPEG cutout of that patch of sky from CDS hips2fits, caches it

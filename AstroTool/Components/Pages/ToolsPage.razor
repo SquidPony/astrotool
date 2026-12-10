@@ -12,9 +12,13 @@
 
     <section class="card">
         <div class="card-title">Lunar extremes and standstills</div>
-        <p class="note-dim">The Moon's monthly northern and southern declination limits (geocentric, of date) and where its centre
-            rises and sets on a flat horizon here (parallax and standard refraction included). The 18.6-year envelope gives the
-            major and minor standstills.</p>
+        <p class="note-dim">The Moon's monthly northern and southern declination limits (its centre, geocentric, true equator of date) and
+            where its centre rises and sets on a flat horizon here, as seen from the ground (the parallax of that night and standard
+            refraction, 1010 hPa and 10 °C, included). The 18.6-year envelope gives the major and minor standstills: the monthly
+            extremes reach ε ± i ± 0.15°, the mean limits ε ± i being @Dec(Archaeo.MeanObliquity(_now) + Archaeo.LunarInclination) and
+            @Dec(Archaeo.MeanObliquity(_now) - Archaeo.LunarInclination) at this epoch. The azimuths assume the Moon rises or sets at the
+            moment of the extreme; on the night itself it can be up to half a day away and 0.05°–0.2° short of it in declination
+            (up to about 1° in azimuth at 58° latitude).</p>
         <div class="row">
             <label class="check">From <input class="astro-input" type="number" style="width:6em" @bind="_fromYearsBack" /> years before</label>
             <label class="check">to <input class="astro-input" type="number" style="width:6em" @bind="_toYearsAhead" /> years after</label>
@@ -22,9 +26,9 @@
         </div>
         @if (_major != null)
         {
-            <div class="sheet-row"><span class="k">Largest northern extreme</span><span class="v">@Dec(_major.Value.North!.DeclinationDeg) · @When(_major.Value.North.Time) · rises az @Az(_major.Value.North.RiseAzimuthDeg)</span></div>
-            <div class="sheet-row"><span class="k">Largest southern extreme</span><span class="v">@Dec(_major.Value.South!.DeclinationDeg) · @When(_major.Value.South.Time) · rises az @Az(_major.Value.South.RiseAzimuthDeg)</span></div>
-            <div class="sheet-row"><span class="k">Smallest northern extreme</span><span class="v">@Dec(_minorN!.DeclinationDeg) · @When(_minorN.Time)</span></div>
+            <div class="sheet-row"><span class="k">Largest northern extreme <small>(major standstill, if in range)</small></span><span class="v">@Dec(_major.Value.North!.DeclinationDeg) · @When(_major.Value.North.Time) · rises az @Az(_major.Value.North.RiseAzimuthDeg)</span></div>
+            <div class="sheet-row"><span class="k">Largest southern extreme <small>(major standstill, if in range)</small></span><span class="v">@Dec(_major.Value.South!.DeclinationDeg) · @When(_major.Value.South.Time) · rises az @Az(_major.Value.South.RiseAzimuthDeg)</span></div>
+            <div class="sheet-row"><span class="k">Smallest northern monthly extreme <small>(minor standstill, if in range)</small></span><span class="v">@Dec(_minorN!.DeclinationDeg) · @When(_minorN.Time) · rises az @Az(_minorN.RiseAzimuthDeg)</span></div>
             <div class="card-title sub">Next extremes</div>
             @foreach (var e in _upcoming)
             {
@@ -43,8 +47,11 @@
     <section class="card">
         <div class="card-title">Heliacal rising and setting</div>
         <p class="note-dim">First morning an object is seen rising before sunrise, and last evening it is seen setting after sunset.
-            <b>Arcus visionis</b> (default): the Sun at least that far below the horizon when the star is @_visAlt.ToString("F1")° up;
-            adjust it to match your sky. <b>Physical (Schaefer)</b>: extinction, twilight and moonlight sky brightness and the eye's
+            <b>Arcus visionis</b> (default): the Sun's centre at least that far below the horizon at the moment the star is on the level
+            horizon (true altitude 0°, no refraction): the classical definition of Ptolemy and Schoch, so published values can be
+            entered as they are. The default grows with magnitude (11.5° + 1.1° × magnitude; Sirius 10°); published values for Sirius
+            run from 9° to 11°, and for stars of magnitude 1 to 2 from 12° to 15° (Ptolemy) or more. Adjust it to match your sky.
+            <b>Physical (Schaefer)</b>: extinction, twilight and moonlight sky brightness and the eye's
             threshold, minute by minute through each twilight, for stars and planets; the day-by-day table shows why a date is or isn't
             the first sighting.</p>
         <div class="row">
@@ -83,7 +90,7 @@
                 <span class="field-label">@TargetLabel</span>
                 @if (!_physical)
                 {
-                    <label class="check">AV <input class="astro-input" type="number" step="0.5" style="width:5em" @bind="_av" />°</label>
+                    <label class="check" title="Arcus visionis: the Sun's depression below the horizon when the star is at true altitude 0°">AV <input class="astro-input" type="number" step="0.5" style="width:5em" @bind="_av" />°</label>
                 }
                 <button class="btn-astro primary" @onclick="ComputeHeliacal" disabled="@_busy">@(_busy ? "Computing…" : "Compute")</button>
             </div>
@@ -145,7 +152,8 @@
                             </tbody>
                         </table>
                     </div>
-                    <div class="note-dim">Magnitudes are V; the object column includes extinction (×1.2 when the eye is dark-adapted). Altitudes apparent, Sun's geometric.</div>
+                    <div class="note-dim">Magnitudes are V; the object column includes extinction (×1.2 when the eye is dark-adapted). Altitudes apparent, Sun's geometric.
+                        The implied arcus visionis is the Sun's depression when the object is at true altitude 0° that day, the same definition as the arcus visionis method.</div>
                 }
             }
             @if (_heliacal != null && !_physical && _star != null)
@@ -185,12 +193,32 @@
 
     <section class="card">
         <div class="card-title">Epoch</div>
-        <div class="sheet-row"><span class="k">Obliquity of the ecliptic</span><span class="v">@Archaeo.MeanObliquity(_now).ToString("F4")°</span></div>
+        <div class="sheet-row"><span class="k">Obliquity of the ecliptic <small>(mean, Vondrák et al. 2011)</small></span><span class="v">@Archaeo.MeanObliquity(_now).ToString("F4")°</span></div>
         <div class="sheet-row"><span class="k">ΔT (TT − UT)</span><span class="v">@DeltaT</span></div>
         <div class="sheet-row"><span class="k">Julian day (UT)</span><span class="v">@_now.JulianDay.ToString("F5")</span></div>
+        <div class="sheet-row"><span class="k">Year</span><span class="v">@YearLine</span></div>
+        <div class="card-title sub">Declinations and where they rise here</div>
+        <p class="note-dim">Geocentric declination of the disc's centre, then the azimuth (true) where it rises on a flat horizon at 0° apparent
+            altitude: its centre, and in brackets its upper limb (first gleam). Standard refraction (Bennett; 1010 hPa, 10 °C); the Moon
+            is lowered by its mean parallax (57.0′). Semi-diameters 16.0′ (Sun) and 15.5′ (Moon). Setting azimuths are 360° minus these.
+            The sky view's labels use the site's skyline when one is set.</p>
         @foreach (var t in Archaeo.Targets(_now))
         {
-            <div class="sheet-row"><span class="k">@t.Name</span><span class="v">@Dec(t.DeclinationDeg) · rises az @Az(Archaeo.AzimuthAt(t.DeclinationDeg, Astronomy.Location.Latitude, 0, true))</span></div>
+            bool moon = t.Group == "moon";
+            double sd = moon ? Archaeo.MoonSemiDiameter : Archaeo.SunSemiDiameter;
+            <div class="sheet-row" title="@t.Note"><span class="k">@t.Name</span><span class="v">@Dec(t.DeclinationDeg) · rises az @Az(Archaeo.RiseAzimuth(t.DeclinationDeg, Astronomy.Location.Latitude, null, true, moon)) (@Az(Archaeo.RiseAzimuth(t.DeclinationDeg, Astronomy.Location.Latitude, null, true, moon, sd)))</span></div>
+        }
+        <p class="note-dim">Standstills: the mean limits ε ± i (i = 5.145°). Near a standstill the monthly extremes swing ±0.15° about them every
+            173 days (Thom's Δ); scan above for the actual ones. Cross-quarter: the Sun at ecliptic longitude 45°, 135°, 225°, 315°.</p>
+        @if (Midpoints is { } mp)
+        {
+            <div class="card-title sub">The Sun by counting days</div>
+            <div class="sheet-row" title="Sun's declination halfway in time between the March equinox and June solstice, and between the June solstice and September equinox"><span class="k">Cross-quarter by time, May · August</span><span class="v">@Dec(mp.MayDeg) · @Dec(mp.AugustDeg)</span></div>
+            <div class="sheet-row" title="Sun's declination halfway in time between the September equinox and December solstice, and between the December solstice and March equinox"><span class="k">Cross-quarter by time, November · February</span><span class="v">@Dec(mp.NovemberDeg) · @Dec(mp.FebruaryDeg)</span></div>
+            <div class="sheet-row" title="Sun's declination halfway in time between the solstices: Thom's megalithic equinox (Ruggles 1997, Whose equinox?)"><span class="k">Midway between the solstices, spring · autumn</span><span class="v">@Dec(mp.SpringMidSolsticeDeg) · @Dec(mp.AutumnMidSolsticeDeg)</span></div>
+            <p class="note-dim">Halving the days between solstice and equinox, or between the solstices, does not give the same declinations as
+                halving the Sun's path, because the seasons differ in length. Thom's calendar of equal sixteenths of the year is a third
+                scheme and is not shown; its declinations depend on the chosen starting day.</p>
         }
     </section>
 </div>
@@ -206,13 +234,41 @@
     private List<SearchResult> _starHits = new();
     private CatalogStar? _star;
     private double _av;
-    private const double _visAlt = 1.0;
+    private const double _visAlt = 0.0; // the star on the horizon: the classical arcus visionis
     private HeliacalResult? _heliacal;
 
     protected override void OnInitialized()
     {
         _now = Astronomy.Now;
         _clock = Astronomy.Clock;
+    }
+
+    private SkyTime _midpointsFor = new(double.NaN);
+    private SolarTimeMidpoints? _midpoints;
+    private SolarTimeMidpoints? Midpoints
+    {
+        get
+        {
+            if (_midpointsFor.Ut != _now.Ut)
+            {
+                _midpointsFor = _now;
+                try { _midpoints = Archaeo.TimeMidpoints(_now); }
+                catch (Exception ex) { _midpoints = null; AppLog.Error("Tools.TimeMidpoints", ex); }
+            }
+            return _midpoints;
+        }
+    }
+
+    /// <summary>The clock's year in both numberings, with the calendar it is counted in.</summary>
+    private string YearLine
+    {
+        get
+        {
+            var d = _clock.Local(_now);
+            string cal = d.Calendar == CalendarKind.Julian ? "Julian calendar" : "Gregorian calendar";
+            return d.Year >= 1 ? $"{d.Year} CE ({cal})"
+                : $"{AstroCalendar.YearText(d.Year)} = astronomical year {d.Year.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace("-", "−")} ({cal})";
+        }
     }
 
     private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian before 1582, Gregorian after" : Astronomy.Calendar.ToString();

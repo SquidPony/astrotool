@@ -204,8 +204,20 @@ Three Fable agents in worktrees, in parallel: (1) Vondrák 2011 precession in th
 layer (licence gate first), (3) expert audit of the archaeo tools -> docs/ARCHAEO-AUDIT.md. If a session resumes with
 these unmerged: check `git worktree list` for their branches and merge what finished.
 
-## Milky Way layer (subagent, 2026-12-09; branch worktree-agent-a5d74afd15b6a8f27, not merged, not pushed)
+## Milky Way layer (subagent, 2026-12-09; merged a1aa9d8, pushed)
 Done: data + licence (DECISIONS "Milky Way layer"), `scripts/data/build_milkyway.py`, `wwwroot/data/milkyway.bin`,
 painter in `sky.js` (`drawMilkyWay`, perf phase "milkyway"), `SkyOptions.MilkyWay` + Layers toggle, credit in
 Settings. Both compile checks pass. Not seen in the app (owner's rule): checks are in TESTS-DEFERRED "Milky Way layer".
-Next: merge into feat/make-functional; run the deferred checks after the reset.
+Next: run the deferred checks after the reset.
+
+## Archaeo audit (Fable subagent, 2026-12-09; merged)
+Done. Findings, numbers and proposals: `docs/ARCHAEO-AUDIT.md`. Decisions: DECISIONS.md 2026-12-09. Tests owed:
+TESTS-DEFERRED.md "Archaeo audit fixes". Compile checks pass (Windows app, Core.Tests); no tests run, app not launched.
+- Fixed: Tools Epoch "rises az" (was geometric: up to 1.4° off at 58° N); arcus visionis taken with the star on the
+  horizon (was 1° up); refraction consistent below 0° altitude; Sightline shows Sun/Moon declinations by limb, lunar
+  targets at their geocentric value, pressure/temperature, extinction-angle flag for stars; lunar extremes use each
+  night's parallax; cross-quarter and "megalithic equinox" by time on the Tools page; conventions written into the
+  labels; CSV gains Moon-centre declination, pressure and temperature columns (appended, old rows still load).
+- Proposed only (owner/main session to decide): default arcus visionis for fainter stars, ±Δ standstill band lines,
+  limb choice for the sky-view labels, site-height pressure in the engine, refraction below −1° in the vendored engine,
+  a tooltip for the sky view's centre δ readout (Home.razor was another agent's file).

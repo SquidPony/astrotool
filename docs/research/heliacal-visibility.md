@@ -2,8 +2,10 @@
 
 AstroTool offers two ways to date heliacal phenomena (Tools page, "Heliacal rising and setting"):
 
-1. **Arcus visionis** (default, `Heliacal.Find`): the star is seen when, as it stands 1° up, the Sun is at least
-   AV degrees below the horizon. AV defaults to 11.5 + 1.1·m (clamped 9.5–17°), in line with Schoch-type tables.
+1. **Arcus visionis** (default, `Heliacal.Find`): the star is seen when, at the moment it is on the level horizon
+   (true altitude 0°, the classical definition), the Sun is at least AV degrees below the horizon. AV defaults to
+   11.5 + 1.1·m (clamped 9.5–17°). Until the 2026-12-09 audit the star was taken 1° up, which made the same AV about
+   1° stricter (Sirius a day later); see `docs/ARCHAEO-AUDIT.md`, finding 3.
 2. **Physical (Schaefer)** (`HeliacalPhysical.Find`, physics in `SchaeferVisibility`): every 2 minutes from
    astronomical dawn to sunrise (sunset to dusk) the model computes the object's altitude above the local skyline,
    the extinction toward it, the sky brightness in its direction (night sky, twilight or daylight, moonlight) and the

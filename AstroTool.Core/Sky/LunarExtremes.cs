@@ -4,12 +4,19 @@ using AE = CosineKitty.Astronomy;
 namespace AstroTool.Core.Sky;
 
 /// <summary>One monthly declination extreme of the Moon (geocentric, of date) and where it rises and sets at the site.</summary>
-public sealed record LunarExtreme(SkyTime Time, bool North, double DeclinationDeg, double? RiseAzimuthDeg, double? SetAzimuthDeg);
+public sealed record LunarExtreme(SkyTime Time, bool North, double DeclinationDeg, double? RiseAzimuthDeg, double? SetAzimuthDeg)
+{
+    /// <summary>The Moon's equatorial horizontal parallax at that instant (degrees).</summary>
+    public double ParallaxDeg { get; init; } = Archaeo.LunarParallax;
+}
 
 /// <summary>
 /// The Moon's monthly declination extremes ("lunistices") and the 18.6-year standstill envelope. Uses the corrected
-/// engine, so the answers hold for ancient epochs too. Rise/set azimuths are for the Moon's centre on a flat
-/// (0°) horizon seen from the surface: geocentric altitude +0.95° (parallax) and standard refraction.
+/// engine, so the answers hold for ancient epochs too. Declinations are geocentric, for the Moon's centre, on the
+/// true equator of date. Rise/set azimuths are for the Moon's centre on a flat (0° apparent) horizon seen from the
+/// surface, with the parallax of that instant and standard refraction (1010 hPa, 10 °C), for a Moon that has
+/// exactly the extreme declination. The real moonrise falls up to half a day from the extreme, when the declination
+/// is up to 0.2° short of it (typically 0.05°), which Thom met by extrapolating between nights.
 /// </summary>
 public static class LunarExtremes
 {
@@ -21,6 +28,10 @@ public static class LunarExtremes
         var v = AE.RotateVector(AE.Rotation_EQJ_EQD(at), AE.GeoMoon(at));
         return Math.Asin(v.z / v.Length()) / Deg;
     }
+
+    /// <summary>Equatorial horizontal parallax of the Moon (degrees) at an instant, from its geocentric distance.</summary>
+    public static double Parallax(SkyTime t) =>
+        Math.Asin(6378.137 / (AE.GeoMoon(t.Astro).Length() * 149597870.7)) / Deg;
 
     /// <summary>All monthly extremes between two instants, in time order.</summary>
     public static List<LunarExtreme> Find(SkyTime from, SkyTime to, GeoLocation where)
@@ -37,12 +48,13 @@ public static class LunarExtremes
                 var (t, dec) = Refine(from.AddDays(d - 2 * step), from.AddDays(d), max);
                 if (t >= from && t <= to)
                 {
-                    // Refraction raises the apparent Moon by ~0.57° at the horizon; parallax lowers it by ~0.95°:
-                    // its centre appears on the horizon when its geocentric altitude is about +0.95° - 0.57°.
-                    double geoAlt = Archaeo.LunarParallax - 0.5667;
+                    // Refraction raises the apparent Moon by ~0.57° at the horizon; parallax lowers it by 0.90°–1.02°
+                    // (the value at this instant, from the Moon's distance): its centre appears on a flat horizon
+                    // when its geocentric altitude is about +0.95° − 0.57°.
+                    double hp = Parallax(t);
                     result.Add(new LunarExtreme(t, max, dec,
-                        Archaeo.AzimuthAt(dec, where.LatitudeDeg, geoAlt, true),
-                        Archaeo.AzimuthAt(dec, where.LatitudeDeg, geoAlt, false)));
+                        Archaeo.RiseAzimuth(dec, where.LatitudeDeg, null, true, true, 0, hp),
+                        Archaeo.RiseAzimuth(dec, where.LatitudeDeg, null, false, true, 0, hp)) { ParallaxDeg = hp });
                 }
             }
             prev2 = prev1; prev1 = cur;
