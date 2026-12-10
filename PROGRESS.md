@@ -250,6 +250,9 @@ Merged 2026-12-10: date-range notice (058d59a), Pluto Chebyshev fit (0b66a5f; da
 Tycho-2 (e4df33d). 1.10.0 built and on the phone (cold start ok). Follow-up agent running: restore ~31 naked-eye stars
 missing from stars.csv (ξ UMa, ξ Sco, γ¹ Vel...), Hipparcos licence credit, deep-sky marking cap at limit 10.
 Open: Huber 2006 ΔT-σ constants were written from memory (DECISIONS 2026-12-10) - check against the paper.
+Bright-star follow-up merged (38 stars added, all old hip ids kept; deep-sky marks capped at limit+4, max 12);
+1.10.1 on the phone (cold start ok), pushed. Still missing vs BSC: 7 Miras + T CrB (Hipparcos lists them faint).
+Next: deferred tests after the Fri 2026-12-11 reset, then a release of 1.10.x.
 
 ## Date-range warning (Fable round 3)
 Done 2026-12-10 in worktree branch `worktree-agent-affed6b4ee30f5e33` (not merged, not run; both compile checks pass).
