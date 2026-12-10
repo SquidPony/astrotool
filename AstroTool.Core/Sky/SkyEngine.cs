@@ -217,6 +217,22 @@ public static class SkyEngine
             var (r, d, alt, az, airless, _) = SkyEngine.Project(v, _toDate, _toHor);
             return (r, d, alt, az, airless, constellation);
         }
+
+        /// <summary>
+        /// Apparent (refracted) altitude only, by the same steps as <see cref="Project"/> but without the equatorial
+        /// coordinates of date or the constellation lookup: for sampling many objects over a night.
+        /// </summary>
+        public double Altitude(double raHoursJ2000, double decDegJ2000, double pmRaMasPerYear = 0, double pmDecMasPerYear = 0,
+            double parallaxMas = 0)
+        {
+            var (raDeg, decDeg) = StarMotion.Propagate(raHoursJ2000 * 15, decDegJ2000, pmRaMasPerYear, pmDecMasPerYear,
+                parallaxMas, 0, _yearsSinceJ2000);
+            double ra = raDeg * Math.PI / 180.0, dec = decDeg * Math.PI / 180.0;
+            double x = Math.Cos(dec) * Math.Cos(ra) + _vx, y = Math.Cos(dec) * Math.Sin(ra) + _vy, z = Math.Sin(dec) + _vz;
+            double n = Math.Sqrt(x * x + y * y + z * z);
+            var hv = AE.RotateVector(_toHor, new AstroVector(x / n, y / n, z / n, _time));
+            return AE.HorizonFromVector(hv, Refraction.Normal).lat;
+        }
     }
 
     private static (double Ra, double Dec, double Alt, double Az, double AltAirless, double Dist)
