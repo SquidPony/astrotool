@@ -237,11 +237,14 @@ public static partial class HistoricalEclipses
         if (c.Max is { Up: true } m)
         {
             string horizon = c.Horizon == null ? "" : c.Rising ? ", Sun rises eclipsed" : ", Sun sets eclipsed";
+            // Whole degrees; a Sun just up can have a refracted centre a few tenths below 0, which must not print as "-0".
+            double r = Math.Round(m.AltitudeDeg);
+            string alt = (r == 0 ? 0 : r).ToString("F0", Inv);
             return c.Seen switch
             {
-                SiteSolarType.Total => $"total, Sun {m.AltitudeDeg.ToString("F0", Inv)}° up{horizon}",
-                SiteSolarType.Annular => $"annular, Sun {m.AltitudeDeg.ToString("F0", Inv)}° up{horizon}",
-                _ => $"partial, magnitude {mag}, Sun {m.AltitudeDeg.ToString("F0", Inv)}° up{horizon}",
+                SiteSolarType.Total => $"total, Sun {alt}° up{horizon}",
+                SiteSolarType.Annular => $"annular, Sun {alt}° up{horizon}",
+                _ => $"partial, magnitude {mag}, Sun {alt}° up{horizon}",
             };
         }
         string when = c.Rising ? "at sunrise" : "at sunset";
