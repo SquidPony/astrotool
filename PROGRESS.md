@@ -679,3 +679,4 @@ Branch worktree-agent-a89982526193e6527 (from feat/make-functional 46fe9e0). No 
 fd59edb sky view (true-of-date grid, ◎ instrument cycling, field stop); Goal-Year Moon sections merged after it.
 Both compile checks pass; pushed. Android target not compiled since 1.14.0. Next: 1.15.0 APK (carries the
 Validation pin) and install; deferred tests after the Fri 2026-12-11 reset.
+1.15.0 (27eaff7) built (Android compiles; no NU1903) and installed on the phone 2026-12-10, cold start OK.
