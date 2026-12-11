@@ -44,7 +44,8 @@ public enum RecordContact { Begin, CentralBegin, Maximum, CentralEnd, End }
 /// <summary>
 /// How a timed record counts. The value and its allowance are in the unit of the reference:
 /// <list type="bullet">
-/// <item>equinoctial hours from the nearest sunrise, sunset, moonrise or moonset, or as local apparent solar time
+/// <item>equinoctial hours from a sunrise, sunset, moonrise or moonset (the one nearest to where the count puts it, so
+/// a count may exceed half a day), or as local apparent solar time
 /// (<see cref="Sundial"/>, 12 = the Sun on the meridian, 0 or 24 = midnight) or local mean time (<see cref="MeanTime"/>,
 /// sundial minus the equation of time, e.g. a clepsydra set by the mean day);</item>
 /// <item>seasonal (temporal, unequal) hours: daylight, sunrise to sunset, in 12 (<see cref="SeasonalDay"/>, counted from
@@ -283,9 +284,28 @@ public static partial class HistoricalEclipses
         return t == null ? null : t.ut - ut0;
     }
 
-    /// <summary>Days from <paramref name="ut0"/> to the rise or set of <paramref name="body"/> nearest to ut0 + x (the first after x − 0.52 d), or null.</summary>
-    private static double? NearestRiseSet(Body body, Observer obs, Direction direction, double ut0, double x, in HorizonRule rule) =>
-        RiseSet(body, obs, direction, ut0, x - 0.52, 1.04, rule);
+    /// <summary>
+    /// Days from <paramref name="ut0"/> to the rise or set of <paramref name="body"/> nearest to ut0 + x, or null when
+    /// there is none within 0.52 d of it.
+    /// </summary>
+    private static double? NearestRiseSet(Body body, Observer obs, Direction direction, double ut0, double x, in HorizonRule rule)
+    {
+        if (RiseSet(body, obs, direction, ut0, x - 0.52, 1.04, rule) is not { } first) return null;
+        if (first >= x) return first;
+        // The first is before x: one after x is nearer only if it comes within x − first.
+        return RiseSet(body, obs, direction, ut0, x, x - first, rule) is { } next && next - x < x - first ? next : first;
+    }
+
+    /// <summary>
+    /// Hours from the rise or set that a count "<paramref name="value"/> hours after" (<paramref name="after"/>) or
+    /// "before" it refers to, to the contact at ut0 + x (negative before it, for "after"): the event nearest to where
+    /// the count puts it, so that a count of more than half a day is measured from the right sunrise or sunset.
+    /// </summary>
+    private static double? HoursFrom(Body body, Observer obs, Direction direction, double ut0, double x, double value, bool after, in HorizonRule rule)
+    {
+        double expected = after ? x - value / 24 : x + value / 24;
+        return NearestRiseSet(body, obs, direction, ut0, expected, rule) is { } at ? (after ? x - at : at - x) * 24 : null;
+    }
 
     /// <summary>Local apparent solar (sundial) hours at ut0 + x for the (turned) site.</summary>
     private static double SundialHours(Observer obs, double ut)
@@ -325,12 +345,12 @@ public static partial class HistoricalEclipses
         double? hours;
         switch (r.Reference)
         {
-            case TimeReference.AfterSunrise: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x, rule)) * 24; break;
-            case TimeReference.BeforeSunrise: hours = (NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x, rule) - x) * 24; break;
-            case TimeReference.AfterSunset: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x, rule)) * 24; break;
-            case TimeReference.BeforeSunset: hours = (NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x, rule) - x) * 24; break;
-            case TimeReference.AfterMoonrise: hours = (x - NearestRiseSet(Body.Moon, obs, Direction.Rise, ut0, x, rule)) * 24; break;
-            case TimeReference.BeforeMoonset: hours = (NearestRiseSet(Body.Moon, obs, Direction.Set, ut0, x, rule) - x) * 24; break;
+            case TimeReference.AfterSunrise: hours = HoursFrom(Body.Sun, obs, Direction.Rise, ut0, x, r.Value, true, rule); break;
+            case TimeReference.BeforeSunrise: hours = HoursFrom(Body.Sun, obs, Direction.Rise, ut0, x, r.Value, false, rule); break;
+            case TimeReference.AfterSunset: hours = HoursFrom(Body.Sun, obs, Direction.Set, ut0, x, r.Value, true, rule); break;
+            case TimeReference.BeforeSunset: hours = HoursFrom(Body.Sun, obs, Direction.Set, ut0, x, r.Value, false, rule); break;
+            case TimeReference.AfterMoonrise: hours = HoursFrom(Body.Moon, obs, Direction.Rise, ut0, x, r.Value, true, rule); break;
+            case TimeReference.BeforeMoonset: hours = HoursFrom(Body.Moon, obs, Direction.Set, ut0, x, r.Value, false, rule); break;
             case TimeReference.Sundial:
             case TimeReference.MeanTime:
                 double clock = SundialHours(obs, ut0 + x);

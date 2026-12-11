@@ -2,6 +2,7 @@
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.LocationService Places
 @inject AstroTool.Services.MeasurementStore Log
+@implements IDisposable
 
 @* Reduce a measured sightline (azimuth + apparent horizon altitude) to declination and list matching targets. *@
 <div class="panel sight-panel">
@@ -93,15 +94,34 @@
         _saved = $"Saved: az {Az:F2}°, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log; Tools has the field log and a curvigram of them all).";
     }
 
-    protected override void OnInitialized() { Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute(); }
+    private GeoLocation _where;
 
-    // The result belongs to the site it was computed for: work it out again for the observer's own.
+    protected override void OnInitialized()
+    {
+        Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute();
+        Astronomy.Changed += OnSkyChanged;
+    }
+
+    public void Dispose() => Astronomy.Changed -= OnSkyChanged;
+
+    // The result belongs to the site it was computed for: when the place changes (the top bar's way back from a visited
+    // place, a tour, Settings), work it out again for the new one.
+    private void OnSkyChanged()
+    {
+        if (Astronomy.Where == _where) return;
+        _ = InvokeAsync(() => { if (Astronomy.Where != _where) { Compute(); StateHasChanged(); } });
+    }
+
     private void ReturnHome() { Places.ReturnHome(); Compute(); }
 
     private void UseView() { Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2); Compute(); }
 
-    private void Compute() => _result = Archaeo.Sightline(Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), Astronomy.Where, Astronomy.Now,
-        Pressure is > 0 ? Pressure : null, Temperature);
+    private void Compute()
+    {
+        _where = Astronomy.Where;
+        _result = Archaeo.Sightline(Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), _where, Astronomy.Now,
+            Pressure is > 0 ? Pressure : null, Temperature);
+    }
 
     private void UseSitePressure() { Pressure = Math.Round(Archaeo.PressureAtHeight(Astronomy.Where.HeightM)); Compute(); }
 

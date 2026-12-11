@@ -438,6 +438,11 @@ Test file: new ZenithGnomonTests.cs
 
 ---
 
+### Review-doubt fixes (Opus round 14)
+- Core: CentralWindows on an eclipse whose window has the Sun up only off-centre (or up at both ends, down between) gives the Sun-up stretch(es) with sunrise/sunset edges; windows of ordinary cases unchanged.
+- Core: Constrain with a Timed AfterSunset record of 17.3 h (2010 Dec 21 lunar U1, 60° N 25° E) contains the nominal ΔT.
+- Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
+
 ## Tier 2: needs the app on Windows
 
 UI behaviour per card and page. Build and start the Windows app, then work through one heading at a time; record anything odd in the heading's DECISIONS or PROGRESS entry.
@@ -739,6 +744,10 @@ Sky-view checks assume the default site unless a line names another.
 - Sky view with data/mulapin.json missing or broken: one console error, no fetch per frame; the rest of the sky draws normally.
 
 ---
+
+### Review-doubt fixes (Opus round 14)
+- App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
+- App: open the Sightline panel at a guest place, tap the top-bar guest label: δ and matches change to the own site.
 
 ## Tier 3: needs the phone
 

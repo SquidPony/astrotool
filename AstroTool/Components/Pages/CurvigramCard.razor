@@ -2,6 +2,7 @@
 @using System.Text
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.LocationService Places
 @implements IDisposable
 
 @* Declination curvigram of saved and pasted orientations, with a random-orientation test (AstroTool.Core/Sky/Curvigram.cs). *@
@@ -51,6 +52,11 @@
         <label class="field-label" title="Missing ± declination">± δ <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" min="0" @bind="_defDec" @bind:after="Reparse" /></label>
         <label class="field-label" title="Rows given as declinations have no horizon: the test draws their random azimuths on a level horizon at this apparent altitude">Horizon for δ rows <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" @bind="_nullAlt" @bind:after="Reparse" /></label>
     </div>
+    @if (Places.IsGuest)
+    {
+        <p class="note-dim">Visiting @(Astronomy.Location.Name ?? "another place"): the latitude above starts at your own site's
+            (@OwnName, @Places.OwnSite.Latitude.ToString("F2", Inv)°), and the skyline option below is your own site's.</p>
+    }
     @foreach (var p in _pasteProblems.Take(8)) { <div class="note">@p</div> }
 
     <div class="card-title sub">Target lines</div>
@@ -92,9 +98,9 @@
         <label class="field-label" title="Random-number seed: the same seed and inputs give the same result">Seed <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" min="0" step="1" @bind="_seed" /></label>
         <select class="astro-input" style="flex:1 1 12em" @bind="_nullHorizon" @bind:after="Recompute" aria-label="Horizon for random azimuths">
             <option value="own">Random azimuths: each structure's own altitude all round</option>
-            @if (Astronomy.Horizon != null)
+            @if (Places.OwnHorizon != null)
             {
-                <option value="skyline">Random azimuths: this site's skyline (structures here)</option>
+                <option value="skyline">Random azimuths: @(Places.IsGuest ? $"your site's skyline ({OwnName}; structures there)" : "this site's skyline (structures here)")</option>
             }
             <option value="level">Random azimuths: level horizon, 0° apparent</option>
         </select>
@@ -181,7 +187,8 @@
 
     protected override void OnInitialized()
     {
-        _pasteLat = Math.Round(Astronomy.Where.LatitudeDeg, 4);
+        // The observer's own site, not a visited (guest) place: pasted structures are most likely the observer's own.
+        _pasteLat = Math.Round(Places.OwnSite.Latitude, 4);
         _year = Astronomy.Clock.Local(Astronomy.Now).Year;
         Log.Changed += OnLogChanged;
         Recompute();
@@ -228,14 +235,23 @@
 
     private static HorizonProfile Level0 { get; } = new(new[] { (0.0, 0.0), (180.0, 0.0) });
 
-    /// <summary>The horizon the test uses for a structure at (lat, lon), by the chosen option; null = its own altitude.</summary>
-    private HorizonProfile? NullSkyline(double? lat, double? lon) => _nullHorizon switch
+    /// <summary>
+    /// The horizon the test uses for a structure at (lat, lon), by the chosen option; null = its own altitude. The
+    /// skyline is the observer's own site's (also while a guest place is shown), for structures within 0.01° of it.
+    /// </summary>
+    private HorizonProfile? NullSkyline(double? lat, double? lon)
     {
-        "level" => Level0,
-        "skyline" when Astronomy.Horizon is { } h && (lat is null ||
-            (Math.Abs(lat.Value - Astronomy.Where.LatitudeDeg) < 0.01 && Math.Abs(lon!.Value - Astronomy.Where.LongitudeDeg) < 0.01)) => h,
-        _ => null,
-    };
+        var own = Places.OwnSite;
+        return _nullHorizon switch
+        {
+            "level" => Level0,
+            "skyline" when Places.OwnHorizon is { } h && (lat is null ||
+                (Math.Abs(lat.Value - own.Latitude) < 0.01 && Math.Abs(lon!.Value - own.Longitude) < 0.01)) => h,
+            _ => null,
+        };
+    }
+
+    private string OwnName => Places.OwnSite.Name ?? "your site";
 
     private string SavedName(Measurement m)
     {

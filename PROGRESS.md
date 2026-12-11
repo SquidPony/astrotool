@@ -826,3 +826,25 @@ Done: TESTS-DEFERRED.md rewritten into five tiers in run order (0 data and machi
 2 Windows app 217, 3 phone 38, 4 source or owner 11). 569 checks before; 555 kept (36 of them marked SUPERSEDED) plus 14 exact duplicates folded in and
 listed, so 569 are accounted for. No check text dropped; no tests run, no code touched.
 Next: after the reset, work the tiers top to bottom; start Tier 1 with the stale pins (catalogue count, pre-755 CE UT dates, PlutoDeepTimeTests).
+
+## Review doubts fixed (Opus round 14)
+Six round-13 doubts fixed, one commit each; console checks in scratchpad fx14 (no tests, no app runs). Left alone (owner
+questions): decimal comma "4,17" in the compare box, the Lunar Six block lead-in, Schaefer linear interpolation.
+- 84b2b63 CentralWindows edges use BisectSeconds (were 40 halvings at a days tolerance); edges same to 0.1 s.
+- e4d5f21 CentralWindows: Sun-up at mid-eclipse sampled every 300 s of ΔT across each window, near misses (≤ 1.5° under)
+  refined; each Sun-up stretch its own window (an off-centre one is no longer dropped; up-down-up splits in two).
+  Real scan (10,176 eclipse-site pairs) unchanged and as fast; synthetic cases found.
+- 38328c9 NearestRiseSet is the nearest event (within 0.52 d); timed counts are measured from the event nearest
+  contact ∓ count, so a count over ~12.5 h (long night) works (2010 Dec 21 from 60° N: old no range, new nominal).
+- 159a8b4 Goal-Year NAN null ("—", no prediction, out of the statistics) when the calendar evening has no moonset.
+- b391d2d Curvigram: paste latitude and skyline option from the own site while visiting (LocationService.OwnSite,
+  OwnHorizon), with a note naming it.
+- e4c5d69 Sightline panel recomputes when the site changes (AstronomyService.Changed, removed on close).
+
+Checks (filed in TESTS-DEFERRED Tier 1 / Tier 2 by the main session):
+- Core: CentralWindows on an eclipse whose window has the Sun up only off-centre (or up at both ends, down between) gives
+  the Sun-up stretch(es) with sunrise/sunset edges; windows of ordinary cases unchanged.
+- Core: Constrain with a Timed AfterSunset record of 17.3 h (2010 Dec 21 lunar U1, 60° N 25° E) contains the nominal ΔT.
+- Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
+- App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
+- App: open the Sightline panel at a guest place, tap the top-bar guest label: δ and matches change to the own site.
