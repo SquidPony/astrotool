@@ -55,9 +55,14 @@ public class MeasurementSaveCompatTests
     public void Old_log_exports_to_csv_with_old_columns_first()
     {
         var list = JsonSerializer.Deserialize<List<Measurement>>(OldLog, Web)!;
-        var csv = Measurements.ToCsv(list).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var csv = Measurements.ToCsv(list).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
         Assert.StartsWith("time_ut,jd_ut,site,latitude_deg,longitude_deg,height_m,azimuth_deg,azimuth_err_deg,apparent_altitude_deg,altitude_err_deg,declination_deg,declination_min_deg,declination_max_deg,source,note,", csv[0]);
+        Assert.EndsWith(",note,declination_moon_centre_deg,pressure_hpa,temperature_c", csv[0]);
         Assert.Equal(3, csv.Length);
-        Assert.Contains("1010", csv[1]);
+        // Both old rows: the standard atmosphere in the last two columns, the quoted site and the note kept.
+        Assert.EndsWith(",1010,10", csv[1]);
+        Assert.EndsWith(",1010,10", csv[2]);
+        Assert.Contains("\"Callanish \"\"main\"\"\"", csv[1]);
+        Assert.Contains("Old entry, ünïcödé", csv[1]);
     }
 }
