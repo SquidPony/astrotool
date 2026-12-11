@@ -47,12 +47,16 @@ public class AstronomyService
         get { lock (_gate) return new(_location.Latitude, _location.Longitude, _location.AltitudeMeters); }
     }
 
-    /// <summary>The observer's time zone: the location's own zone if known, else the device's.</summary>
+    /// <summary>
+    /// The observer's time zone: the location's own zone if known, else the device's. A place without a zone may
+    /// carry "LMT", "LAT" or a typed fixed offset instead (<see cref="LocalTimeZones"/>); a stand-in zone is returned.
+    /// </summary>
     public TimeZoneInfo Zone
     {
         get
         {
             var id = Location.TimeZoneId;
+            if (LocalTimeZones.Create(id) is { } local) return local;
             if (!string.IsNullOrEmpty(id))
             {
                 try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
@@ -85,10 +89,13 @@ public class AstronomyService
     /// <summary>Calendar used to show and enter dates (Auto = Julian before 1582-10-15).</summary>
     public CalendarKind Calendar { get; set; } = CalendarKind.Auto;
 
-    /// <summary>The observer's wall clock (zone where known, local mean time for historical dates).</summary>
+    /// <summary>
+    /// The observer's wall clock (zone where known, local mean time for historical dates; a place without a zone can
+    /// keep local mean time, sundial time or a typed fixed offset at all dates, see <see cref="LocalTimeZones"/>).
+    /// </summary>
     public ObserverClock Clock
     {
-        get { var loc = Location; return new ObserverClock(Zone, loc.Longitude, Calendar); }
+        get { var loc = Location; return new ObserverClock(Zone, loc.Longitude, Calendar, LocalTimeZones.KindOf(loc.TimeZoneId)); }
     }
 
     /// <summary>The simulated (or live) instant, at any epoch.</summary>
