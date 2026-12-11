@@ -653,3 +653,4 @@ list after the reset and delete lines as they are done.
 ## Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
 - Curvigram paste: tab-separated rows with decimal commas ("Temple 1<TAB>112,5<TAB>0,5<TAB>1,2<TAB>0,2", as a spreadsheet copies on a German or French system) give az 112.5, alt 1.2; comma-separated and semicolon lists unchanged.
 - Gnomon: set slope 90, facing 90 (east wall), then slope back to 0: the plot keeps north at the top (June noon shadow points north at 50 N), "On the surface" up = north, and the solstice φ/ε line gives the site latitude and about 23.4°.
+- Sightline panel while visiting a place from the eclipse tool: tap "↩ My site" in the panel; δ, the Sun/Moon rows and the matches change to the home latitude shown in the line below them.
