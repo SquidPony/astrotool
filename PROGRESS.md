@@ -903,3 +903,4 @@ Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is 
   (DECISIONS 2026-12-11 "Tier 1 tests for eclipses, ΔT and time").
 Lines left in my sections: two card-only lines marked [Tier 2] (largest phase seen row, bracketed altitudes); lunar
 magnitude at rising/setting (needs SMH table S14's ΔT values); CentralWindows up-down-up (no case found).
+Done: both compile checks pass; DeltaT, DateReliability, HistoricalEclipses, EclipseRecord and TimeSystems tests 217/217.
