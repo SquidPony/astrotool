@@ -530,3 +530,5 @@ list after the reset and delete lines as they are done.
 - Card: "kè after midnight" 25 with ± 0.5 at Chang'an gives the same ΔT range as a sundial time of 6.12 h ± 0.24 h (6:07 ± 14 min); 100 is rejected ("0 to 99").
 - Card: the kè select reads "100 kè (to 1628)", "96 kè (Liang 507–544; from 1628, Qing)", "108 kè (Liang 544 – Chen c. 560)", "120 kè (5 BCE; Wang Mang)"; the note under the statements cites Suishu, Stephenson 2007, Sôma et al. 2004 and Huber and De Meis 2004.
 - Stephenson 2007 (JAHH 10, 211) table 2 reproduced with the shí clock, Daxing 34.27° N 108.90° E: 585 Jul 31 maximum "wei 5 kè" → sundial 14.32 h; 586 Dec 16 last contact "chen after 2 kè" → 7.72 h (as a range 7.60 ± 0.12 h the card's interval). ΔT near his 10,400 and 3,700/6,900 s (his Moon differs; expect ± 100 s or so).
+- Lunar crescent card: the rules legend names Bruin 1977 and Fatoohi 1998 for L12 and "his rough formula" for F; no verdict changes against the round-7 numbers.
+- Eclipse card: the eye-height dip for 12.5 m still reads 0.10° (formula unchanged, comment only).

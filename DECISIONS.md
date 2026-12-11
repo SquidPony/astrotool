@@ -2,6 +2,53 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Source check 2 (Opus round 9)
+Second pass over values written "from memory" (grep of DECISIONS, PROGRESS, docs and code comments for "from memory",
+"unverified", "not fetched", "not seen", "recalled"). Each source was fetched and read today; copies in the session
+scratchpad `src9/dl` (not in the repo). Numbers from a console harness there (`src9/harness`). Nothing run in the app.
+
+| Item | Where used | Source read | Verdict | Change |
+|---|---|---|---|---|
+| Kè per day by period (100; 120 Ai 5 BCE and Wang Mang; 96 Liang 507; 108 Liang 544; 96 Qing) | `ChineseTime.Systems`, eclipse card | Suishu ch. 19 (Treatise on astronomy, zh.wikisource): 100 kè; Ai's 120 "soon abandoned", Wang Mang used it; Liang Tianjian 6 (507) 96; Datong 10 (544) 108; Chen, Tianjia era (560–566), back to 100. Sôma, Kawabata & Tanikawa 2004, PASJ 56, 887, §1 (NAO copy): 100 kè until 1628, 96 after | Confirmed, two edges corrected: 108 ended under Chen (c. 560), 96 dates from 1628 (Chongzhen reform; official under the Qing 1645) | Labels only: "100 kè (to 1628)", "108 kè (Liang 544 – Chen c. 560)", "96 kè (Liang 507–544; from 1628, Qing)" |
+| How "n kè" is read | `ChineseTime.Shi`, `KeInterval`, card "kè after midnight" | Stephenson 2007, JAHH 10, 211, p. 213 and table 2: kè are intervals (after Needham et al. 1986), take the midpoint; "at 5 marks in wei" = 14.32 h = 13 h + 5.5 kè, "at the entrance to 3 marks" = start, "after 2 marks" = end. Sôma et al. §3.4–3.6: each double hour begins at 0 kè 0 fēn | Corrected: n kè is the interval n to n + 1 elapsed. The app took n exactly | Centre now n + 0.5 kè, half-width 0.5 kè plus the allowance; default allowance 1 → 0.5 kè, so the total window keeps its width (± 1 kè) and moves 0.5 kè later: 7.2 min in a 100-kè day, so ΔT limits from such a record move about −430 s |
+| zǐ from 23:00 | `ChineseTime.ShiStart` | Stephenson 2007 table 1 (23–01, Sui/Tang); Sôma et al. abstract and §3.6: in Song sources (Songshi ch. 70, 76) noon is the start of wǔ, so zǐ begins at 0:00, "1 hour should be added" to Stephenson's and Steele's tables for the Song | Corrected for the Song (960–1279) | New `song` flag and a "Song count" box on the card, ticked automatically when the opened eclipse falls in 960–1279; a Song shí reading moves 1 h later (ΔT limits about −3,600 s) |
+| chū / zhèng halves "from the Tang" | Units.cs remarks, card note | Sôma et al. §1 (from Yuanshi): halves of 4⅙ kè "from the end of the Tang" | Corrected wording (Stephenson 2007 reads the 761 CE zhèng as "precisely") | Text only |
+| Dusk and dawn 2.5 kè from sunset and sunrise | `ChineseTime.DuskKe` | Suishu ch. 19 ("2.5 kè before sunrise it is dawn, 2.5 kè after sunset dusk"); Sôma §3.2 (Houhanshu to Jiutangshu); Stephenson 2007 p. 214 | Confirmed (Song day/night tables leave dawn and dusk out, Sôma §3.6; the watches are not affected) | None |
+| Five watches gēng of five points, taken at midpoints | `ChineseTime.Watch` | Stephenson 2007 p. 214 (points of 20–30 min, midpoints); Sôma p. 888 | Confirmed | None |
+| Magnitudes in twelfths and fēn | card unit select | Huber & De Meis 2004, Babylonian eclipse observations (van Gent's copy), p. 20: "12 fingers correspond to totality"; Stephenson 2007 pp. 212–213: Sui records in fifteenths ("6/15"), a Tang record in tenths. Greek digits: only Wikipedia "Digit" (Plutarch, Moralia XII); Almagest VI.7 not seen | Confirmed (Greek digits secondary only) | Card note cites them |
+| Dip 1.76′ √h (refraction), geometric 1.93′ √h | `HorizonDipDeg`, `LunarCrescent.DipDeg`, both cards | Bowditch, American Practical Navigator (NGA Pub. 9, 2019), vol. 1, appendix B: D = 1.76′ √h(m), 0.97′ √h(ft). Geometric: √(2h/R) with R = 6371 km = 1.926′ √h | Confirmed | Comments cite it |
+| Lag ≥ 48 min, "Babylonian rule" | `CrescentCriterion.Lag48`, crescent card | Fatoohi 1998, PhD Durham (etheses 996), p. 54: Bruin 1977 (p. 333) first called it Babylonian, without a source; pp. 117–119: an early Indian (and Arab) rule; 22 naked-eye sightings below 48 min, 16 of them Babylonian, the shortest 29 min | The rule is as the literature states it; "Babylonian" is a misattribution | Doc and card legend say so; rule unchanged |
+| Fotheringham ARCV > 12.0 − 0.008 DAZ² | `CrescentSighting.Fotheringham` (flag "F" only) | Fatoohi 1998 pp. 102–103, eq. 7.1 and table 7.2 (Fotheringham 1910 itself: ADS scans answered 502) | Confirmed as Fotheringham's own "rough approximation"; his tabulated curve is up to 1.2° higher at DAZ 15–20°, and his altitude is the Moon's true altitude at sunset, not ARCV at the best time (on the almanac sunset that makes "F" about 0.8° generous) | Doc text; numbers unchanged (owner question 14) |
+| Babylon 32.55° N 44.42° E | `BabylonianCalendar.Babylon`, cards | SMH 2016 supplement S3 (−694 note, p. 3); Huber & De Meis 2004 p. 27 (SMN's values, against MCC's 44.5, 32.5) | Confirmed | None |
+| Cubit 2.2° | Normal Stars "Other…" start | Fatoohi 1998 pp. 8 and 17: cubit 2.2°, finger 0.092°, from Fatoohi & Stephenson 1998, "Angular measurements in Babylonian astronomy", Archiv für Orientforschung 44/45 (article not seen) | Source found (the round-7 guess was right) | For the Babylonian agent: a preset "2.2° / 24 (Fatoohi & Stephenson 1998)" in `CubitMeasure.Presets`; default stays 2.3° |
+| P&D used Schoch's criterion | calendar default rule | Fatoohi 1998 p. 31: his converter and P&D's tables "both ... use the visibility criterion of Schoch" | Confirmed | None |
+| P&D's Julian date = the day after the evening | `BabylonianCalendar` | van Gent's converter page: the Western dates are "post-midnight equivalents"; P&D's Nisannu 1 of SE −256 is JDN 1514074 = 23 Apr 568 BCE | Confirmed (P&D's book not seen) | None |
+| Britton's "about 498 BCE" | DECISIONS only | Britton 2007 abstract (JSTOR, Calendars and Years): intercalation "frozen early in the 5th century BC" | Partly: the year itself comes from P&D's table | None |
+| Meeus mean new moon 2451550.09766 + 29.530588861 k | counting only | book not found online; k = 0 is 6 Jan 2000 14:21 TT, NASA's phase catalogue has the new moon 6 Jan 2000 18:14 UT | Unverified, harmless (only numbers lunations; P&D's 8,670 months were checked consecutive) | None |
+| 2024–25 stations and oppositions | DECISIONS "Modern check" | NAOJ Calendar and Ephemeris Office, "Celestial phenomena" 2024, 2025 (UT, ΔT 69.0 s); Romanian Astronomical Institute, phenomena 2024 and 2025 (UTC+2) | Oppositions and inferior conjunctions confirmed to 1–3 min. Stations: **not** on the published days. Both almanacs list stations in right ascension; the app's are in ecliptic longitude. Our engine's RA stations match the almanacs to 0–8 min | For the Babylonian agent (below) |
+| Masses of 61 Cyg, 70 Oph, η Cas A, ξ Boo | `apply_binary_motions.py` | Kervella et al. 2008 table 3 (0.690, 0.605); Eggenberger et al. 2008 table 1 (0.89, 0.73); Boyajian et al. 2012 table 12 (0.972 ± 0.012); Fernandes et al. 1998, A&A 338, 455, table 3 (ξ Boo 0.90, 0.66; η Cas B 0.57 ± 0.07) | Confirmed | Comments only; no data change |
+| Vondrák, Capitaine & Wallace 2011 coefficients | `Precession` | ERFA `ltpecl.c`, `ltpequ.c` (liberfa master) | Confirmed: all 130 numbers identical | None |
+| Ptolemy's Phaseis: 12° (1st mag), 15° (2nd) | ARCHAEO-AUDIT text | Ptolemaeus Arabus et Latinus, work A.4.1 (B. van Dalen): al-Bīrūnī, Qānūn IX.7, pp. 1129–1132 | Confirmed (through al-Bīrūnī) | None |
+| Still unverified | — | Schaefer & Liller 1990 refraction spread and the −1° ray-tracing figure (ADS 502); published 2025/2015 standstill values; three VAT 4956 values marked (m) (Diaries vol. I not available); Swiss Ephemeris's crescent treatment; MET Norway and Pleiades licences | Unverified | None; none of them sets a computed default |
+
+- **For the Babylonian agent (`PlanetPhenomena.cs`, Planet phenomena card; not edited here).** Stations are
+  turning points in apparent ecliptic longitude (right for Babylonian purposes), but almanacs list stations in right
+  ascension, so the round-8 "modern check" was wrong to call them "on the published days". Measured (harness, UT):
+  Mars Φ longitude 2024-12-06 23:33, RA 2024-12-07 20:58 (NAOJ 20:59); Mars Ψ 2025-02-24 02:01 / 09:37 (09:35);
+  Jupiter Φ 2024-10-09 07:04 / 07:12 (07:13); Jupiter Ψ 2025-02-04 09:39 / 13:07 (13:07); Saturn Φ 2024-06-29 19:07 /
+  06-30 21:13 (21:15); Saturn Ψ 2024-11-15 14:27 / 11-16 06:05 (05:57); Venus Φ 2025-03-02 00:31 / 02-28 03:24
+  (03:27); Venus Ψ 2025-04-13 01:02 / 04-10 15:00 (14:59). Oppositions: Mars 02:37 (NAOJ 02:39), Jupiter 20:57
+  (20:58), Saturn 04:33 (04:35); Venus inferior ☌ 01:05 (01:08); Mercury inferior ☌ on NAOJ's days. Exact
+  correction: replace the round-8 "Modern check" sentence's "all on the published days" with "oppositions and
+  conjunctions within 3 min of NAOJ 2024–25; stations are in longitude, almanacs give them in right ascension (same
+  engine: within 8 min of NAOJ), 3.5 h to 2.6 d apart", and add to the card's note: "Stations: turning points in
+  ecliptic longitude; almanacs list stations in right ascension, which can differ by hours, for Venus by days."
+  Also: a cubit preset 2.2° / 24 fingers (Fatoohi & Stephenson 1998, as above), and SMH 2016 supplement S3 gives
+  10–15 m as "the height of the walls of Babylon" if a walls preset for the Lunar Six eye height is wanted.
+- **Effect on computed results.** Only the Chinese statements move: a kè reading 0.5 kè later (7.2 min, ΔT limits
+  about −430 s), and Song-dynasty shí readings 1 h later (about −3,600 s). Everything else is text or confirmation.
+- Owner questions 13–15 (PROGRESS.md).
+
 ## 2026-12-10 Eclipse record statements: typed-place clock, seasonal hours, Chinese units, altitudes, magnitude at rising/setting, skyline (Opus round 8)
 - **Typed place clock.** A typed latitude/longitude has no time zone and no zone database is downloaded. The card's
   "Other place" now picks the clock: local mean time (default), sundial (local apparent time) or a standard-time
@@ -21,7 +68,7 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   - Chinese: kè from midnight, double hours shí (whole, chū, zhèng, with or without kè counted from the start of the
     half), night watches gēng (five from dusk to dawn, points diǎn). Kè and shí become sundial times (option: mean
     time, for a clepsydra read as mean time); gēng is its own reference. Day of 100 kè by default, also 96, 108, 120.
-    **From memory, unverified:** which dynasty used which kè count (100 Han–Ming; 120 in 5 BCE and under Wang Mang;
+    **From memory, unverified (checked and partly corrected in "Source check 2 (Opus round 9)"):** which dynasty used which kè count (100 Han–Ming; 120 in 5 BCE and under Wang Mang;
     96/108 Liang 507/544; 96 Qing from 1645), chū/zhèng with kè counted from the start of the half (Tang onward),
     dusk/dawn 2.5 kè from sunset/sunrise. Stephenson 1997 (Historical Eclipses and Earth's Rotation, ch. 9) should
     settle these; not seen this round. The kè-in-a-half reading "N kè" is taken as N kè elapsed; the default
@@ -31,7 +78,7 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
     presets (default 2.3°, 24 fingers; round 7 entry has the sources).
   - Magnitude at rising/setting (SMH table S14 type): Sun, the phase at the sunrise/sunset that falls in the eclipse;
     Moon, the umbral magnitude at moonrise/moonset (Earth's shadow as the rest of the tool). Units: fraction,
-    twelfths (Babylonian fingers, Greek digits; **from memory**), fēn of 10 or 15 (**from memory**).
+    twelfths (Babylonian fingers, Greek digits; **from memory**), fēn of 10 or 15 (**from memory**; both checked in Source check 2).
 - **Horizon and limb per statement** (`EclipseRecord.HorizonAltDeg`, `Limb`). Flat / measured skyline (apparent
   altitude, degrees) / eye height above a flat horizon (dip 1.76′ √h); limb upper (first/last glimpse), centre or
   lower (whole disc clear). Rising = the disc centre's airless altitude reaching horizon − limb offset, with Astronomy
@@ -202,11 +249,11 @@ Compiled only (rule until 2026-12-11); numbers from a console harness in the ses
   So Ptolemy's AV is 1–7 days early for Saturn Γ (implied Babylonian AV ≈ 12–13°, inside Schoch's 10.5–13°), the
   physical model 2–14 days late (it implies 14–18° for Saturn, too strict at Babylon's derived k); for Venus the
   model hit the day; Mercury one case each way. Hence arcus visionis is the default rule on the card.
-- **Modern check** (Astronomy Engine; values I remember from almanacs, not fetched): Mars Φ 2024-12-06 23:33 UT,
+- **Modern check** (Astronomy Engine; values I remember from almanacs, not fetched; Source check 2: the stations are not on the almanacs' days, which list stations in right ascension): Mars Φ 2024-12-06 23:33 UT,
   ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01; Jupiter Φ 2024-10-09 07:04, ☍ 2024-12-07 20:57, Ψ 2025-02-04 09:39;
   Saturn Φ 2024-06-29, ☍ 2024-09-08 04:33, Ψ 2024-11-15; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ
   2025-04-13; Mercury inferior ☌ 2024-08-19, 2024-12-06, 2025-03-24: all on the published days.
-- **From memory, not checked against a source:** Meeus's mean-new-moon constants (counting only); the dip rule 1.76′ √h;
+- **From memory, not checked against a source** (Source check 2 has found sources for most): Meeus's mean-new-moon constants (counting only); the dip rule 1.76′ √h;
   the 2024-25 almanac dates above; that P&D used Schoch's criterion; Britton's 498 BCE (from the brief).
 - **Speed (PC, Release).** Calendar: about 20–25 ms per block of 6 months touched, then ~0.1 ms per date; P&D's whole
   range (8,670 months) in 8 s. Planet phenomena, arcus visionis: 30–70 ms per planet and two years; physical 50–280 ms
@@ -283,7 +330,7 @@ Compiled only (rule until 2026-12-11); numbers from a console harness in the ses
   (Hollywood 2002), Gray's table 3.1a star places, Jones's −270 Mars/Spica figures and the 2.3°/1049 passages
   (Bremner 2025), and every occultation record, date and ΔT bound quoted above (Gonzalez 2017). Names and
   identifications: All Skies Encyclopaedia; Hipparcos numbers checked against stars.csv designations. Rochberg's
-  wording: a blog repost only (see the cubit note). From memory, not checked against a source: Babylon at
+  wording: a blog repost only (see the cubit note). From memory, not checked against a source (both confirmed in Source check 2): Babylon at
   32.55° N 44.42° E being Stephenson's (and SMH 2016's) site, and the guess that the brief's 2.2° is Fatoohi &
   Stephenson's.
 - **Planet turning points (fixed 2026-12-10, Opus).** The first version found a planet's double crossing near a
@@ -1338,7 +1385,7 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   W = 15′(1 − cos ARCL)); Odeh eq. 2 (7.1651, 6.3226, 0.7319, 0.1018) and the zone limits 5.65, 2, −0.96, and V at those
   limits reproduces all 27 entries of Odeh's Table V (ARCV1–3 for W 0.1′–0.9′) to 0.05°; W in arcminutes, ARCV and W
   topocentric and airless (his section 5). TU 11's 10 UŠ is quoted in both Brack-Bernsen papers.
-- **From memory, not checked against a source:** Fotheringham's curve as ARCV > 12.0 − 0.008 DAZ² (shown as rule "F" in
+- **From memory, not checked against a source** (Source check 2: all but the VAT 4956 values now sourced): Fotheringham's curve as ARCV > 12.0 − 0.008 DAZ² (shown as rule "F" in
   the table only, not offered for month starts); the "Babylonian rule" of lag ≥ 48 min = 12 UŠ as the modern literature
   quotes it (Bruin 1977, Ilyas); three recorded values of VAT 4956 marked (m) below; Nisannu 1 of Nebuchadnezzar 37 =
   the evening of 22 April 568 BCE.
