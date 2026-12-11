@@ -1230,3 +1230,11 @@ checks pass; `dotnet test AstroTool.Core.Tests` 800 + new decan tests pass. App 
 Round 16 merged (fe7fe5b field data export, 6e6c73e Egyptian decans). Flaky MedicineWheel heliacal test traced to
 SkyEngineJplTests redefining the shared Body.Star1 slot without StarSlot.Gate; the test now uses its own Star7 slot.
 838/838 tests pass three runs in a row.
+
+## Tier 2: decans and field data (2026-12-11)
+Branch worktree-agent-ab7a2206a2de44085 (ff from feat/make-functional 577283b), Windows app on a hidden desktop, CDP port
+9411; phone widths by emulation (360/411 px). Owner's preferences.dat (holds the field log too: measurements.v1) backed
+up to the session scratchpad t2c/prefs-backup, SHA-256 6eccdd6f…16007e. **In progress; restore not yet done.**
+- Decans: all five Tier 2 lines passed (layer at Thebes 1830-era views: Crux, False Cross, boat decans, Cetus head, Hyades,
+  Sirius, dotted Leitz/Belmonte views, glyphs render; cost at Sgr 60°: lines phase 0.39 → 0.46 ms, p50 1.9 → 2.0 ms;
+  card defaults match DECISIONS exactly; 53 rows; Place/AV/epoch recompute; 411/360 px scroll sideways; Settings credit).
