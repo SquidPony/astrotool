@@ -142,24 +142,9 @@ Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
 
 - [Lunar crescent and Lunar Six] Goal-Year SE 194 for SE 176 month I: month begun 17 Mar 136 BCE gives ŠÚ d14, na d15, ME d15, GE₆ d16 (days exact).
-- [Babylonian calendar and planetary phenomena] `BabylonianCalendar.Label(-32464 + n)` for every month of P&D's table (626 BCE – 76 CE) gives P&D's year, month and VI₂/XII₂ (harness: 8,670 of 8,670).
-- [Babylonian calendar and planetary phenomena] `BabylonianCalendar` (Schoch) day 1 against P&D's day 1 minus one (their Julian date follows the evening): same day in ≥ 93 % of months, never off by more than 2 (harness: 8,114 same, 439 a day early, 115 a day late, 2 by two days).
-- [Babylonian calendar and planetary phenomena] `DateOf` at random instants in the table: day, month and year as P&D (harness 93.4 % of 3,000); a time 10 min after a Babylon sunset belongs to the new day, 10 min before to the old one.
-- [Babylonian calendar and planetary phenomena] `DateOf`: 23 April 568 BCE noon = 1 I Nebuchadnezzar II 37; 3 April 311 BCE = 1 I SE 1; 20 Sept 331 BCE 22h = 14 VI Darius III 5 (P&D; the Diary BM 36390 says 13).
-- [Babylonian calendar and planetary phenomena] `YearInfo`: SE −134, −115, −73 Addaru II, −72 none (P&D's departures from the cycle); SE 387+ basis Cycle; SE −315 basis Estimated; CycleIntercalation(1)=12, (18)=6, (2)=null.
-- [Babylonian calendar and planetary phenomena] Before 626 BCE every year has 12 or 13 months and Nisannu's conjunction lies 8.4 days before to 21.1 after the equinox; across 626 BCE the months run on without a gap or a repeat.
-- [Babylonian calendar and planetary phenomena] `PlanetPhenomena.Find` stations and oppositions 2024-25 (London): Mars Φ 2024-12-06 23:33, ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01 UT; Jupiter Φ 2024-10-09, ☍ 2024-12-07 20:57, Ψ 2025-02-04; Saturn ☍ 2024-09-08 04:33; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ 2025-04-13; within 10 min of a published almanac.
-- [Babylonian calendar and planetary phenomena] `PlanetPhenomena.Find` at Babylon, arcus visionis: Saturn Γ SE 126 on 21 XII (record 22, ideal 21); Venus Γ SE 192 within 5 days of 25 I; every outer-planet synodic period yields Ω, ☌, Γ, Φ, Θ, ☍, Ψ in that order.
-- [Babylonian calendar and planetary phenomena] Mercury, physical rule: an apparition with no visible day returns a row with the "not seen" note (no time, no Babylonian date) rather than nothing.
-- [Babylonian calendar and planetary phenomena] `HeliacalPhysical.Find` after the OneTwilight refactor gives the same results as before for Sirius 2025 at Alexandria and Venus 2026 (the existing heliacal tests).
-- [Zodiac and Goal-Year texts] `BabylonianZodiac.Place` of Spica (hip 65474, `CloseApproaches.EclipticOfDate`) on 1 Jan −100: Britton 29°15′ ± 0.2′ of ABSIN, Huber 29°08′ (Swiss Ephemeris docs: 29°15′02″, 29°07′59″); at year 0 Britton 29°15′.
-- [Zodiac and Goal-Year texts] `BabylonianZodiac.OffsetDeg`: Britton 3.20° at year 0 and 4.58° at −100; Huber 3.084° at year 0 and 4.467° (4°28′) at −100; `Place` wraps 359.9° + offset into ḪUN and returns Sign 0–11.
 - [Zodiac and Goal-Year texts] `GoalYear.Phenomena` with `GoalYearCorrection.None`, goal years SE 60–120 at Babylon, arcus visionis: modal Δ Jupiter 0, Venus −4, Mercury −1, Saturn −6, Mars +6 days (Gray 2009 table 6.1: +1, −3, −1, −6, +6).
 - [Zodiac and Goal-Year texts] `GoalYear.Passages`, SE 60–100: modal Δ Jupiter (83) −8, Venus −2, Mercury −1, Saturn −13, Mars (47) +13 (Gray: −7, −1, −1, −15, +14).
 - [Zodiac and Goal-Year texts] Month shift share over SE 60–120: Venus and Mercury 5–6 %, Jupiter 71 years 15 %, Saturn 29 %, Jupiter 83 years about 41–44 % (Gray ch. 6: 6 %, 17 %, 28 %, 44 %).
-- [Zodiac and Goal-Year texts] `BabylonianCalendar.MonthLunation`: Nisannu of SE 1 = `NisannuLunation(1)`; in an Addaru II year month 12 intercalary = month 12 + 1; asking VI₂ of a year without one gives VI.
-- [Zodiac and Goal-Year texts] `BabylonianDate.Lunation` equals the lunation `DateOf` found (its MonthStart is `MonthOf(Lunation)`'s sunset).
-- [Zodiac and Goal-Year texts] `PlanetPhenomena.DeltaTDayShifts` at Babylon, arcus visionis: −300…−280 (σ 119 s) no visibility moves; −1500…−1480 (σ 1,869 s) 3–5 % move by one day, none lost.
 - [Goal-Year Moon sections] `GoalYear.PredictMonth` on numbers: ŠÚ 4, na 3, (ŠÚ+na 7) → ŠÚ 6;20 na 0;40, same days; na 2 (third 2;20 > na) → ŠÚ 0;20 na 8;40, both a day later; na equal to the third → both 0, "no ŠÚ or na".
 - [Goal-Year Moon sections] `PredictMonth`: NAN 12 with (ŠÚ+na)₋₆ 9 → 9 < 10, so NAN 18, `NanAddition` true, every other day of the month one less; NAN 14 → 11, days kept.
 - [Goal-Year Moon sections] `PredictMonth`: KUR 15 with (ME+GE₆)₋₆ 12 → 19, normal (19 − 12 < 10); KUR 25 → 29 − 12 = 17 ≥ 10, so corrected to 17, day + 1.

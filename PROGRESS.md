@@ -855,3 +855,16 @@ c71a646 six review-doubt fixes (eclipse Sun-up windows, BisectSeconds edges, Nea
 visiting, Sightline refresh, Goal-Year NAN missing not NaN). 1.17.0 on the phone predates c71a646.
 Holding new features until the Fri 2026-12-11 15:00 PT reset. Next: TESTS-DEFERRED tier 0, then tier 1 (write the
 Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 GitHub release built without -Measure.
+
+## Tier 1 tests: Babylonian group (2026-12-11)
+Subagent, worktree branch off feat/make-functional. TESTS-DEFERRED Tier 1 sections: Babylonian calendar/zodiac/phenomena/
+Goal-Year/Saros, LunarCrescent, MulApin, NormalStars/CloseApproaches, and the GoalYear NAN line of round 14. Fixtures
+from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go in AstroTool.Core.Tests/Fixtures/babylonian.
+- Tests added (all pass): BabylonianCalendarTests (12: P&D labels all 8,670 months; Schoch day 1 on every 6th SE year,
+  2,164 → same day 94 %, never ±3; DateOf 250 random instants 94 %; sunset boundary; known dates; YearInfo; before
+  626 BCE; across 626 BCE; MonthLunation and BabylonianDate.Lunation; Spica in the zodiac; offset and wrap).
+  PlanetPhenomenaTests (8: NAOJ oppositions/conjunctions ± 5 min and longitude stations ± 10 min of the harness;
+  Saturn Γ SE 126 = 21 XII, Venus Γ SE 192 = 20 I; outer-planet order ×3; Mercury "not seen" rows; ΔT σ at −300 and
+  −1500, 7 years each). HeliacalVisibilityTests (existing) pass after the OneTwilight refactor.
+- Failures found and fixed: none yet.
+- Next: GoalYearTests, SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests.
