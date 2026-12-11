@@ -31,6 +31,20 @@ expected values or limits wrong, not the code. Each is set from the measurement,
   call; Release after a warm-up pass 13-20 µs on 2026-12-11 with the CPU 63 % busy with other sessions (9-10 µs
   measured 2026-12-10). The test asserts 150 µs by default (catches a return of the crawl, which costs milliseconds)
   and the stated 15 µs only with ASTROTOOL_BENCH=1, like `FrameBenchmark`.
+- **AncientSkyJplTests now place the observer at Horizons' own UT** (TDB−UT 46,064.6 s) instead of the engine's.
+  Through the engine's ΔT the topocentric Moon (diurnal parallax) had moved with the lunar ΔT term to 0.42′
+  (Stephenson et al.) and 1.50′ (Espenak & Meeus, 895 s from JPL's ΔT), right at the 1.5′ limit, so the test was
+  measuring ΔT, not the ephemeris. With Horizons' UT the Moon is 0.11′ under either model; a second test checks
+  that the path is the engine's `Equator()` but for the observer's clock. Limits tightened to the refit: Sun 0.1′,
+  Moon 0.3′, Venus 0.1′, Mars 0.2′, Jupiter 0.4′ (were 0.3, 1.5, 0.5, 1.5, 2.5). DeepTimeAccuracyTests (geocentric,
+  TT): of date Sun 0.3′, Moon 0.35′, Venus 0.3′, Jupiter 0.75′ (were 0.3, 2.5, 0.6, 3.5), and the ephemeris part on
+  its own Sun 0.1′, Moon 0.45′, Venus 0.15′, Jupiter 0.55′ (measured worst 0.06, 0.29, 0.08, 0.36).
+- **LongTermFit continuity** is tested on the second difference (the 5 minutes across an edge or blend limit against
+  the mean of the 5 minutes either side, under 1e-3′ or 1e-3 ppm; measured 3e-7): the plain 5-minute change is
+  not a measure of a jump, because the corrections themselves move that fast in deep time (Mercury's radius
+  correction 1 ppm in 5 minutes at 7500 BCE). Beyond 9999 BCE the Moon's correction keeps turning at up to
+  1,221′ (bound 1,418′, the sum of the first segment's coefficients): bounded, as designed, and outside every date
+  field.
 - `DeepTimeDiagnostics.ReportPluto` (new; samples of build_pluto_fit.py, 3,000 instants) reproduces the stated fit:
   direction at most 0.0036′ in every era from 9999 BCE to 9999 CE, distance at most 1.3 ppm.
 

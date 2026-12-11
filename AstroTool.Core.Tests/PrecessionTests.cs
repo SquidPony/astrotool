@@ -105,6 +105,159 @@ public class PrecessionTests
         }
     }
 
+    // ---- Sidereal time on the same precession (Precession.SiderealAdvanceArcsec) ----
+
+    /// <summary>IAU 2006 GMST minus the Earth rotation angle, arcseconds (Capitaine, Wallace &amp; Chapront 2003).</summary>
+    private static double Iau2006Advance(double t) =>
+        0.014506 + ((((-0.0000000368 * t - 0.000029956) * t - 0.00000044) * t + 1.3915817) * t + 4612.156534) * t;
+
+    [Fact]
+    public void Sidereal_advance_follows_the_IAU_2006_polynomial_near_the_present()
+    {
+        double worst = 0;
+        for (double t = -2; t <= 2.0001; t += 0.05) worst = Math.Max(worst, Math.Abs(Precession.SiderealAdvanceArcsec(t) - Iau2006Advance(t)));
+        _out.WriteLine($"1800-2200: worst {worst:F5}\"");
+        Assert.InRange(worst, 0, 0.0015);
+    }
+
+    /// <summary>The rate the table integrates, as Precession.AdvanceRate defines it: x·dy/dt of the frame of date (rad/century).</summary>
+    private static double Rate(double t)
+    {
+        const double h = 0.001;
+        var a = Precession.Matrix(2000 + 100 * (t - h));
+        var b = Precession.Matrix(2000 + 100 * (t + h));
+        return (a[0] * b[3] + a[1] * b[4] + a[2] * b[5] - (b[0] * a[3] + b[1] * a[4] + b[2] * a[5])) / (4 * h);
+    }
+
+    [Theory]
+    [InlineData(-70.0)]
+    [InlineData(-12.0)]
+    [InlineData(8.0)]
+    [InlineData(150.0)]
+    public void Sidereal_advance_is_the_integral_of_the_equinox_rate(double t)
+    {
+        // Composite 4-point Gauss-Legendre on tenth-century pieces: far finer than the table's one-century steps.
+        double[] x = { -0.8611363115940526, -0.3399810435848563, 0.3399810435848563, 0.8611363115940526 };
+        double[] w = { 0.3478548451374538, 0.6521451548625461, 0.6521451548625461, 0.3478548451374538 };
+        int n = (int)Math.Round(Math.Abs(t) * 10);
+        double step = t / n, sum = 0;
+        for (int k = 0; k < n; k++)
+            for (int i = 0; i < 4; i++) sum += w[i] * Rate(step * (k + 0.5 + x[i] / 2)) * step / 2;
+        double expected = 0.014506 + sum * 180 / Math.PI * 3600 - 0.00380865 * t;
+        double got = Precession.SiderealAdvanceArcsec(t);
+        _out.WriteLine($"T = {t}: table {got:F6}\"  direct {expected:F6}\"  difference {got - expected:E2}\"");
+        Assert.InRange(Math.Abs(got - expected), 0, 0.00001);
+    }
+
+    // ---- The engine on the long-term precession ----
+
+    /// <summary>The engine's rotation as a row-major matrix (it applies rot[i, j] as out[j] = Σ rot[i, j] in[i]).</summary>
+    private static double[] RowMajor(RotationMatrix r)
+    {
+        var m = new double[9];
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) m[3 * j + i] = r.rot[i, j];
+        return m;
+    }
+
+    private static double[] Times(double[] a, double[] b, bool transposeB)
+    {
+        var m = new double[9];
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+                for (int k = 0; k < 3; k++) m[3 * i + j] += a[3 * i + k] * (transposeB ? b[3 * j + k] : b[3 * k + j]);
+        return m;
+    }
+
+    [Theory]
+    [InlineData(-2999.5)]   // 3000 BCE
+    [InlineData(-4999.5)]
+    [InlineData(2026.9)]
+    public void Engine_equator_of_date_is_Vondrak_precession_times_nutation(double epj)
+    {
+        var t = AstroTime.FromTerrestrialTime((epj - 2000) * 365.25);
+        var r = RowMajor(AE.Rotation_EQJ_EQD(t));
+        var p = Precession.Matrix(epj);
+        // N = R P^T must be the engine's nutation matrix, built from the mean obliquity of the same model:
+        // rows (cos ψ, -sin ψ cos εm, -sin ψ sin εm), (sin ψ cos εt, ...), (sin ψ sin εt, ...).
+        var n = Times(r, p, transposeB: true);
+        double em = Math.Atan(n[2] / n[1]), et = Math.Atan(n[6] / n[3]);
+        double psi = Math.Asin(-n[1] / Math.Cos(em));
+        _out.WriteLine($"{epj}: Δψ {psi * 206264.806:F2}\"  Δε {(et - em) * 206264.806:F2}\"  εm {em * 180 / Math.PI:F6}°");
+        Assert.Equal(Precession.MeanObliquityDeg(epj), em * 180 / Math.PI, 1e-9);
+        Assert.InRange(Math.Abs(psi) * 206264.806, 0, 20);
+        Assert.InRange(Math.Abs(et - em) * 206264.806, 0, 10);
+        double cp = Math.Cos(psi), sp = Math.Sin(psi), cm = Math.Cos(em), sm = Math.Sin(em), ct = Math.Cos(et), st = Math.Sin(et);
+        double[] expected =
+        {
+            cp, -sp * cm, -sp * sm,
+            sp * ct, cp * cm * ct + sm * st, cp * sm * ct - cm * st,
+            sp * st, cp * cm * st - sm * ct, cp * sm * st + cm * ct,
+        };
+        for (int i = 0; i < 9; i++) Assert.Equal(expected[i], n[i], 1e-10);   // 1e-10 rad = 20 µas; IAU 2006 is 1.5e-4 off at 3000 BCE
+        // And the way back is the transpose.
+        var back = RowMajor(AE.Rotation_EQD_EQJ(t));
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) Assert.Equal(r[3 * j + i], back[3 * i + j], 1e-15);
+    }
+
+    [Fact]
+    public void Iau2006_switch_restores_the_stock_matrix_obliquity_and_sidereal_time_and_switches_back()
+    {
+        static double PoleArcmin(double[] a, double[] b) =>
+            Math.Acos(Math.Min(1, a[6] * b[6] + a[7] * b[7] + a[8] * b[8])) * 180 / Math.PI * 60;
+        static double TrueObliquity(AstroTime t) => Math.Atan2(AE.Rotation_EQD_ECT(t).rot[2, 1], AE.Rotation_EQD_ECT(t).rot[1, 1]) * 180 / Math.PI;
+        foreach (var (epj, poleMin, poleMax) in new[] { (-2999.0, 0.3, 0.7), (-4999.0, 3.0, 4.2), (2100.0, 0.0, 0.0001) })
+        {
+            double tt = (epj - 2000) * 365.25, T = tt / 36525;
+            var vondrak = RowMajor(AE.Rotation_EQJ_EQD(AstroTime.FromTerrestrialTime(tt)));
+            double epsV = TrueObliquity(AstroTime.FromTerrestrialTime(tt)), gastV = AE.SiderealTime(AstroTime.FromTerrestrialTime(tt));
+            double[] iau;
+            double epsI, gastI;
+            AE.Iau2006PrecessionOnThisThread = true;
+            try
+            {
+                iau = RowMajor(AE.Rotation_EQJ_EQD(AstroTime.FromTerrestrialTime(tt)));
+                epsI = TrueObliquity(AstroTime.FromTerrestrialTime(tt));
+                gastI = AE.SiderealTime(AstroTime.FromTerrestrialTime(tt));   // a fresh AstroTime: sidereal time is cached in it
+            }
+            finally { AE.Iau2006PrecessionOnThisThread = false; }
+            double pole = PoleArcmin(vondrak, iau);
+            _out.WriteLine($"{epj}: IAU 2006 pole {pole * 60:F4}\" from Vondrák");
+            Assert.InRange(pole, poleMin, poleMax);
+            // Obliquity: the stock IAU 2006 polynomial against Vondrák's (nutation in obliquity is the same in both).
+            double iauObliquity = (84381.406 + (-46.836769 + (-0.0001831 + (0.00200340 + (-0.000000576 - 0.0000000434 * T) * T) * T) * T) * T) / 3600;
+            Assert.Equal(iauObliquity - Precession.MeanObliquityDeg(epj), epsI - epsV, 1e-10);
+            // Sidereal time: the polynomial against the integrated advance, and the equation of the equinoxes
+            // (Δψ cos εm) with the other mean obliquity (Δψ from the nutation matrix, as in the test above).
+            double em = Precession.MeanObliquityDeg(epj) * Math.PI / 180;
+            double psiArcsec = -Times(vondrak, Precession.Matrix(epj), transposeB: true)[1] / Math.Cos(em) * 206264.806;
+            double eqeq = psiArcsec * (Math.Cos(iauObliquity * Math.PI / 180) - Math.Cos(em));
+            double dHours = ((gastI - gastV + 12) % 24 + 24) % 24 - 12;
+            Assert.Equal((Iau2006Advance(T) - Precession.SiderealAdvanceArcsec(T) + eqeq) / 54000, dHours, 1e-10);
+            // Switched back: exactly the long-term values again.
+            Assert.Equal(vondrak, RowMajor(AE.Rotation_EQJ_EQD(AstroTime.FromTerrestrialTime(tt))));
+            Assert.Equal(gastV, AE.SiderealTime(AstroTime.FromTerrestrialTime(tt)));
+        }
+    }
+
+    [Theory]
+    [InlineData(-2999.0, 20.0, 180.0)]
+    [InlineData(-2999.0, 75.0, 0.0)]
+    [InlineData(-4999.0, 20.0, 180.0)]
+    [InlineData(-4999.0, 75.0, 0.0)]
+    public void A_star_at_the_sidereal_time_is_on_the_meridian(double epj, double decDeg, double azimuth)
+    {
+        var obs = new Observer(51.1789, -1.8262, 100);
+        var t = AstroTime.FromTerrestrialTime((epj - 2000) * 365.25 + 0.3);
+        double lst = (AE.SiderealTime(t) + obs.longitude / 15 + 24) % 24;   // local apparent sidereal time, hours
+        var ofDate = new AstroVector(Math.Cos(decDeg * Math.PI / 180) * Math.Cos(lst * Math.PI / 12),
+            Math.Cos(decDeg * Math.PI / 180) * Math.Sin(lst * Math.PI / 12), Math.Sin(decDeg * Math.PI / 180), t);
+        var j2000 = AE.RotateVector(AE.Rotation_EQD_EQJ(t), ofDate);
+        var hor = AE.HorizonFromVector(AE.RotateVector(AE.Rotation_EQJ_HOR(t, obs), j2000), Refraction.None);
+        double dAz = ((hor.lon - azimuth + 540) % 360 - 180) * 3600;
+        _out.WriteLine($"{epj} dec {decDeg}: azimuth off by {dAz:F4}\"");
+        Assert.InRange(Math.Abs(dAz), 0, 0.01);
+    }
+
     /// <summary>
     /// JPL Horizons (DE441), fetched 2026-12-03: geocentric, TT, quantities 2 and 31 (apparent RA/Dec of date,
     /// observer ecliptic longitude/latitude of date). Horizons refers "of date" quantities more than 200 years from
