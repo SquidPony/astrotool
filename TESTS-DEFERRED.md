@@ -14,7 +14,7 @@ Commands (from the repo root):
 3. Run the tests: `dotnet test AstroTool.Core.Tests`
 
 Phone notes: adb is `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Wireless adb changes its port, so get a fresh endpoint each time from
-`adb mdns services` and `adb connect` it. Another session shares the phone: message it before you install, restart or load the app, and again when you are done.
+`adb mdns services` and `adb connect` it. Other sessions share the phone: log START/DONE with `powershell -NoProfile -File C:/code/StudioKit/scripts/dev/phone-log.ps1` (`status`, `start "…" -As "AstroTool"`, `done "…" -As "AstroTool"`) instead of messaging them (owner rule 2026-12-10; StudioKit working-with-eben/tools/android-and-adb.md).
 Standing permission covers installing the APK on the owner's phone; it does not cover uninstalling or clearing app data.
 
 Tier order and why: Tier 0 can lose or corrupt the owner's data, so it runs first. Tier 1 is automated and cheap and turns many later UI checks into
