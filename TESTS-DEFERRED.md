@@ -301,6 +301,14 @@ Sky-view checks assume the default site unless a line names another.
 - With the app's site set to the Bighorn preset and a saved skyline, "use this site's saved skyline" appears and works. [2026-12-11 not run: the saved skyline needs the same tile download]
 - "Copy the lines for the Curvigram card", then paste into the Curvigram card: 10 rows parse with latitude 44.83 and no problems. [2026-12-11: the text itself parses so in MedicineWheelTests; the clipboard round trip not run, the clipboard held the owner's own content]
 
+### Egyptian decans (Opus round 16, 2026-12-11; DecanTests and DecanLayerSaveCompatTests pass; card and layer compiled, never opened)
+- Layers › Egyptian decans: off on first start; on, teal figures appear (Crux, False Cross, Scorpius/Sagittarius boat decans, Cetus head, Hyades, Sirius), Leitz's and Belmonte's other views dotted with "(Leitz) ?" / "(Belmonte) ?" labels; transliteration glyphs (ꜣ ꜥ ḫ ẖ ṯ ḏ ḳ ỉ) render, not boxes. [Tier 2]
+- Decan layer cost with Record performance on: frame p50/p95 with the layer on vs off, near Sagittarius at 60° field (Node count: 29 items, 43 vertices, 35 rings; MUL.APIN measured 0.09 ms). [Tier 2]
+- Tools › Egyptian decans at the defaults (1830 BCE, 25.70°): Sirius 13 Jul 1830 BCE (Julian); ṯms n ḫntt row Rising 116.5, Culm. 136.5, T 130, K 140, Nut 130; summary rows T n 17 and Book of Nut n 7 as in DECISIONS; "list unidentified decans too" shows 53 rows; row tooltips show sources and other views; Place and AV offset recompute. [Tier 2]
+- Tools › Egyptian decans at phone width (411 px): the two tables scroll sideways, the identifications table opens. [Tier 2, then Tier 3]
+- Settings › Data and accuracy shows the Egyptian decans paragraph (text checked in CreditsTests). [Tier 2]
+- An update install over 1.18.x starts with the decan layer off (save-compat unit test passes). [Tier 3]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.

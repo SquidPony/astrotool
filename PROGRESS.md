@@ -1213,3 +1213,17 @@ docs/research/archaeoastronomy-needs.md. Details: DECISIONS "Field data export a
   sightlines; should it also offer the file's site and skyline (e.g. a colleague's site)? (3) Import KML too (its
   ExtendedData holds every value)? (4) Windows saves to the app's cache folder instead of a share sheet: want a
   "Save as…" to Documents instead?
+
+## Egyptian decans (2026-12-11)
+Branch worktree-agent-adb4400b27662a589 (ff from feat/make-functional 475ef0e); not merged, not pushed. Both compile
+checks pass; `dotnet test AstroTool.Core.Tests` 800 + new decan tests pass. App not launched (rule for this round).
+- Done: data/decans.json + Core Sky/Decans.Data.cs from scripts/skycultures/build_decans.py (53 decans, 21 identified
+  groups, other views per author, Book of Nut dates); Core Sky/Decans.cs (risings vs Sirius, T/K/Book of Nut schemes);
+  sky layer Layers › Egyptian decans (SkyOptions.EgyptDecans, off); Tools card DecansCard.razor; Settings credit;
+  DecanTests.cs (+ save-compat on the real SkySettings, linked into the test project with MAUI stand-ins).
+- Sources, numbers, defaults: DECISIONS.md top entry. App checks: TESTS-DEFERRED.md Tier 2 "Egyptian decans".
+- Seen once in four full runs: MedicineWheelTests.Heliacal_order_is_Aldebaran_Rigel_Sirius_about_a_month_apart failed,
+  then passed alone and in two more full runs. Likely cause (not fixed, not my file): SkyEngineJplTests.cs:96 calls
+  AE.DefineStar(Body.Star1, …) without lock (StarSlot.Gate), racing the locked Heliacal.Find users in parallel tests.
+- Left: merge; in-app checks; Android compile. Owner questions in DECISIONS (Lull vs Leitz default, Stellarium figures
+  as defaults, the unsourced Pleiades note, 1830 BCE/Thebes default, CC BY 4.0 for decans.json).

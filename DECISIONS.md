@@ -40,6 +40,48 @@ Item 17 of docs/research/archaeoastronomy-needs.md ("shareable site files: lat/l
   on it; invalid numbers are refused with the form left open; the Add form is hidden while editing; Remove cancels an
   edit. The saved JSON keys are unchanged (FieldDataSaveCompatTests).
 
+## 2026-12-11 Egyptian decans: sky layer and Tools card from published identifications (Opus round 16)
+- **What.** Layers › "Egyptian decans" (off by default; `SkyOptions.EgyptDecans`; options saved before it load with it
+  off, tested on the real SkySettings in `DecanLayerSaveCompatTests`) and Tools › "Egyptian decans: identifications and
+  risings" (`DecansCard.razor`, Core `Sky/Decans.cs` + generated `Sky/Decans.Data.cs`). Data: `wwwroot/data/decans.json`
+  and `Decans.Data.cs`, both written by `scripts/skycultures/build_decans.py` (DecanTests checks they agree).
+- **Sources read (2026-12-11), with what each identifies.** (1) J. Lull 2018, "Ancient Egyptian constellation of WjA
+  (Boat)…", Aula Orientalis 36/2, 257–277 (PDF on ub.edu/ipoa; journal copyright; facts only): Table 4 p. 264 gives
+  "likely equivalence" for decans 11–17 (ḫntt ḥrt α Lib, ḫntt ẖrt γ Lib, ṯms n ḫntt Antares, sꜣpty ḫnwy λ+υ Sco,
+  ḥry-ib wiꜣ ε Sgr, sšmw σ Sgr, knmw ρ Sgr / 44 Sgr); pp. 260–262 the wording (Antares "without any kind of doubt";
+  Khentet only approximate; λ+υ Sco "very possible") and Leitz 1995's alternatives (γ Lup, ζ Sco, ε Sco, pp. 96; σ Sgr,
+  p. 90); Table 3 the Book of Nut's dates for decans 10–18 and Sirius's "birth" IV prt 16, dated c. 1830 BCE. Two
+  misprints noted: "α Sco Shaula" (Shaula is λ) and "Ascella (38-θ)" (Ascella is ζ = 38 Sgr). (2) IAU All Skies
+  Encyclopaedia Egyptian pages (Wia, Kenemu, Qed, Qedty, Bawy, Aret, Sah, All Terms; CC BY 4.0; Hoffmann, Belmonte et
+  al.): Leitz 1995 quoted with pages (knmw λ Aql/α Ser p. 91; ḳdty η Sgr p. 89; ḳd α And p. 92, rejected by himself;
+  bꜣwy ζ+χ Cet p. 92; Sah decans pp. 93–94) and Belmonte & Lull 2023 (Astronomy of Ancient Egypt, Table 4.7, not seen):
+  ε Sgr, ρ¹ Sgr, head of Cetus, CrA region, Hyades, a pair in Peg/Cet, π⁵ Ori. (3) Stellarium sky culture "egyptian"
+  (GPL-2.0; Berglund after Belmonte's "A Map of the Ancient Egyptian Firmament", reworked by Hoffmann): figures for
+  wšꜣty bkꜣty (Crux), ṯmꜣt (False Cross), srt (Grus), knmt (CMa) and ḫnwy (southern Sgr): HIP numbers only, no wording,
+  so "uncertain". (4) Ancient Egyptian Astronomy database (Symons et al., aea.mcmaster.ca; no licence stated): decan
+  names, order, T and K numbers (facts). Not readable here: Conman 2003 (SAK 31), Lull & Belmonte 2006 (JHA) and 2009
+  (In Search of Cosmic Order), Belmonte 2002 (Mem. SAIt; ADS scans did not load), Symons 2007, Leitz 1995, Belmonte &
+  Lull 2023 (Springer, no open access), Quack 2018 (bot wall). Neugebauer & Parker gave no identifications.
+- **Coverage.** 53 decans (T or K list); 21 identified groups cover 29 of them; 24 decans have no identification in what
+  was read and are listed as such. Certainty: firm only spdt = Sirius (Porceddu et al. 2018: only Sirius, Orion and the
+  Plough are in wide agreement); probable = stated by its author, disputed by another; uncertain = hedged (all Leitz
+  quotes are hedged), figure only, or a region (ḳdty, not computed; bꜣwy not placed, only Leitz's view drawn).
+- **Model.** A group rises with the first of its stars (circular mean guards the year's wrap); MUL.APIN's fast form of
+  `Heliacal.Find`, within a day of it for 10 decan stars at Thebes in 1830 and 1300 BCE (test). Days after Sirius's
+  computed rising; "culmination" = right ascension east of Sirius as a fraction of the year (same hour of night).
+  Schemes: T list 10 days a step from spdt (T29), K list from K36, Book of Nut civil days from IV prt 16 with the
+  epagomenal days.
+- **Results, 1830 BCE, Thebes 25.70°, AV by magnitude.** Sirius rises 13 July (Julian). Computed − scheme (mean, RMS):
+  T list n 17: rising −1.2, 15.2 d; culmination +6.4, 14.3 d. K list n 16: −14.4, 18.1; −4.7, 8.8. Book of Nut n 7:
+  rising −15.4, 15.8; culmination +3.2, 4.6 d. Lull placed the boat stars by right-ascension spacing from these same
+  dates, so the culmination fit is partly built in (the card says so).
+- **Layer.** sky.js `CULT.decans` reuses `drawCulture`; other authors' views (`alts`) drawn dotted, labelled with the
+  author and "?"; labels name only (glosses on the card). Off: one option test per frame, file not fetched. On: 29
+  items, 43 vertices, 35 rings (Node check; MUL.APIN unchanged at 65/399/44).
+- **Defaults applied (owner questions).** (a) Lull 2018 as the drawn default for the boat decans, Leitz as other views;
+  (b) Stellarium's Belmonte figures shown as "uncertain" defaults where nothing else was read; (c) ḫꜣw = Pleiades from an
+  unsourced ASE note, kept as uncertain; (d) epoch default 1830 BCE at Thebes; (e) decans.json shared as CC BY 4.0.
+
 ## 2026-12-11 Tier 2 app checks, Tools cards: what they found
 - **Historical eclipses, lunar contacts table:** the Sun column printed an ASCII hyphen ("-27°") where every other
   altitude uses the minus sign (−). Fixed in the card; likewise Age, ARCV and DAZ in the crescent tables.

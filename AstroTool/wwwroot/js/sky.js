@@ -695,10 +695,13 @@
     }
     // ---------- cultural star lists (optional layers, off by default) ----------
     // A list of named star groups with published identifications (data/<name>.json, entries with HIP chains `lines`,
-    // marked stars `points`, a label star `label`, the source's certainty `cert`). Nothing is fetched, resolved or
-    // drawn until its layer is switched on; with it off the draw loop only tests one option.
+    // marked stars `points`, a label star `label`, the source's certainty `cert`, and optionally other authors'
+    // identifications `alts` [{who, lines, points, label}], drawn finer and dotted as "other views"). Nothing is
+    // fetched, resolved or drawn until its layer is switched on; with it off the draw loop only tests one option.
+    // nameOnly: label with the name alone (the decans' glosses are long; the Tools card has them).
     const CULT = {
         mulApin: { url: 'data/mulapin.json', raw: null, loading: false, items: null, rgb: '236,170,112' },
+        decans: { url: 'data/decans.json', raw: null, loading: false, items: null, rgb: '120,214,196', nameOnly: true },
     };
     async function loadCulture(C) {
         C.loading = true;
@@ -717,7 +720,7 @@
             const i = cat.hipIndex.get(h);
             return i === undefined ? null : [cat.xyz[i * 3], cat.xyz[i * 3 + 1], cat.xyz[i * 3 + 2]];
         };
-        C.items = C.raw.map(e => {
+        const figure = e => {
             const lines = (e.lines || []).map(l => l.map(v).filter(Boolean)).filter(l => l.length > 1);
             const points = (e.points || []).map(v).filter(Boolean);
             let label = e.label ? v(e.label) : null;
@@ -729,14 +732,23 @@
                 const n = Math.hypot(x, y, z);
                 label = n > 0 ? [x / n, y / n, z / n] : null;
             }
-            const short = e.gloss.split(/[,(:]/)[0].trim();
+            return { lines, points, label };
+        };
+        C.items = [];
+        for (const e of C.raw) {
+            const short = C.nameOnly ? '' : ' ' + (e.gloss || '').split(/[,(:]/)[0].trim();
             const cert = e.cert === 'firm' ? 0 : e.cert === 'probable' ? 1 : 2;
-            return { lines, points, label, cert, text: `${e.name} ${short}${cert === 2 ? ' ?' : ''}` };
-        });
+            const f = figure(e);
+            if (f.lines.length || f.points.length || f.label)
+                C.items.push(Object.assign(f, { cert, text: `${e.name}${short}${cert === 2 ? ' ?' : ''}` }));
+            // Other views: cert 3, labelled with the author.
+            for (const a of e.alts || []) C.items.push(Object.assign(figure(a), { cert: 3, text: `${e.name} (${a.who}) ?` }));
+        }
         S.dirty = true;
     }
-    // Firm identifications solid, probable ones fainter, uncertain ones dashed, fainter still and labelled "?".
-    const CULT_ALPHA = [0.72, 0.5, 0.36], CULT_DASH = [[], [], [4, 4]];
+    // Firm identifications solid, probable ones fainter, uncertain ones dashed, fainter still and labelled "?"; other
+    // authors' views (cert 3) dotted and faintest.
+    const CULT_ALPHA = [0.72, 0.5, 0.36, 0.3], CULT_DASH = [[], [], [4, 4], [1.5, 3.5]];
     function drawCulture(ctx, C, dayInk) {
         if (!C.items) {
             if (!C.raw) { if (!C.loading && !C.failed) loadCulture(C); }   // one try per session, not one per frame
@@ -744,16 +756,17 @@
             return;
         }
         const k = dayInk ? 1.15 : 1;
-        for (let cert = 0; cert < 3; cert++) {
+        for (let cert = 0; cert < 4; cert++) {
             const a = Math.min(1, CULT_ALPHA[cert] * k);
-            ctx.strokeStyle = `rgba(${C.rgb},${a})`; ctx.lineWidth = cert === 0 ? 1.1 : 1; ctx.setLineDash(CULT_DASH[cert]);
+            ctx.strokeStyle = `rgba(${C.rgb},${a})`; ctx.lineWidth = cert === 0 ? 1.1 : cert === 3 ? 0.9 : 1; ctx.setLineDash(CULT_DASH[cert]);
             ctx.beginPath();
             for (const it of C.items) {
                 if (it.cert !== cert) continue;
                 for (const l of it.lines) traceEqLine(ctx, l, false);
                 for (const p of it.points) {
                     if (!projEq(p[0], p[1], p[2]) || P.x < -10 || P.x > S.w + 10 || P.y < -10 || P.y > S.h + 10) continue;
-                    ctx.moveTo(P.x + 5, P.y); ctx.arc(P.x, P.y, 5, 0, 2 * Math.PI);
+                    const r = it.cert === 3 ? 4 : 5;
+                    ctx.moveTo(P.x + r, P.y); ctx.arc(P.x, P.y, r, 0, 2 * Math.PI);
                 }
             }
             ctx.stroke();
@@ -766,7 +779,7 @@
             if (!p || !projEq(p[0], p[1], p[2]) || P.cz < 0.05) continue;
             if (P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) continue;
             const a = Math.min(1, (CULT_ALPHA[it.cert] + 0.25) * k);
-            queueLabel(PRI.cult + it.cert * 0.1, it.text, P.x, P.y, 6, `rgba(${C.rgb},${a})`, font, 10, 0);
+            queueLabel(PRI.cult + it.cert * 0.1, it.text, P.x, P.y, it.cert === 3 ? 5 : 6, `rgba(${C.rgb},${a})`, font, 10, 0);
         }
     }
     const HORIZON0 = [];
@@ -1094,6 +1107,7 @@
             ctx.stroke();
         }
         if (S.opts.mulApin) drawCulture(ctx, CULT.mulApin, dayInk);
+        if (S.opts.egyptDecans) drawCulture(ctx, CULT.decans, dayInk);
         if (S.opts.equator) {
             ctx.strokeStyle = 'rgba(120,200,255,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
             strokeHorLine(ctx, equatorOfDate(), false); ctx.setLineDash([]);

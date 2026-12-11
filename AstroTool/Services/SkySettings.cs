@@ -33,6 +33,7 @@ public sealed class SkyOptions
     public bool Moonlight { get; set; } = true; // the Moon, when up, brightens the sky and hides faint stars and the Milky Way
     // Cultural star lists (off by default; options saved before they existed load with false).
     public bool MulApin { get; set; }         // MUL.APIN's stars of Enlil, Anu and Ea (wwwroot/data/mulapin.json)
+    public bool EgyptDecans { get; set; }     // Egyptian decans with published identifications (wwwroot/data/decans.json)
 
     // Field of view of an instrument, drawn in the sky view: Settings › Instruments holds the list, Layers picks one.
     // Options saved before these existed load with the defaults below (missing JSON properties keep their initial values).

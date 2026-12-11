@@ -28,6 +28,9 @@ public class CreditsTests
     [InlineData("This work has made use of data from the European Space Agency (ESA) mission Gaia (www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC, www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the DPAC has been provided by national institutions, in particular the institutions participating in the Gaia Multilateral Agreement.")]
     [InlineData("GCVS 5.1 (N. N. Samus, E. V. Kazarovets, O. V. Durlevich, N. N. Kireeva &amp; E. N. Pastukhova 2017, Astronomy Reports 61, 80; CDS VizieR B/gcvs)")]
     [InlineData("<b>Oracc GKAB</b>, Mul-Apin 1 (Q002715), oracc.museum.upenn.edu/cams/gkab, CC BY-SA 3.0")]
+    [InlineData("Egyptian decans (Tools card and the optional sky layer): names, order and T/K list numbers from the <b>Ancient Egyptian Astronomy</b> database")]
+    [InlineData("(Egyptian pages by S. M. Hoffmann, J. A. Belmonte et al., ase.exopla.net), CC BY 4.0")]
+    [InlineData("<b>Stellarium</b> sky culture \"egyptian\" (K. Berglund after J. A. Belmonte, reworked by S. M. Hoffmann; GPL-2.0)")]
     [InlineData("<b>OpenNGC</b> by Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0")]
     [InlineData("<b>d3-celestial</b> © 2015 Olaf Frohn, BSD 3-Clause licence")]
     public void Settings_names_the_source(string credit) => Assert.Contains(credit, Settings);
