@@ -870,7 +870,7 @@ StarMotion/StarProjector.
 - Tests added (new files SkyCatalogTests, FaintStarsTests, StarMotionTests; the rest in existing files):
   - SkyCatalogTests: 41,205 rows brightest first/unique/V<8/names only V<6.6; BrightStars = first 9,901 rows (same
     records); two threads; every row equals a plain CSV reader's (records compared); row parser 14/15/16 cells, quoted
-    or not (new ); catalogue head+rest = whole at 2026, 1 CE, 3000 BCE, names, deep list;
+    or not (new SkyCatalog.ParseStarRow); catalogue head+rest = whole at 2026, 1 CE, 3000 BCE, names, deep list;
     ξ UMa, ξ Sco, Grafias once; γ¹ Vel ids/PackTycho/search; HD 108250, TYC 8745-250-1; no two stars within 3",
     Mizar 14.4", γ Vel 41"; RVs (23,521 with one); α Cen, Sirius, Procyon, 61 Cyg motions; Castor/Porrima 4.22'/5.70';
     Mira and χ Cyg var column; R Leo name and search.
