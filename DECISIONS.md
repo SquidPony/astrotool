@@ -4,7 +4,18 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 
 ## 2026-12-11 Tier 2 app checks, Tools cards: what they found
 - **Historical eclipses, lunar contacts table:** the Sun column printed an ASCII hyphen ("-27°") where every other
-  altitude uses the minus sign (−). Fixed in the card.
+  altitude uses the minus sign (−). Fixed in the card; likewise Age, ARCV and DAZ in the crescent tables.
+- **"Sky ›" from the crescent, Normal Stars and planet-phenomena cards showed a typed place on the device's zone.**
+  Their visits passed no `TimeZoneId`, and a null zone means the device's (`AstronomyService.Zone`), so Babylon in
+  2026 read "09:04 UTC−7" on a PC in California while the card said sunset 18:11. They now visit on local mean time
+  ("LMT"), the clock of their tables, as the eclipse card does with its own clock choice; a visit already on another
+  clock is replaced.
+- **Normal Stars, an opened row on the phone:** the details sat in a table cell as wide as the whole scrolling table
+  (about 1000 px at 360 px), so every line ran off the screen. The cell's contents now stick to the visible width
+  (`.detail-host` is a size container, `.row-detail` sticky at `100cqw`); the nights and ΔT tables scroll inside it.
+- **Dimmed table rows were not dim:** `tr.note-dim` set a colour that `.data-table td` overrode, so the Normal Stars
+  nights with one body down, the planet card's "not predicted" Goal-Year rows and its other dimmed rows looked like
+  the rest. `.data-table tr.note-dim td` now takes the dim colour.
 - **ObserverClock** (sundial LAT = LMT + equation of time, −4.9 min on 2026-01-04 and −0.2 min on 2026-04-14 at
   44.42° E; a fixed UTC+3 the same at −135 and 2026; local ↔ UT round trip within 1 s) is now a Core test
   (`EclipseRecordTests`), not an app check.
