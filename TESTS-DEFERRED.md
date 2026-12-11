@@ -649,3 +649,6 @@ list after the reset and delete lines as they are done.
 - Unit: `MulApinRising.IdealDaysFromEquinox`: I 1 = −14, VI 25 = +160, XII 15 = −30; `MulApin.Wrap` keeps ±182.6.
 - Unit: `scripts/skycultures/build_mulapin.py` rebuilds mulapin.json byte-identical; every HIP in it is in stars.csv.
 - Android target compiles.
+
+## Review fixes, Babylonian tools (Opus round 13)
+- Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.

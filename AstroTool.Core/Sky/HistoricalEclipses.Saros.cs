@@ -97,7 +97,9 @@ public static class SarosScheme
     public static SarosSchemePhase SolarFrom(SarosSchemePhase lunar)
     {
         long k = AnchorLunation(lunar) + Offsets[34] - Offsets[lunar.Row - 1] - Months + SolarNewMoonOffset;
-        var d = AstroCalendar.FromUtDays(MeanNewMoonUt(k) + BabylonianCalendar.Babylon.LongitudeDeg / 360 + 0.5, CalendarKind.Julian);
+        // The local date of the true new moon at Babylon (UT days count from noon, so no half day is added: as JulianDateText).
+        double nm = Syzygy(k, true)?.Ut ?? MeanNewMoonUt(k);
+        var d = AstroCalendar.FromUtDays(nm + BabylonianCalendar.Babylon.LongitudeDeg / 360, CalendarKind.Julian);
         int? col = lunar.Column; // solar cycle c opens 4 possibilities before lunar cycle c
         return new SarosSchemePhase(lunar.Key + "-solar", "Solar, 4 possibilities before " + lunar.Name, true, d.Year, d.Month, d.Day, 1, col,
             "Steele 2000, p. 443 (for −250 to −70) applied to this lunar phase",
