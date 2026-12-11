@@ -216,6 +216,49 @@ public static class PlanetPhenomena
         return list.Where(p => p.Time.Ut >= start.Ut && p.Time.Ut < end.Ut).OrderBy(p => p.Time.Ut).ToList();
     }
 
+    // ---------------------------------------------------------------- ΔT
+
+    /// <summary>
+    /// How far each first or last visibility (and Θ) of <paramref name="nominal"/> moves when ΔT is shifted by
+    /// −σ and +σ: the same search is run again under <see cref="DeltaT.ShiftOnThisThread(double)"/> and each phenomenon
+    /// is matched to the one of the same kind nearest to it (within 20 days). The result is the change of the local
+    /// calendar day at the site (local mean time), so 0 where the sighting stays on its evening or morning; null for a
+    /// side on which no match was found (an apparition lost or gained). Stations, oppositions and conjunctions are
+    /// instants of uniform time: ΔT moves them by σ on the clock only, and they are left out. Runs on the calling
+    /// thread; about twice the cost of <see cref="Find"/>.
+    /// </summary>
+    public static Dictionary<PlanetPhenomenon, (int? Minus, int? Plus)> DeltaTDayShifts(Body planet, GeoLocation where,
+        SkyTime start, SkyTime end, IReadOnlyList<PlanetPhenomenon> nominal, double sigmaSeconds,
+        PlanetPhenomenaOptions? options = null, CancellationToken ct = default)
+    {
+        var result = new Dictionary<PlanetPhenomenon, (int? Minus, int? Plus)>(ReferenceEqualityComparer.Instance);
+        var wanted = nominal.Where(p => p.Planet == planet && p.IsVisibility && !p.Missing).ToList();
+        if (wanted.Count == 0 || !(sigmaSeconds > 0)) return result;
+        double lonDays = where.LongitudeDeg / 360;
+        long LocalDay(double ut) => (long)Math.Floor(ut + 0.5 + lonDays);
+        var shifted = new List<PlanetPhenomenon>[2];
+        double baseShift = DeltaT.ShiftSecondsOnThisThread;
+        for (int i = 0; i < 2; i++)
+        {
+            using var scope = DeltaT.ShiftOnThisThread(baseShift + (i == 0 ? -sigmaSeconds : sigmaSeconds));
+            shifted[i] = Find(planet, where, new SkyTime(start.Ut - 25), new SkyTime(end.Ut + 25), options, null, ct);
+        }
+        foreach (var p in wanted)
+        {
+            int? Shift(List<PlanetPhenomenon> alt)
+            {
+                PlanetPhenomenon? best = null;
+                foreach (var a in alt)
+                    if (a.Kind == p.Kind && !a.Missing && Math.Abs(a.Time.Ut - p.Time.Ut) < 20
+                        && (best == null || Math.Abs(a.Time.Ut - p.Time.Ut) < Math.Abs(best.Time.Ut - p.Time.Ut)))
+                        best = a;
+                return best == null ? null : (int)(LocalDay(best.Time.Ut) - LocalDay(p.Time.Ut));
+            }
+            result[p] = (Shift(shifted[0]), Shift(shifted[1]));
+        }
+        return result;
+    }
+
     // ---------------------------------------------------------------- visibility
 
     private readonly record struct Verdict(bool Seen, SkyTime Time, double SunAlt, double? Margin);

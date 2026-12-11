@@ -40,6 +40,9 @@ public sealed record BabylonianYear(int SeYear, int? IntercalaryAfter, Babylonia
 public sealed record BabylonianDate(BabylonianYear Year, int Month, bool Intercalary, int Day, SkyTime MonthStart,
     SkyTime DayStart, int? MonthLength, bool MonthForced)
 {
+    /// <summary>Lunation number (Meeus ch. 49 count) of the month: months are counted forward by it (Goal-Year periods).</summary>
+    public long Lunation { get; init; }
+
     /// <summary>"I", "VI₂", "XII₂" …</summary>
     public string MonthNumeral => BabylonianCalendar.Numeral(Month, Intercalary);
     /// <summary>"I Nisannu", "XII₂ Addaru II".</summary>
@@ -123,7 +126,7 @@ public sealed class BabylonianCalendar
     private static readonly Dictionary<int, long> EstimatedNisannu = new(); // SE year → lunation of its Nisannu (before the table)
 
     /// <summary>Lunation of the Nisannu of SE year <paramref name="se"/>.</summary>
-    private static long NisannuLunation(int se)
+    public static long NisannuLunation(int se)
     {
         lock (LabelGate)
         {
@@ -143,6 +146,18 @@ public sealed class BabylonianCalendar
             EstimatedNisannu[se] = n;
             return n;
         }
+    }
+
+    /// <summary>
+    /// Lunation of month <paramref name="month"/> (1–12; <paramref name="intercalary"/> for VI₂ or XII₂) of SE year
+    /// <paramref name="se"/>. A second month the year does not have is taken as the ordinary month of that name.
+    /// </summary>
+    public static long MonthLunation(int se, int month, bool intercalary)
+    {
+        int? extra = YearInfo(se).IntercalaryAfter;
+        long n = NisannuLunation(se) + Math.Clamp(month, 1, 12) - 1;
+        if (extra is { } x && (month > x || (month == x && intercalary))) n++;
+        return n;
     }
 
     private static int? EstimatedIntercalation(int se) => NisannuLunation(se + 1) - NisannuLunation(se) >= 13 ? 12 : null;
@@ -260,7 +275,7 @@ public sealed class BabylonianCalendar
         int day = 1 + (int)Math.Round(sunset.Value - start.Sighting.SunEvent.Ut);
         var (year, month, intercalary) = Label(kk);
         return new BabylonianDate(year, month, intercalary, day, start.Sighting.SunEvent, new SkyTime(sunset.Value), length,
-            start.Forced);
+            start.Forced) { Lunation = kk };
     }
 
     private double? LastSunset(double ut)
