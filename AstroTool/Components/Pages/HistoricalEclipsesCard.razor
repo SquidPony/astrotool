@@ -15,6 +15,16 @@
         eclipses the range of ΔT that puts this place inside the path is found: the reverse of how such records are used to
         measure ΔT.</p>
     <div class="row">
+        <button class="chip @(!_saros ? "on" : "")" @onclick="() => _saros = false">Eclipses at a place</button>
+        <button class="chip @(_saros ? "on" : "")" title="The Babylonian scheme of eclipse possibilities in 223-month cycles (Steele 2000)" @onclick="() => _saros = true">Babylonian Saros scheme</button>
+    </div>
+    @if (_saros)
+    {
+        <HistoricalEclipsesSaros />
+    }
+    else
+    {
+    <div class="row">
         <span class="field-label">Place</span>
         <button class="chip @(!_custom ? "on" : "")" @onclick="() => _custom = false">@(Astronomy.Location.Name ?? "Current site")</button>
         <button class="chip @(_custom ? "on" : "")" @onclick="UseCustom">Other place</button>
@@ -484,6 +494,7 @@
                 that label goes back to your site.</p>
         }
     }
+    }
 </section>
 
 @code {
@@ -493,7 +504,7 @@
     /// <summary>Most years in one search (about 2,400 eclipses each of Sun and Moon).</summary>
     public const int MaxYears = 500;
 
-    private bool _custom, _siteIsCustom;
+    private bool _custom, _siteIsCustom, _saros;
 
     // The clock of a typed place (no time zone): local mean time, sundial time, or a fixed offset the user types.
     private const string FixedClock = "fixed";

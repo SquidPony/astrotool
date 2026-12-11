@@ -1,0 +1,227 @@
+@using System.Globalization
+@using AstroTool.Components.Sky
+@implements IDisposable
+
+@* The Babylonian Saros scheme mode of the Historical eclipses card (AstroTool.Core/Sky/HistoricalEclipses.Saros.cs). *@
+<p class="note-dim">The <b>Babylonian Saros scheme</b>: from about the 6th century BCE the astronomers of Babylon listed eclipse possibilities in
+    cycles of 223 months ("18 years"), 38 possibilities to a cycle, 33 six months apart and 5 after only five months, in five groups of 8, 7, 8,
+    7 and 8 (Steele 2000, AHES 54; Brack-Bernsen &amp; Steele 2005, Centaurus 47). Which month opens the cycle is the scheme's phase. Below,
+    every possibility of the chosen phase in the years asked, with its Babylonian date, whether an eclipse happened, whether it was seen at
+    Babylon and its size in fingers (12 = the whole diameter); and every eclipse the scheme does not list. Computed at Babylon.</p>
+<div class="row">
+    <span class="field-label">Phase</span>
+    @foreach (var p in SarosScheme.Phases)
+    {
+        var pp = p;
+        <button class="chip @(_phaseKey == p.Key ? "on" : "")" title="@p.Source" @onclick="() => _phaseKey = pp.Key">@p.Name</button>
+    }
+    <button class="chip @(_phaseKey == CustomKey ? "on" : "")" title="Any phase: the syzygy of a date you type is a row you choose" @onclick="() => _phaseKey = CustomKey">Your own</button>
+</div>
+@if (_phaseKey == CustomKey)
+{
+    <div class="row">
+        <span class="field-label" title="Julian calendar, the date at Babylon">Row</span>
+        <input class="astro-input" type="number" min="1" max="38" style="flex:0 0 4em" @bind="_customRow" aria-label="Row of the scheme, 1 to 38" />
+        <span class="to">is the @(_solar && !_lunar ? "new" : "full") moon of</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5em" value="@Hist(_customYear)" @onchange="e => _customYear = Astro(Int(e), _customYear <= 0)" aria-label="Year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_customYear)" @onchange="e => _customYear = Astro(Hist(_customYear), IsBce(e))" aria-label="Era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <select class="astro-input" style="flex:0 0 4.8em" @bind="_customMonth" aria-label="Month">
+            @for (int m = 1; m <= 12; m++) { <option value="@m">@Inv.DateTimeFormat.AbbreviatedMonthNames[m - 1]</option> }
+        </select>
+        <input class="astro-input" type="number" min="1" max="31" style="flex:0 0 3.8em" @bind="_customDay" aria-label="Day" />
+    </div>
+    <p class="note-dim">Julian calendar, the date at Babylon; the full or new moon nearest it is taken. Rows 1, 9, 16, 24 and 31 open a group
+        (5 months after the possibility before). With <b>Both</b> the date sets the lunar scheme and the solar one follows it as below.</p>
+}
+else if (SarosScheme.Phases.FirstOrDefault(p => p.Key == _phaseKey) is { } ph)
+{
+    <p class="note-dim">@ph.Note <span title="Source">(@ph.Source)</span></p>
+}
+<div class="row">
+    <span class="field-label">Years</span>
+    <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_fromYear)" @onchange="e => _fromYear = Astro(Int(e), _fromYear <= 0)" aria-label="From year" />
+    <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_fromYear)" @onchange="e => _fromYear = Astro(Hist(_fromYear), IsBce(e))" aria-label="From era">
+        <option value="CE">CE</option>
+        <option value="BCE">BCE</option>
+    </select>
+    <span class="to">to</span>
+    <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_toYear)" @onchange="e => _toYear = Astro(Int(e), _toYear <= 0)" aria-label="To year" />
+    <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_toYear)" @onchange="e => _toYear = Astro(Hist(_toYear), IsBce(e))" aria-label="To era">
+        <option value="CE">CE</option>
+        <option value="BCE">BCE</option>
+    </select>
+</div>
+<div class="row">
+    <button class="chip @(_lunar && !_solar ? "on" : "")" @onclick="() => (_solar, _lunar) = (false, true)">Lunar</button>
+    <button class="chip @(_solar && !_lunar ? "on" : "")" @onclick="() => (_solar, _lunar) = (true, false)">Solar</button>
+    <button class="chip @(_solar && _lunar ? "on" : "")" @onclick="() => (_solar, _lunar) = (true, true)">Both</button>
+    <label class="check" title="Possibilities at which nothing happened"><input type="checkbox" @bind="_empty" /> Possibilities without an eclipse</label>
+</div>
+<div class="row">
+    <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Working… {_progress * 100:F0} %" : "Lay out the scheme")</button>
+    @if (_busy)
+    {
+        <button class="btn-astro" @onclick="Cancel">Cancel</button>
+    }
+</div>
+<DateNotice Year="@((_fromYear + _toYear) / 2)" />
+@if (_message != null) { <div class="note">@_message</div> }
+
+@if (_rows != null)
+{
+    var shown = _rows.Where(r => _empty || r.Eclipse != null || !r.InScheme).ToList();
+    <div class="card-title sub">Saros scheme · @AstroCalendar.YearText(_resFrom) to @AstroCalendar.YearText(_resTo) · Babylon</div>
+    @foreach (var (ph, s) in _summaries)
+    {
+        <p class="note-dim"><b>@(s.Solar ? "☉ Solar" : "☾ Lunar")</b> (@ph.Name@(ph.Solar && ph.Key.EndsWith("-solar") ? "" : $", row {ph.Row} = {AstroCalendar.YearText(ph.Year)} {Inv.DateTimeFormat.AbbreviatedMonthNames[ph.Month - 1]} {ph.Day}")):
+            @s.Possibilities possibilities, @s.WithEclipse with an eclipse@(s.Solar ? " somewhere on Earth" : " (umbral)"), @s.SeenHere seen at Babylon.
+            @(s.Missed == 0 ? "No eclipse fell outside the scheme." : $"{s.Missed} eclipse{(s.Missed == 1 ? "" : "s")} fell on no possibility, {s.MissedSeen} of {(s.Missed == 1 ? "it" : "them")} seen at Babylon (marked below).")
+            @if (ph.Solar)
+            {
+                <span>@ph.Note</span>
+            }</p>
+    }
+    <p class="note-dim">Col/row: the cycle and the row in it (Steele's column numbers for the Early scheme; otherwise counted from the phase's
+        own cycle, 0, with negative numbers before it). ⁵ = 5 months after the possibility before, the opening of a group; a rule marks it.
+        Date: the syzygy at Babylon (Julian calendar, local mean time) and the Babylonian date (P&amp;D months, Schoch's crescent rule): of the
+        syzygy, or of the eclipse's onset, a lunar eclipse by the night it is seen in. β: the Moon's latitude at the syzygy. Fingers: lunar
+        umbral magnitude × 12, solar the largest phase seen at Babylon. Onset: first umbral contact (penumbral: maximum), solar first contact,
+        in UŠ (time-degrees, 4 minutes) from sunset or sunrise as the texts time eclipses. Nominal ΔT (@DeltaT.ShortName(_model)).</p>
+    <div class="data-wrap">
+        <table class="data-table">
+            <thead><tr><th></th><th>Col/row</th><th>Date</th><th>Babylonian</th><th>β</th><th style="text-align:left">Eclipse</th><th>Onset</th></tr></thead>
+            <tbody>
+                @foreach (var r in shown.Take(_limit))
+                {
+                    <tr class="@RowClass(r)" style="@RowStyle(r)">
+                        <td>@(r.Solar ? "☉" : "☾")</td>
+                        <td>@(r.InScheme ? $"{r.Column}/{r.Row}{(r.FiveMonths ? "⁵" : "")}" : "not listed")</td>
+                        <td>@SarosScheme.JulianDateText(r.Syzygy)</td>
+                        <td>@(r.Date?.Short ?? "—")</td>
+                        <td>@Signed(r.MoonLatDeg)</td>
+                        <td style="text-align:left">@(r.Eclipse == null ? "no eclipse" : GoalYear.EclipseText(r.Eclipse))@(r.SeenHere ? " · seen" : "")</td>
+                        <td>@(_onsets.TryGetValue(r, out var on) ? on : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (shown.Count > _limit)
+    {
+        <button class="btn-astro" @onclick="() => _limit += 300">Show more (@(shown.Count - _limit) left)</button>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const string CustomKey = "custom";
+
+    /// <summary>Most years in one run (about 1,300 possibilities of each kind).</summary>
+    public const int MaxYears = 300;
+
+    private string _phaseKey = "early";
+    private int _customRow = 1, _customYear = -746, _customMonth = 2, _customDay = 6;
+    private int _fromYear = -440, _toYear = -400, _resFrom, _resTo;
+    private bool _solar, _lunar = true, _empty = true, _busy;
+    private double _progress;
+    private string? _message;
+    private List<SarosPossibility>? _rows;
+    private List<(SarosSchemePhase Phase, SarosSchemeSummary Summary)> _summaries = new();
+    private Dictionary<SarosPossibility, string> _onsets = new(ReferenceEqualityComparer.Instance);
+    private int _limit = 300;
+    private DeltaTModel _model = DeltaT.Current;
+    private CancellationTokenSource? _cts;
+    private long _lastProgressTick;
+
+    public void Dispose() => _cts?.Cancel();
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+    private static string Signed(double v) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString("F2", Inv) + "°";
+
+    private async Task Run()
+    {
+        if (_busy) return;
+        int from = Math.Min(_fromYear, _toYear), to = Math.Max(_fromYear, _toYear);
+        _message = null;
+        if (to - from + 1 > MaxYears)
+        {
+            to = from + MaxYears - 1;
+            _message = $"Limited to {MaxYears} years at a time: laid out {AstroCalendar.YearText(from)} to {AstroCalendar.YearText(to)}.";
+        }
+        SarosSchemePhase lunar;
+        if (_phaseKey == CustomKey)
+        {
+            if (_customRow is < 1 or > SarosScheme.Rows || _customDay is < 1 or > 31)
+            {
+                _message = "Row must be 1 to 38 and the day 1 to 31.";
+                return;
+            }
+            lunar = new SarosSchemePhase("own", "your phase", _solar && !_lunar, _customYear, _customMonth, _customDay, _customRow, null,
+                "typed", "");
+        }
+        else lunar = SarosScheme.Phases.First(p => p.Key == _phaseKey);
+        var phases = new List<SarosSchemePhase>();
+        if (_lunar) phases.Add(lunar);
+        if (_solar) phases.Add(lunar.Solar ? lunar : SarosScheme.SolarFrom(lunar));
+        var model = DeltaT.Current;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound: the eclipse search (about 1 s per century of one kind on a PC), the calendar, the onset times.
+            var (rows, sums, onsets) = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                var cal = new BabylonianCalendar();
+                var site = BabylonianCalendar.Babylon;
+                var all = new List<SarosPossibility>();
+                var s = new List<(SarosSchemePhase, SarosSchemeSummary)>();
+                for (int i = 0; i < phases.Count; i++)
+                {
+                    int ii = i;
+                    var part = SarosScheme.Run(phases[i], site, cal, from, to, f => Progress((ii + 0.9 * f) / phases.Count), cts.Token);
+                    s.Add((phases[i], SarosScheme.Summarise(part, phases[i].Solar)));
+                    all.AddRange(part);
+                }
+                all.Sort((a, b) => a.Syzygy.CompareTo(b.Syzygy));
+                var on = new Dictionary<SarosPossibility, string>(ReferenceEqualityComparer.Instance);
+                foreach (var r in all.Where(r => r.Eclipse != null && (r.SeenHere || !r.InScheme)))
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    on[r] = GoalYear.HorizonTime(GoalYear.Onset(r.Eclipse!), site);
+                }
+                return (all, s, on);
+            }, cts.Token);
+            (_rows, _summaries, _onsets, _resFrom, _resTo, _model, _limit) = (rows, sums, onsets, from, to, model, 300);
+        }
+        catch (OperationCanceledException) { _message = "Cancelled."; }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.HistoricalEclipses.Saros", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private static string RowClass(SarosPossibility r) => r.InScheme && r.Eclipse == null ? "note-dim" : "";
+
+    // A rule above the opening of a group (as Steele's tables leave an empty line); eclipses the scheme misses in amber.
+    private static string RowStyle(SarosPossibility r) =>
+        (r.FiveMonths ? "border-top:2px solid #6f86a8;" : "") + (r.InScheme ? "" : "color:#ffb35c;");
+}
