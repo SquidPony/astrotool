@@ -196,9 +196,6 @@ Test file: new CurvigramTests.cs
 ### DeltaT and DateReliability
 Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
 
-- [Date-range warning] SUPERSEDED ('0 from −720' and '3,900–4,100 s' replaced by 'Source check of from-memory values' (0 from −500; 3,700–3,760 s)). As first written: `DeltaT.ExtrapolationSigmaSeconds`: 0 from −720 to 2019; 1,500 years out gives 3,900–4,100 s (Huber's "1 h"); grows with distance on both sides.
-- [Date-range warning] `DeltaT.CautiousSigmaSeconds` equals `SigmaSeconds` inside −720…2019 and is never smaller outside; both ΔT models; continuous at −720 and 2019.
-- [Date-range warning] SUPERSEDED (values replaced by 'Source check of from-memory values' (−1000 → 622 s, −3000 → 8,978 s ...)). As first written: Values by year (SMH): −1000 → 700 s, −2000 → 3,000–3,150 s, −3000 → 8,200–8,600 s, −5000 → 7.1–7.5 h, 3000 → 1,800–2,100 s.
 - [Date-range warning] SUPERSEDED (Outside levels at −9501 and 3001 replaced by 'DE441 fit extended' (Outside only beyond −9998 / 9999)). As first written: `DateReliability.Describe(year)` levels: 2026 Ok, 1 BCE (0) Ok, −1000 Ok, −1500 Caution, −3000 Caution, −9500 Caution, −9501 Outside, 3000 Caution, 3001 Outside.
 - [Date-range warning] SUPERSEDED (caution start now about 1130 BCE and 2600-2700 CE ('Source check of from-memory values')). As first written: The caution starts between 1350 and 1250 BCE and between 2550 and 2700 CE (σ crosses 900 s once on each side).
 - [Date-range warning] SUPERSEDED (the 9501 BCE boundary is gone after 'DE441 fit extended'). As first written: `Describe(SkyTime)` uses the calendar year shown to the user: 31 Dec 9501 BCE and 1 Jan 9502 BCE (Julian) fall on different sides.
@@ -209,16 +206,8 @@ Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
 - [Date-range warning] Ok dates: `Badge` and `Message` empty; Details still filled.
 - [Date-range warning] `Describe(new SkyTime(NaN))` does not throw.
 - [Date-range warning] `DateReliability.Span`: 0.05 → "0.05 s", 40 → "40 s", 1500 → "25 min", 8400 → "2.3 h", 100000 → "1.2 days".
-- [Source check of from-memory values] `DeltaT.ExtrapolationSigmaSeconds` reproduces NASA's Table 3 (Espenak & Meeus after Huber) for the past: −1000 → 622 s, −1500 → 1,900, −2000 → 3,732, −2500 → 6,094, −3000 → 8,978, −3500 → 12,378, −4000 → 16,291 (± 1 s); 0 from −500 to 2019; 3000 → 1,841 s.
-- [Source check of from-memory values] Supersedes under "Date-range warning (Fable round 3)": "0 from −720 to 2019" (now 0 from −500; 173 s at −720) and "1,500 years out gives 3,900–4,100 s" (now 3,700–3,760 s).
-- [Source check of from-memory values] `DeltaT.CautiousSigmaSeconds` still equals `SigmaSeconds` from −720 to 2019 for both ΔT models (Huber's figure between −720 and −500 stays below each).
-- [Source check of from-memory values] Supersedes the values by year (SMH): −1000 → 700 s, −1500 → 1,900 s, −2000 → 3,732 s, −3000 → 8,978 s, −5000 → 7.0–7.2 h, 3000 → 1,800–1,900 s.
 - [Source check of from-memory values] `DateReliability.Describe(year)` levels: −1100 Ok, −1150 Caution, 2600 Ok, 2700 Caution (SMH model); the levels listed under "Date-range warning" are unchanged (−1000 Ok, −1500 Caution).
-- [Binary motions, ΔT lunar correction, grid culling] SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (33.3, 89.9, 96.7, 164.2, 591.9 s)). As first written: `DeltaT.LunarEphemerisCorrection`: 0 at 755 and after, 0 for NaN; 42.0 s at −135, 113.4 s at −708, 122.0 s at −762, 207.2 s at −1222, 746.9 s at −2999; continuous with zero slope at 755.
-- [Binary motions, ΔT lunar correction, grid culling] `DeltaT.Seconds(m, ut)` = `PublishedSeconds(m, ut)` + correction for both models; `StephensonMorrisonHohenkerk(year)` unchanged (`SMH_matches_the_published_table`, one line edited, still passes).
-- [Binary motions, ΔT lunar correction, grid culling] TT→UT inversion converges across 755 CE and at −3000 for both models (`AstroTime` round trip, existing DeltaTTests).
 - [DE441 fit extended] New test wanted: `DateReliability.Describe(-9998)` and `Describe(9999)` are not `Outside`; `Describe(-9999)` and `Describe(10000)` are; the details for −9998 quote Moon 2.4′ and Jupiter and Saturn 4.8′, for 9000 quote 0.4′ and 1.5′.
-- [ΔT refit and eclipse extras] `DeltaT.PublishedSeconds` unchanged for both models at −2000, −708, 0, 755, 1600, 2000; `ExtrapolationSigmaSeconds` and `CautiousSigmaSeconds` unchanged (compare with 1.11.1).
 
 ### Historical eclipses (HistoricalEclipses)
 Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift checks beside DeltaTTests.cs)
@@ -227,7 +216,6 @@ Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift ch
 - [Historical eclipse tool] Same at Nineveh (36.36°N, 43.15°E), 763 BCE: 15 Jun eclipse partial 0.983 at nominal, central window 21,868–23,686 s; summary says "not total unless ΔT is 2.3σ".
 - [Historical eclipse tool] SUPERSEDED (Qufu window now 20,266–21,200 ('ΔT refit and eclipse extras')). As first written: Ugarit 1223 BCE (window 30,857–31,702 s), Qufu 709 BCE (20,282–21,217 s), Chang'an 181 BCE (11,828–12,751 s), Carbondale 2017 (total, 2 min 42 s ± 2 s, magnitude 1.0315).
 - [Historical eclipse tool] Sign of the ΔT shift: for δ = −2000, 0, +1500 s, `SolarAt(site, t, δ)` and the engine's `SearchLocalSolarEclipse` inside `DeltaT.ShiftOnThisThread(δ)` give the same type, first/last contact within 1 s, Sun altitude within 0.02°.
-- [Historical eclipse tool] `DeltaT.ShiftOnThisThread`: `Seconds(ut)` rises by the shift inside the scope and returns to the model after dispose; nested scopes restore in order; another thread sees no shift; `Seconds(model, ut)` and the sigma functions are unchanged.
 - [Historical eclipse tool] Each variant's `DeltaTSeconds` = nominal + n σ and `SiteShiftDeg` = −0.0041781 × shift; every moment's UT is the nominal UT minus the shift; mean time − sundial time = minus the equation of time at that date.
 - [Historical eclipse tool] Magnitude and obscuration: partial case against `SearchLocalSolarEclipse` (obscuration within 0.001); total gives obscuration 1 and magnitude > 1; annular magnitude < 1 and obscuration = magnitude².
 - [Historical eclipse tool] Sunrise/sunset case: 585 BCE at 40°N 34.5°E has a Sunset row between maximum and last contact at nominal ΔT; an eclipse with maximum below the horizon reports `Seen` partial with `SeenMagnitude` below `Magnitude` and the row "Largest phase seen".
@@ -250,7 +238,6 @@ Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift ch
 - [ΔT refit and eclipse extras] A kind that does not apply (Total for a lunar eclipse; anything central for a partial solar eclipse) returns an empty list, no exception; cancelling mid-sweep throws `OperationCanceledException`.
 - [ΔT refit and eclipse extras] A timed statement checked against `DeltaT.ShiftOnThisThread`: with the shift set to a value inside the returned range the engine's own contact and sunrise at the true site differ by the stated hours within the allowance; just outside, not.
 - [ΔT refit and eclipse extras] `HistoricalEclipses.CentralPath`: 136 BCE around Babylon, the left/right limits' longitudes at latitude 32.55° give ΔT 12,179 and 11,256 through `RotationDegPerSecond` (± 2 s); the point at t = 0 is 46.845° N 58.923° E (engine's central point ± 0.001°); 1133 Reichersberg 535 and 1,736; a partial eclipse gives an empty list; a path crossing the 180° meridian has continuous longitudes.
-- [Lunar crescent and Lunar Six] A caller's own `DeltaT.ShiftOnThisThread` is kept: `Find` inside a +600 s scope gives q values that differ from the unshifted ones, and the scope's shift is still set afterwards.
 - [Eclipse record statements] `Constrain`, Babylon, flat horizon, ± 1 min (SMH 2016 table S4): −620 Apr 22 U1 at 11 seasonal night hours → 17,795–17,915; −382 Dec 23 U1 at 11.5 → 17,681–17,801; −381 Dec 12 U1 at 3.5 → 16,019–16,139; −381 Jun 18 U1 at 0.5 → 16,390–16,510; −490 Apr 25 maximum at 5.5 → 13,830–13,950 (all ± 5 s).
 - [Eclipse record statements] Same: −719 Mar 8 maximum at sundial 0 → 18,952–19,071; −522 Jul 16 maximum at sundial 23 → 19,232–19,352, as mean time 23 → 19,258–19,378; −720 Mar 19 U1 1.5 h after moonrise → 21,617–21,733.
 - [Eclipse record statements] Horizon: −382 Dec 23 Moon set eclipsed, flat → from 15,698; eye 12.5 m (dip 0.104°) lower limb → from 15,847. S13 with eye 12.5 m lower limb: −701 Mar 20 set eclipsed from 18,460; −694 May 1 up to 20,057; −79 Apr 11 up to 11,851; −189 Aug 23 rose eclipsed up to 13,088.

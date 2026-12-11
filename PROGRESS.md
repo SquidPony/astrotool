@@ -866,4 +866,10 @@ app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub 
 Agent branch worktree-agent-a315ab93bb35cb11d (from feat/make-functional 8272ddc). Files: DeltaTTests.cs, new
 DateReliabilityTests.cs, new HistoricalEclipsesTests.cs, new EclipseRecordTests.cs, TimeSystemsTests.cs.
 Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is pinned to an ancient UT date.
-In progress: writing the files one by one, commit after each.
+- DeltaTTests (+20, 82 pass): Huber_extrapolation_error_matches_NASA_table_3, Huber_extrapolation_error_is_zero_inside_the_
+  calibration_span_and_grows_outside, Cautious_sigma_is_the_models_inside_the_observations_and_never_smaller_outside,
+  Cautious_sigma_values_by_year, Lunar_term_has_the_refitted_values, Lunar_term_is_zero_from_755_and_joins_smoothly,
+  Seconds_is_the_published_value_plus_the_lunar_term, TT_to_UT_inversion_converges_across_755_and_at_3000_BCE,
+  Published_SMH_values_are_the_authors, Published_EM_values_are_the_Canons_polynomials,
+  A_shift_raises_Seconds_in_its_scope_only_and_nests, LunarCrescent_Find_keeps_a_callers_shift. No failures in code.
+In progress: DateReliabilityTests, then HistoricalEclipsesTests, EclipseRecordTests.
