@@ -934,3 +934,9 @@ TESTS-DEFERRED.md Tier 2 "Medicine wheels". Scratch (session scratchpad): `mw/` 
   (e) Should the card name the nations (Crow, Eastern Shoshone, Northern Arapaho, Northern Cheyenne, Lakota and others) as it
       does, and is the "About these sites" wording right? Default: as written; nothing from oral traditions is reproduced.
   (f) Add Moose Mountain / Majorville / Fort Smith only if she can point to published azimuths and public positions. Default: no.
+Medicine wheels merged (7fd044c; 8 tests pass). Dr. Ivy Merriot's 2014 MSU dissertation (the main user's own Bighorn
+research; owner OK'd looking it up) could not be read: scholarworks.montana.edu dropped every connection on
+2026-12-11 01:00–01:30 PT (WebFetch and curl). Retry later:
+https://scholarworks.montana.edu/server/api/core/bitstreams/506070f3-ea3d-4c10-a66a-c2e23fec3327/content
+(also .../2898a082-9f2f-45cd-a184-1980dc068ac0/content); then add her measurements to MedicineWheelData with page
+citations. Or ask the owner for a copy.
