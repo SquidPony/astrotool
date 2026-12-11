@@ -640,3 +640,9 @@ Done:
 Left: still unverified (no copy reachable): Schaefer & Liller 1990, the 2025/2015 standstill values, VAT 4956 (m)
 values, Meeus eq. 49.1 constants (counting only). Deferred checks: TESTS-DEFERRED "Source check 2 (Opus round 9)".
 Owner questions 13–15.
+
+## Round 9 merged (2026-12-10)
+69abbc0 zodiac + Goal-Year, c048686 source check 2, ac45538 follow-ups (2.2° cubit preset, stations-in-RA note).
+Both compile checks pass; pushed. Android target last compiled with 1.14.0 (before round 9).
+Opus round 10 next: (A) Goal-Year Moon sections; (B) sky view: nutation in the grid of date, one-tap instrument
+cycling, field stop.
