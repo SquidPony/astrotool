@@ -278,7 +278,7 @@
         <div class="card-title sub">Eclipses: the source span and one Saros later</div>
         <p class="note-dim">Every lunar and solar eclipse of the source span (the 223 months before the goal year's), and in each eclipse season the
             full or new moon nearest the node even when there was no eclipse (the possibilities a Saros scheme lists at 6- or 5-month
-            intervals; the Babylonians' own scheme, Steele 2000, is not reconstructed). Magnitude in fingers, 12 = the whole diameter (Huber and
+            intervals; the Babylonians' own scheme, Steele 2000, is laid out in the Historical eclipses card, mode "Babylonian Saros scheme"). Magnitude in fingers, 12 = the whole diameter (Huber and
             De Meis 2004): lunar umbral, solar the largest phase seen here. Onset (first umbral contact; first contact for the Sun) in UŠ from
             sunset or sunrise, as the texts time eclipses; a lunar eclipse is dated by the night it is seen in. <b>Predicted</b>: the same
             syzygy 223 months later, onset 6585⅓ days later (the plain Saros shift: the time refinements of Brack-Bernsen and Steele 2005 are
@@ -303,6 +303,10 @@
                 </tbody>
             </table>
         </div>
+    }
+    @if (_goalMode)
+    {
+        <GoalYearTextCompare Site="Site" SiteLabel="@SiteLabel(Site)" Options="Options()" />
     }
 </section>
 

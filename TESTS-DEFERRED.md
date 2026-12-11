@@ -597,3 +597,22 @@ list after the reset and delete lines as they are done.
 - Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ.
 - Speed on the phone: 50 sightlines × 5,000 runs (PC 0.12 s).
 - Sightline panel: "Save to log" message mentions the curvigram.
+
+## Saros scheme and text comparison (Opus round 11)
+- Unit: `SarosScheme.Offsets` = 0, 6 … 42, 47 … 83, 88 … 130, 135 … 171, 176 … 218, and 223 to the next row 1; group starts 1, 9, 16, 24, 31.
+- Unit: the Early phase reproduces Brack-Bernsen & Steele 2005 table 1 (912 cells: 910 same column/row, 901 same date; the rest are the slips and midnight cases in DECISIONS).
+- Unit: Early −746 … −255 at Babylon misses exactly 10 umbral lunar eclipses, 4 of them seen (−339 Sep 29, −321 Oct 11, −285 Nov 2, −281 Feb 25).
+- Unit: the Saros Canon phase gives Steele 2000 table 3 (37 of 38; its first row is −422 Sep 17, not Jul 20) and does not list −422 Aug 19 or −408 Nov 11.
+- Unit: the inferred c. −250 phase: −248 Apr 19 is row 31 (5 months), −245 Sep 11 row 38; no eclipse missed −278 … −195.
+- Unit: `SarosScheme.SolarFrom` puts solar row 1 at the new moon before lunar row 35 of the cycle before; solar cycle numbers equal the lunar ones.
+- Unit: `GoalYear.ParseSexagesimal`: "4;10" 4.1667, "1,20" 80, "1,20;30" 80.5, "4.17", "½", "-2;30"; "4;1x" null.
+- Unit: `CompareText` on the LBAT 1285 lines (scratchpad saros11/lbat1285.txt) gives the DECISIONS sums (−1.97 … +1.60 UŠ) and day Δs.
+- Unit: round trip: lines written from computed phenomena and passages of SE 176 come back with Δ 0 and day Δ 0 (harness mode roundtrip).
+- Unit: `GoalYear.FindNormalStar`: "β Gem", "beta Geminorum", "η Tauri", "#12", a part of the Babylonian name; comments "# …" and " // …" ignored, "#12" kept.
+- Windows app, Tools › Historical eclipses › "Babylonian Saros scheme": the default (Early, Lunar, −440 … −400) lays out with rules at group openings; Cancel works.
+- Same, Both, −300 … −240, phase "After the c. −250 revision": solar rows interleave with lunar ones; missed eclipses in amber with onsets.
+- Same, "Your own": row 1 = −746 Feb 6 gives the same rows as Early; a bad row or day gives the message; the 300-year limit message.
+- Phone: Saros mode on a narrow screen (the table scrolls sideways); time for 300 years, Both.
+- Windows app, Tools › Planet phenomena › Goal-Year text: "Compare with a text" with the LBAT 1285 lines; bad lines in amber with the reason; the cubit select changes passage fingers.
+- Phone: typing in the compare box (keyboard, the ; of sexagesimal values) and the time for 85 lines.
+- Android target compiles.
