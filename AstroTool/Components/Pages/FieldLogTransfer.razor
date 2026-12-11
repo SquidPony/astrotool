@@ -1,0 +1,250 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Core.Sky
+@using AstroTool.Core.Services
+@inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.LocationService Places
+
+@* Field log export (KML, GeoJSON, CSV through the share sheet, or as text) and import (preview, then merge). Inside the
+   Tools page's Field log card. Core: AstroTool.Core/Sky/FieldData.cs, AstroTool.Core/Services/ExportFiles.cs. *@
+<div class="grid2" id="field-export">
+    <label>Export as
+        <select class="astro-input" @bind="_format" aria-label="Export format">
+            <option value="all">KML, GeoJSON and CSV</option>
+            <option value="kml">KML (Google Earth)</option>
+            <option value="geojson">GeoJSON (GIS; imports back)</option>
+            <option value="csv">CSV (spreadsheet)</option>
+        </select>
+    </label>
+    <label title="Each sightline is drawn as a line from where it was taken, along its true azimuth (a geodesic on the WGS84 ellipsoid), this long">Sightline lines
+        <select class="astro-input" @bind="_lengthM" aria-label="Length of the sightline lines">
+            @foreach (var len in Lengths)
+            {
+                <option value="@len">@(len >= 1000 ? (len / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " km" : len.ToString("0", CultureInfo.InvariantCulture) + " m")</option>
+            }
+        </select>
+    </label>
+</div>
+<div class="row">
+    <button class="btn-astro primary" @onclick="Export" disabled="@(Log.Items.Count == 0 || _busy)">Export field data</button>
+    <button class="btn-astro" @onclick="Copy" disabled="@(Log.Items.Count == 0 || _format == "all")" title="@(_format == "all" ? "Choose one format to copy" : "Copy the file's text to the clipboard")">Copy as text</button>
+    @if (_savedPaths is { Count: > 0 } && OperatingSystem.IsWindows())
+    {
+        <button class="btn-astro" @onclick="ShowInFolder">Show in folder</button>
+    }
+</div>
+<p class="note-dim">The site (@SiteName@(Places.OwnHorizon != null ? ", with its saved skyline" : "")) and every sightline with its
+    declination range, uncertainties, time, source and note. KML and GeoJSON draw each sightline as a line along its azimuth.</p>
+@if (_exportMessage != null) { <div class="note @(_exportError ? "err" : "")">@_exportMessage</div> }
+
+<details class="manual" id="field-import">
+    <summary>Import sightlines from a file</summary>
+    <p class="note-dim">A GeoJSON file exported here (on this or another phone), or a JSON list of saved sightlines. You see what it holds
+        first; nothing changes until you add them. Sightlines already in the log (same time within 1 s and azimuth within 0.0005°) are
+        skipped, and nothing in the log is changed or deleted.</p>
+    <div class="row">
+        <button class="btn-astro" @onclick="PickFile" disabled="@_busy">Choose file…</button>
+        <button class="btn-astro" @onclick="PreviewText" disabled="@(string.IsNullOrWhiteSpace(_importText) || _busy)">Preview pasted text</button>
+    </div>
+    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:13px;margin-top:8px" rows="3"
+              placeholder="…or paste the file's text here" @bind="_importText" aria-label="Pasted field data"></textarea>
+    @if (_import is { } imp && _plan is { } plan)
+    {
+        <div class="note-dim">
+            <b>@_importName</b>: @Count(imp.Measurements.Count, "sightline") read;
+            <b>@Count(plan.ToAdd.Count, "new one")</b>@(plan.Duplicates.Count > 0 ? $", {plan.Duplicates.Count} already in the log" : "")@(imp.Problems.Count > 0 ? $", {Count(imp.Problems.Count, "problem")}" : "").
+            @if (imp.Site is { } s)
+            {
+                <span> The file's site: @s.Name (@s.LatitudeDeg.ToString("F4", CultureInfo.InvariantCulture)°, @s.LongitudeDeg.ToString("F4", CultureInfo.InvariantCulture)°); not imported, your own site stays as it is.</span>
+            }
+        </div>
+        @foreach (var m in plan.ToAdd.Take(12))
+        {
+            <div class="ev">
+                <div class="ev-main">
+                    <div class="ev-title">@FieldData.Title(m)</div>
+                    <div class="ev-detail">@(new SkyTime(m.Ut)) UT · @m.Source@(string.IsNullOrWhiteSpace(m.Note) ? "" : " · " + m.Note)</div>
+                </div>
+            </div>
+        }
+        @if (plan.ToAdd.Count > 12) { <div class="note-dim">and @(plan.ToAdd.Count - 12) more.</div> }
+        @foreach (var p in imp.Problems.Take(8)) { <div class="note err">@p</div> }
+        @if (imp.Problems.Count > 8) { <div class="note err">and @(imp.Problems.Count - 8) more problems.</div> }
+        <div class="row">
+            <button class="btn-astro primary" @onclick="ConfirmImport" disabled="@(plan.ToAdd.Count == 0)">Add @Count(plan.ToAdd.Count, "sightline") to the field log</button>
+            <button class="btn-astro" @onclick="CancelImport">Cancel</button>
+        </div>
+    }
+    @if (_importMessage != null) { <div class="note @(_importError ? "err" : "")">@_importMessage</div> }
+</details>
+
+@code {
+    /// <summary>Called after an import added sightlines, so the page around redraws the log.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private static readonly double[] Lengths = { 500, 1000, 2000, 5000, 10000, 25000, 50000 };
+    private const int MaxImportBytes = 5 * 1024 * 1024;
+
+    private string _format = "all";
+    private double _lengthM = 5000;
+    private bool _busy;
+    private string? _exportMessage;
+    private bool _exportError;
+    private List<string>? _savedPaths;
+
+    private string? _importText, _importName, _importMessage;
+    private bool _importError;
+    private FieldImport? _import;
+    private FieldMerge? _plan;
+
+    private string SiteName => Places.OwnSite.Name is { Length: > 0 } n ? n : "your site";
+
+    private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+
+    private FieldSite Site()
+    {
+        var s = Places.OwnSite;
+        return new FieldSite(s.Name is { Length: > 0 } n ? n : "Observer's site", s.Latitude, s.Longitude, s.AltitudeMeters, Places.OwnHorizon?.ToText());
+    }
+
+    private string Content(string kind, IReadOnlyList<Measurement> list) => kind switch
+    {
+        "kml" => FieldData.ToKml(Site(), list, _lengthM),
+        "geojson" => FieldData.ToGeoJson(Site(), list, _lengthM, DateTimeOffset.UtcNow),
+        _ => Measurements.ToCsv(list),
+    };
+
+    private async Task Export()
+    {
+        _busy = true;
+        _exportError = false;
+        try
+        {
+            var list = Log.Items.ToList();
+            var kinds = _format == "all" ? new[] { "kml", "geojson", "csv" } : new[] { _format };
+            // Only FileSystem.CacheDirectory, only the fixed astrotool-export-field-data.* names (ExportFiles).
+            var paths = new List<string>();
+            foreach (var k in kinds)
+            {
+                string text = Content(k, list);
+                paths.Add(await Task.Run(() => ExportFiles.Write(FileSystem.CacheDirectory, k, text)));
+            }
+            _savedPaths = paths;
+            var files = paths.Select(p => new ShareFile(p, ExportFiles.Kinds[Path.GetExtension(p).TrimStart('.')])).ToList();
+            string title = $"AstroTool field data · {Count(list.Count, "sightline")}";
+            if (OperatingSystem.IsWindows())
+            {
+                // A desktop keeps files in folders: no share sheet, say where they are.
+                _exportMessage = $"Saved {Count(list.Count, "sightline")}: " + string.Join(", ", paths.Select(Path.GetFileName)) + " in " + Path.GetDirectoryName(paths[0]);
+                return;
+            }
+            if (files.Count == 1) await Share.Default.RequestAsync(new ShareFileRequest { Title = title, File = files[0] });
+            else await Share.Default.RequestAsync(new ShareMultipleFilesRequest { Title = title, Files = files });
+            _exportMessage = $"Exported {Count(list.Count, "sightline")} ({string.Join(", ", kinds.Select(k => k.ToUpperInvariant()))}).";
+        }
+        catch (Exception ex)
+        {
+            _exportError = true;
+            _exportMessage = "Could not export: " + ex.Message;
+            AppLog.Error("FieldLog.Export", ex);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task Copy()
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(Content(_format, Log.Items.ToList()));
+            _exportError = false;
+            _exportMessage = $"Copied {Count(Log.Items.Count, "sightline")} as {_format.ToUpperInvariant()} to the clipboard.";
+        }
+        catch (Exception ex) { _exportError = true; _exportMessage = "Could not copy: " + ex.Message; AppLog.Error("FieldLog.Copy", ex); }
+    }
+
+    private void ShowInFolder()
+    {
+#if WINDOWS
+        try
+        {
+            if (_savedPaths is { Count: > 0 } p && File.Exists(p[0]))
+                System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + p[0] + "\"");
+        }
+        catch (Exception ex) { AppLog.Error("FieldLog.ShowInFolder", ex); }
+#endif
+    }
+
+    private async Task PickFile()
+    {
+        _importMessage = null;
+        try
+        {
+            var picked = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Field data to import (GeoJSON or JSON)" });
+            if (picked == null) return;
+            _busy = true;
+            StateHasChanged();
+            // Read only: the picked file is opened for reading and never written.
+            await using var stream = await picked.OpenReadAsync();
+            string? text = await ReadLimited(stream);
+            if (text == null) { Fail($"{picked.FileName} is larger than {MaxImportBytes / 1024 / 1024} MB: not a field-data file."); return; }
+            Preview(picked.FileName, text);
+        }
+        catch (Exception ex) { Fail("Could not read the file: " + ex.Message); AppLog.Error("FieldLog.PickFile", ex); }
+        finally { _busy = false; }
+    }
+
+    private static async Task<string?> ReadLimited(Stream s)
+    {
+        var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int n;
+        while ((n = await s.ReadAsync(chunk)) > 0)
+        {
+            if (buffer.Length + n > MaxImportBytes) return null;
+            buffer.Write(chunk, 0, n);
+        }
+        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+    }
+
+    private void PreviewText()
+    {
+        _importMessage = null;
+        if (string.IsNullOrWhiteSpace(_importText)) return;
+        if (Encoding.UTF8.GetByteCount(_importText) > MaxImportBytes) { Fail("The pasted text is too long for a field-data file."); return; }
+        Preview("Pasted text", _importText);
+    }
+
+    private void Preview(string name, string text)
+    {
+        var imp = FieldData.Parse(text);
+        _importName = name;
+        if (imp.Measurements.Count == 0)
+        {
+            _import = null; _plan = null;
+            Fail("No sightlines found. " + string.Join(" ", imp.Problems.Take(3)));
+            return;
+        }
+        _import = imp;
+        _plan = FieldData.PlanMerge(Log.Items, imp.Measurements);
+    }
+
+    private async Task ConfirmImport()
+    {
+        if (_import is not { } imp) return;
+        // Planned again against the log as it is now, so a sightline saved meanwhile is not doubled.
+        var done = Log.Merge(imp.Measurements);
+        _import = null; _plan = null; _importText = null;
+        _importError = false;
+        _importMessage = $"Added {Count(done.ToAdd.Count, "sightline")} to the field log" + (done.Duplicates.Count > 0 ? $"; {done.Duplicates.Count} already there were skipped." : ".");
+        await Changed.InvokeAsync();
+    }
+
+    private void CancelImport()
+    {
+        _import = null; _plan = null;
+        _importError = false;
+        _importMessage = "Nothing imported.";
+    }
+
+    private void Fail(string message) { _importError = true; _importMessage = message; }
+}
