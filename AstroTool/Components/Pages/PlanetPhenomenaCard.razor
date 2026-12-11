@@ -13,7 +13,13 @@
         <b>Γ</b> first appearance in the morning, <b>Φ</b> first station, <b>Θ</b> acronychal rising (last rising seen after sunset),
         <b>Ψ</b> second station, <b>Ω</b> last appearance in the evening; for Venus and Mercury <b>Ξ</b> first in the west, <b>Ω</b> last in
         the west, <b>Γ</b> first in the east, <b>Σ</b> last in the east. With oppositions and conjunctions, and each date in the
-        Babylonian calendar.</p>
+        Babylonian calendar and the Babylonian zodiac. <b>Goal-Year text</b>: for a goal year, the phenomena of the years a Goal-Year Text
+        copies (Jupiter 71 and 83 years before, Venus 8, Mercury 46, Saturn 59, Mars 79 and 47) carried forward, beside those computed for the goal year.</p>
+    <div class="row">
+        <span class="field-label">Mode</span>
+        <button class="chip @(!_goalMode ? "on" : "")" @onclick="() => _goalMode = false">Years</button>
+        <button class="chip @(_goalMode ? "on" : "")" @onclick="() => _goalMode = true">Goal-Year text</button>
+    </div>
     <div class="row">
         <span class="field-label">Place</span>
         <button class="chip @(!_custom ? "on" : "")" @onclick="() => _custom = false">@(Astronomy.Location.Name ?? "Current site")</button>
@@ -36,6 +42,25 @@
             <button class="chip @(_planets.Contains(p) ? "on" : "")" @onclick="() => TogglePlanet(pp)">@p</button>
         }
     </div>
+    @if (_goalMode)
+    {
+        <div class="row">
+            <span class="field-label">Goal year</span>
+            <label class="check">SE <input class="astro-input" type="number" min="-700" max="700" style="width:5.5em" @bind="_goalSe" aria-label="Goal year, Seleucid Era" /></label>
+            <span class="note-dim" style="margin:0">@GoalYearNote</span>
+        </div>
+        <div class="row">
+            <span class="field-label">Date shift</span>
+            <select class="astro-input" style="flex:1 1 13em" @bind="_correction" aria-label="Date correction">
+                <option value="@GoalYearCorrection.Texts">As the procedure texts state (none where they give none)</option>
+                <option value="@GoalYearCorrection.Computed">Gray's computed shift (2009, table 6.1)</option>
+                <option value="@GoalYearCorrection.None">None: the same day, the period's months later</option>
+            </select>
+            <label class="check" title="Also the passages by the 32 Normal Stars of Sachs and Hunger (ecliptic longitude, from the Earth's centre): Jupiter from 83 years before, Mars from 47, the others from the same years as their phenomena"><input type="checkbox" @bind="_passages" /> Normal Star passages</label>
+        </div>
+    }
+    else
+    {
     <div class="row">
         <span class="field-label">From</span>
         <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => _year = Astro(Int(e), _year <= 0)" aria-label="From year" />
@@ -46,6 +71,7 @@
         <label class="check">for <input class="astro-input" type="number" min="1" max="@MaxYears" style="width:4.6em" @bind="_years" /> years</label>
         <span class="note-dim" style="margin:0">(from 1 January, @CalName)</span>
     </div>
+    }
     <div class="row">
         <span class="field-label">Seen when</span>
         <select class="astro-input" style="flex:1 1 13em" @bind="_rule" aria-label="Visibility rule">
@@ -64,16 +90,30 @@
     }
     <div class="row">
         <label class="check" title="The date at Babylon in the Babylonian calendar: months from the first crescent at Babylon by Schoch's rule, numbered by Parker and Dubberstein's intercalations"><input type="checkbox" @bind="_bab" /> Babylonian dates</label>
-        <label class="check"><input type="checkbox" @bind="_conj" /> Conjunctions</label>
+        @if (!_goalMode)
+        {
+            <label class="check"><input type="checkbox" @bind="_conj" /> Conjunctions</label>
+            <label class="check" title="Run the search again with ΔT shifted by −σ and +σ and show where a first or last visibility moves by a day or more"><input type="checkbox" @bind="_dtVariants" /> ΔT ± σ</label>
+        }
     </div>
     <div class="row">
-        <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Working… {_progress * 100:F0} %" : "Find phenomena")</button>
+        <label class="check" title="The place of each phenomenon in the Babylonian sidereal zodiac: twelve signs of 30° fixed to the stars"><input type="checkbox" @bind="_zodiac" /> Babylonian zodiac</label>
+        @if (_zodiac)
+        {
+            <select class="astro-input" style="flex:1 1 13em" @bind="_norm" aria-label="Origin of the zodiac">
+                <option value="@ZodiacNorm.Britton2010">@BabylonianZodiac.NormName(ZodiacNorm.Britton2010)</option>
+                <option value="@ZodiacNorm.Huber1958">@BabylonianZodiac.NormName(ZodiacNorm.Huber1958)</option>
+            </select>
+        }
+    </div>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Go" disabled="@_busy">@(_busy ? $"Working… {_progress * 100:F0} %" : _goalMode ? "Compare" : "Find phenomena")</button>
         @if (_busy)
         {
             <button class="btn-astro" @onclick="Cancel">Cancel</button>
         }
     </div>
-    <DateNotice Year="@_year" />
+    <DateNotice Year="@(_goalMode ? _goalSe - 311 : _year)" />
     @if (_message != null) { <div class="note">@_message</div> }
 
     @if (_results != null)
@@ -84,10 +124,14 @@
             @if (_resultBab) { <span><b>Babylonian</b>: the day at Babylon (sunset to sunset): months from the first crescent at Babylon by
             Schoch's rule, numbered by Parker and Dubberstein's intercalations (* after 76 CE: the 19-year cycle carried on; ? before 626 BCE:
             estimated). Morning phenomena belong to the day that began the evening before. </span> }
+            @if (_resultZodiac) { <span><b>Zodiac</b>: @ZodiacNote(_resultNorm) </span> }
+            @if (_shifts != null) { <span><b>ΔT ± σ</b>: the day a first or last visibility (or Θ) falls on when ΔT is σ smaller / larger
+            (σ the app's cautious 1σ at the middle of the span, about @SigmaText); blank where neither moves it; "lost" where that apparition is no longer
+            seen. </span> }
             ΔT: @DeltaT.ShortName(_model).</p>
         <div class="data-wrap">
             <table class="data-table">
-                <thead><tr><th>Date</th>@if (_resultBab) { <th>Babylonian</th> }<th>Planet</th><th></th><th>Phenomenon</th><th>Long.</th><th>Elong.</th><th>Mag</th><th title="The Sun's depression when the planet was on the horizon that day: the arcus visionis used or implied">AV</th><th></th></tr></thead>
+                <thead><tr><th>Date</th>@if (_resultBab) { <th>Babylonian</th> }<th>Planet</th><th></th><th>Phenomenon</th><th>Long.</th>@if (_resultZodiac) { <th>Zodiac</th> }@if (_shifts != null) { <th title="Change of the day under ΔT − σ / + σ">ΔT ± σ</th> }<th>Elong.</th><th>Mag</th><th title="The Sun's depression when the planet was on the horizon that day: the arcus visionis used or implied">AV</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var p in _results.Take(_limit))
                     {
@@ -99,6 +143,8 @@
                             <td><b>@p.Letter</b></td>
                             <td style="text-align:left">@(p.Missing ? p.Note : p.Name)</td>
                             <td>@(p.Missing ? "" : p.LongitudeDeg.ToString("F1", Inv) + "°")</td>
+                            @if (_resultZodiac) { <td title="@(p.Missing ? "" : ZodiacTitle(p.LongitudeDeg, p.Time.Ut))">@(p.Missing ? "" : BabylonianZodiac.Place(p.LongitudeDeg, p.Time.Ut, _resultNorm).Short)</td> }
+                            @if (_shifts != null) { <td>@ShiftText(p)</td> }
                             <td>@(p.Missing ? "" : Signed(p.ElongationDeg, "F1") + "°")</td>
                             <td>@(p.Missing ? "" : Signed(p.Magnitude, "F1"))</td>
                             <td>@(p.ArcusVisionisDeg is { } av ? av.ToString("F1", Inv) + "°" : "")</td>
@@ -112,6 +158,53 @@
         {
             <div class="row"><button class="btn-astro" @onclick="() => _limit += 300">Show more (@(_results.Count - _limit) left)</button></div>
         }
+    }
+
+    @if (_goal != null)
+    {
+        <div class="card-title sub">Goal year SE @_goalResultSe (@GoalYearText(_goalResultSe)) · @_siteLabel</div>
+        <p class="note-dim">For each section the events of its source year (goal year − period, Nisannu to Nisannu) with their Babylonian dates,
+            the date carried forward (the same day the period's months later, then the date shift), and the events of the same kind computed for
+            the goal year. <b>Δ</b> = computed − predicted, in days. <b>m</b>: the same-named month of the goal year is not the period's months
+            on, so the texts' copy needs a month shift (Gray 2009, ch. 6). Shift applied: @CorrectionText(_goalResultCorrection). @RuleNote
+            Dates at Babylon (sunset to sunset), months by Schoch's crescent rule and Parker and Dubberstein's intercalations.
+            @if (_resultZodiac) { <span>Zodiac: @ZodiacNote(_resultNorm) </span> }
+            Periods: Hunger, ADART VI (2006), as summarised by Steele (2007) and Gray (2009, table 2.6); months and computed shifts Gray 2009
+            table 6.1; the texts' shifts Gray 2009 table 4.2 (after Steele). ΔT: @DeltaT.ShortName(_model).</p>
+        @foreach (var sec in _goal)
+        {
+            var per = sec.Period;
+            <div class="card-title sub">@per.Title · from SE @(_goalResultSe - per.Years) (@GoalYearText(_goalResultSe - per.Years))</div>
+            <p class="note-dim">@per.Months months; Gray's computed shift @Signed(per.ComputedDays, "F0") d; texts: @per.TextSource.
+                @if (sec.Rows.Count == 0) { <span>Nothing in either year.</span> }</p>
+            @if (sec.Rows.Count > 0)
+            {
+                <div class="data-wrap">
+                    <table class="data-table">
+                        <thead><tr><th></th><th>@(per.Section == GoalYearSection.Phenomena ? "Phenomenon" : "Passage")</th><th>Source year</th>@if (_resultZodiac) { <th>Zodiac</th> }<th>Predicted</th><th>Computed</th>@if (_resultZodiac) { <th>Zodiac</th> }<th>Δ d</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var r in sec.Rows)
+                            {
+                                <tr class="@(r.SourceTime == null ? "note-dim" : "")" title="@GoalTitle(r)">
+                                    <td><b>@r.Letter</b></td>
+                                    <td style="text-align:left">@r.What</td>
+                                    <td>@(r.SourceDate?.Short ?? (r.SourceTime == null ? "not predicted" : "—"))</td>
+                                    @if (_resultZodiac) { <td>@(r.SourceLonDeg is { } sl && r.SourceTime is { } st ? BabylonianZodiac.Place(sl, st.Ut, _resultNorm).Short : "")</td> }
+                                    <td>@(r.Predicted?.Short ?? "")@(r.MonthShift ? " m" : "")</td>
+                                    <td>@(r.TargetDate?.Short ?? (r.SourceTime != null ? "none found" : "—"))</td>
+                                    @if (_resultZodiac) { <td>@(r.TargetLonDeg is { } tl && r.TargetTime is { } tt ? BabylonianZodiac.Place(tl, tt.Ut, _resultNorm).Short : "")</td> }
+                                    <td>@(r.DeltaDays is { } dd ? Signed(dd, "F0") : "")</td>
+                                    <td>@if (r.TargetTime is { } t2) { <button class="ev-go" @onclick="() => ShowAt(per.Planet, t2)">Sky ›</button> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        <p class="note-dim"><b>Moon</b> (not computed here): a Goal-Year Text also copies the sums ŠÚ+na and ME+GE₆ of the second half of
+            SE @(_goalResultSe - 19), and the eclipses and Lunar Six of SE @(_goalResultSe - 18) (223 months, the Saros). The Lunar crescent and
+            Historical eclipses cards give those years.</p>
     }
 </section>
 
@@ -143,6 +236,15 @@
     private DeltaTModel _model;
     private int _limit = 300;
 
+    // Babylonian zodiac, ΔT ± σ, Goal-Year mode.
+    private bool _zodiac = true, _resultZodiac, _dtVariants, _goalMode, _passages;
+    private ZodiacNorm _norm = ZodiacNorm.Britton2010, _resultNorm;
+    private Dictionary<PlanetPhenomenon, (int? Minus, int? Plus)>? _shifts;
+    private double _sigma;
+    private int _goalSe = 100, _goalResultSe;
+    private GoalYearCorrection _correction = GoalYearCorrection.Texts, _goalResultCorrection;
+    private List<GoalSection>? _goal;
+
     private bool IsBabylon => Math.Abs(_lat - BabylonianCalendar.Babylon.LatitudeDeg) < 1e-9 && Math.Abs(_lon - BabylonianCalendar.Babylon.LongitudeDeg) < 1e-9;
     private bool SkylineAvailable => !_custom && Astronomy.Horizon != null;
 
@@ -170,57 +272,81 @@
 
     private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian calendar before 1582, Gregorian after" : Astronomy.Calendar + " calendar";
 
-    private async Task Run()
+    private Task Go() => _goalMode ? RunGoal() : Run();
+
+    /// <summary>Common checks; false (with a message) when the search cannot start.</summary>
+    private bool Ready()
     {
-        if (_busy) return;
         _message = null;
-        if (_planets.Count == 0) { _message = "Choose at least one planet."; return; }
+        if (_planets.Count == 0) { _message = "Choose at least one planet."; return false; }
         if (_custom && (!(Math.Abs(_lat) <= 90) || !(Math.Abs(_lon) <= 180) || !double.IsFinite(_height)))
         {
             _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
-            return;
+            return false;
         }
+        return true;
+    }
+
+    private GeoLocation Site => _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
+    private string SiteLabel(GeoLocation site) => _custom ? (IsBabylon ? "Babylon" : LatLon(_lat, _lon)) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+    private double? AvOrNull => _av is > 0 and < 30 ? _av : null;
+
+    private PlanetPhenomenaOptions Options() => new()
+    {
+        Rule = _rule,
+        ArcusVisionisDeg = AvOrNull,
+        Conjunctions = _conj,
+        Conditions = new VisibilityConditions
+        {
+            ExtinctionV = _k is > 0 ? _k : null,
+            RelativeHumidityPct = Math.Clamp(_rh, 1, 99),
+            Horizon = _useHorizon && SkylineAvailable ? Astronomy.Horizon : null,
+        },
+    };
+
+    private async Task Run()
+    {
+        if (_busy || !Ready()) return;
         int years = Math.Clamp(_years, 1, MaxYears);
         if (years != _years) _message = $"Limited to {MaxYears} years at a time.";
-        var site = _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
-        string label = _custom ? (IsBabylon ? "Babylon" : LatLon(_lat, _lon)) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+        var site = Site;
+        string label = SiteLabel(site);
         var cal = Astronomy.Calendar;
         var start = new SkyTime(AstroCalendar.UtDays(new CalendarDate(_year, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
         int endYear = Math.Min(_year + years, DateReliability.LastYear + 1);
         var end = new SkyTime(AstroCalendar.UtDays(new CalendarDate(endYear, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
-        double? av = _av is > 0 and < 30 ? _av : null;
-        var options = new PlanetPhenomenaOptions
-        {
-            Rule = _rule,
-            ArcusVisionisDeg = av,
-            Conjunctions = _conj,
-            Conditions = new VisibilityConditions
-            {
-                ExtinctionV = _k is > 0 ? _k : null,
-                RelativeHumidityPct = Math.Clamp(_rh, 1, 99),
-                Horizon = _useHorizon && SkylineAvailable ? Astronomy.Horizon : null,
-            },
-        };
+        double? av = AvOrNull;
+        var options = Options();
         var planets = PlanetPhenomena.Planets.Where(_planets.Contains).ToList();
-        bool bab = _bab;
+        bool bab = _bab, dtv = _dtVariants;
         var model = DeltaT.Current;
+        double sigma = DeltaT.CautiousSigmaSeconds(model, (start.Ut + end.Ut) / 2);
         var cts = _cts = new CancellationTokenSource();
         _busy = true;
         _progress = 0;
         try
         {
             // CPU-bound (arcus visionis: a few tenths of a second per planet and decade on a PC; the physical model and
-            // Mercury several times that; the Babylonian dates about 25 ms per half-year of months): off the UI thread.
-            var (list, dates) = await Task.Run(() =>
+            // Mercury several times that; ΔT ± σ triples it; the Babylonian dates about 25 ms per half-year of months): off the UI thread.
+            var (list, dates, shifts) = await Task.Run(() =>
             {
                 using var scope = DeltaT.Use(model);
                 var all = new List<PlanetPhenomenon>();
+                Dictionary<PlanetPhenomenon, (int? Minus, int? Plus)>? sh = dtv ? new(ReferenceEqualityComparer.Instance) : null;
                 double share = bab ? 0.75 : 1.0;
                 for (int i = 0; i < planets.Count; i++)
                 {
                     int ii = i;
-                    all.AddRange(PlanetPhenomena.Find(planets[i], site, start, end, options,
-                        f => Progress(share * (ii + f) / planets.Count), cts.Token));
+                    double w = dtv ? 1.0 / 3 : 1.0;
+                    var found = PlanetPhenomena.Find(planets[i], site, start, end, options,
+                        f => Progress(share * (ii + w * f) / planets.Count), cts.Token);
+                    all.AddRange(found);
+                    if (sh != null)
+                    {
+                        foreach (var kv in PlanetPhenomena.DeltaTDayShifts(planets[i], site, start, end, found, sigma, options, cts.Token))
+                            sh[kv.Key] = kv.Value;
+                        Progress(share * (ii + 1.0) / planets.Count);
+                    }
                 }
                 all.Sort((a, b) => a.Time.Ut.CompareTo(b.Time.Ut));
                 Dictionary<PlanetPhenomenon, BabylonianDate?>? d = null;
@@ -234,14 +360,66 @@
                         if ((i & 15) == 0) Progress(share + (1 - share) * i / Math.Max(1, all.Count));
                     }
                 }
-                return (all, d);
+                return (all, d, sh);
             }, cts.Token);
             (_results, _dates, _site, _siteLabel, _siteIsCustom, _model, _resultBab, _resultRule, _resultAv, _limit) =
                 (list, dates, site, label, _custom, model, bab, _rule, av, 300);
+            (_shifts, _sigma, _resultZodiac, _resultNorm, _goal) = (shifts, sigma, _zodiac, _norm, null);
             if (list.Count == 0) _message = "No phenomena in that span.";
         }
         catch (OperationCanceledException) { _message = "Search cancelled."; }
         catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.PlanetPhenomena", ex); }
+        finally { _busy = false; }
+    }
+
+    private sealed record GoalSection(GoalYearPeriod Period, List<GoalYearRow> Rows);
+
+    private async Task RunGoal()
+    {
+        if (_busy || !Ready()) return;
+        int goalSe = _goalSe;
+        if (goalSe - 83 - 311 < DateReliability.FirstYear || goalSe - 311 > DateReliability.LastYear)
+        {
+            _message = "That goal year is outside the app's date range.";
+            return;
+        }
+        var site = Site;
+        string label = SiteLabel(site);
+        double? av = AvOrNull;
+        var options = Options();
+        var correction = _correction;
+        bool passages = _passages;
+        var periods = GoalYear.Periods.Where(p => _planets.Contains(p.Planet) && (passages || p.Section == GoalYearSection.Phenomena)).ToList();
+        var stars = NormalStars.SachsHunger.Select(ApproachTarget.For).Where(t => t != null).Select(t => t!).ToList();
+        var model = DeltaT.Current;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound: two Babylonian years of one planet per section, about 0.05–0.15 s each on a PC, plus the calendar.
+            var sections = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                var cal = new BabylonianCalendar();
+                var list = new List<GoalSection>();
+                for (int i = 0; i < periods.Count; i++)
+                {
+                    var per = periods[i];
+                    var rows = per.Section == GoalYearSection.Phenomena
+                        ? GoalYear.Phenomena(per, goalSe, site, cal, options, correction, cts.Token)
+                        : GoalYear.Passages(per, goalSe, site, cal, stars, correction, cts.Token);
+                    list.Add(new GoalSection(per, rows));
+                    Progress((i + 1.0) / periods.Count);
+                }
+                return list;
+            }, cts.Token);
+            (_goal, _goalResultSe, _goalResultCorrection, _site, _siteLabel, _siteIsCustom, _model, _resultRule, _resultAv) =
+                (sections, goalSe, correction, site, label, _custom, model, _rule, av);
+            (_resultZodiac, _resultNorm, _results, _shifts) = (_zodiac, _norm, null, null);
+        }
+        catch (OperationCanceledException) { _message = "Search cancelled."; }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.PlanetPhenomena.GoalYear", ex); }
         finally { _busy = false; }
     }
 
@@ -257,10 +435,12 @@
 
     private void Cancel() => _cts?.Cancel();
 
-    private void Show(PlanetPhenomenon p)
+    private void Show(PlanetPhenomenon p) => ShowAt(p.Planet, p.Time);
+
+    private void ShowAt(Body planet, SkyTime time)
     {
         Astronomy.StopRange();
-        Astronomy.SetSimulatedTime(p.Time);
+        Astronomy.SetSimulatedTime(time);
         Astronomy.SetRate(0);
         // Phenomena found for a typed place are shown from that place: a visit for this session, nothing saved.
         if (_siteIsCustom)
@@ -272,10 +452,54 @@
                     Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
                 });
         }
-        Nav.NavigateTo("/?select=" + p.Planet.ToString().ToLowerInvariant());
+        Nav.NavigateTo("/?select=" + planet.ToString().ToLowerInvariant());
     }
 
     // ---------- text ----------
+
+    private static string GoalYearText(int se)
+    {
+        var y = BabylonianCalendar.YearInfo(se);
+        return (y.Reign is { } r ? r + ", " : "") + "Nisannu in " + AstroCalendar.YearText(y.NisannuYear);
+    }
+
+    private string GoalYearNote => $"({GoalYearText(_goalSe)}; SE 1 began in spring 311 BCE)";
+
+    private static string CorrectionText(GoalYearCorrection c) => c switch
+    {
+        GoalYearCorrection.Texts => "the procedure texts' shift where one is stated (first value where they differ), none otherwise",
+        GoalYearCorrection.Computed => "Gray's computed modal shift",
+        _ => "none",
+    };
+
+    private static string ZodiacNote(ZodiacNorm n) =>
+        $"place in the Babylonian sidereal zodiac, degrees within the sign (ḪUN Aries, MÚL Taurus, MAŠ Gemini, KUŠÚ Cancer, A Leo, ABSIN Virgo, RÍN Libra, GÍR.TAB Scorpius, PA Sagittarius, MÁŠ Capricornus, GU Aquarius, zib.ME Pisces); origin {BabylonianZodiac.NormName(n)}, ± {BabylonianZodiac.ConstantSigma(n).ToString("F1", Inv)}°. Systems A and B of the mathematical texts share this zodiac; they differ in where they put the equinoxes (B at 8° of the sign).";
+
+    private string ZodiacTitle(double lon, double ut)
+    {
+        var z = BabylonianZodiac.Place(lon, ut, _resultNorm);
+        return $"{z.Degree.ToString("F2", Inv)}° of {z.Logogram} ({z.Meaning}; {z.Latin}); Babylonian − tropical {BabylonianZodiac.OffsetDeg(ut, _resultNorm).ToString("F2", Inv)}°"
+            + (z.NearBoundary ? "; within 2° of the sign's edge, where the texts' own boundaries scatter" : "");
+    }
+
+    private string SigmaText => _sigma >= 3600 ? $"{(_sigma / 3600).ToString("F1", Inv)} h" : _sigma >= 60 ? $"{(_sigma / 60).ToString("F0", Inv)} min" : $"{_sigma.ToString("F0", Inv)} s";
+
+    private string ShiftText(PlanetPhenomenon p)
+    {
+        if (_shifts == null || !_shifts.TryGetValue(p, out var s)) return "";
+        if (s.Minus == 0 && s.Plus == 0) return "";
+        static string One(int? d) => d is { } v ? (v == 0 ? "0" : Signed(v, "F0") + " d") : "lost";
+        return One(s.Minus) + " / " + One(s.Plus);
+    }
+
+    private static string GoalTitle(GoalYearRow r)
+    {
+        string s = r.SourceDate is { } sd ? $"Source: {sd.Long}. " : "";
+        if (r.Predicted is { } pd) s += $"Predicted: {pd.Long}. ";
+        if (r.SameNameMonths is { } m && r.MonthShift) s += $"The same-named month is {m} months on, not {r.Period.Months}: a month shift. ";
+        if (r.TargetDate is { } td) s += $"Computed: {td.Long}.";
+        return s;
+    }
 
     private string RuleNote => _resultRule == PlanetVisibilityRule.ArcusVisionis
         ? $"Seen when the Sun is at least {(_resultAv is { } a ? a.ToString("F1", Inv) + "°" : "Ptolemy's arcus visionis (Saturn 11°, Jupiter 10°, Mars 11½°, Venus 5°, Mercury 10°)")} below the horizon as the planet rises (morning) or sets (evening), both taken at true altitude 0; the time given is that moment."

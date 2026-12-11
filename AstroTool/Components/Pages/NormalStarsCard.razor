@@ -115,6 +115,14 @@
         }
         <label class="check" title="Only passages at night with both above the horizon, and occultations of which a contact could be seen"><input type="checkbox" @bind="_seenOnly" /> Seen here only</label>
         <label class="check" title="A column with the Babylonian date at Babylon: months from the first crescent at Babylon (Schoch's rule), numbered by Parker and Dubberstein's intercalations"><input type="checkbox" @bind="_bab" /> Babylonian dates</label>
+        <label class="check" title="A column with the place of the Moon or planet in the Babylonian sidereal zodiac at the passage (origin: Britton 2010, or Huber 1958 as Gray and Steele use)"><input type="checkbox" @bind="_zodiac" /> Babylonian zodiac</label>
+        @if (_zodiac)
+        {
+            <select class="astro-input" style="flex:0 1 10em" @bind="_norm" aria-label="Origin of the zodiac">
+                <option value="@ZodiacNorm.Britton2010">Britton 2010</option>
+                <option value="@ZodiacNorm.Huber1958">Huber 1958</option>
+            </select>
+        }
         @if (_mover.Id == "moon")
         {
             <label class="check" title="Only passages in which the Moon covers the star or planet at this place"><input type="checkbox" @bind="_occOnly" /> Occultations</label>
@@ -127,7 +135,7 @@
         <summary class="note-dim" style="cursor:pointer">The Normal Stars: names, identifications, places in @AstroCalendar.YearText(_year)</summary>
         <div class="data-wrap">
             <table class="data-table">
-                <thead><tr><th>No.</th><th>As written</th><th>Meaning</th><th>Star</th><th>Mag</th><th>Long.</th><th>Lat.</th><th>Use</th></tr></thead>
+                <thead><tr><th>No.</th><th>As written</th><th>Meaning</th><th>Star</th><th>Mag</th><th>Long.</th>@if (_zodiac) { <th>Zodiac</th> }<th>Lat.</th><th>Use</th></tr></thead>
                 <tbody>
                     @foreach (var s in NormalStars.All)
                     {
@@ -139,6 +147,7 @@
                             <td style="text-align:left">@s.Identification</td>
                             <td>@(s.Star?.VMag.ToString("F1", Inv))</td>
                             <td>@place.Item1.ToString("F1", Inv)°</td>
+                            @if (_zodiac) { <td>@(double.IsNaN(place.Item1) ? "" : BabylonianZodiac.Place(place.Item1, YearStart.Ut, _norm).Short)</td> }
                             <td>@Signed(place.Item2, "F1")°</td>
                             <td style="text-align:left">@(s.Class == NormalStarClass.Core ? "core" : s.Class == NormalStarClass.Alternate ? "alternate" : "rare")@(s.InSachsHunger ? "" : " *")</td>
                         </tr>
@@ -151,7 +160,8 @@
             checked against Gray (2009) and Hollywood (2002). Core and alternate: Jones (2004), who counts 28 core stars. * not among Sachs
             &amp; Hunger's 32; the two groups of four in Sagittarius are stood for by their brightest star, and no. 37 (the rear basket of the
             Great One) has no accepted identification. Longitude and latitude on the mean ecliptic and equinox of 1 January of the year,
-            from Hipparcos places with full space motion. Hover or long-press a row for a note.</p>
+            from Hipparcos places with full space motion. @if (_zodiac) { <span>Zodiac: degrees within the sign of the Babylonian sidereal zodiac,
+            origin @BabylonianZodiac.NormName(_norm). </span> }Hover or long-press a row for a note.</p>
     </details>
 
     @if (_results != null)
@@ -164,10 +174,11 @@
             below @Signed(_resultOptions.SunAltitudeLimitDeg, "F0")° and both were above a flat horizon. ΔT: @DeltaT.ShortName(_model).
             @if (_babDates != null) { <span><b>Babylonian</b>: the day at Babylon (sunset to sunset) in the Babylonian calendar: month from the first
             crescent at Babylon by Schoch's rule, months and years by Parker and Dubberstein's intercalations (* after 76 CE: the 19-year cycle
-            carried on; ? before 626 BCE: estimated). </span> }Tap a row for the rest.</p>
+            carried on; ? before 626 BCE: estimated). </span> }@if (_resultZodiac) { <span><b>Zodiac</b>: where the @_resultMover.Name stood in the
+            Babylonian sidereal zodiac at the passage, origin @BabylonianZodiac.NormName(_resultNorm). </span> }Tap a row for the rest.</p>
         <div class="data-wrap">
             <table class="data-table">
-                <thead><tr><th>When</th>@if (_babDates != null) { <th>Babylonian</th> }<th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
+                <thead><tr><th>When</th>@if (_babDates != null) { <th>Babylonian</th> }@if (_resultZodiac) { <th>Zodiac</th> }<th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
                 <tbody>
                     @foreach (var e in shown.Take(_limit))
                     {
@@ -176,6 +187,7 @@
                         <tr class="@(open ? "is-event" : "")" style="cursor:pointer" @onclick="() => Toggle(ee)">
                             <td>@When(e.Time)</td>
                             @if (_babDates != null) { <td>@(_babDates.GetValueOrDefault(e)?.Short ?? "—")</td> }
+                            @if (_resultZodiac) { <td>@BabylonianZodiac.Place(e.MoverLonDeg, e.Time.Ut, _resultNorm).Short</td> }
                             <td>@e.Target.Name</td>
                             <td>@Arrow(e) @Short(cubit.Format(e.OffsetDeg))</td>
                             <td>@Math.Abs(e.OffsetDeg).ToString("F2", Inv)</td>
@@ -184,7 +196,7 @@
                         @if (open)
                         {
                             <tr>
-                                <td colspan="@(_babDates != null ? 6 : 5)" style="white-space:normal;text-align:left;padding:4px 2px 12px">
+                                <td colspan="@(5 + (_babDates != null ? 1 : 0) + (_resultZodiac ? 1 : 0))" style="white-space:normal;text-align:left;padding:4px 2px 12px">
                                     @Detail(e, cubit)
                                 </td>
                             </tr>
@@ -227,7 +239,8 @@
     private string _cubitKey = CubitMeasure.Empirical.Key;
     private double _cubitDeg = 2.2, _maxOffset = 15;
     private int _sunLimit = -6;
-    private bool _seenOnly, _occOnly, _bab;
+    private bool _seenOnly, _occOnly, _bab, _zodiac = true, _resultZodiac;
+    private ZodiacNorm _norm = ZodiacNorm.Britton2010, _resultNorm;
     private Dictionary<CloseApproach, BabylonianDate?>? _babDates;
 
     private bool _busy;
@@ -382,6 +395,7 @@
             }, cts.Token);
             (_results, _resultMover, _resultOptions, _resultCubit, _site, _siteLabel, _siteIsCustom, _model, _clock, _babDates) =
                 (list, mover, options, cubit, site, label, _custom, model, clock, babDates);
+            (_resultZodiac, _resultNorm) = (_zodiac, _norm);
             _clockLabel = clock.Offset(start).Label == "LMT" ? "local mean time (UT + longitude/15)" : "zone clock";
             (_open, _limit) = (null, 300);
         }
@@ -471,6 +485,12 @@
         }
         <div class="sheet-row"><span class="k">Separation</span><span class="v">@cubit.Format(e.SeparationDeg) · @e.SeparationDeg.ToString("F3", Inv)°</span></div>
         <div class="sheet-row"><span class="k">Longitude · latitude of date <small>(@(e.Topocentric ? "from the place" : "from the Earth's centre"))</small></span><span class="v">@e.Mover.Name @e.MoverLonDeg.ToString("F2", Inv)° · @Signed(e.MoverLatDeg, "F2")°; @e.Target.Name @e.TargetLonDeg.ToString("F2", Inv)° · @Signed(e.TargetLatDeg, "F2")°</span></div>
+        if (_resultZodiac)
+        {
+            var z = BabylonianZodiac.Place(e.MoverLonDeg, e.Time.Ut, _resultNorm);
+            var zt = BabylonianZodiac.Place(e.TargetLonDeg, e.Time.Ut, _resultNorm);
+            <div class="sheet-row"><span class="k">Babylonian zodiac <small>(@BabylonianZodiac.NormName(_resultNorm))</small></span><span class="v">@e.Mover.Name @z.Degree.ToString("F2", Inv)° @z.Logogram (@z.Latin); @e.Target.Name @zt.Degree.ToString("F2", Inv)° @zt.Logogram</span></div>
+        }
         <div class="sheet-row"><span class="k">Moving</span><span class="v">@(e.Eastward ? "eastward past it (direct)" : "westward past it (retrograde)") · @Math.Abs(e.ElongationDeg).ToString("F0", Inv)° @(e.ElongationDeg >= 0 ? "east of the Sun (evening sky)" : "west of the Sun (morning sky)")</span></div>
         <div class="sheet-row"><span class="k">Altitude then: @e.Mover.Name · @e.Target.Name · Sun</span><span class="v">@Alt(e.MoverAltDeg) · @Alt(e.TargetAltDeg) · @Alt(e.SunAltDeg) → @(e.Visible ? "could be seen" : e.SunAltDeg >= o.SunAltitudeLimitDeg ? "daylight or twilight" : "below the horizon")</span></div>
         if (e.Occultation is { } occ)
