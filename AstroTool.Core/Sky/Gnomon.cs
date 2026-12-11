@@ -26,7 +26,11 @@ public readonly record struct PlanePoint(double Right, double Up)
 /// LowerLimb = the outer end of the penumbra (longest). Null when the Sun does not light the face.
 /// </summary>
 public sealed record ShadowAt(SkyTime Time, double SunAltApparentDeg, double SunAltGeometricDeg, double SunAzDeg,
-    double SemiDiameterDeg, PlanePoint? Centre, PlanePoint? UpperLimb, PlanePoint? LowerLimb, double? DirectionAzDeg);
+    double SemiDiameterDeg, PlanePoint? Centre, PlanePoint? UpperLimb, PlanePoint? LowerLimb, double? DirectionAzDeg)
+{
+    /// <summary>The Sun's declination (topocentric, apparent, of date).</summary>
+    public double DeclinationDeg { get; init; }
+}
 
 /// <summary>Noon shadow on one day (at the Sun's upper transit).</summary>
 public sealed record NoonShadow(string Name, SkyTime Time, double DeclinationDeg, double SunAltApparentDeg,
@@ -97,7 +101,7 @@ public static class Gnomon
         var eq = AE.Equator(Body.Sun, t.Astro, obs, EquatorEpoch.OfDate, Aberration.Corrected);
         var hor = AE.Horizon(t.Astro, obs, eq.ra, eq.dec, Refraction.None);
         double sd = ZenithPassages.SemiDiameterAt1Au / eq.dist;
-        return Shadow(t, hor.altitude, hor.azimuth, sd, where, h, plane);
+        return Shadow(t, hor.altitude, hor.azimuth, sd, where, h, plane) with { DeclinationDeg = eq.dec };
     }
 
     private static ShadowAt Shadow(SkyTime t, double geoAlt, double az, double sd, GeoLocation where, double h, GnomonPlane plane)

@@ -39,7 +39,7 @@ public sealed record AzimuthMatch(bool Rising, HorizonEvent Nearest, double Miss
 /// seen at the same azimuth (<see cref="Same"/>) and at the opposite azimuth (<see cref="Opposite"/>, the other
 /// end of a straight alignment: sunset when the reference is a sunrise and the reverse), within half a year of it.
 /// </summary>
-public sealed record HorizonCalendarLine(SolarPassage Passage, HorizonEvent Event, IReadOnlyList<AzimuthMatch> Same,
+public sealed record HorizonCalendarLine(SolarPassage Passage, bool Rising, HorizonEvent Event, IReadOnlyList<AzimuthMatch> Same,
     IReadOnlyList<AzimuthMatch> Opposite);
 
 /// <summary>Everything for one year at one site.</summary>
@@ -47,6 +47,12 @@ public sealed record PassageYear(double LatitudeDeg, double ObliquityDeg, IReadO
     IReadOnlyList<SolarPassage> Nadir, SunTransit ClosestNoon, SunTransit ClosestMidnight,
     IReadOnlyList<HorizonCalendarLine> Horizon, string HorizonNote)
 {
+    /// <summary>The first zenith passage after the year (for the interval that runs into the next year).</summary>
+    public SolarPassage? NextZenith { get; init; }
+
+    /// <summary>The first nadir passage after the year.</summary>
+    public SolarPassage? NextNadir { get; init; }
+
     /// <summary>True when the Sun reaches the zenith at some noon of the year (|latitude| within the tropics).</summary>
     public bool InTropics => Zenith.Count > 0;
 }
@@ -89,8 +95,10 @@ public static class ZenithPassages
         var noons = Transits(obs, from.AddDays(-Margin), to.AddDays(Margin), 0, lat, cancel, f => progress?.Invoke(0.35 * f));
         var mids = Transits(obs, from.AddDays(-Margin), to.AddDays(Margin), 12, -lat, cancel, f => progress?.Invoke(0.35 + 0.25 * f));
 
-        var zenith = Passages(noons, obs, lat, true).Where(p => p.Day.Time >= from && p.Day.Time < to).ToList();
-        var nadir = Passages(mids, obs, -lat, false).Where(p => p.Day.Time >= from && p.Day.Time < to).ToList();
+        var allZenith = Passages(noons, obs, lat, true).ToList();
+        var allNadir = Passages(mids, obs, -lat, false).ToList();
+        var zenith = allZenith.Where(p => p.Day.Time >= from && p.Day.Time < to).ToList();
+        var nadir = allNadir.Where(p => p.Day.Time >= from && p.Day.Time < to).ToList();
         var inYear = noons.Where(n => n.Time >= from && n.Time < to).ToList();
         var inYearMid = mids.Where(n => n.Time >= from && n.Time < to).ToList();
         var closestNoon = inYear.MinBy(n => Math.Abs(n.OffsetDeg))!;
@@ -124,14 +132,18 @@ public static class ZenithPassages
                     var same = Matches(rising ? rises : sets, rising, e.AzimuthDeg, e, where)
                         .Where(m => Math.Abs(m.ExactDays) > 2).ToList();
                     var opposite = Matches(rising ? sets : rises, !rising, opp, e, where);
-                    lines.Add(new HorizonCalendarLine(p, e, same, opposite));
+                    lines.Add(new HorizonCalendarLine(p, rising, e, same, opposite));
                 }
             }
             note = horizon is null ? "level horizon at 0° apparent altitude" : "the site's skyline";
         }
         progress?.Invoke(1);
         return new PassageYear(lat, Archaeo.MeanObliquity(from.AddDays((to - from) / 2)), zenith, nadir, closestNoon,
-            closestMid, lines, note);
+            closestMid, lines, note)
+        {
+            NextZenith = allZenith.FirstOrDefault(p => p.Day.Time >= to),
+            NextNadir = allNadir.FirstOrDefault(p => p.Day.Time >= to),
+        };
     }
 
     /// <summary>Upper (<paramref name="hourAngle"/> = 0) or lower (12) transits from <paramref name="a"/> to <paramref name="b"/>.</summary>
