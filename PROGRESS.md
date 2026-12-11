@@ -1031,3 +1031,7 @@ StarMotion/StarProjector.
   SkyScene frame speed vs the old build; tycho2.bin HIP numbers and 1,000-star unpacking against VizieR (need the
   download); binary_motions vs commit ba541a1; Node gridbench.
 - Other groups: none of their tests failed in the baseline or after.
+Tier 1 merged 2026-12-11 (archaeo c6f5142, eclipses/ΔT 218374d, sky/deep time aa69480): full suite 668/668 pass.
+Babylonian test group still running. Tier 2 split in two sequential halves because every Windows instance shares the
+owner's preferences.dat (%LOCALAPPDATA%\User Name\com.squidpony.astrotool\Settings): each QA agent backs it up first and
+restores it (hash-checked) at the end. Half A (sky view, layers, settings) running; half B (Tools cards) after it.
