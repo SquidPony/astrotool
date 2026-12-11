@@ -81,7 +81,7 @@ else if (SarosScheme.Phases.FirstOrDefault(p => p.Key == _phaseKey) is { } ph)
             @(s.Missed == 0 ? "No eclipse fell outside the scheme." : $"{s.Missed} eclipse{(s.Missed == 1 ? "" : "s")} fell on no possibility, {s.MissedSeen} of {(s.Missed == 1 ? "it" : "them")} seen at Babylon (marked below).")
             @if (ph.Solar)
             {
-                <span>@ph.Note</span>
+                <span>@(" " + ph.Note)</span>
             }</p>
     }
     <p class="note-dim">Col/row: the cycle and the row in it (Steele's column numbers for the Early scheme; otherwise counted from the phase's
