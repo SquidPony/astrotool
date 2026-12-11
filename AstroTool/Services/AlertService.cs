@@ -72,7 +72,10 @@ public sealed class AlertService
     {
         if (Settings.Enabled.Count == 0) return new();
         var now = SkyTime.Now;
-        return EventEngine.Find(now, now.AddDays(days), _astro.Where, includePlanets: false)
+        // Alerts are for where the observer lives: the saved site, not a place visited from a tool or a tour.
+        var home = LocationService.Saved;
+        var where = home != null ? new GeoLocation(home.Latitude, home.Longitude, home.AltitudeMeters) : _astro.Where;
+        return EventEngine.Find(now, now.AddDays(days), where, includePlanets: false)
             .Where(e => Matches(e, Settings.Enabled) && e.Time.AddMinutes(-Settings.LeadMinutes) > now)
             .ToList();
     }

@@ -11,7 +11,10 @@ namespace AstroTool.Services;
 /// </summary>
 public class LocationService
 {
-    private const string Key = "observer.location.v1";
+    internal const string Key = "observer.location.v1";
+
+    /// <summary>The observer's own saved site (not a visited or tour place), or null before one is chosen.</summary>
+    public static ObserverLocation? Saved => SkySettings.Load<ObserverLocation>(Key);
     private readonly AstronomyService _astro;
 
     public bool IsLoading { get; private set; }

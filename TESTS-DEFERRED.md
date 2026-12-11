@@ -654,3 +654,9 @@ list after the reset and delete lines as they are done.
 - Curvigram paste: tab-separated rows with decimal commas ("Temple 1<TAB>112,5<TAB>0,5<TAB>1,2<TAB>0,2", as a spreadsheet copies on a German or French system) give az 112.5, alt 1.2; comma-separated and semicolon lists unchanged.
 - Gnomon: set slope 90, facing 90 (east wall), then slope back to 0: the plot keeps north at the top (June noon shadow points north at 50 N), "On the surface" up = north, and the solstice φ/ε line gives the site latitude and about 23.4°.
 - Sightline panel while visiting a place from the eclipse tool: tap "↩ My site" in the panel; δ, the Sun/Moon rows and the matches change to the home latitude shown in the line below them.
+
+## Review follow-ups (main session, round 13)
+- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either.
+- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place.
+- Settings while visiting a place: an amber note says it is a visited place; "↩ My site" returns home and refreshes the Observer card and the prefilled coordinates.
+- Sky view with data/mulapin.json missing or broken: one console error, no fetch per frame; the rest of the sky draws normally.

@@ -704,9 +704,10 @@
         C.loading = true;
         try {
             const res = await fetch(C.url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
             C.raw = (await res.json()).entries;
             resolveCulture(C);
-        } catch (e) { console.error('culture layer', C.url, e); }
+        } catch (e) { C.failed = true; console.error('culture layer', C.url, e); }
         C.loading = false;
     }
     function resolveCulture(C) {
@@ -738,7 +739,7 @@
     const CULT_ALPHA = [0.72, 0.5, 0.36], CULT_DASH = [[], [], [4, 4]];
     function drawCulture(ctx, C, dayInk) {
         if (!C.items) {
-            if (!C.raw) { if (!C.loading) loadCulture(C); }
+            if (!C.raw) { if (!C.loading && !C.failed) loadCulture(C); }   // one try per session, not one per frame
             else resolveCulture(C);
             return;
         }

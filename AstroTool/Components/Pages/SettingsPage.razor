@@ -56,6 +56,11 @@
             <div class="loc-name">@Astronomy.Location.Name</div>
             <div class="loc-coords">@Coords(Astronomy.Location) · @Astronomy.Location.AltitudeMeters.ToString("F0") m · @Astronomy.Zone.Id (@Astronomy.Clock.Offset(Astronomy.Now).Label)</div>
         </div>
+        @if (Places.IsGuest)
+        {
+            <div class="note sight-guest">This is a place you are visiting from a tool, not your own site. "Use these coordinates" below
+                would make it your own site; alerts stay on your own site. <button class="btn-astro" @onclick="BackHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+        }
         <div class="row">
             <button class="btn-astro" disabled="@Places.IsLoading" @onclick="Gps">@(Places.IsLoading ? "Locating…" : "Use GPS")</button>
             <select class="astro-input" @onchange="PickPreset">
@@ -257,6 +262,13 @@
         _error = false;
         _message = $"Using {p.Name} (approximate site centre).";
         _ = Task.Run(Alerts.Reschedule);
+        OnInitialized();
+    }
+
+    private void BackHome()
+    {
+        Places.ReturnHome();
+        _message = null;
         OnInitialized();
     }
 
