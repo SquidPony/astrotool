@@ -32,14 +32,13 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline] [Tier 3]
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline] [Tier 3] [needs owner: airplane mode is a phone setting; not changed while the owner slept, 2026-12-11]
 - Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view; 2026-12-11 not clicked: the QA app ran unattended on a hidden desktop and a click would open the owner's browser. There is no UrlLoading handler, so MAUI's default (another host → system browser) applies]
 - Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects. [needs app: the app's own cache directory after real use; 2026-12-11 Windows: 9 photos, about 0.5 MB, only survey-<hex>.jpg files, terrarium's 252 files untouched; the 50 MB cap itself is unit-tested]
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
 
 ### Record performance switch (1.7.1, 2026-12-09)
-- perf.log survives a closed app; adb can `cat` it on a release build. [needs app: Android release build on the phone; append-only, never truncated, stops just past 5 MB and one "==== launch" header per launch passed on a copy of AppendToFile (console harness)] [Tier 3]
 
 ### Telescope targets: showpieces list (2026-12-09)
 
@@ -58,7 +57,7 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
 
 ### MUL.APIN and decans (Opus round 12)
-- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes; the Windows app started on such a file 2026-12-11 with the layer off] [Tier 3]
+- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes; the Windows app started on such a file 2026-12-11 with the layer off] [Tier 3] [2026-12-11 phone: 1.18.0 was already installed over 1.17.0 and starts with the MUL.APIN layer off; the next update install confirms it fully]
 
 ---
 
@@ -175,8 +174,8 @@ UI behaviour per card and page. Build and start the Windows app, then work throu
 Sky-view checks assume the default site unless a line names another.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Camera mode: the band stays glued to the stars while panning and rolling. [Tier 3] (2026-12-11 Windows: dome, horizon, 5° zoom, window mode rolled 35°, table chart mirrored and overhead all pass; camera mode needs the camera)
-- Live sky: the band turns with the stars with no lag or stepping. [Tier 3] (2026-12-11: time at 1 h/s passes on Windows)
+- Camera mode: the band stays glued to the stars while panning and rolling. [Tier 3] (2026-12-11 Windows: dome, horizon, 5° zoom, window mode rolled 35°, table chart mirrored and overhead all pass; camera mode needs the camera) [needs owner: the phone held up and moved; 2026-12-11 night run had it lying on the charger]
+- Live sky: the band turns with the stars with no lag or stepping. [Tier 3] (2026-12-11: time at 1 h/s passes on Windows) [needs owner: phone moved by hand]
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
 
@@ -188,8 +187,8 @@ Sky-view checks assume the default site unless a line names another.
 
 ### Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
 - Real time: no visible jump of the Moon or planets at each update, sky colour follows the Sun at dusk (watch it; the 5 s cadence passed 2026-12-11).
-- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north, steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view. [Tier 3]
-- Live sky off: the view stops following at once (no leftover easing). [Tier 3]
+- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north, steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view. [Tier 3] [needs owner: phone moved by hand]
+- Live sky off: the view stops following at once (no leftover easing). [Tier 3] [needs owner: phone moved by hand]
 
 ### Catalogue start-up (subagent, 2026-12-09)
 - Leave the sky page before the fainter part arrived and come back: it arrives then. (Nothing re-sent when complete: passed 2026-12-11.)
@@ -227,7 +226,7 @@ Sky-view checks assume the default site unless a line names another.
 ### Tycho-2 faint stars (Fable round 3)
 - The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot. [2026-12-11 not run: needs a build from before the Tycho-2 merge side by side]
 - Time travel to 3000 BCE: a fast faint star (about 1″/yr) lands within 5 % of the rigorous position. (2026-12-11: faint stars drawn at 3000 BCE and while animating at 100 yr/s, no errors; a full Moon there hides them all, which first looked like a bug.)
-- Live sky and camera mode draw faint stars in place over the picture. [Tier 3] (Leaving the sky page and coming back fetches nothing again: passed 2026-12-11.)
+- Live sky and camera mode draw faint stars in place over the picture. [Tier 3] (Leaving the sky page and coming back fetches nothing again: passed 2026-12-11.) [needs owner: phone held up / camera]
 
 ### Missing bright stars restored
 - Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star. [2026-12-11 not run: needs the previous build side by side]
@@ -238,7 +237,7 @@ Sky-view checks assume the default site unless a line names another.
 - Sky view: no star jumps when the date crosses a catalogue re-send step. [2026-12-11: the catalogue epoch stayed at −4998.5 through a whole year at 3000 BCE, so no step was crossed; α Cen A and B as one 8″ pair and unbroken figures at 3000 BCE and 10,000 BCE passed]
 
 ### Sky view observing aids (Fable round 4)
-- Layers › Field of view in live sky and camera mode: the circle has the right size. [Tier 3] (Off / each instrument, Dubhe–Merak inside the 6.5° circle at 110°, 20°, 3° and in the all-sky view: passed 2026-12-11.)
+- Layers › Field of view in live sky and camera mode: the circle has the right size. [Tier 3] (Off / each instrument, Dubhe–Merak inside the 6.5° circle at 110°, 20°, 3° and in the all-sky view: passed 2026-12-11.) [needs owner: phone held up / camera]
 - Camera frame: an instrument turned 90° stands upright; looking at the zenith it follows the screen. (Level near the horizon and at 60°, label on screen: passed 2026-12-11; not run: needs a camera instrument with a turn.)
 - Atlas mode: deep-sky marks and planets do not change with the Moon, and do in Match my sky. (Quarter Moon leaves the atlas stars, full Moon thins them and the faint stars: passed 2026-12-11.)
 - Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker. [2026-12-11 not judged: needs a date with the quarter Moon up beside Sagittarius]
@@ -263,7 +262,7 @@ Sky-view checks assume the default site unless a line names another.
 - SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (12,001 s in 11,256–12,179; Qufu 20,259 s; 97 s)). As first written: Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
 - SUPERSEDED (97 s, not 122 s; description sentence per 'ΔT refit and eclipse extras'). As first written: Settings › ΔT model: description ends with the sentence about the term before 755 CE; Time systems card at 763 BCE shows ΔT 122 s larger than 1.11.0.
 - Grid lines and labels look as in 1.11.0 (side by side). (No missing segment at an edge or the horizon at 185°–1°, rolled, zenith and horizon: passed 2026-12-11.)
-- Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.)
+- Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.) [needs owner: camera]
 
 ### DE441 fit extended (Fable round 6)
 - Solar-system view: no jump when animating across 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE. (All planets and Pluto on their orbits at 9999 BCE and 9999 CE, and animating across 9501 BCE, passed 2026-12-11.)
@@ -376,15 +375,15 @@ Sky-view checks assume the default site unless a line names another.
 - Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
 
 ### MUL.APIN and decans (Opus round 12)
-- MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.)
+- MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.) [needs owner: camera]
 - Tools › MUL.APIN: the star list table fills (65 rows) on Windows and the phone; columns scroll sideways on the phone.
 - Changing epoch, latitude, place, AV offset and "count uncertain" recomputes at once; AV offset clears an old scan.
 
 ### Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
 
 ### Review follow-ups (main session, round 13)
-- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either. [Tier 3] (Windows schedules no alerts: AlertService.Reschedule is Android-only; the code reads LocationService.Saved)
-- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place. [Tier 3] (Android-only scheduling path)
+- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either. [Tier 3] (Windows schedules no alerts: AlertService.Reschedule is Android-only; the code reads LocationService.Saved) [2026-12-11 phone run: not reached (needs the alert list read off the notification schedule; queued)]
+- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place. [Tier 3] (Android-only scheduling path) [needs owner or a fresh install: clearing app data is not allowed]
 
 ---
 
@@ -408,90 +407,67 @@ Sky-view checks assume the default site unless a line names another.
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
+2026-12-11 night run on 1.18.0 (S24 Ultra, lying in landscape on the charger, 892×412 CSS px, so no portrait/narrow-screen checks; release WebView not debuggable, so no CDP):
+numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[needs owner]" = the phone must be held, moved, turned upright or taken offline.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows).
-- Perf (Record performance, S24 Ultra 411x755): phase "milkyway" well under 1 ms average while panning, near 0 when still; total p50 still about 2.5 ms.
-- Low-end phone: panning stays smooth with the layer on (if not, lower MW_TEXELS in sky.js).
+- Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows). [2026-12-11 phone: first full sky 0.70 s after page load, firstFrame 0.89–0.96 s after process start; the fetch order needs devtools, which the release WebView does not allow]
+- Low-end phone: panning stays smooth with the layer on (if not, lower MW_TEXELS in sky.js). [needs a low-end phone]
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Phone at dpr 3.5: image sharp at sheet width, sheet still scrolls smoothly; memory steady after 20 photos.
+- Phone at dpr 3.5: image sharp at sheet width, sheet still scrolls smoothly; memory steady after 20 photos. [not reached 2026-12-11; baseline PSS 309 MB after the Tools runs]
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
 - SUPERSEDED (star count now 41,205). As first written: Phone: time to draw one frame with match on at limit 8 in the whole-sky view (41,057 stars).
-- Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger.
-- Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button.
+- Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger. [2026-12-11: start-up passed (see PROGRESS); the 5-year resend not run]
+- Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button. [needs owner: phone upright (portrait)]
 
 ### Record performance switch (1.7.1, 2026-12-09)
-- Switch off: no AstroToolPerf lines in logcat and no extra JS-to-.NET calls every 10 s.
-- Switch on: one summary every 10 s while the sky view is open; first summary has the device and start lines.
-- Summary numbers are sane: draws, p50 <= p95 <= max, fps only from draws under 250 ms apart, phases add up to about p50.
-- Start lines after a restart with the switch on: mauiBuilt < skyPageRendered < skyInit < catalogBuild/Send < firstFrame.
-- Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off; a normal build keeps the saved value and the device line has no "measuring-build".
-- Going to the background writes a summary within 2 s (Window.Stopped); a paused web view gives "view {}" not a hang.
+- Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off; a normal build keeps the saved value and the device line has no "measuring-build". [2026-12-11: normal-build half passed on 1.18.0 (no suffix, no "measuring-build", saved value kept off→on); the measuring-build half needs a -Measure APK]
 
 ### Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
-- Phone: frameSend p50 well below the 30-40 ms seen before; live sky fps near 60.
-
-### Catalogue start-up (subagent, 2026-12-09)
-- Phone (S24 Ultra, measuring build, three cold starts): `catalogBuild` + `catalogSend` against 180 ms + 240 ms before; time to first full draw; no long frame when the fainter part lands.
+- Phone: frameSend p50 well below the 30-40 ms seen before; live sky fps near 60. [2026-12-11: frameSend p50 5–12 ms passes; live sky fps needs owner (phone moved)]
 
 ### Telescope targets: showpieces list (2026-12-09)
-- Phone: `Tonight` for a 24 h polar window off the UI thread, no stall in the sky view; time it.
+- Phone: `Tonight` for a 24 h polar window off the UI thread, no stall in the sky view; time it. [not reached 2026-12-11]
 
 ### Date-range warning (Fable round 3)
-- Looks: notice colours against app.css surfaces (contrast of the dim text on the tinted background ≥ 5:1); the ⚠ glyph renders on Android.
+- Looks: notice colours against app.css surfaces (contrast of the dim text on the tinted background ≥ 5:1); the ⚠ glyph renders on Android. [2026-12-11: the ΔT notice in the crescent card at 2000 BCE reads well on the phone; contrast not measured, ⚠ not seen there]
 
 ### Tycho-2 faint stars (Fable round 3)
-- Phone (S24 Ultra, measuring build): cold start unchanged at defaults; perf.log `faint` phase and `faintMax` at a 10° field with limit 10, and in Match my sky with reach 4 at a wide field; frame rate while panning both; memory after the file loads (file 3.3 MB + 3.8 MB of unpacked directions).
-- Android: `fetch('data/tycho2.bin')` works from the APK's assets (as `milkyway.bin` does) and the APK grew by about 2.9 MB.
-
-### Compile check (every round)
-- Android build compiles (only the Windows target and the tests project were compiled so far). One build of the Android target covers all rounds; logged identically under: Compile check; Pluto deep-time correction; Historical eclipse tool; Binary motions, ΔT lunar correction, grid culling; ΔT refit and eclipse extras; Normal Stars and close approaches; Eclipse record statements; Babylonian calendar and planetary phenomena; Zodiac and Goal-Year texts; Goal-Year Moon sections; Saros scheme and text comparison; MUL.APIN and decans. Pluto's `stackalloc`/`Span<double>` in `PlutoFit.State` is the one spot to watch.
+- Phone (S24 Ultra, measuring build): cold start unchanged at defaults; perf.log `faint` phase and `faintMax` at a 10° field with limit 10, and in Match my sky with reach 4 at a wide field; frame rate while panning both; memory after the file loads (file 3.3 MB + 3.8 MB of unpacked directions). [2026-12-11: cold start passed (normal build, switch on); the zoomed faint-star parts need pinch zoom, not possible over adb input]
+- Android: `fetch('data/tycho2.bin')` works from the APK's assets (as `milkyway.bin` does) and the APK grew by about 2.9 MB. [not reached: needs a zoomed view (faintMax was 0 at 110°)]
 
 ### Radial velocities and space motion (Fable round 4)
-- Sky view frame rate on the phone unchanged (110–120 fps live); `catalogBuild` / `catalogRest` start-up marks in perf.log unchanged within noise (file is 121 KB larger).
+- Sky view frame rate on the phone unchanged (110–120 fps live); `catalogBuild` / `catalogRest` start-up marks in perf.log unchanged within noise (file is 121 KB larger). [2026-12-11: start-up marks pass (catalogBuild 38–41 ms, catalogRestBuild 102–121 ms); live fps needs owner; panning (not live) 85–93 fps]
 
 ### Sky view observing aids (Fable round 4)
-- Animating at 100 yr/s with the grid of date on: the grid glides (rebuilt every 0.05 yr) and the frame time stays under 5 ms on the phone.
-- Idle redraw: at real time, still, 110° field, perf.log shows about 12 draws a minute (was about 120); at a 20° field about 48; at 1° about 16 a second with stars drifting smoothly (no visible steps); below 0.5° as before.
-- Left open three hours on the charger at a wide field: perf.log draws per 10 s stay at about 2 and the phone stays cooler than on 1.10.1.
-- Perf log on the phone: new phase `fov` appears only with an outline on; `sky`, `milkyway`, `stars`, `faint` with a full Moon up are within 0.3 ms of the same view with Moonlight off; panning stays at the display's rate.
+- Animating at 100 yr/s with the grid of date on: the grid glides (rebuilt every 0.05 yr) and the frame time stays under 5 ms on the phone. [not reached 2026-12-11]
+- Idle redraw: at real time, still, 110° field, perf.log shows about 12 draws a minute (was about 120); at a 20° field about 48; at 1° about 16 a second with stars drifting smoothly (no visible steps); below 0.5° as before. [2026-12-11: 110° passes (2 draws per 10 s = 12/min); 20° and 1° need pinch zoom]
+- Left open three hours on the charger at a wide field: perf.log draws per 10 s stay at about 2 and the phone stays cooler than on 1.10.1. [needs owner: three hours with the screen on]
+- Perf log on the phone: new phase `fov` appears only with an outline on; `sky`, `milkyway`, `stars`, `faint` with a full Moon up are within 0.3 ms of the same view with Moonlight off; panning stays at the display's rate. [not reached 2026-12-11]
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
-- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms).
+- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms). [FAILED 2026-12-11: RA/Dec J2000 grid at 110°, panning: lines 2.97–3.04 ms against 1.30 ms off (+1.7 ms); p50 4.4 against 3.1 ms. Better than before, not yet within 0.3 ms]
 
 ### DE441 fit extended (Fable round 6)
-- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE.
+- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE. [not reached 2026-12-11]
 
 ### ΔT refit and eclipse extras (Fable round 6)
-- Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms).
-
-### Lunar crescent and Lunar Six (Fable round 7)
-- Phone: time for 13 months and for 1300 months today and at 2000 BCE (PC: 0.1 s, 8 s, 29 s); Lunar Six of one month (PC 25–155 ms).
-
-### Normal Stars and close approaches (Fable round 7)
-- Speed on the phone: Moon × 32 stars for 1 year and 20 years; Saturn × 32 stars for 500 years (PC: 0.1 s, 2 s, 3 s).
+- Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms). [not reached 2026-12-11]
 
 ### Eclipse record statements (Opus round 8)
-- Phone: time for a seasonal-hour and a night-watch statement (PC 130–530 ms) with progress and Cancel.
-
-### Castor, γ Vir, Miras (Opus round 8)
-- Start-up time on the phone with the larger stars.csv (+146 kB): bright-list load not slower than before (perf.log).
+- Phone: time for a seasonal-hour and a night-watch statement (PC 130–530 ms) with progress and Cancel. [not reached 2026-12-11]
 
 ### Curvigrams (Opus round 11)
-- "Paste from clipboard" on Windows and on the phone (Android clipboard permission prompt, if any).
-- Speed on the phone: 50 sightlines × 5,000 runs (PC 0.12 s).
+- "Paste from clipboard" on Windows and on the phone (Android clipboard permission prompt, if any). [needs owner: reads the owner's clipboard; not touched 2026-12-11]
 
 ### Saros scheme and text comparison (Opus round 11)
-- Phone: Saros mode on a narrow screen (the table scrolls sideways); time for 300 years, Both.
-- Phone: typing in the compare box (keyboard, the ; of sexagesimal values) and the time for 85 lines.
+- Phone: Saros mode on a narrow screen (the table scrolls sideways); time for 300 years, Both. [2026-12-11: 700–401 BCE, Both: 16.4 s; narrow screen needs owner (portrait)]
+- Phone: typing in the compare box (keyboard, the ; of sexagesimal values) and the time for 85 lines. [not reached 2026-12-11]
 
 ### Zenith passages and gnomon (Opus round 12)
-- Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s).
-
-### MUL.APIN and decans (Opus round 12)
-- Phone: frame time with the layer on, wide view (Node timing 0.09 ms/frame on the PC).
+- Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s). [2026-12-11: year scan at 37.4° N under 0.7 s; tables need a tropical site and portrait]
 
 ---
 
@@ -513,7 +489,7 @@ Blocked on a book, a downloaded data set or an owner decision. Queue the questio
 - Deep-sky markers at limit 10 (atlas mode shows objects to limit + 4): the zoomed view is not cluttered; decide whether to cap it. [Blocked on: owner decision: cap deep-sky markers at limit 10?]
 
 ### Historical eclipse tool (Fable round 4)
-- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there. [Blocked on: owner decision: lower the 500-year cap on the phone?]
+- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there. [Blocked on: owner decision: lower the 500-year cap on the phone?] [2026-12-11 phone, Both, seen here: 100 years 3.2 s, 500 years 12.7 s, with progress; default suggestion: keep 500]
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
 - All S10/S11 solar records through the eclipse tool: our window minus SMH's against year; refit `LunarCorrectionEndYear` and the coefficient (now from six epochs). [Blocked on: needs the SMH S10/S11 records (book) to refit]
@@ -534,19 +510,8 @@ Blocked on a book, a downloaded data set or an owner decision. Queue the questio
 
 These lines were exact (or near-exact) copies of a line above; their text is kept inside the line named, so nothing is lost.
 
-- [Pluto deep-time correction] "Android build still compiles with `stackalloc`/`Span<double>` in `PlutoFit.State` (only th" is merged into the line under [Compile check] (Tier 3)
 - [Radial velocities and space motion] "Heliacal rising of Sirius at Memphis, 3000 BCE and 2000 BCE (existing `StandstillHeliacalT" is merged into the line under [Binary motions, ΔT lunar correction, grid culling] (Tier 1)
-- [Historical eclipse tool] "Android build compiles (only the Windows target and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Binary motions, ΔT lunar correction, grid culling] "Android build compiles (only the Windows target and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
 - [ΔT refit and eclipse extras] "Rerun the tests pinned to UT dates before 755 CE (list under round 5): they move again, by" is merged into the line under [Binary motions, ΔT lunar correction, grid culling] (Tier 1)
-- [ΔT refit and eclipse extras] "Android build compiles (only the Windows target and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Normal Stars and close approaches] "Android build compiles (only the Windows target and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Eclipse record statements] "Android build compiles (only the Windows target and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Babylonian calendar and planetary phenomena] "Android target compiles (only Windows and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Zodiac and Goal-Year texts] "Android target compiles (only Windows and the tests project were compiled)." is merged into the line under [Compile check] (Tier 3)
-- [Goal-Year Moon sections] "Android target compiles." is merged into the line under [Compile check] (Tier 3)
-- [Saros scheme and text comparison] "Android target compiles." is merged into the line under [Compile check] (Tier 3)
-- [MUL.APIN and decans] "Android target compiles." is merged into the line under [Compile check] (Tier 3)
 - [Review fixes, eclipses/curvigram/zenith/sky] "Sightline panel while visiting a place from the eclipse tool: tap "↩ My site" in the panel" is merged into the line under [Sightline warning while visiting a place] (Tier 2)
 
 ---
@@ -558,7 +523,7 @@ These lines were exact (or near-exact) copies of a line above; their text is kep
 | 0 data and machine | 31 | 1 | about half a day (read-only inspection plus a few loads of old saved files) |
 | 1 Core unit tests | 258 | 24 | about 3 working days: 18 groups, roughly 1.5 h each, many already specified to the digit; the first hour is the stale pins |
 | 2 Windows app | 217 | 9 | about 1.5 days for one person driving the Windows app (about 2 min per check; the long cards take longer) |
-| 3 phone | 38 | 1 | about half a day on the phone (cold starts and perf runs dominate), plus one Android compile |
+| 3 phone | 38 (25 left after the 2026-12-11 night run) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
 | 4 source or owner | 11 | 1 | owner dependent; about 1 h per item once the source or answer is there |
 | Total kept | 555 | 36 | about 7 working days all told |
 | Merged duplicates (listed above) | 14 | | |

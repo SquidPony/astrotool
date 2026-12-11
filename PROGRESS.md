@@ -1091,3 +1091,37 @@ emulation at 360/411 px). Owner's preferences.dat backed up first and **restored
   minimised-window start; leave-before-faint-part; a ΔT-model question (BCE flag identical in both models by the
   cautious σ); live sky, camera mode and alerts moved to [Tier 3].
 - Tools-card sections were not touched (next agent). End state: both compile checks pass; dotnet test 671/671.
+
+## Tier 3 phone checks (2026-12-11)
+Night run on the owner's S24 Ultra, 1.18.0 release build (lastUpdate 02:42), phone lying in landscape on the charger
+(892×412 CSS px, dpr 3.5). adb input + screencaps only (release WebView not debuggable, so no CDP); the other phone
+session (Foldwing) was told before and after. Record performance was on, briefly turned off for its own check, left on.
+Every layer and setting touched was put back; a last cold start left the sky view as found (az 180°, alt 35°, 110°).
+Card timings are tap-to-result from screenshots polled every ~0.5 s (resolution about ±0.5 s).
+- Health: no crashes (crash buffer empty, no app errors in logcat); perf.log `cat`-able, append-only (byte prefix
+  unchanged over 4 launches, 840 KB → 869 KB), one "==== launch" header per launch (18 → 22), device + start lines
+  in each first summary; going Home wrote a summary within ~2 s, the paused view gives draws 0 (no hang).
+- Cold start (4 runs, `am start -W` TotalTime 358–427 ms): mauiBuilt 100–141 < skyPageRendered 571–678 < skyInit
+  14–25 ms < catalogBuild(9901) 38–41 ms + catalogSend 22–115 ms < firstFrame at 888–957 ms; catalogRestBuild(31304)
+  102–121 ms done by 1.10–1.17 s. Bright list as fast as 1.7–1.10 (36–38 ms) despite the larger stars.csv.
+- Frames, 110° view, Match my sky on: idle 2 draws per 10 s (12/min), idle draw 17–18 ms (low clocks); panning p50
+  3.1–3.2 ms, p95 4.7–4.9, 85–93 fps; milkyway 0.17–0.22 ms; frameSend p50 5–12 ms; MUL.APIN layer on: same p50/p95,
+  lines +0.15 ms. RA/Dec grid on: lines 3.0 ms against 1.3 off (+1.7 ms, target ≤ 0.3: FAILED, still open).
+  Memory after the Tools runs: PSS 309 MB, managed heap 42–45 MB (gc gen0 +4612 during the Tools work).
+- Tools cards (phone; PC in brackets): crescent 13 months < 0.7 s, 1300 months today 12.9 s (8 s), at 2000 BCE
+  23.2 s (29 s), Lunar Six ≤ 1 s; Normal Stars Moon × 32 1 yr 1.3 s (0.1), 20 yr 4.9 s (2), Saturn × 32 500 yr
+  5.9 s (3), 1104 passages; planetary phenomena 1 yr Babylon 1.2 s (46 phenomena); Goal-Year SE 100 with Moon 2.2 s; eclipses
+  at a place Both 100 yr 3.2 s (2), 500 yr 12.7 s (9), progress shown; Saros scheme 700–401 BCE Both 16.4 s;
+  curvigram 50 typed sightlines × 5000 runs 1.4 s (0.12); MUL.APIN epoch/latitude scan 1.3 s; zenith year scan
+  < 0.7 s; medicine wheel heliacal 1.3 s, epoch scan 1000–1900/50 7.7 s (Aldebaran about 1193). No UI freeze seen.
+- Bugs found (not fixed here): (1) NormalStarsCard.razor:177 "where the @_resultMover.Name stood" prints "where the
+  Saturn stood" for planets (fine for the Moon); repro: Close approaches, Saturn, Babylonian zodiac on, Find passages.
+  (2) HistoricalEclipsesSaros.razor:81–84: no space between "(marked below)." and the solar phase note ("…(marked
+  below).Row 1 = the new moon…"); repro: Babylonian Saros scheme, Both, 700–401 BCE. (3) Grid culling target missed
+  (above). Cosmetic: curvigram plot target labels overlap (Major/Minor standstill, Equinox / Mid-point Day)
+  in landscape.
+- Needs the owner: airplane-mode offline photos; everything with the phone held up or moved (live sky, camera mode,
+  band/grid/MUL.APIN in camera, live fps); portrait/narrow-screen layouts (Saros table, zenith tables, match strip);
+  clipboard paste (reads the owner's clipboard); 3-hour charger run; a -Measure APK; a low-end phone.
+- Not reached: pinch-zoom checks (20°/1° idle redraw, faint stars, tycho2.bin fetch), 5-year resend, Tonight list,
+  survey photos, DE441 9600 BCE redraw, eclipse statements and sketch, compare box, animation with grid of date.

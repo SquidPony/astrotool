@@ -1982,3 +1982,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   threshold for the crescent (Blackwell 1946 / Crumey 2014) in place of the whole-light approximation; Lunar Six
   against more of Huber's or Huber–Steele's tables when a copy is at hand; a row of Odeh's table; the rules' sunset is the almanac one
   even where a skyline is set.
+
+## 2026-12-11: Tier 3 phone checks (night run, 1.18.0)
+- **Measured on the S24 Ultra:** long Tools runs take 1.5–2.5× the PC time (crescent 1300 months 12.9 s, eclipses
+  500 years 12.7 s, Saros 300 years 16.4 s), all off the UI thread with progress; no cap change needed. Default kept
+  for the queued owner question on the eclipse tool: the 500-year cap stays on the phone.
+- **Grid culling:** with an RA/Dec grid the `lines` phase still costs +1.7 ms while panning at 110° (target was within
+  0.3 ms); frames stay at p50 4.4 ms, so it is left open as a speed item rather than treated as a regression.
+- **Method:** the release WebView cannot be debugged, so phone checks drive the app with `adb input` and time cards
+  from polled screenshots (scripts kept out of the repo; resolution about ±0.5 s). Checks that need the phone moved,
+  upright, offline or the owner's clipboard are marked [needs owner] in TESTS-DEFERRED.
