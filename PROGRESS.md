@@ -1150,3 +1150,10 @@ owner's Stonehenge sightline untouched.
   alternative is a taller phone layout. (3) Saros "Your own" phase numbers cycles from the typed one as 0, one lower than
   the Early scheme's columns for the same anchor: keep, or number them like the scheme it matches?
 - End state: both compile checks pass; dotnet test 790/790.
+
+## Checks status (2026-12-11 ~04:30 PT)
+Tier 0–2 runnable checks done, Tier 3 phone run done (cff9677), Tools-card half merged (341aa43): 790/790 tests pass.
+TESTS-DEFERRED now holds 107 lines (T0 6, T1 17, T2 45, T3 25, T4 14), each annotated: needs the owner (camera, live
+sky, portrait phone, airplane mode, clipboard, 3-hour run), an older build side by side, VizieR (down), terrain-tile
+downloads into the owner's cache, or a book. Grid frame-cost fix running. Next: merge it, 1.18.1 APK, re-measure the grid
+on the phone, then the GitHub release (all runnable checks passed).
