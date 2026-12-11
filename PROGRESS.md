@@ -1125,3 +1125,14 @@ Card timings are tap-to-result from screenshots polled every ~0.5 s (resolution 
   clipboard paste (reads the owner's clipboard); 3-hour charger run; a -Measure APK; a low-end phone.
 - Not reached: pinch-zoom checks (20°/1° idle redraw, faint stars, tycho2.bin fetch), 5-year resend, Tonight list,
   survey photos, DE441 9600 BCE redraw, eclipse statements and sketch, compare box, animation with grid of date.
+
+## Grid frame cost (2026-12-11)
+Branch worktree-agent-a4c0aec30f6d61f88 (on feat/make-functional cff9677). Only sky.js changes. Goal: RA/Dec grid on
+costs ≤ 0.3 ms more of the phone's `lines` phase while panning at 110° (was +1.7 ms); PC bench ≤ ~0.06 ms.
+Benches (outside the repo, session scratchpad `grid15/`): `gridbench.js` (round 5's Node bench, + live-sky case),
+`prof.js` (Node, landscape 892×412, lines phase), `bench.html` + `server.js` (real Chromium canvas: old sky.js
+against the worktree's, pixel comparison of 160 views, lines-phase timing).
+- Step 1 (13d8c98): runs of each line found analytically from the screen's four bounding circles; only those points
+  refracted and projected. Same segments (72 views) and pixels (160 views). Browser lines phase at 110° landscape:
+  +0.43 → +0.14 ms. Node portrait +0.30 → +0.12.
+- Next: fewer lineTo calls (about 35 ns each in Chromium; ~1300 per frame at 110° landscape).
