@@ -577,5 +577,7 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .data-table td.note-dim { color: var(--ink-dim); text-align: left; }
 /* A dimmed row (one body down, not predicted, no source): its cells, whose own colour would otherwise win. */
 .data-table tr.note-dim td { color: var(--ink-dim); }
+/* A row in amber (a line that could not be read, an eclipse the scheme misses). */
+.data-table tr.is-amber td { color: #ffb35c; }
 .data-table tr.is-event td { font-weight: 700; color: #ffe9a8; background: rgba(255, 196, 0, 0.14); }
 .ev.is-selected { outline: 1px solid rgba(255, 196, 0, 0.6); border-radius: 6px; }

@@ -219,9 +219,9 @@ else if (SarosScheme.Phases.FirstOrDefault(p => p.Key == _phaseKey) is { } ph)
 
     private void Cancel() => _cts?.Cancel();
 
-    private static string RowClass(SarosPossibility r) => r.InScheme && r.Eclipse == null ? "note-dim" : "";
+    private static string RowClass(SarosPossibility r) => !r.InScheme ? "is-amber" : r.Eclipse == null ? "note-dim" : "";
 
-    // A rule above the opening of a group (as Steele's tables leave an empty line); eclipses the scheme misses in amber.
+    // A rule above the opening of a group (as Steele's tables leave an empty line). Eclipses the scheme misses: amber (RowClass).
     private static string RowStyle(SarosPossibility r) =>
-        (r.FiveMonths ? "border-top:2px solid #6f86a8;" : "") + (r.InScheme ? "" : "color:#ffb35c;");
+        r.FiveMonths ? "border-top:2px solid #6f86a8;" : "";
 }
