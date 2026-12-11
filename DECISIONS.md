@@ -2,6 +2,40 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Castor and Porrima on their centre of mass (Opus round 8)
+- **What:** `scripts/data/apply_binary_motions.py` now also rewrites the proper motion of Castor (α Gem, HIP 36850)
+  and Porrima (γ Vir, HIP 61941), both Babylonian Normal Stars. Round 5 had left both out (neither pair is in Gaia
+  DR3 as two stars; Porrima was taken off the Hipparcos–Gaia rule by hand).
+- **Method:** a published visual orbit (Sixth Orbit Catalog, downloaded from GSU 2026-12-10) and a mass ratio give
+  the centre of mass's offset from either star at any date. The proper motion then joins two places of the centre of
+  mass decades apart, from catalogues that measured a star whose offset the orbit knows. Same idea as FK6's "μ0"
+  (Wielen et al. 1999) and as round 5's Sirius.
+  - Castor: orbit and masses Torres et al. 2022, ApJ 941, 8 (ORB6 CIA2022d: P 459.1 yr, a 6.722″, e 0.338). Mass
+    ratio f = M_B/(M_A+M_B) = 0.441 from the a³/P² of the two inner spectroscopic-interferometric orbits (the
+    parallax cancels; their sum matches the AB orbit to 0.01 %). Places: FK5 (I/149A, FK 287) at its central epochs
+    1940.4 (RA) and 1918.5 (Dec), and Hipparcos's component A at 1991.25 plus f × the orbit's A–B offset.
+    FK5's place is the centre of mass: at J2000 it lies 0.448 of the way from A to B, 7 mas off the line.
+    Hipparcos's own proper motion is not used: its 9-parameter solution gives both stars one motion (relative motion
+    not fitted), and I/239 and I/311 differ by 15 mas/yr.
+  - Porrima: orbit Scardia et al. 2007, AN 328, 146 (ORB6 Sca2007c: P 169.1 yr, e 0.88, periastron 2005.5). f = 0.497
+    (V 3.48 and 3.53, mass ∝ L^¼). Places: Hipparcos's A at 1991.25 (its component solution has the relative motion)
+    and Gaia DR3 3683687763520080384 at 2016.0, which is B: its proper motion (−605.2, +85.7) is what the orbit
+    predicts for B (−607.3, +85.3), not for A (−534, −62). The orbit's relative motion at 1991.25 (92.6, −100.1 mas/yr)
+    matches Hipparcos's measured B−A (92.8, −99.7).
+- **Values** (mas/yr; Hipparcos I/311 → new; place shift in the J2000 frame):
+
+  | Star | Hipparcos | New | 3000 BCE | 10,000 BCE | Checks |
+  |---|---|---|---|---|---|
+  | Castor | −191.45, −145.19 | −172.93, −98.17 | 4.2′ | 10.2′ | FK5's own pm −171.6, −98.7; Hipparcos A + f × orbital velocity −178.8, −105.2 (I/239) and −163.9, −102.2 (I/311) |
+  | Porrima | −614.76, +61.34 | −568.48, +10.17 | 5.7′ | 13.5′ | Hipparcos A, B pm weighted by mass −570.6, +11.1; Gaia B less its orbital velocity −568.4, +11.5; f fitted from those two 0.499 |
+
+  Spread of the checks: about 7 mas/yr for Castor (35″ at 3000 BCE), 2 mas/yr for Porrima (10″).
+- **Places kept:** the J2000 place of each row stays Hipparcos's star A, so the row runs parallel to the centre of
+  mass, 1.7″ (Castor) and 0.7″ (Porrima) off it. Parallax and radial velocity unchanged.
+- **Not re-read today:** the two orbit papers themselves (the elements are ORB6's); the Castor masses are derived
+  from ORB6's elements, not quoted. Licence: ORB6 is a USNO/GSU compilation, credited in Settings; FK5 and Gaia DR3
+  were already credited (owner question 9).
+
 ## 2026-12-10 Close approaches (Normal Stars): list, cubit, method and what it agrees with (Fable round 7)
 - **What it is.** Tools page card "Close approaches (Normal Stars)" (`Components/Pages/NormalStarsCard.razor`), engine
   `AstroTool.Core/Sky/CloseApproaches.cs`, table and units `AstroTool.Core/Sky/NormalStars.cs`. Passages of the Moon,

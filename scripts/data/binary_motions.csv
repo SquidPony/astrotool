@@ -3,7 +3,9 @@
 hip,name,vmag,hip_pmra,hip_pmdec,new_pmra,new_pmdec,new_plx,new_rv,shift_3000bce_arcmin,shift_10000bce_arcmin,source
 32349,Sirius,-1.44,-546.01,-1223.07,-544.25,-1202.31,379.21,-7.7,2.15,6.48,"Sirius: centre of mass, Hipparcos place 1991.25 to Gaia DR3 place of Sirius B 2016.0 less its orbital offset (orbit: Bond et al. 2017, ApJ 840, 70); radial velocity of the system, same paper"
 37279,Procyon,0.40,-714.59,-1036.80,-710.29,-1022.90,284.56,-3.3,1.21,2.86,"Procyon: centre of mass, FK5 (Fricke et al. 1988, VizieR I/149A)"
+36850,Castor,1.58,-191.45,-145.19,-172.93,-98.17,64.12,5.4,4.22,10.15,"Castor: centre of mass, FK5 place at its central epoch (I/149A) to Hipparcos A 1991.25 plus the mass ratio times the AB orbit's offset (orbits and mass ratio 0.441: Torres et al. 2022, ApJ 941, 8, via the Sixth Orbit Catalog)"
 2081,Ankaa,2.40,232.81,-355.22,201.48,-392.98,38.50,75.2,4.15,10.17,"Hipparcos-Gaia 25-year proper motion (Brandt 2021, ApJS 254, 42)"
+61941,Porrima,2.74,-614.76,61.34,-568.48,10.17,85.58,-19.9,5.70,13.50,"gamma Vir: centre of mass, Hipparcos A 1991.25 to Gaia DR3 B 2016.0, each less its share of the orbit's offset (orbit: Scardia et al. 2007, AN 328, 146, via the Sixth Orbit Catalog; equal masses)"
 104732,ζ Cyg,3.21,6.23,-68.01,-0.09,-55.90,22.79,18.2,1.14,2.74,"Hipparcos-Gaia 25-year proper motion (Brandt 2021, ApJS 254, 42)"
 116727,Errai,3.21,-48.48,127.05,-51.38,168.30,70.91,-44.4,3.39,7.96,"Hipparcos-Gaia 25-year proper motion (Brandt 2021, ApJS 254, 42)"
 50372,Tania Borealis,3.45,-176.62,-44.92,-164.48,-40.08,23.72,18.1,1.09,2.63,"Hipparcos-Gaia 25-year proper motion (Brandt 2021, ApJS 254, 42)"

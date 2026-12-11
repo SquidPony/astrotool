@@ -24,6 +24,10 @@ were the motion of the system: 70 Oph ends up 16 arcminutes from where its centr
      -552.7, -1205.3.
    * Procyon: not in Gaia. FK5 (Fricke et al. 1988, VizieR I/149A), whose proper motion is that of the centre of
      mass over a century and a half of meridian observations: -4.755 s/cy, -102.29 arcsec/cy.
+   * Castor and Porrima (gamma Vir): a published visual orbit (Sixth Orbit Catalog) and the mass ratio give the
+     centre of mass's offset from a star at any date; the proper motion joins two places of the centre of mass, from
+     catalogues decades apart (Castor: FK5's central epoch and Hipparcos; Porrima: Hipparcos and Gaia DR3). Details
+     and checks at _castor() and _porrima() below.
 2. Every other star brighter than V 6.5 whose Hipparcos proper motion differs by 12 mas/yr or more (1 arcminute at
    3000 BCE) from the proper motion between its Hipparcos place (1991.25) and its Gaia EDR3 place (2016.0), in the
    Hipparcos-Gaia Catalog of Accelerations (Brandt 2021, ApJS 254, 42; VizieR J/ApJS/254/42): it gets that 25-year
@@ -54,9 +58,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 STARS_CSV = os.path.join(ROOT, "AstroTool.Core", "Data", "stars.csv")
 REPORT_CSV = os.path.join(ROOT, "scripts", "data", "binary_motions.csv")
 LEAVE = {71683, 71681}            # alpha Cen: add_radial_velocities.py
-# Kept on Hipparcos although the rule picks them. Porrima (gamma Vir): two equal stars 2 arcsec apart that passed
-# periastron in 2005; Hipparcos and Gaia did not measure the same point, so their "25-year motion" is not one.
-LEAVE |= {61941}
 THRESHOLD_MAS = 12.0              # 1 arcminute in 5,000 years
 V_LIMIT = 6.5
 KMS_PER_AU_YR = 4.740470446
@@ -100,6 +101,93 @@ _XIBOO = pair((127.468, -40.569), (133.376, -182.059), 0.66 / (0.90 + 0.66), 148
 # 4.83), so equal masses.
 _36OPH = pair((-465.861, -1141.168), (-498.600, -1149.158), 0.5, 168.1, -0.1)
 
+
+def orbit_offset(el, t):
+    """Place of B relative to A (east, north; mas) at epoch t (yr) from a visual orbit
+    el = (P yr, a arcsec, i, node, T yr, e, omega), degrees: Thiele-Innes constants, as the Sixth Orbit Catalog uses."""
+    P, a, i, node, T, e, w = el
+    i, node, w = map(math.radians, (i, node, w))
+    M = 2 * math.pi * (t - T) / P
+    E = M
+    for _ in range(60):
+        E -= (E - e * math.sin(E) - M) / (1 - e * math.cos(E))
+    A = a * (math.cos(w) * math.cos(node) - math.sin(w) * math.sin(node) * math.cos(i))
+    B = a * (math.cos(w) * math.sin(node) + math.sin(w) * math.cos(node) * math.cos(i))
+    F = a * (-math.sin(w) * math.cos(node) - math.cos(w) * math.sin(node) * math.cos(i))
+    G = a * (-math.sin(w) * math.sin(node) + math.cos(w) * math.cos(node) * math.cos(i))
+    X, Y = math.cos(E) - e, math.sqrt(1 - e * e) * math.sin(E)
+    return 1000 * (B * X + G * Y), 1000 * (A * X + F * Y)
+
+
+def offset_mas(ra1, dec1, ra2, dec2):
+    """(east, north) of place 2 seen from place 1, mas; for places a few arcseconds to a few minutes apart."""
+    return ((ra2 - ra1) * math.cos(math.radians((dec1 + dec2) / 2)) * 3.6e6, (dec2 - dec1) * 3.6e6)
+
+
+def mean_motion(place1, place2):
+    """Proper motion (mas/yr) between two (epoch, east, north) places."""
+    (t1, e1, n1), (t2, e2, n2) = place1, place2
+    return (e2 - e1) / (t2 - t1), (n2 - n1) / (t2 - t1)
+
+
+# Castor (alpha Gem): A and B, 3 to 7 arcsec apart, a 459-year orbit; neither star is in Gaia DR3. Each is itself a
+# spectroscopic pair. Orbits: Sixth Orbit Catalog (Matson, Williamson, Hartkopf & Mason; USNO/GSU), all three from
+# Torres et al. 2022, ApJ 941, 8 (ORB6 code CIA2022d): AB P 459.1 yr, a 6.722", i 115.107, node 41.304, T 1959.59,
+# e 0.3382, omega 251.84; Aa-Ab 9.212749 d, a 8.002 mas; Ba-Bb 2.928350 d, a 3.4442 mas. Mass ratio from those
+# orbits, a^3/P^2 of each pair (the parallax cancels): f = M_B / (M_A + M_B) = 0.441; the two inner orbits add up
+# to the AB orbit's total to 0.01 %, so the three were fitted together. Hipparcos (I/239, AstroRef A) gives the
+# place of A at 1991.25 and one proper motion for both stars (their relative motion was not fitted: the I/239 and
+# I/311 values differ by 15 mas/yr), so its proper motion is not used. The centre of mass is taken from places only,
+# as FK6 does for binaries ("mu0", Wielen et al. 1999, A&A 346, 675): FK5's place at its central epochs (Fricke et al.
+# 1988, VizieR I/149A, FK 287; it is the centre of mass: FK5's J2000 place lies 0.448 of the way from A to B, 7 mas
+# off the line, where the mass ratio puts it at 0.441) to the centre of mass at 1991.25 (Hipparcos A + f times the
+# orbit's A-B offset). Checks: FK5's own proper motion -171.6, -98.7; Hipparcos A + f times the orbital velocity
+# -178.8, -105.2 (I/239) and -163.9, -102.2 (I/311).
+CASTOR_AB = (459.1, 6.722, 115.107, 41.304, 1959.59, 0.3382, 251.84)
+_CASTOR_MA = 8.002 ** 3 / (9.212749 / 365.25) ** 2        # a^3/P^2 of Aa-Ab (mas, yr): mass times parallax^3
+_CASTOR_MB = 3.4442 ** 3 / (2.928350 / 365.25) ** 2       # the same for Ba-Bb
+CASTOR_F = _CASTOR_MB / (_CASTOR_MA + _CASTOR_MB)
+
+
+def _castor():
+    a_ra, a_dec = 113.65001898, 31.88863645                       # Hipparcos I/239 component A, ICRS, 1991.25
+    fk_ra, fk_dec = (7 + 34 / 60 + 35.997 / 3600) * 15, 31 + 53 / 60 + 18.53 / 3600   # FK5 J2000 place
+    fk_pm = (-1.347 * 150 * math.cos(math.radians(fk_dec)), -9.87 * 10)              # FK5 proper motion, mas/yr
+    ep_ra, ep_dec = 1940.39, 1918.50                              # FK5 central epochs in RA and Dec
+    fk = offset_mas(a_ra, a_dec, fk_ra, fk_dec)                   # FK5's J2000 place seen from A(1991.25)
+    rho = orbit_offset(CASTOR_AB, 1991.25)
+    com91 = (CASTOR_F * rho[0], CASTOR_F * rho[1])
+    pm_ra = (com91[0] - (fk[0] - fk_pm[0] * (2000 - ep_ra))) / (1991.25 - ep_ra)
+    pm_dec = (com91[1] - (fk[1] - fk_pm[1] * (2000 - ep_dec))) / (1991.25 - ep_dec)
+    return pm_ra, pm_dec
+
+
+# Porrima (gamma Vir): two F0 V stars of nearly equal brightness (V 3.48, 3.53), a 169-year orbit with e 0.88 that
+# went through periastron in 2005 (Scardia et al. 2007, AN 328, 146, in the Sixth Orbit Catalog as Sca2007c:
+# P 169.104 yr, a 3.639", i 149.46, node 35.34, T 2005.511, e 0.8815, omega 255.02). f = 0.497: equal stars, the
+# 0.05 mag between them taken as mass ~ L^(1/4). Hipparcos (I/239, component solution with relative motion) gives
+# A's place at 1991.25 and the proper motions of A and B; Gaia DR3 3683687763520080384 is one star of the pair, B
+# (its proper motion -605.2, +85.7 is the -607.3, +85.3 the orbit predicts for B, and -534, -62 for A). The centre of
+# mass from places only, as for Castor: 1991.25 = Hipparcos A + f times the orbit's offset; 2016.0 = Gaia's B less
+# (1 - f) times it. Checks: Hipparcos's A and B proper motions weighted by mass -570.6, +11.1; Gaia's B less B's
+# orbital velocity -568.4, +11.5; the mass ratio that makes Hipparcos's A and Gaia's B agree, 0.499.
+PORRIMA = (169.104, 3.639, 149.46, 35.34, 2005.511, 0.8815, 255.02)
+PORRIMA_F = 0.497
+
+
+def _porrima():
+    a_ra, a_dec = 190.41667557, -1.44952231                       # Hipparcos I/239 component A, ICRS, 1991.25
+    b_ra, b_dec = 190.41242708811, -1.44902306255                 # Gaia DR3 (B), ICRS, 2016.0
+    r91, r16 = orbit_offset(PORRIMA, 1991.25), orbit_offset(PORRIMA, 2016.0)
+    b = offset_mas(a_ra, a_dec, b_ra, b_dec)
+    com91 = (1991.25, PORRIMA_F * r91[0], PORRIMA_F * r91[1])
+    com16 = (2016.0, b[0] - (1 - PORRIMA_F) * r16[0], b[1] - (1 - PORRIMA_F) * r16[1])
+    return mean_motion(com91, com16)
+
+
+_CASTOR = _castor()
+_PORRIMA = _porrima()
+
 # hip: (pmra, pmdec, plx or None = keep, rv text or None = keep, source)
 SYSTEMS = {
     32349: (-544.25, -1202.31, None, "-7.7",
@@ -121,6 +209,13 @@ SYSTEMS = {
             "xi Boo: centre of mass, Gaia DR3 proper motions of A and B weighted by mass (0.90, 0.66 Msun)"),
     84405: (*_36OPH, None, None,
             "36 Oph: centre of mass, mean of the Gaia DR3 proper motions of A and B (equal stars)"),
+    36850: (*_CASTOR, None, None,
+            "Castor: centre of mass, FK5 place at its central epoch (I/149A) to Hipparcos A 1991.25 plus the mass "
+            "ratio times the AB orbit's offset (orbits and mass ratio 0.441: Torres et al. 2022, ApJ 941, 8, via "
+            "the Sixth Orbit Catalog)"),
+    61941: (*_PORRIMA, None, None,
+            "gamma Vir: centre of mass, Hipparcos A 1991.25 to Gaia DR3 B 2016.0, each less its share of the orbit's "
+            "offset (orbit: Scardia et al. 2007, AN 328, 146, via the Sixth Orbit Catalog; equal masses)"),
 }
 
 
@@ -243,7 +338,8 @@ def main(src):
 
 
 # Hipparcos values of explicit systems added later (for the report only).
-EXTRA_ORIGINAL = {72659: (154.98, -66.43, 148.98, 1.3), 84405: (-465.31, -1140.97, 168.54, -0.1)}
+EXTRA_ORIGINAL = {72659: (154.98, -66.43, 148.98, 1.3), 84405: (-465.31, -1140.97, 168.54, -0.1),
+                  36850: (-191.45, -145.19, 64.12, 5.4), 61941: (-614.76, 61.34, 85.58, -19.9)}
 
 if __name__ == "__main__":
     main(sys.argv[1])
