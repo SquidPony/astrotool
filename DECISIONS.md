@@ -2,6 +2,31 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Grid frame cost: runs from the screen's circles, same geometry
+- **What the grid costs now.** sky.js no longer walks every point of every line against a cone round the view. The
+  screen (6 px wider) is four half-spaces of the sphere (stereographic and gnomonic projections take circles to
+  circles or lines, so each screen edge is a circle); widened by the point spacing (3°) and refraction (1.5°) and
+  turned into the grid's own frame, they give each line's visible runs analytically (one atan2 + acos per crossing).
+  Only points in a run are refracted (cached per matrix, as before) and projected, with projHor's arithmetic.
+  Labels read a table of places built with the grid and keep their horizon vectors the same way.
+- **Same geometry, checked.** The on-screen grid segments of the old and new sky.js are identical (to 0.01 px) in 72
+  portrait and 72 landscape views of the Node bench, and the canvases are pixel-identical in 160 Chromium views at
+  dpr 1. At dpr 3.5 (GPU raster) a few hundred pixels at grid crossings differ by up to 55/255 in some views: that is
+  Skia stroking the same segments differently when the rest of the path differs. The OLD code with 400 invisible
+  off-screen segments appended to its path differs from itself in the same way (20 of 160 views, max 53/255).
+- **Numbers (PC, Chromium canvas, lines phase while panning, 110° landscape 892×412):** RA/Dec grid +0.28–0.34 ms →
+  +0.11–0.13 ms; at 60° +0.17 → +0.08. With the clock running (matrix new every frame): +2.5 → +0.75 ms. Node bench
+  (round 5's, no-op canvas): +0.29 → +0.12 ms. About 2.5× less; the 0.06 ms PC aim (0.3 ms on the phone) is NOT met.
+- **Why it stops there.** Measured in the browser at 110°: the ~1400 vertices on screen cost ~18 µs of lineTo and
+  ~32 µs for stroke() itself (Chromium copies and measures the path), JS ~60 µs (runs ~27, projection ~33), the rest
+  ~15. The native half cannot shrink without fewer vertices, i.e. without changing the drawing.
+- **Tried and dropped: fewer vertices within a tolerance.** Leaving out points that lie within 0.1 px of a chord
+  (rigorous bound from the line's image circle plus a refraction-curvature term) keeps the drawing within 0.1 px
+  (checked over 624 views) but saved nothing net in Chromium: at 110° great-circle chords two steps long already sag
+  0.1–0.4 px, so most chords fail, and the checks cost what the saved lineTo calls did (also at 0.25 and 0.5 px).
+  A fixed stride 2 without checks would save ~0.04 ms but moves lines by up to ~0.4 px; not done (drawing must stay
+  the same). Owner question if the phone still misses: allow ~0.3 px?
+
 ## 2026-12-11 Tier 2 app checks, sky view: what they found
 - **Survey photo of a bright star was useless.** A 12′ DSS2 cutout of Vega, Arcturus, Sirius or Altair showed flat
   colour or noise: on the plates a bright star is a saturated disc wider than 12′ (Altair's fills it, Sirius's is
