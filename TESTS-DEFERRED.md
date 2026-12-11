@@ -141,13 +141,6 @@ Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
 
-- [Saros scheme and text comparison] Unit: `SarosScheme.Offsets` = 0, 6 … 42, 47 … 83, 88 … 130, 135 … 171, 176 … 218, and 223 to the next row 1; group starts 1, 9, 16, 24, 31.
-- [Saros scheme and text comparison] Unit: the Early phase reproduces Brack-Bernsen & Steele 2005 table 1 (912 cells: 910 same column/row, 901 same date; the rest are the slips and midnight cases in DECISIONS).
-- [Saros scheme and text comparison] Unit: Early −746 … −255 at Babylon misses exactly 10 umbral lunar eclipses, 4 of them seen (−339 Sep 29, −321 Oct 11, −285 Nov 2, −281 Feb 25).
-- [Saros scheme and text comparison] Unit: the Saros Canon phase gives Steele 2000 table 3 (37 of 38; its first row is −422 Sep 17, not Jul 20) and does not list −422 Aug 19 or −408 Nov 11.
-- [Saros scheme and text comparison] Unit: the inferred c. −250 phase: −248 Apr 19 is row 31 (5 months), −245 Sep 11 row 38; no eclipse missed −278 … −195.
-- [Saros scheme and text comparison] Unit: `SarosScheme.SolarFrom` puts solar row 1 at the new moon before lunar row 35 of the cycle before; solar cycle numbers equal the lunar ones.
-- [Review fixes, Babylonian tools] Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.
 
 ### Curvigram
 Test file: new CurvigramTests.cs

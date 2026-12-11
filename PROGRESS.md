@@ -870,6 +870,9 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   I SE 176 source, eclipses and recurrences, HorizonTime, DateOfEclipse; CompareText on LBAT 1285 (sums ± 0.03 UŠ,
   Lunar Six same day 43/57, eclipse day Δ 1, 1, 0), NA as NAN, round trip of SE 176; ComputeMonth at 68° N; phenomena
   and passage modes against Gray per planet (sampled); Stats SE 100–104; the 17 Mar 136 BCE month's days).
+  SarosSchemeTests (11 incl. theories: offsets; BB&S table 1 910/912 cells, 901 dates; Early −746…−255 in four spans,
+  the 10 missed eclipses by date, 4 seen; Canon = Steele table 3 by lunation, −412 Aug 28 the one midnight date; c. −250
+  rows 31/38, nothing seen missed −278…−195; SolarFrom ×3).
 - Failures found and fixed: none in code. One check's arithmetic was wrong (PredictMonth na 8;40 → 6;40) and Mars's
   phenomena mode is allowed ±1 under sampling: both in DECISIONS "Tier 1 tests, Babylonian group".
-- Next: SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests.
+- Next: LunarCrescentTests, MulApinTests, CloseApproachesTests.
