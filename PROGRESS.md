@@ -1191,9 +1191,12 @@ merge-only import, edit instruments in place; data-safety tests); (B) Egyptian d
 lists (else a research note and stop). Retry MSU ScholarWorks for Dr. Merriot's dissertation later.
 
 ## Egyptian decans (2026-12-11)
-Branch worktree-agent-adb4400b27662a589 (ff from feat/make-functional 475ef0e). Research done: published lists read
-(Lull 2018 Aula Orientalis 36/2, Table 4 p. 264; IAU All Skies Encyclopaedia Egyptian pages CC BY 4.0, which quote
-Leitz 1995 with pages and report Belmonte & Lull 2023; Stellarium "egyptian" GPL-2.0 after Belmonte; McMaster AEA decan
-table for names/order). Building: data/decans.json + scripts/skycultures/build_decans.py, Core Sky/Decans.cs,
-DecansCard.razor, sky layer "Egyptian decans" (SkyOptions.EgyptDecans, off), tests DecanTests.cs.
-Next: builder -> Core -> layer -> card -> tests -> DECISIONS/TESTS-DEFERRED.
+Branch worktree-agent-adb4400b27662a589 (ff from feat/make-functional 475ef0e); not merged, not pushed. Both compile
+checks pass; `dotnet test AstroTool.Core.Tests` 800 + new decan tests pass. App not launched (rule for this round).
+- Done: data/decans.json + Core Sky/Decans.Data.cs from scripts/skycultures/build_decans.py (53 decans, 21 identified
+  groups, other views per author, Book of Nut dates); Core Sky/Decans.cs (risings vs Sirius, T/K/Book of Nut schemes);
+  sky layer Layers › Egyptian decans (SkyOptions.EgyptDecans, off); Tools card DecansCard.razor; Settings credit;
+  DecanTests.cs (+ save-compat on the real SkySettings, linked into the test project with MAUI stand-ins).
+- Sources, numbers, defaults: DECISIONS.md top entry. App checks: TESTS-DEFERRED.md Tier 2 "Egyptian decans".
+- Left: merge; in-app checks; Android compile. Owner questions in DECISIONS (Lull vs Leitz default, Stellarium figures
+  as defaults, the unsourced Pleiades note, 1830 BCE/Thebes default, CC BY 4.0 for decans.json).
