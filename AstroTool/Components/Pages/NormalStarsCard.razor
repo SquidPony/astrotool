@@ -114,6 +114,7 @@
             <button class="btn-astro" @onclick="Cancel">Cancel</button>
         }
         <label class="check" title="Only passages at night with both above the horizon, and occultations of which a contact could be seen"><input type="checkbox" @bind="_seenOnly" /> Seen here only</label>
+        <label class="check" title="A column with the Babylonian date at Babylon: months from the first crescent at Babylon (Schoch's rule), numbered by Parker and Dubberstein's intercalations"><input type="checkbox" @bind="_bab" /> Babylonian dates</label>
         @if (_mover.Id == "moon")
         {
             <label class="check" title="Only passages in which the Moon covers the star or planet at this place"><input type="checkbox" @bind="_occOnly" /> Occultations</label>
@@ -161,10 +162,12 @@
         <p class="note-dim">Times on the @_clockLabel of the place, @CalName. @ModeNote(_resultOptions.Mode)
             ↑ above (north of) the star, ↓ below; c = cubits, f = fingers, at @cubit.Name. <b>Seen</b>: at that instant the Sun was
             below @Signed(_resultOptions.SunAltitudeLimitDeg, "F0")° and both were above a flat horizon. ΔT: @DeltaT.ShortName(_model).
-            Tap a row for the rest.</p>
+            @if (_babDates != null) { <span><b>Babylonian</b>: the day at Babylon (sunset to sunset) in the Babylonian calendar: month from the first
+            crescent at Babylon by Schoch's rule, months and years by Parker and Dubberstein's intercalations (* after 76 CE: the 19-year cycle
+            carried on; ? before 626 BCE: estimated). </span> }Tap a row for the rest.</p>
         <div class="data-wrap">
             <table class="data-table">
-                <thead><tr><th>When</th><th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
+                <thead><tr><th>When</th>@if (_babDates != null) { <th>Babylonian</th> }<th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
                 <tbody>
                     @foreach (var e in shown.Take(_limit))
                     {
@@ -172,6 +175,7 @@
                         bool open = ReferenceEquals(_open, e);
                         <tr class="@(open ? "is-event" : "")" style="cursor:pointer" @onclick="() => Toggle(ee)">
                             <td>@When(e.Time)</td>
+                            @if (_babDates != null) { <td>@(_babDates.GetValueOrDefault(e)?.Short ?? "—")</td> }
                             <td>@e.Target.Name</td>
                             <td>@Arrow(e) @Short(cubit.Format(e.OffsetDeg))</td>
                             <td>@Math.Abs(e.OffsetDeg).ToString("F2", Inv)</td>
@@ -180,7 +184,7 @@
                         @if (open)
                         {
                             <tr>
-                                <td colspan="5" style="white-space:normal;text-align:left;padding:4px 2px 12px">
+                                <td colspan="@(_babDates != null ? 6 : 5)" style="white-space:normal;text-align:left;padding:4px 2px 12px">
                                     @Detail(e, cubit)
                                 </td>
                             </tr>
@@ -223,7 +227,8 @@
     private string _cubitKey = CubitMeasure.Empirical.Key;
     private double _cubitDeg = 2.2, _maxOffset = 15;
     private int _sunLimit = -6;
-    private bool _seenOnly, _occOnly;
+    private bool _seenOnly, _occOnly, _bab;
+    private Dictionary<CloseApproach, BabylonianDate?>? _babDates;
 
     private bool _busy;
     private double _progress;
@@ -350,19 +355,33 @@
         var mover = _mover;
         var cubit = Cubit;
         var model = DeltaT.Current;
+        bool bab = _bab;
         var cts = _cts = new CancellationTokenSource();
         _busy = true;
         _progress = 0;
         try
         {
             // CPU-bound (on a PC about 10 s per century for the Moon and 32 stars, about 1 s for a planet): off the UI thread.
-            var list = await Task.Run(() =>
+            var (list, babDates) = await Task.Run(() =>
             {
                 using var scope = DeltaT.Use(model);
-                return CloseApproaches.Find(mover, targets, site, start, end, options, Progress, cts.Token, MaxResults);
+                var found = CloseApproaches.Find(mover, targets, site, start, end, options, f => Progress(bab ? 0.7 * f : f), cts.Token, MaxResults);
+                Dictionary<CloseApproach, BabylonianDate?>? dates = null;
+                if (bab)
+                {
+                    // About 25 ms for each half-year of months touched (the crescents at Babylon), then a sunset per row.
+                    var cal = new BabylonianCalendar();
+                    dates = new(ReferenceEqualityComparer.Instance);
+                    for (int i = 0; i < found.Count; i++)
+                    {
+                        dates[found[i]] = cal.DateOf(found[i].Time, cts.Token);
+                        if ((i & 31) == 0) Progress(0.7 + 0.3 * i / Math.Max(1, found.Count));
+                    }
+                }
+                return (found, dates);
             }, cts.Token);
-            (_results, _resultMover, _resultOptions, _resultCubit, _site, _siteLabel, _siteIsCustom, _model, _clock) =
-                (list, mover, options, cubit, site, label, _custom, model, clock);
+            (_results, _resultMover, _resultOptions, _resultCubit, _site, _siteLabel, _siteIsCustom, _model, _clock, _babDates) =
+                (list, mover, options, cubit, site, label, _custom, model, clock, babDates);
             _clockLabel = clock.Offset(start).Label == "LMT" ? "local mean time (UT + longitude/15)" : "zone clock";
             (_open, _limit) = (null, 300);
         }
@@ -440,6 +459,10 @@
             if (ns.Note != null) { <p class="note-dim">@ns.Note</p> }
         }
         <div class="sheet-row"><span class="k">@PassageName(e.Mode)</span><span class="v">@WhenLong(e.Time) · @Ut(e.Time) UT</span></div>
+        if (_babDates?.GetValueOrDefault(e) is { } bd)
+        {
+            <div class="sheet-row"><span class="k">Babylonian date <small>(at Babylon; @BabylonianCalendar.BasisText(bd.Year.Basis)@(bd.MonthForced ? "; day 1 set by the 29-or-30-day rule" : ""))</small></span><span class="v">@bd.Long</span></div>
+        }
         <div class="sheet-row"><span class="k">@e.Mover.Name @(e.DLatDeg >= 0 ? "above" : "below") <small>(difference in latitude)</small></span><span class="v">@cubit.Format(e.DLatDeg) · @Math.Abs(e.DLatDeg).ToString("F3", Inv)°</span></div>
         if (e.Mode != ApproachMode.EclipticLongitude)
         {
