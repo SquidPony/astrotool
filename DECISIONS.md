@@ -175,7 +175,9 @@ Compiled only (rule until 2026-12-11); numbers from a console harness in the ses
   refraction; geometric 1.93′ √h; both from memory). Default 0 m. The brief asked for the walls of Babylon "as SMH
   2016 use", but SMH 2016 (Proc. R. Soc. A 472, read 2026-12-10 on PMC) use no height: Babylon "lies in a flat plain",
   no horizon-profile correction, mean refraction 34′. So 0 m stays the default and the height is a setting (owner
-  question). Effect, GN 10767 (Huber's month in Brack-Bernsen): 0 m ŠÚ 13.31 na 1.96 ME 7.90 GE₆ 1.36; 10 m 13.00,
+  question). Note (main session, merging round 8): the two agents agree. The paper itself uses a flat plain, but
+  SMH's supplement note to the −694 record puts observers on the walls (10–15 m) for rising/setting eclipses (see the
+  eclipse-statements entry above). Eye height ≈ 12.5 m is therefore a sourced alternative here too. Effect, GN 10767 (Huber's month in Brack-Bernsen): 0 m ŠÚ 13.31 na 1.96 ME 7.90 GE₆ 1.36; 10 m 13.00,
   2.25, 8.20, 1.07; 30 m 12.78, 2.47, 8.42, 0.85 (Huber 13.1, 2.2, 8.0, 1.3); NA and KUR move < 0.02 UŠ. The Babylonian
   days of that month (SE 181 IV 1, 12, 13, 13, 14, 27) agree with Huber's day numbers. Not applied with a skyline.
 - **Planetary phenomena: definitions.** Γ Φ Θ Ψ Ω (outer), Ξ Ω Γ Σ (Venus, Mercury) as in Gray 2009 table 1.4

@@ -541,7 +541,9 @@ Fable agent stopped at its limit; finished on Opus 2026-12-10. Not merged yet.
 planetary Greek-letter phenomena card; (B) eclipse record statements: local solar time for typed places, seasonal
 hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
 centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
-Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
+All three merged 2026-12-10 (d2117c8 eclipse statements, 1d95089 stars, 9a90fdb Babylonian calendar); both
+compile checks pass; pushed. Nothing run in the app. Next: version bump and APK when wanted; deferred tests after
+the Fri 2026-12-11 reset.
 
 ## Eclipse record statements (Opus round 8, branch worktree-agent-ace873dab6a4229aa)
 Based on feat/make-functional 58ea404. Compiled (Windows target + tests project); nothing run in the app, no tests
