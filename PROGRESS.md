@@ -855,3 +855,10 @@ c71a646 six review-doubt fixes (eclipse Sun-up windows, BisectSeconds edges, Nea
 visiting, Sightline refresh, Goal-Year NAN missing not NaN). 1.17.0 on the phone predates c71a646.
 Holding new features until the Fri 2026-12-11 15:00 PT reset. Next: TESTS-DEFERRED tier 0, then tier 1 (write the
 Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 GitHub release built without -Measure.
+
+## Tier 1 tests: archaeo, curvigram, zenith (2026-12-11)
+Subagent; TESTS-DEFERRED Tier 1 sections Archaeo/Heliacal/LunarExtremes/Measurements/JPL, Curvigram, Instrument,
+Showpieces/FindDarkWindow/Tonight, ZenithPassages and Gnomon. Lines with a passing test are deleted from those sections.
+- Tests added: InstrumentTests (all 6; the Instrument section is done).
+- Failures found and fixed: none yet.
+- Lines left: (in progress)

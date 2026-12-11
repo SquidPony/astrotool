@@ -261,7 +261,6 @@ Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift ch
 ### Instrument
 Test file: new InstrumentTests.cs
 
-- [Sky view observing aids] `Instrument.Field()`: binoculars 6.5° gives a 6.5° circle; 600 mm + 25 mm eyepiece of 52° gives 24× and 2.17°; 135 mm lens with a 23.5 × 15.6 mm sensor gives 9.95° × 6.61°; zero, negative, NaN or over-170° inputs give null; `Label()` and `Angle()` read "49′", "1.25°", "6.5°".
 
 ### LunarCrescent, CrescentSighting, LunarSix, MonthStarts
 Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
