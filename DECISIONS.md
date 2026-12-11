@@ -2,6 +2,46 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Mira variables drawn at their maximum; a variable-star column (Opus round 8)
+- **The gap.** stars.csv takes V from Hipparcos (I/239), which for a Mira is the average of three years of
+  measurements, 2 to 5 magnitudes below the star at maximum. So seven Miras that the Bright Star Catalogue lists as
+  naked-eye stars were not in the list at all (R Leo 10.35, U Ori 10.62, R Cas 9.97, R Ser 9.70, R Aqr 8.69, T UMa
+  8.83, R Aur 9.96: only in tycho2.bin, at that V), and the rest sat at the faint end: Mira 6.47, χ Cyg 7.91,
+  R Hya 6.40, R Car 7.43.
+- **Rule** (`star_fallbacks.py`, kind 4; `build_sky_data.py` and `extend_stars.py` apply it before their magnitude
+  cuts): a Hipparcos star that the General Catalogue of Variable Stars (GCVS 5.1, VizieR B/gcvs) lists as type M,
+  with a V maximum brighter than 8 and at least 1 mag brighter than Hipparcos's V, gets the GCVS maximum as its V.
+  Matching: the nearest list star within 15″ whose Hipparcos V lies inside the GCVS range (±0.6 mag). 128 stars.
+- **Which magnitude: the GCVS maximum**, i.e. the brightest the catalogue gives. Reasons: it is defined the same way
+  for every star (the Bright Star Catalogue's values are a mix: Mira 3.04, R Leo 6.02, T UMa 5.5 where the GCVS
+  maximum is 6.6); and the deep-time question is whether the star could be seen, which is at maximum. Cost: a typical
+  maximum is about a magnitude fainter (Mira 2.0 here, usually 3 to 3.5), and for most of its cycle the star is
+  not visible at all. The sheet says so ("at its brightest, as drawn ... Hipparcos measured X on average") and shows
+  the range and period. Rejected: Hipparcos's mean (the stars vanish), the midpoint in magnitudes (same), the
+  Bright Star Catalogue's value (no common definition). Owner question 12.
+- **Only Miras.** Other variables keep Hipparcos's V: their ranges are small or their mean is the useful value.
+  T CrB (recurrent nova: 2.0 in 1866 and 1946, near 10 otherwise) stays at Hipparcos's 10.08 in tycho2.bin;
+  η Car keeps the Bright Star Catalogue's 6.21.
+- **Effect.** stars.csv 41,095 → 41,205 rows (110 Miras come in from below V 8; 54 of them leave tycho2.bin, which
+  goes 314,300 → 314,246 stars; the rest were fainter than its V 10 limit). Brighter than 6.6: 9,862 → 9,904.
+  Every Mira of the Bright Star Catalogue now has a row; of the eight objects that round 3 found missing only T CrB
+  is left out, on purpose. Examples: ο Cet 2.0, χ Cyg 3.3, R Hya 3.5, R Car 3.9, R Leo 4.4, R Cas 4.4, S Car 4.5,
+  R Hor 4.7, U Ori 4.8 … 44 brighter than 6.6.
+  X Oph, now 5.9, passed under apply_binary_motions.py's V 6.5 line and got the Hipparcos–Gaia 25-year proper motion
+  (it is a 0.3″ visual binary; 2.3′ at 3000 BCE). No constellation figure changed.
+- **The var column** (last, after rv_kms; written by the new last step `scripts/data/add_variable_stars.py`):
+  `designation;type;max;min;band;period;hipparcos_v` for each list star that the GCVS lists (3,422 of 41,205;
+  entries of type CST, "found constant", are skipped; in bands other than V only entries within 2″). The last field
+  is set only for the 128 Miras drawn at maximum. `CatalogStar.Variability`, `VariabilityText`, `HipparcosVMag`,
+  `VariableName`; the sheet gets a "Variable star" row; `DisplayName` falls back to the GCVS name before "HIP …"
+  (R Leo, U Ori, χ Cyg had no name); search finds "R Leo". `add_radial_velocities.py` and
+  `apply_binary_motions.py` keep the column (rv_kms is looked up by name now). Pipeline, in order: build_sky_data,
+  extend_stars, build_tycho, add_radial_velocities, apply_binary_motions, add_variable_stars. Rerun on the same
+  downloads: the last three are idempotent (checked byte for byte), and the whole chain reproduced the old files
+  exactly before this change.
+- **Licence.** GCVS: a CDS/VizieR catalogue (rights page cds.unistra.fr/vizier-org/licences_vizier.html answered 404
+  again); measurements, credited in Settings, the same position as the other CDS catalogues (owner question 9).
+
 ## 2026-12-10 Castor and Porrima on their centre of mass (Opus round 8)
 - **What:** `scripts/data/apply_binary_motions.py` now also rewrites the proper motion of Castor (α Gem, HIP 36850)
   and Porrima (γ Vir, HIP 61941), both Babylonian Normal Stars. Round 5 had left both out (neither pair is in Gaia

@@ -191,9 +191,14 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
    (as with I/311 and V/50, already used): bundled with a citation in Settings. OK? (DECISIONS.md 2026-12-10.)
    Round 5: the same position covers Gaia DR3 (I/355), Brandt 2021 (J/ApJS/254/42) and FK5 (I/149A), used for the
    proper motions of 135 binary stars.
+   Opus round 8: also the GCVS 5.1 (B/gcvs; variable-star column, Mira maxima; CDS rights page 404) and the Sixth
+   Orbit Catalog (USNO/GSU, orbits of Castor and Porrima; only derived proper motions in the repo). Both credited.
 10. ΔT before 755 CE has a measured term added (0.42 s x centuries before 755, squared; +97 s at 763 BCE) so that it
     goes with the app's DE441 Moon; without it the eclipse tool's ΔT limits sit 40-100 s above Stephenson's.
     Keep it? (DECISIONS.md 2026-12-10 "ΔT lunar-ephemeris term refitted on 41 records"; round 5 had 0.53 from six epochs.)
+12. (Opus round 8) Mira variables are drawn at their GCVS maximum, the brightest recorded (Mira 2.0, R Leo 4.4),
+    not a typical maximum (about 1 mag fainter) or Hipparcos's mean (2-5 mag fainter). The sheet says so. Keep it,
+    or use the Bright Star Catalogue's value? (DECISIONS.md "Mira variables drawn at their maximum".)
 
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid: added 2026-12-10 (observing aids).
 
@@ -537,3 +542,22 @@ planetary Greek-letter phenomena card; (B) eclipse record statements: local sola
 hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
 centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
 Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
+
+## Castor, γ Vir, Miras (Opus round 8)
+Branch `worktree-agent-aa0b9629af49398d7`. Both compile checks pass; nothing run in the app. Decisions and numbers:
+DECISIONS.md "Castor and Porrima on their centre of mass" and "Mira variables drawn at their maximum".
+Done:
+- Castor and Porrima move with their centre of mass (`apply_binary_motions.py`), from Sixth Orbit Catalog orbits
+  (Torres et al. 2022; Scardia et al. 2007) and places decades apart (FK5 + Hipparcos; Hipparcos + Gaia DR3).
+  Shift at 3000 BCE: Castor 4.2′, Porrima 5.7′ (10,000 BCE: 10.2′, 13.5′). Both are Normal Stars.
+- 128 Mira variables drawn at their GCVS maximum (Mira 2.0, χ Cyg 3.3, R Leo 4.4 ...); every Mira of the Bright
+  Star Catalogue now in stars.csv (41,205 rows; tycho2.bin 314,246). New `var` column from the GCVS for 3,422 stars:
+  sheet row "Variable star", GCVS names in DisplayName and search. New last pipeline step `add_variable_stars.py`.
+- Settings credits: GCVS, Sixth Orbit Catalog. Owner questions 9 (extended) and 12 (new).
+Left:
+- Nutation in the RA/Dec grid of date: not done. SceneFrame sends only the mean precession matrix (`PrecessionOfDate`);
+  nutation exists in the Core only inside the vendored engine and `TimeSystems` (sidereal time). Adding it means a
+  new frame field and a decision against the 2026-12-10 one that the grid of date should be the mean grid (what
+  catalogues use). 17″ at most: under a pixel at any field where the grid is drawn.
+- T CrB stays at Hipparcos's 10.08 (tycho2.bin); η Car still at the BSC's 6.21.
+- The star sheets of the 128 Miras should be looked at on the phone (TESTS-DEFERRED).
