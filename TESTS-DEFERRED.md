@@ -157,68 +157,14 @@ Test file: new CurvigramTests.cs
 
 ### DeltaT and DateReliability
 Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
-
-- [Date-range warning] SUPERSEDED ('0 from −720' and '3,900–4,100 s' replaced by 'Source check of from-memory values' (0 from −500; 3,700–3,760 s)). As first written: `DeltaT.ExtrapolationSigmaSeconds`: 0 from −720 to 2019; 1,500 years out gives 3,900–4,100 s (Huber's "1 h"); grows with distance on both sides.
-- [Date-range warning] `DeltaT.CautiousSigmaSeconds` equals `SigmaSeconds` inside −720…2019 and is never smaller outside; both ΔT models; continuous at −720 and 2019.
-- [Date-range warning] SUPERSEDED (values replaced by 'Source check of from-memory values' (−1000 → 622 s, −3000 → 8,978 s ...)). As first written: Values by year (SMH): −1000 → 700 s, −2000 → 3,000–3,150 s, −3000 → 8,200–8,600 s, −5000 → 7.1–7.5 h, 3000 → 1,800–2,100 s.
-- [Date-range warning] SUPERSEDED (Outside levels at −9501 and 3001 replaced by 'DE441 fit extended' (Outside only beyond −9998 / 9999)). As first written: `DateReliability.Describe(year)` levels: 2026 Ok, 1 BCE (0) Ok, −1000 Ok, −1500 Caution, −3000 Caution, −9500 Caution, −9501 Outside, 3000 Caution, 3001 Outside.
-- [Date-range warning] SUPERSEDED (caution start now about 1130 BCE and 2600-2700 CE ('Source check of from-memory values')). As first written: The caution starts between 1350 and 1250 BCE and between 2550 and 2700 CE (σ crosses 900 s once on each side).
-- [Date-range warning] SUPERSEDED (the 9501 BCE boundary is gone after 'DE441 fit extended'). As first written: `Describe(SkyTime)` uses the calendar year shown to the user: 31 Dec 9501 BCE and 1 Jan 9502 BCE (Julian) fall on different sides.
-- [Date-range warning] SUPERSEDED (σ at −3000 is now 8,978 s: about 37.5° and 1.4°). As first written: RotationDeg = σ h × 15.041 and MoonDeg = σ h × 0.549 (−3000: about 35° and 1.3°).
-- [Date-range warning] Wording: years print as BCE through `AstroCalendar.YearText` ("9501 BCE", "3000 CE" in the span text); numbers use invariant culture under a comma-decimal culture.
-- [Date-range warning] σ ≥ 12 h (before about 6300 BCE): the detail says the time of day is not known and gives no rotation figure.
-- [Date-range warning] Pluto: the caveat appears for years < 1 only, and nowhere when `PlutoCaveat` is null.
-- [Date-range warning] Ok dates: `Badge` and `Message` empty; Details still filled.
-- [Date-range warning] `Describe(new SkyTime(NaN))` does not throw.
-- [Date-range warning] `DateReliability.Span`: 0.05 → "0.05 s", 40 → "40 s", 1500 → "25 min", 8400 → "2.3 h", 100000 → "1.2 days".
-- [Source check of from-memory values] `DeltaT.ExtrapolationSigmaSeconds` reproduces NASA's Table 3 (Espenak & Meeus after Huber) for the past: −1000 → 622 s, −1500 → 1,900, −2000 → 3,732, −2500 → 6,094, −3000 → 8,978, −3500 → 12,378, −4000 → 16,291 (± 1 s); 0 from −500 to 2019; 3000 → 1,841 s.
-- [Source check of from-memory values] Supersedes under "Date-range warning (Fable round 3)": "0 from −720 to 2019" (now 0 from −500; 173 s at −720) and "1,500 years out gives 3,900–4,100 s" (now 3,700–3,760 s).
-- [Source check of from-memory values] `DeltaT.CautiousSigmaSeconds` still equals `SigmaSeconds` from −720 to 2019 for both ΔT models (Huber's figure between −720 and −500 stays below each).
-- [Source check of from-memory values] Supersedes the values by year (SMH): −1000 → 700 s, −1500 → 1,900 s, −2000 → 3,732 s, −3000 → 8,978 s, −5000 → 7.0–7.2 h, 3000 → 1,800–1,900 s.
-- [Source check of from-memory values] `DateReliability.Describe(year)` levels: −1100 Ok, −1150 Caution, 2600 Ok, 2700 Caution (SMH model); the levels listed under "Date-range warning" are unchanged (−1000 Ok, −1500 Caution).
-- [Binary motions, ΔT lunar correction, grid culling] SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (33.3, 89.9, 96.7, 164.2, 591.9 s)). As first written: `DeltaT.LunarEphemerisCorrection`: 0 at 755 and after, 0 for NaN; 42.0 s at −135, 113.4 s at −708, 122.0 s at −762, 207.2 s at −1222, 746.9 s at −2999; continuous with zero slope at 755.
-- [Binary motions, ΔT lunar correction, grid culling] `DeltaT.Seconds(m, ut)` = `PublishedSeconds(m, ut)` + correction for both models; `StephensonMorrisonHohenkerk(year)` unchanged (`SMH_matches_the_published_table`, one line edited, still passes).
-- [Binary motions, ΔT lunar correction, grid culling] TT→UT inversion converges across 755 CE and at −3000 for both models (`AstroTime` round trip, existing DeltaTTests).
-- [DE441 fit extended] New test wanted: `DateReliability.Describe(-9998)` and `Describe(9999)` are not `Outside`; `Describe(-9999)` and `Describe(10000)` are; the details for −9998 quote Moon 2.4′ and Jupiter and Saturn 4.8′, for 9000 quote 0.4′ and 1.5′.
-- [ΔT refit and eclipse extras] `DeltaT.PublishedSeconds` unchanged for both models at −2000, −708, 0, 755, 1600, 2000; `ExtrapolationSigmaSeconds` and `CautiousSigmaSeconds` unchanged (compare with 1.11.1).
+All checks done (2026-12-11; test names in PROGRESS "Tier 1 tests: eclipses, ΔT, time").
 
 ### Historical eclipses (HistoricalEclipses)
 Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift checks beside DeltaTTests.cs)
 
-- [Historical eclipse tool] SUPERSEDED (window now 11,256–12,179 ('ΔT refit and eclipse extras')). As first written: `HistoricalEclipses.Find` at Babylon (32.542°N, 44.421°E), 136 BCE: one solar eclipse on 15 Apr, total at nominal ΔT, one central window 11,258–12,181 s (± 5 s), probability over 0.95, maximum at 08:26 sundial time with the Sun 35° up.
-- [Historical eclipse tool] Same at Nineveh (36.36°N, 43.15°E), 763 BCE: 15 Jun eclipse partial 0.983 at nominal, central window 21,868–23,686 s; summary says "not total unless ΔT is 2.3σ".
-- [Historical eclipse tool] SUPERSEDED (Qufu window now 20,266–21,200 ('ΔT refit and eclipse extras')). As first written: Ugarit 1223 BCE (window 30,857–31,702 s), Qufu 709 BCE (20,282–21,217 s), Chang'an 181 BCE (11,828–12,751 s), Carbondale 2017 (total, 2 min 42 s ± 2 s, magnitude 1.0315).
-- [Historical eclipse tool] Sign of the ΔT shift: for δ = −2000, 0, +1500 s, `SolarAt(site, t, δ)` and the engine's `SearchLocalSolarEclipse` inside `DeltaT.ShiftOnThisThread(δ)` give the same type, first/last contact within 1 s, Sun altitude within 0.02°.
-- [Historical eclipse tool] `DeltaT.ShiftOnThisThread`: `Seconds(ut)` rises by the shift inside the scope and returns to the model after dispose; nested scopes restore in order; another thread sees no shift; `Seconds(model, ut)` and the sigma functions are unchanged.
-- [Historical eclipse tool] Each variant's `DeltaTSeconds` = nominal + n σ and `SiteShiftDeg` = −0.0041781 × shift; every moment's UT is the nominal UT minus the shift; mean time − sundial time = minus the equation of time at that date.
-- [Historical eclipse tool] Magnitude and obscuration: partial case against `SearchLocalSolarEclipse` (obscuration within 0.001); total gives obscuration 1 and magnitude > 1; annular magnitude < 1 and obscuration = magnitude².
-- [Historical eclipse tool] Sunrise/sunset case: 585 BCE at 40°N 34.5°E has a Sunset row between maximum and last contact at nominal ΔT; an eclipse with maximum below the horizon reports `Seen` partial with `SeenMagnitude` below `Magnitude` and the row "Largest phase seen".
-- [Historical eclipse tool] An eclipse wholly at night at the site: `Type` not None, `Seen` None, summary "Sun below the horizon"; hidden by "Seen here only".
-- [Historical eclipse tool] Central window clipped by the horizon carries "sunrise" or "sunset" and the Sun's airless altitude at mid-eclipse at that end is −0.83° ± 0.05°.
-- [Historical eclipse tool] A narrow path (a hybrid eclipse, width under 10 km) still yields a window (the 20 s scan plus refinement does not step over it).
-- [Historical eclipse tool] Lunar: 721 BCE 19 Mar at Babylon is total, umbral magnitude 1.53, U1 19:47 and U4 23:33 mean time, all contacts up at all five ΔT; 2025 Mar 14 at New York: greatest 06:58:46 UT, umbral 1.184.
-- [Historical eclipse tool] Lunar eclipse in progress at moonrise: summary says "Moon rises eclipsed, between …", altitude cells of the contacts before moonrise are in brackets, and `MaxUpWindows` ends where the Moon's airless altitude at maximum is −0.83°.
-- [Historical eclipse tool] Moon's altitude at a lunar maximum for ± 2σ equals the altitude computed inside `DeltaT.ShiftOnThisThread` at the true site to 0.001°.
-- [Historical eclipse tool] `Find` returns eclipses sorted by time, none outside [from, to]; cancelling the token throws `OperationCanceledException` promptly; progress rises to 1.
-- [Historical eclipse tool] No exception for a century at 89.9°S, at 78°N, at longitude 179.99°, at 9500 BCE and at 3000 CE (ran clean in the harness; make it a test).
-- [Source check of from-memory values] Historical eclipses: 1223 BCE at Ugarit, σ = 1,119 s (was 700); central window 30,857–31,702 s unchanged, so total lies between +1.2σ and +2.0σ and not at exactly +2σ.
-- [ΔT refit and eclipse extras] Refit regression (as a test): central windows of the 14 printed-site records of SMH 2016 (DECISIONS table, rows marked *) within 25 s of the "Ours" column; e.g. 761 Chang'an 1,710–3,282, 1124 Novgorod 977–2,703, 1361 Songjiang 514–1,774.
-- [ΔT refit and eclipse extras] `HistoricalEclipses.Constrain`, 136 BCE Babylon (32.55° N 44.42° E): Total → 11,256–12,179 (± 2 s, equals `CentralWindows`); NotCentral → below 11,256 and above 12,179, open at both ends of the search; MagnitudeAtLeast 0.9 → 9,639–14,242 (± 5 s).
-- [ΔT refit and eclipse extras] Same eclipse, Timed: first contact 1.6 h after sunrise ± 1 min → 12,562–12,675; ± 0.25 h → 11,784–13,473; maximum at sundial 8.43 h ± 0.1 h → 11,679–12,285; widths = 2 × allowance × 3,600 s within 8 %.
-- [ΔT refit and eclipse extras] `Intersect`: 1133 Reichersberg (48.34, 13.37) total ∩ Augsburg (48.37, 10.90) total = 535–1,157 s; an empty set with anything is empty; open flags survive only where the open end is the surviving end.
-- [ΔT refit and eclipse extras] Solar RoseEclipsed/SetEclipsed: Babylon −321-09-26 set eclipsed 13,401–18,010; −280-01-30 rose eclipsed 12,379–17,263; the other of the pair gives no range.
-- [ΔT refit and eclipse extras] Lunar RoseEclipsed/SetEclipsed: Babylon −694-05-01 set eclipsed up to 19,920 s (open below); −189-08-23 rose eclipsed up to 13,230 s; a penumbral eclipse uses P1/P4.
-- [ΔT refit and eclipse extras] Lunar Timed: U1 at N hours after sunset ± t gives a range 2 t × 3,600 s wide whose centre moves about 3,600 s per hour of N; a contact the eclipse lacks (U2 of a partial eclipse) gives no range.
-- [ΔT refit and eclipse extras] A kind that does not apply (Total for a lunar eclipse; anything central for a partial solar eclipse) returns an empty list, no exception; cancelling mid-sweep throws `OperationCanceledException`.
-- [ΔT refit and eclipse extras] A timed statement checked against `DeltaT.ShiftOnThisThread`: with the shift set to a value inside the returned range the engine's own contact and sunrise at the true site differ by the stated hours within the allowance; just outside, not.
-- [ΔT refit and eclipse extras] `HistoricalEclipses.CentralPath`: 136 BCE around Babylon, the left/right limits' longitudes at latitude 32.55° give ΔT 12,179 and 11,256 through `RotationDegPerSecond` (± 2 s); the point at t = 0 is 46.845° N 58.923° E (engine's central point ± 0.001°); 1133 Reichersberg 535 and 1,736; a partial eclipse gives an empty list; a path crossing the 180° meridian has continuous longitudes.
-- [Lunar crescent and Lunar Six] A caller's own `DeltaT.ShiftOnThisThread` is kept: `Find` inside a +600 s scope gives q values that differ from the unshifted ones, and the scope's shift is still set afterwards.
-- [Eclipse record statements] `Constrain`, Babylon, flat horizon, ± 1 min (SMH 2016 table S4): −620 Apr 22 U1 at 11 seasonal night hours → 17,795–17,915; −382 Dec 23 U1 at 11.5 → 17,681–17,801; −381 Dec 12 U1 at 3.5 → 16,019–16,139; −381 Jun 18 U1 at 0.5 → 16,390–16,510; −490 Apr 25 maximum at 5.5 → 13,830–13,950 (all ± 5 s).
-- [Eclipse record statements] Same: −719 Mar 8 maximum at sundial 0 → 18,952–19,071; −522 Jul 16 maximum at sundial 23 → 19,232–19,352, as mean time 23 → 19,258–19,378; −720 Mar 19 U1 1.5 h after moonrise → 21,617–21,733.
-- [Eclipse record statements] Horizon: −382 Dec 23 Moon set eclipsed, flat → from 15,698; eye 12.5 m (dip 0.104°) lower limb → from 15,847. S13 with eye 12.5 m lower limb: −701 Mar 20 set eclipsed from 18,460; −694 May 1 up to 20,057; −79 Apr 11 up to 11,851; −189 Aug 23 rose eclipsed up to 13,088.
-- [Eclipse record statements] Flat horizon + upper limb gives exactly the round-6 numbers (TESTS-DEFERRED "ΔT refit and eclipse extras"), i.e. `HorizonRule.Engine` path unchanged.
-- [Eclipse record statements] 136 BCE Babylon solar: first contact at 1.2 seasonal day hours ± 0.05 → 13,507–13,880; Sun 15° ± 1° rising → 13,532–14,086, setting → none; magnitude at sunrise → none (Sun already up).
-- [Eclipse record statements] Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT.
+- [Historical eclipse tool] Card: an eclipse with maximum below the horizon shows the row "Largest phase seen" (Core part tested: 585 BCE at 40° N 50° E). [Tier 2]
+- [Historical eclipse tool] Card: lunar eclipse in progress at moonrise (Babylon −189-08-23): the altitude cells of the contacts before moonrise are in brackets (Core part tested). [Tier 2]
+- [Eclipse record statements] Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT. NOT TESTED: the S14 ΔT values (SMH's, per record) are not in DECISIONS; SMH's spline value is not it (ranges for 0.50, 0.75, 0.80 ± 0.05 are 17,907–18,242, 14,278–14,680, 11,823–12,401 s; spline 17,478, 14,783, 12,632). Needs table S14.
 
 ### Instrument
 Test file: new InstrumentTests.cs
@@ -372,10 +318,7 @@ Test file: new StarMotionTests.cs (pins against SOFA starpm)
 
 ### Time zones, observer clock, Chinese time
 Test file: TimeSystemsTests.cs (ChineseTime and LocalTimeZones in a new EclipseRecordTests.cs)
-
-- [Eclipse record statements] `LocalTimeZones`: `FixedId(3)` = "UTC+03:00", `FixedId(-5.5)` = "UTC-05:30", `ParseFixed` inverts it, rejects "UTC+3", "UTC+15:00", null; `KindOf("LMT")`/`("LAT")`/fixed/`"Europe/Rome"`/null give MeanSolar/ApparentSolar/FixedOffset/Zone/Zone.
-- [Eclipse record statements] SUPERSEDED (96 kè result (16.625, 0.125) replaced by 'Source check 2' (n kè is the middle of the n-th kè)). As first written: `HorizonDipDeg(12.5)` = 0.1037°; `ChineseTime.Shi(8, Zheng, 2)` = (16.60, 0.12), with 96 kè (16.625, 0.125) (changed in Source check 2: n kè is the middle of the n-th kè); `Shi(0, Whole)` = (0, 1); `Watch(2, 3)` = (1.5, 0.1); `Watch(3)` = (2.5, 0.5).
-- [Source check 2] `ChineseTime.Shi(8, Zheng, 2)` = (16.60, 0.12); with `song: true` (17.60, 0.12); `Shi(0, Whole, song: true)` = (1, 1); `ShiStart(0)` = 23, `ShiStart(0, song: true)` = 0; `KeInterval(5)` = (5.5, 0.5).
+All checks done (2026-12-11; tests in EclipseRecordTests: Typed_place_clock_ids, Chinese_double_hours_ke_and_watches, Dip_of_the_horizon).
 
 ### ZenithPassages and Gnomon
 Test file: new ZenithGnomonTests.cs
@@ -384,8 +327,7 @@ Test file: new ZenithGnomonTests.cs
 ---
 
 ### Review-doubt fixes (Opus round 14)
-- Core: CentralWindows on an eclipse whose window has the Sun up only off-centre (or up at both ends, down between) gives the Sun-up stretch(es) with sunrise/sunset edges; windows of ordinary cases unchanged.
-- Core: Constrain with a Timed AfterSunset record of 17.3 h (2010 Dec 21 lunar U1, 60° N 25° E) contains the nominal ΔT.
+- Core: CentralWindows on an eclipse whose window has the Sun up at both ends and down between: not tested (the off-centre case is: HistoricalEclipsesTests.A_window_clipped_by_sunrise_keeps_its_Sun_up_stretch). No real case turned up in a scan of 7 sites (Rome to Iceland, 400 BCE to 1200 CE, both horizon sides); it needs a polar-summer geometry found or built.
 - Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
 
 ## Tier 2: needs the app on Windows

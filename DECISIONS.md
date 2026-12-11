@@ -44,6 +44,31 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   over copyright: listed as a reference, not used. No Places presets added (Bighorn was already there and agrees to 50 m).
 - **Curvigram:** the card copies the lines in the Curvigram card's paste format (name, az, ±az, alt, ±alt, lat); a test parses it.
 
+## 2026-12-11 Tier 1 tests for eclipses, ΔT and time: expectations corrected (no tolerance loosened)
+Tests: DeltaTTests, DateReliabilityTests, HistoricalEclipsesTests, EclipseRecordTests (names in PROGRESS). Every
+absolute ΔT limit in the earlier entries reproduced (central windows, the 14 SMH printed-site records within 2 s,
+S4/S12/S13 ranges within 1 s). Expectations changed, each because the logged check was wrong, not the code:
+- **Moved by the lunar term.** Numbers quoted "at nominal ΔT" in the round-4 table predate the term (+33 s at 136 BCE,
+  +96 s at 721 BCE, +97 s at 763 BCE, +164 s at 1223 BCE): every local time is that much earlier, and the nominal value
+  that much nearer the windows. Re-pinned: 136 BCE maximum 08:25 sundial (was 08:26); Nineveh 763 BCE magnitude 0.986
+  and "1.9σ" (was 0.983, 2.3σ); 721 BCE lunar U1 19:45, U4 23:32 LMT (was 19:47, 23:33); Ugarit 1223 BCE window at
+  +1.06σ…+1.82σ (was +1.2…+2.0σ). The windows themselves did not move.
+- **Range width of a timed maximum.** "Widths = 2 × allowance × 3,600 s within 8 %" holds for first contact after
+  sunrise (6 %) but not for the maximum by sundial (606 s for ± 0.1 h, 16 % short): at Babylon the sundial time of
+  maximum runs 1.19 s per second of ΔT (the five variants, 08:29.5 to 08:21.3), because a site turned west meets the
+  eastward-moving shadow earlier in TT as well. Test: width = 720 / 1.19 s within 2 %.
+- **Rising eclipsed, penumbral.** The range is P4 − P1 × (1 − 0.549/15.041), not P4 − P1: moonrise comes round once
+  per lunar day, not per sidereal day (27 Aug 2003 BCE, Babylon: 6,150 s for P4 − P1 = 6,382 s).
+- **"Magnitude at sunrise → none" for 136 BCE** holds near the nominal ΔT only: the ± 2 h search reaches ΔT ≥ 18,417 s,
+  where the eclipse precedes sunrise and the Sun rises eclipsed, so a loose magnitude-at-sunrise statement returns a
+  range there. Test: every such range lies inside the rose-eclipsed range, > 50σ from nominal.
+- **Intersect, equal low ends:** an open high end survives when it is the surviving end (0–80 open above from
+  (0–100) ∩ (0–80 open above)); the check's own wording, the first draft of the test had it wrong.
+- **Not tested:** SMH table S14's ΔT per record (lunar magnitude at rising/setting) is not in this file, and SMH's
+  spline value is not it; a CentralWindows case with the Sun up at both ends and down between (no real case in a scan).
+- **Bug fixed:** the eclipse summary printed "Sun -0° up" when the Sun's refracted centre was a few tenths below 0°
+  with the upper limb up (d0b6da6).
+
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
   Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.
