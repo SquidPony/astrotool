@@ -55,14 +55,14 @@
             <b>@Count(plan.ToAdd.Count, "new one")</b>@(plan.Duplicates.Count > 0 ? $", {plan.Duplicates.Count} already in the log" : "")@(imp.Problems.Count > 0 ? $", {Count(imp.Problems.Count, "problem")}" : "").
             @if (imp.Site is { } s)
             {
-                <span> The file's site: @s.Name (@s.LatitudeDeg.ToString("F4", CultureInfo.InvariantCulture)°, @s.LongitudeDeg.ToString("F4", CultureInfo.InvariantCulture)°); not imported, your own site stays as it is.</span>
+                <span> The file's site: @s.Name (@Minus(s.LatitudeDeg.ToString("F4", CultureInfo.InvariantCulture))°, @Minus(s.LongitudeDeg.ToString("F4", CultureInfo.InvariantCulture))°); not imported, your own site stays as it is.</span>
             }
         </div>
         @foreach (var m in plan.ToAdd.Take(12))
         {
             <div class="ev">
                 <div class="ev-main">
-                    <div class="ev-title">@FieldData.Title(m)</div>
+                    <div class="ev-title">@Title(m)</div>
                     <div class="ev-detail">@(new SkyTime(m.Ut)) UT · @m.Source@(string.IsNullOrWhiteSpace(m.Note) ? "" : " · " + m.Note)</div>
                 </div>
             </div>
@@ -100,6 +100,12 @@
     private string SiteName => Places.OwnSite.Name is { Length: > 0 } n ? n : "your site";
 
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+
+    // On screen a minus sign, as the field log above shows it; the files keep ASCII (FieldData.Title).
+    private static string Minus(string number) => number.StartsWith('-') ? "−" + number[1..] : number;
+    private static string Title(Measurement m) =>
+        $"δ {(m.DeclinationDeg < 0 ? "−" : "+")}{Math.Abs(m.DeclinationDeg).ToString("F2", CultureInfo.InvariantCulture)}° · az {m.AzimuthDeg.ToString("F2", CultureInfo.InvariantCulture)}°"
+        + (string.IsNullOrWhiteSpace(m.Site) ? "" : " · " + m.Site.Trim());
 
     private FieldSite Site()
     {
@@ -235,7 +241,7 @@
         var done = Log.Merge(imp.Measurements);
         _import = null; _plan = null; _importText = null;
         _importError = false;
-        _importMessage = $"Added {Count(done.ToAdd.Count, "sightline")} to the field log" + (done.Duplicates.Count > 0 ? $"; {done.Duplicates.Count} already there were skipped." : ".");
+        _importMessage = $"Added {Count(done.ToAdd.Count, "sightline")} to the field log" + (done.Duplicates.Count > 0 ? $"; {done.Duplicates.Count} already there {(done.Duplicates.Count == 1 ? "was" : "were")} skipped." : ".");
         await Changed.InvokeAsync();
     }
 
