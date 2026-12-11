@@ -537,3 +537,10 @@ planetary Greek-letter phenomena card; (B) eclipse record statements: local sola
 hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
 centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
 Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
+
+## Eclipse record statements (Opus round 8, branch worktree-agent-ace873dab6a4229aa)
+Goal: typed place clock (LMT / sundial / typed UTC offset), more record statements (seasonal hours, Chinese ke /
+shí / gēng, Sun or Moon altitude, magnitude at rising/setting), skyline or eye height and limb for horizon
+statements, card UI. No tests or launches until 2026-12-11 (TESTS-DEFERRED). Harness: scratchpad `ecl8/`.
+- Done: (nothing yet)
+- Next: Core clock kinds → record statements → horizon → card → DECISIONS/TESTS-DEFERRED.
