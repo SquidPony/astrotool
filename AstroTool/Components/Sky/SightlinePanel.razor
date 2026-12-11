@@ -12,7 +12,7 @@
     @if (Places.IsGuest)
     {
         <div class="note sight-guest">Visiting @(Astronomy.Location.Name ?? "another place"), not your own site: results and saved
-            measurements are for this place. <button class="btn-astro" @onclick="Places.ReturnHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+            measurements are for this place. <button class="btn-astro" @onclick="ReturnHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
     }
     <div class="grid2">
         <label>Azimuth (° true)<input class="astro-input" type="number" step="0.1" @bind="Az" @bind:after="Compute" /></label>
@@ -94,6 +94,9 @@
     }
 
     protected override void OnInitialized() { Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute(); }
+
+    // The result belongs to the site it was computed for: work it out again for the observer's own.
+    private void ReturnHome() { Places.ReturnHome(); Compute(); }
 
     private void UseView() { Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2); Compute(); }
 

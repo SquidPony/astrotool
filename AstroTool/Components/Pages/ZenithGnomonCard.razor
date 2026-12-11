@@ -162,7 +162,7 @@
     @if (_plot != null)
     {
         @_plot
-        <p class="note-dim">The surface seen from above (@(_slope < 0.5 ? "north at the top, east on the right" : "facing it, uphill at the top")), gnomon's
+        <p class="note-dim">The surface seen from above (@(_slope <= 0.01 ? "north at the top, east on the right" : "facing it, uphill at the top")), gnomon's
             foot at the cross; scale: the circle is one gnomon height. Day curves of the tip's shadow (Sun's centre, refraction included):
             yellow June solstice, white the equinoxes (a straight line on any flat surface, as the Sun's path that day is a great circle;
             refraction bends its far ends slightly),
@@ -339,7 +339,9 @@
         ComputeShadow();
     }
 
-    private GnomonPlane Plane => new(Math.Clamp(_slope, 0, 90), ((_facing % 360) + 360) % 360, _perpendicular);
+    // A horizontal surface faces nowhere: its axes stay east and north (Inferred and the plot's "N" rely on it), whatever
+    // the facing field still holds from a wall tried before.
+    private GnomonPlane Plane => new(Math.Clamp(_slope, 0, 90), _slope <= 0.01 ? 180 : ((_facing % 360) + 360) % 360, _perpendicular);
 
     private int _noonYear = int.MinValue;
     private string _noonKey = "";
@@ -434,7 +436,7 @@
         sb.Append("</g>");
         // Foot of the gnomon.
         sb.Append(Inv, $"<path d=\"M{F(Px(0) - 5)} {F(Py(0))}L{F(Px(0) + 5)} {F(Py(0))}M{F(Px(0))} {F(Py(0) - 5)}L{F(Px(0))} {F(Py(0) + 5)}\" stroke=\"#ffffff\" stroke-width=\"1.5\"/>");
-        if (plane.SlopeDeg < 0.5)
+        if (plane.SlopeDeg <= 0.01)
         {
             Text(sb, S / 2, M - 3, "#8fa6c6", 10, "N", "middle");
             Text(sb, S - 4, S / 2 + 3, "#8fa6c6", 10, "E", "end");
