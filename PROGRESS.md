@@ -1,8 +1,5 @@
 # PROGRESS (remove when finished)
 
-## PAUSED (owner, 2026-12-10): start no new work until the owner says to resume.
-State: 1.13.0 built and pushed (a8920c6), not installed (phone not on adb). No agents running.
-
 ## Goal
 Make AstroTool meet its original brief (Copilot PR #1 "Original prompt": phone-first MAUI Blazor Hybrid app with
 desktop build; all planets and moons, stars and deep-sky objects; live sky view + planar solar-system view +
