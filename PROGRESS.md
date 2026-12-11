@@ -877,4 +877,19 @@ Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is 
   Years_print_as_BCE_and_numbers_are_invariant_under_a_comma_culture, Half_a_day_or_more_gives_no_time_of_day_and_no_rotation,
   No_Pluto_caveat_while_it_is_null, Ok_dates_have_no_badge_or_message_but_details, Not_a_number_does_not_throw, Span_text.
   No failures in code. TESTS-DEFERRED "DeltaT and DateReliability": all lines done.
-In progress: HistoricalEclipsesTests, then EclipseRecordTests.
+- HistoricalEclipsesTests (new, 49 pass, 12 s): Babylon_136_BCE_is_total_with_one_central_window,
+  Nineveh_763_BCE_is_a_deep_partial_with_totality_further_out, Central_windows_of_the_validation_table,
+  Carbondale_2017_is_total_for_2_min_42_s, Ugarit_1223_BCE_needs_one_to_two_sigma_for_totality,
+  Turning_the_site_equals_shifting_the_engines_DeltaT, Variants_are_nominal_plus_n_sigma_and_the_site_turns_west,
+  Magnitude_and_obscuration, The_Sun_setting_during_the_eclipse, An_eclipse_wholly_at_night_is_found_but_not_seen,
+  A_window_clipped_by_sunrise_keeps_its_Sun_up_stretch (round-14 off-centre case, Rome 350 BCE),
+  A_horizon_edge_has_the_Sun_on_the_horizon, A_path_under_10_km_wide_still_gives_a_window (2013 hybrid),
+  Babylon_721_BCE_lunar_eclipse, New_York_2025_lunar_eclipse, A_lunar_eclipse_in_progress_at_moonrise,
+  The_Moons_altitude_at_maximum_matches_a_real_DeltaT_shift, Find_is_sorted_bounded_cancellable_and_reports_progress,
+  Find_runs_clean_at_odd_places_and_epochs (20 years each, not a century), Refit_regression_against_SMH_2016_printed_sites
+  (all 14 within 2 s), Central_path_limits_reproduce_the_windows,
+  Central_path_of_a_partial_eclipse_is_empty_and_crossing_180_is_continuous.
+  Re-pinned (moved by the 0.42 s/cy² lunar term, which postdates the round-4 numbers): 136 BCE maximum 08:26 → 08:25
+  sundial; Nineveh 0.983 → 0.986 and "2.3σ" → "1.9σ"; 721 BCE U1/U4 19:47/23:33 → 19:45/23:32 LMT; Ugarit's window at
+  +1.06σ…+1.82σ (was +1.2…+2.0σ). Bug fixed: d0b6da6 summary "Sun -0° up" (negative zero).
+In progress: EclipseRecordTests (Constrain, Intersect, units, ChineseTime, LocalTimeZones).
