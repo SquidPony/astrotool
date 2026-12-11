@@ -1106,7 +1106,10 @@ Card timings are tap-to-result from screenshots polled every ~0.5 s (resolution 
   102–121 ms done by 1.10–1.17 s. Bright list as fast as 1.7–1.10 (36–38 ms) despite the larger stars.csv.
 - Frames, 110° view, Match my sky on: idle 2 draws per 10 s (12/min), idle draw 17–18 ms (low clocks); panning p50
   3.1–3.2 ms, p95 4.7–4.9, 85–93 fps; milkyway 0.17–0.22 ms; frameSend p50 5–12 ms; MUL.APIN layer on: same p50/p95,
-  lines +0.15 ms. RA/Dec grid on: lines 3.0 ms against 1.3 off (+1.7 ms, target ≤ 0.3: FAILED, still open).
+  lines +0.15 ms. RA/Dec grid on: lines 3.0 ms against 1.3 off (+1.7 ms, target ≤ 0.3: FAILED). 1.18.1 re-run
+  (grid speed-up, 05:24–05:30): panning lines 1.92–2.06 against 1.31–1.34 ms off (+0.6 ms), p50 3.8 against 3.2–3.3 ms;
+  at 1 h/s still (~25 draws/s, low clocks) 5.4–5.5 against 3.7–3.8 ms (+1.7 ms). Better by about 2.8×, still open;
+  60° not measured. Grid and clock restored, cold start 1.18.1 OK (firstFrame at 1.08 s), no crashes.
   Memory after the Tools runs: PSS 309 MB, managed heap 42–45 MB (gc gen0 +4612 during the Tools work).
 - Tools cards (phone; PC in brackets): crescent 13 months < 0.7 s, 1300 months today 12.9 s (8 s), at 2000 BCE
   23.2 s (29 s), Lunar Six ≤ 1 s; Normal Stars Moon × 32 1 yr 1.3 s (0.1), 20 yr 4.9 s (2), Saturn × 32 500 yr
