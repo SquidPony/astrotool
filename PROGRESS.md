@@ -594,3 +594,20 @@ Both compile checks pass (Windows target, tests project). Not merged. DECISIONS 
   records; a Theta threshold of its own; zodiac sign per phenomenon; a sourced height for the walls of Babylon.
 - Owner questions (defaults applied): calendar rule Schoch (matches P&D best) rather than the card's Yallop; Lunar Six
   eye height 0 m; planet rule arcus visionis (closer to the Saturn records) rather than the physical model.
+
+## Zodiac and Goal-Year texts (Opus round 9)
+Branch feat/babylonian-zodiac-goalyear (from feat/make-functional 92c6fd6), worktree agent-af634a04d4ab62d42. Both
+compile checks pass; nothing run in the app. Numbers and sources: DECISIONS.md, top entry. Checks: TESTS-DEFERRED.md.
+- Done: `Sky/BabylonianZodiac.cs` (Britton 2010 default, Huber 1958 option; Spica at −100 within 0.1′ of the
+  published places). Zodiac column on planet phenomena and Normal Star rows, in the Normal Stars list and detail.
+- Done: `Sky/GoalYear.cs` + Goal-Year mode on the planet phenomena card: for a goal year (SE), each section's source
+  year with Babylonian dates, the date carried forward (months + the texts' or Gray's shift, month-shift flag), the
+  computed goal-year events and Δ; Normal Star passages optional. Modal shifts reproduce Gray 2009 table 6.1 within a day
+  (passages within 2).
+- Done: ΔT ± σ column for planet phenomena (day change of each visibility under ΔT ∓ σ).
+- Left: Moon sections of a Goal-Year text (Lunar Six Y − 18, sums Y − 19, eclipses) are only named; a check against a
+  real Goal-Year text (ADART VI) row by row; "beginning/end of a sign"; ΔT ± σ in Goal-Year mode; Android compile;
+  merge; the deferred checks.
+- Owner questions (defaults applied): zodiac origin Britton 2010 (Huber/Gray–Steele 0.12° less); no System A/B switch
+  (sources read give one zodiac, A/B differ in equinox norm); Goal-Year date shift "as the texts" with the first value
+  where texts differ (Saturn −6 not −5, Mars 47 y +12 not +4).

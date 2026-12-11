@@ -2,6 +2,61 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Babylonian zodiac, Goal-Year texts, ΔT ± σ for planet phenomena (Opus round 9)
+Code: `AstroTool.Core/Sky/BabylonianZodiac.cs`, `Sky/GoalYear.cs`, `PlanetPhenomena.DeltaTDayShifts`,
+`BabylonianCalendar.MonthLunation` / public `NisannuLunation` / `BabylonianDate.Lunation`. Cards: `PlanetPhenomenaCard`
+(zodiac column, ΔT ± σ column, Goal-Year mode), `NormalStarsCard` (zodiac column, star list, detail). Compiled only;
+numbers from a console harness in the session scratchpad (`gy9/harness`, `gy9/signs.py`).
+- **Zodiac formula.** λ(Babylonian) − λ(tropical) = C − 1.3828° × (year / 100), astronomical year. Default C = 3.20°
+  ± 0.1° (Britton 2010, AHES 64: 617–663, p. 630); option C = 3.084° (Huber 1958, Centaurus 5: 192–208: 4°28′ ± 20′ at
+  −100), the equation Gray (2009 §3.5) uses and Gray & Steele (2008) recommend. Read: Britton's abstract (search
+  snippet of the PhilPapers record) for the formula and C; the Swiss Ephemeris documentation (astro.com, fetched
+  2026-12-10) for Huber's −100 value, Britton's epoch (year 0) and both norms' Spica; Gray's thesis §3.5 for Huber's
+  use. Britton's and Huber's papers themselves were not read. Default Britton because it is the newer and larger fit;
+  the two differ by 0.12°. Owner question.
+- **Slips noticed.** Gray's thesis prints Huber's −100 zero point as 4°22′ and the equation as λB = λT + 3.08 +
+  0.013825y; with y = −100 that gives λT + 1.70, which contradicts his own −100 figure. 4°28′ (Swiss Ephemeris) gives
+  3.084° at year 0 as Gray states, and the sign must be − 0.013825 y (the sign entries below confirm it).
+- **System A and B.** The brief said they differ by a fixed offset from the tropical. Nothing read says the two systems
+  use different zodiacs; what differs is where their solar schemes put the equinoxes in it: System B at 8° of the
+  sign (Geminos I.9, quoted by Steele, "Geminos and Babylonian astronomy"), System A at 10° (only from a secondary
+  source in a search snippet; Neugebauer not read). So one zodiac, two norms of origin (Britton, Huber); no A/B switch.
+  The β Gem / η Psc idea of the brief: Mercier (1977, cited in the Swiss Ephemeris docs) suggests an origin tied to
+  η Psc; not used.
+- **Checks.** Spica (hip 65474, our ecliptic of date) at −100: Britton 29°14.9′ of ABSIN, Huber 29°07.9′ (Swiss
+  Ephemeris: 29°15′02″, 29°07′59″); year 0: 29°14.9′ (29°14′58″). Sign entries in Gray's appendix D (Gray's own
+  tropical longitudes, rows that parse): 49 Diary entries median 0.3° into the new sign (Britton 0.4°), 133 Almanac
+  entries 0.5–0.6°, two thirds within 2° of the boundary; the scatter (sd 7–8°) includes rows the PDF text garbled.
+- **Sign names.** Gray 2009 table 1.5: ḪUN, MÚL, MAŠ, KUŠÚ, A, ABSIN, RÍN, GÍR.TAB, PA, MÁŠ, GU, zib.ME. Meanings as
+  Gray except MÚL "Stars" (literal; Gray glosses Bull) and ABSIN "Furrow" (as the Normal Star names here; Gray
+  "Barleystalk"). Degrees within the sign shown to 0.1°; "beginning"/"end" of a sign is not modelled.
+- **Goal-Year periods.** Source: Steele's review of Hunger, ADART VI (Aestimatio 4, 2007, 144–147), which gives
+  Hunger's ten sections (pp. ix–xiii): Jupiter phenomena 71 y, passages 83 y; Venus 8; Mercury 46; Saturn 59; Mars
+  phenomena 79, passages 47; Moon: ŠÚ+na and ME+GE₆ sums of the second half of Y − 19, eclipses Y − 18, Lunar Six Y − 18.
+  The brief's list matches; its "19 y" for the Moon is the sums only. Gray 2009 table 2.6 agrees.
+- **Months and shifts.** Months and computed modal shifts: Gray 2009 table 6.1 (Mercury 569 − 1 d; Venus 99 − 3,
+  passages − 1; Mars 977 + 6, 581 + 14; Jupiter 878 + 1, 1027 − 7; Saturn 730 − 6, passages − 15). Shifts stated by
+  procedure texts: Gray table 4.2 after Steele (Venus 8 y − 4 d in BM 45728, BM 34560, BM 41004; Mercury 46 y − 1 d
+  BM 41004; Mars 47 y + 12 d BM 45728, + 4 d BM 41004; Jupiter 83 y − 7 d BM 34560, BM 41004; Saturn 59 y − 6 d BM
+  41004, − 5 d BM 34560; Jupiter 71 and Mars 79 none in days). Default "texts" = the first stated value, none where
+  none; options Gray's computed or none. Nothing from memory in the table.
+- **Method.** Source year = Nisannu 1 to Nisannu 1 of SE (Y − P) at Babylon. A source date (lunation k, day d) is
+  predicted at lunation k + months, day d + shift (whole days from that month's first sunset). "Month shift" when the
+  same-named month of Y is not k + months (Gray ch. 6). Each source event is matched to the nearest unused goal-year
+  event of the same kind (passages: same star and direction) within 45 days (60 for passages), goal year padded by
+  45 days; Δ = computed − predicted day. Goal-year events nobody predicts are listed dim. Passages: ecliptic
+  longitude, geocentric, Sachs & Hunger's 32 stars, within 15°. The Moon is named, not computed.
+- **Checks against Gray** (no shift, goal years SE 60–120 at Babylon, arcus visionis): modal Δ Jupiter 0 (Gray +1),
+  Venus −4 (−3; mean −3.9), Mercury −1 (−1), Saturn −6 (−6), Mars +6 (+6); ±1 day: 95, 99, 94, 97, 82 %. Passages
+  SE 60–100: Jupiter −8 (−7), Venus −2 (−1), Mercury −1 (−1), Saturn −13 (−15, few and scattered near stations),
+  Mars +13 (+14). Month shifts: Venus/Mercury 5 %, Jupiter 71 y 15 %, Saturn 29 %, Jupiter 83 y 41 % (Gray ch. 6: 6, 17,
+  28, 44 %). Speed: 16–120 ms per section and goal year on a PC.
+- **ΔT ± σ.** The search is rerun with ΔT − σ and + σ (`DeltaT.ShiftOnThisThread`, σ = cautious σ at the middle of the
+  span) and each first/last visibility or Θ is matched to the same kind within 20 days; the column shows the change of
+  local day, blank when neither side moves it. Stations, oppositions, conjunctions are uniform-time instants and are
+  left out. At Babylon, arcus visionis: −300…−280 (σ 119 s) none of 445 visibilities moves; −1500…−1480 (σ 31 min)
+  3–5 % move by a day. Off by default (it triples the run time).
+
 ## 2026-12-10 Eclipse record statements: typed-place clock, seasonal hours, Chinese units, altitudes, magnitude at rising/setting, skyline (Opus round 8)
 - **Typed place clock.** A typed latitude/longitude has no time zone and no zone database is downloaded. The card's
   "Other place" now picks the clock: local mean time (default), sundial (local apparent time) or a standard-time
