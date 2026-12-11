@@ -26,6 +26,16 @@
             <label class="check">Lon <input class="astro-input" type="number" step="0.01" min="-180" max="180" style="width:6.5em" @bind="_lon" />° E</label>
             <label class="check">Height <input class="astro-input" type="number" step="10" style="width:5.5em" @bind="_height" /> m</label>
         </div>
+        <div class="row">
+            <span class="field-label" title="A typed place has no time zone. This is the clock the sky view keeps there after Sky ›">Clock</span>
+            <button class="chip @(_clockId == LocalTimeZones.MeanId ? "on" : "")" title="UT + longitude/15: the mean solar time of the place" @onclick="() => _clockId = LocalTimeZones.MeanId">Local mean time</button>
+            <button class="chip @(_clockId == LocalTimeZones.ApparentId ? "on" : "")" title="Local apparent solar time: what a sundial shows, and what ancient hours mean" @onclick="() => _clockId = LocalTimeZones.ApparentId">Sundial</button>
+            <button class="chip @(_clockId == FixedClock ? "on" : "")" title="A standard-time offset you type, the same at every date, no daylight saving" @onclick="() => _clockId = FixedClock">Standard time</button>
+            @if (_clockId == FixedClock)
+            {
+                <label class="check">UTC <input class="astro-input" type="number" step="0.5" min="-14" max="14" style="width:5em" @bind="_zoneHours" aria-label="Offset from UT in hours" /> h</label>
+            }
+        </div>
     }
     <div class="row">
         <span class="field-label">Years</span>
@@ -63,7 +73,12 @@
         var shown = Shown.ToList();
         <div class="card-title sub">@shown.Count of @_results.Count eclipses · @_siteLabel</div>
         <p class="note-dim">Dates are the local day at the place (@CalName), counted from midnight local mean time. ΔT: @DeltaT.ShortName(_model),
-            σ the model's uncertainty or Huber's extrapolation error where larger. Tap an eclipse for the numbers.</p>
+            σ the model's uncertainty or Huber's extrapolation error where larger. Tap an eclipse for the numbers.
+            @if (_siteIsCustom)
+            {
+                <span>A typed place has no time zone: times are given as sundial (local apparent) and local mean time, the clocks of
+                    ancient records@(_siteZoneHours != null ? $", and as the standard time you typed ({ZoneLabel}), the same offset at every date" : "").</span>
+            }</p>
         @foreach (var e in shown.Take(_limit))
         {
             var ee = e;
@@ -167,12 +182,12 @@
                     <div class="card-title sub">Contacts at ΔT @SigmaLabels[_variant] (@HistoricalEclipses.Secs(v.DeltaTSeconds) s): @HistoricalEclipses.Describe(v)</div>
                     <div class="data-wrap">
                         <table class="data-table">
-                            <thead><tr><th>Event</th><th>Sundial</th><th>Mean time</th><th>UT</th><th>Sun alt</th><th>Azimuth</th><th></th></tr></thead>
+                            <thead><tr><th>Event</th><th>Sundial</th><th>Mean time</th><th>UT</th>@if (_siteZoneHours != null) { <th>@ZoneLabel</th> }<th>Sun alt</th><th>Azimuth</th><th></th></tr></thead>
                             <tbody>
                                 @foreach (var (name, m, strong) in SolarRows(v))
                                 {
                                     <tr class="@(strong ? "is-event" : "")">
-                                        <td>@name</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>
+                                        <td>@name</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>@if (_siteZoneHours != null) { <td>@ZoneClock(m.Ut)</td> }
                                         <td>@Alt(m)</td><td>@m.AzimuthDeg.ToString("F0", Inv)°</td><td>@(m.Up ? "" : "below horizon")</td>
                                     </tr>
                                 }
@@ -203,7 +218,7 @@
                 <div class="card-title sub">Contacts at nominal ΔT, and the Moon's altitude by ΔT</div>
                 <div class="data-wrap">
                     <table class="data-table">
-                        <thead><tr><th>Contact</th><th>Sundial</th><th>Mean time</th><th>UT</th>
+                        <thead><tr><th>Contact</th><th>Sundial</th><th>Mean time</th><th>UT</th>@if (_siteZoneHours != null) { <th>@ZoneLabel</th> }
                             @for (int i = 0; i < SigmaLabels.Length; i++) { <th>@SigmaLabels[i]</th> }
                             <th>Sun</th></tr></thead>
                         <tbody>
@@ -211,7 +226,7 @@
                             {
                                 var m = l.Nominal.Moments[k];
                                 <tr class="@(l.Contacts[k].Code == "Max" ? "is-event" : "")" title="@l.Contacts[k].Name">
-                                    <td>@l.Contacts[k].Code</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>
+                                    <td>@l.Contacts[k].Code</td><td>@Hm(m.ApparentSolarHours)</td><td>@Hm(m.MeanSolarHours)</td><td>@UtClock(m.Ut)</td>@if (_siteZoneHours != null) { <td>@ZoneClock(m.Ut)</td> }
                                     @foreach (var lv in l.Variants)
                                     {
                                         <td>@Alt(lv.Moments[k])</td>
@@ -247,35 +262,167 @@
                         }
                         <option value="RoseEclipsed">@(sol ? "Sun" : "Moon") rose eclipsed</option>
                         <option value="SetEclipsed">@(sol ? "Sun" : "Moon") set eclipsed</option>
+                        <option value="MagnitudeAtRise">@(sol ? "Sun" : "Moon") rose eclipsed by…</option>
+                        <option value="MagnitudeAtSet">@(sol ? "Sun" : "Moon") set eclipsed by…</option>
                         <option value="Timed">A timed contact…</option>
                     </select>
-                    @if (sol && _recKind is "MagnitudeAtLeast" or "MagnitudeAtMost")
+                    @if (_recKind is "MagnitudeAtLeast" or "MagnitudeAtMost" or "MagnitudeAtRise" or "MagnitudeAtSet")
                     {
-                        <input class="astro-input" type="number" step="0.01" min="0" max="1.1" style="flex:0 0 5.5em" @bind="_recMag" aria-label="Magnitude: fraction of the Sun's diameter" title="Fraction of the Sun's diameter covered at the largest phase seen" />
+                        <input class="astro-input" type="number" step="0.01" min="0" style="flex:0 0 5.5em" @bind="_recMag" aria-label="Magnitude"
+                               title="@(_recKind is "MagnitudeAtRise" or "MagnitudeAtSet" ? $"How much of the {(sol ? "Sun's" : "Moon's")} diameter was covered as it {(_recKind == "MagnitudeAtRise" ? "rose" : "set")}{(sol ? "" : " (umbral magnitude)")}" : "Diameter covered at the largest phase seen")" />
+                        <select class="astro-input" style="flex:0 0 9em" @bind="_magUnit" aria-label="Magnitude unit" title="Twelfths of the diameter: Babylonian fingers, Greek digits. Fēn: Chinese tenths or fifteenths">
+                            <option value="1">of the diameter</option>
+                            <option value="12">fingers / digits (12)</option>
+                            <option value="10">fēn (10)</option>
+                            <option value="15">fēn (15)</option>
+                        </select>
+                        @if (_recKind is "MagnitudeAtRise" or "MagnitudeAtSet")
+                        {
+                            <label class="check" title="Allowance either way, in the same unit">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4.5em" @bind="_recMagTol" /></label>
+                        }
                     }
-                    @if (_recKind == "Timed")
-                    {
+                </div>
+                @if (_recKind == "Timed")
+                {
+                    <div class="row">
                         <select class="astro-input" style="flex:1 1 9em" @bind="_recContact" aria-label="Contact">
                             @foreach (var c in Enum.GetValues<RecordContact>())
                             {
                                 <option value="@c">@HistoricalEclipses.ContactName(c, sol)</option>
                             }
                         </select>
-                        <input class="astro-input" type="number" step="0.1" style="flex:0 0 5em" @bind="_recTime" aria-label="Time" />
-                        <select class="astro-input" style="flex:0 0 6.5em" @bind="_recUnit" aria-label="Unit" title="Equinoctial hours, minutes, or Babylonian time-degrees (UŠ, 4 minutes each)">
-                            <option value="h">hours</option>
-                            <option value="min">min</option>
-                            <option value="us">° (UŠ)</option>
+                        <select class="astro-input" style="flex:1 1 12em" @bind="_recClock" @bind:after="ClockChanged" aria-label="Counted">
+                            <optgroup label="Equal hours">
+                                <option value="AfterSunrise">after sunrise</option>
+                                <option value="BeforeSunset">before sunset</option>
+                                <option value="AfterSunset">after sunset</option>
+                                <option value="BeforeSunrise">before sunrise</option>
+                                @if (!sol)
+                                {
+                                    <option value="AfterMoonrise">after moonrise</option>
+                                    <option value="BeforeMoonset">before moonset</option>
+                                }
+                                <option value="Sundial">sundial time (apparent)</option>
+                                <option value="MeanTime">local mean time</option>
+                            </optgroup>
+                            <optgroup label="Seasonal hours">
+                                <option value="SeasonalDay">hours of the day (from sunrise)</option>
+                                <option value="SeasonalNight">hours of the night (from sunset)</option>
+                            </optgroup>
+                            <optgroup label="Chinese">
+                                <option value="Ke">kè after midnight</option>
+                                <option value="Shi">double hour (shí)</option>
+                                @if (!sol) { <option value="Geng">night watch (gēng)</option> }
+                            </optgroup>
+                            <optgroup label="Altitude">
+                                @if (sol) { <option value="SunAltitude">the Sun … high</option> }
+                                else { <option value="MoonAltitude">the Moon … high</option> }
+                            </optgroup>
                         </select>
-                        <select class="astro-input" style="flex:1 1 8em" @bind="_recRef" aria-label="Counted">
-                            @foreach (var r in Enum.GetValues<TimeReference>())
-                            {
-                                <option value="@r">@HistoricalEclipses.ReferenceName(r)</option>
-                            }
+                    </div>
+                    <div class="row">
+                        @switch (_recClock)
+                        {
+                            case "Shi":
+                                <select class="astro-input" style="flex:0 0 7em" @bind="_shiBranch" aria-label="Double hour">
+                                    @for (int b = 0; b < 12; b++)
+                                    {
+                                        <option value="@b">@TimeSystems.Shichen[b].Han @TimeSystems.Shichen[b].Pinyin (@Hm(ChineseTime.ShiStart(b))–@Hm(ChineseTime.ShiStart(b) + 2))</option>
+                                    }
+                                </select>
+                                <select class="astro-input" style="flex:0 0 6.5em" @bind="_shiHalf" aria-label="Half">
+                                    <option value="@ShiHalf.Whole">whole</option>
+                                    <option value="@ShiHalf.Chu">初 chū (first half)</option>
+                                    <option value="@ShiHalf.Zheng">正 zhèng (second half)</option>
+                                </select>
+                                <label class="check" title="Kè counted from the start of the double hour or of its half; leave empty if the record gives none">kè <input class="astro-input" type="number" step="1" min="0" style="width:4em" @bind="_shiKe" /></label>
+                                <label class="check" title="Allowance either way, in kè">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
+                                break;
+                            case "Ke":
+                                <input class="astro-input" type="number" step="1" min="0" style="flex:0 0 5em" @bind="_recTime" aria-label="Kè after midnight" />
+                                <span class="note-dim">kè after midnight</span>
+                                <label class="check" title="Allowance either way, in kè">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
+                                break;
+                            case "Geng":
+                                <select class="astro-input" style="flex:0 0 5.5em" @bind="_geng" aria-label="Watch">
+                                    @for (int g = 1; g <= 5; g++) { <option value="@g">@g gēng</option> }
+                                </select>
+                                <select class="astro-input" style="flex:0 0 7em" @bind="_gengPoint" aria-label="Point">
+                                    <option value="0">whole watch</option>
+                                    @for (int p = 1; p <= 5; p++) { <option value="@p">@p diǎn</option> }
+                                </select>
+                                <label class="check" title="Dusk after sunset and dawn before sunrise, in kè">dusk <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_duskKe" /> kè</label>
+                                <label class="check" title="Further allowance either way, in points (a fifth of a watch)">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> diǎn</label>
+                                break;
+                            case "SeasonalDay" or "SeasonalNight":
+                                <select class="astro-input" style="flex:0 0 8em" @bind="_seasonalHow" aria-label="How the hour is given">
+                                    <option value="nth">in hour no.</option>
+                                    <option value="passed">hours passed</option>
+                                </select>
+                                <input class="astro-input" type="number" step="@(_seasonalHow == "nth" ? "1" : "0.25")" style="flex:0 0 5em" @bind="_recTime" aria-label="Seasonal hours" />
+                                <label class="check" title="@(_seasonalHow == "nth" ? "Further allowance beyond the hour itself, in seasonal hours" : "Allowance either way, in seasonal hours")">± <input class="astro-input" type="number" step="0.05" min="0" style="width:4.5em" @bind="_recTol" /></label>
+                                break;
+                            case "SunAltitude" or "MoonAltitude":
+                                <input class="astro-input" type="number" step="0.5" style="flex:0 0 5em" @bind="_recTime" aria-label="Altitude" />
+                                <select class="astro-input" style="flex:0 0 8em" @bind="_altUnit" aria-label="Altitude unit" title="Babylonian cubit (KÙŠ) taken as 2°, finger (ŠU.SI) as 5′">
+                                    <option value="deg">degrees</option>
+                                    <option value="cubit">cubits (2°)</option>
+                                    <option value="finger">fingers (5′)</option>
+                                </select>
+                                <select class="astro-input" style="flex:0 0 7em" @bind="_side" aria-label="Rising or setting">
+                                    <option value="0">either side</option>
+                                    <option value="1">rising (east)</option>
+                                    <option value="-1">setting (west)</option>
+                                </select>
+                                <label class="check" title="Allowance either way, in the same unit">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4.5em" @bind="_recTol" /></label>
+                                break;
+                            default:
+                                <input class="astro-input" type="number" step="0.1" style="flex:0 0 5em" @bind="_recTime" aria-label="Time" />
+                                <select class="astro-input" style="flex:0 0 6.5em" @bind="_recUnit" aria-label="Unit" title="Equinoctial hours, minutes, or Babylonian time-degrees (UŠ, 4 minutes each)">
+                                    <option value="h">hours</option>
+                                    <option value="min">min</option>
+                                    <option value="us">° (UŠ)</option>
+                                </select>
+                                <label class="check" title="Allowance either way, in the same unit">± <input class="astro-input" type="number" step="0.1" min="0" style="width:4.5em" @bind="_recTol" /></label>
+                                break;
+                        }
+                        @if (_recClock is "Ke" or "Shi" or "Geng")
+                        {
+                            <select class="astro-input" style="flex:1 1 10em" @bind="_kePerDay" aria-label="Kè in a day">
+                                @foreach (var (n, label) in ChineseTime.Systems)
+                                {
+                                    <option value="@n">@label</option>
+                                }
+                            </select>
+                        }
+                        @if (_recClock is "Ke" or "Shi")
+                        {
+                            <label class="check" title="Count the clepsydra's time as local mean time instead of sundial time"><input type="checkbox" @bind="_keMean" /> mean time</label>
+                        }
+                    </div>
+                }
+                @if (UsesHorizon)
+                {
+                    <div class="row">
+                        <span class="field-label" title="Where the body rises or sets: flat, a measured skyline, or the dip seen from a height (SMH 2016 put the Babylonian observers on the city walls, 10–15 m)">Horizon</span>
+                        <button class="chip @(_hzMode == "flat" ? "on" : "")" @onclick="@(() => _hzMode = "flat")">Flat</button>
+                        <button class="chip @(_hzMode == "skyline" ? "on" : "")" @onclick="@(() => _hzMode = "skyline")">Skyline</button>
+                        <button class="chip @(_hzMode == "eye" ? "on" : "")" @onclick="@(() => _hzMode = "eye")">Eye height</button>
+                        @if (_hzMode == "skyline")
+                        {
+                            <label class="check" title="Apparent altitude of the skyline where the body rises or sets, measured from the eye">at <input class="astro-input" type="number" step="0.1" style="width:4.5em" @bind="_hzSkyline" />°</label>
+                        }
+                        else if (_hzMode == "eye")
+                        {
+                            <label class="check" title="Height of the eye above a flat plain or the sea: the horizon dips by 1.76′ √h">eye <input class="astro-input" type="number" step="1" min="0" style="width:4.5em" @bind="_hzEye" /> m <small>(dip @HistoricalEclipses.HorizonDipDeg(_hzEye).ToString("F2", Inv)°)</small></label>
+                        }
+                        <select class="astro-input" style="flex:0 0 10em" @bind="_limb" aria-label="Limb" title="Which part of the disc on the horizon counts as rising or setting">
+                            <option value="@Limb.Upper">upper limb (first/last glimpse)</option>
+                            <option value="@Limb.Centre">centre</option>
+                            <option value="@Limb.Lower">lower limb (whole disc clear)</option>
                         </select>
-                        <label class="check" title="Allowance either way, in the same unit">± <input class="astro-input" type="number" step="0.1" min="0" style="width:4.5em" @bind="_recTol" /></label>
-                    }
-                </div>
+                    </div>
+                }
                 <div class="row">
                     <label class="check" title="A record of the same eclipse from somewhere else, e.g. a second town"><input type="checkbox" @bind="_recOther" /> At another place</label>
                     @if (_recOther)
@@ -301,9 +448,17 @@
                 @if (_records.Count > 0)
                 {
                     <p class="note-dim">@Verdict(HistoricalEclipses.Intersect(_records.Select(x => x.Ranges)), e) Searched ± @DateReliability.Span(e.SearchHalfRangeSeconds) about the
-                        nominal ΔT, on this app's Moon (JPL DE441). Flat horizon, upper limb, standard refraction; "eclipsed" for the Moon means the umbral
-                        phase. A timed contact always gets at least a minute either way. Hours are equal hours, not seasonal ones.</p>
+                        nominal ΔT, on this app's Moon (JPL DE441). Rising and setting on the horizon chosen with each statement (by default flat, upper
+                        limb, standard refraction); "eclipsed" and magnitudes for the Moon mean the umbral phase. A timed contact always gets at least a
+                        minute either way (0.1° for an altitude).</p>
                 }
+                <p class="note-dim"><b>Equal hours</b> are 1/24 of a day; <b>seasonal hours</b> divide the day from sunrise to sunset, and the night from
+                    sunset to sunrise, into twelve each, at this place and date (Greek and Babylonian records as Ptolemy gives them: "the 11th hour of
+                    the night" is hour no. 11, "half an hour before sunrise" is 11.5 hours passed). <b>Chinese</b>: kè of 1/100 day (Han to Ming;
+                    96 under the Qing), double hours shí of two sundial hours with zǐ centred on midnight, halves chū and zhèng with kè counted from
+                    the start of the half, and five night watches gēng from dusk to dawn, dusk and dawn 2.5 kè from sunset and sunrise (periods and
+                    rules from memory, not yet checked against a source). <b>Altitudes</b> are apparent, above the horizon chosen; a Babylonian cubit is
+                    taken as 2° and a finger as 5′. Magnitude in <b>fingers or digits</b>: twelfths of the diameter.</p>
             }
         }
         @if (shown.Count > _limit)
@@ -327,6 +482,15 @@
     public const int MaxYears = 500;
 
     private bool _custom, _siteIsCustom;
+
+    // The clock of a typed place (no time zone): local mean time, sundial time, or a fixed offset the user types.
+    private const string FixedClock = "fixed";
+    private string _clockId = LocalTimeZones.MeanId;
+    private double _zoneHours;
+    private string? _siteZoneId;
+    private double? _siteZoneHours;
+    private string ZoneLabel => TimeText.OffsetLabel(TimeSpan.FromMinutes(Math.Round((_siteZoneHours ?? 0) * 60)));
+    private string ZoneClock(SkyTime t) => Hm(TimeSystems.Wrap24((t.Ut + 0.5) * 24 + (_siteZoneHours ?? 0)));
     private double _lat, _lon, _height;
     private int _fromYear, _toYear;
     private bool _solar = true, _lunar = true, _onlySeen = true, _penumbral;
@@ -386,8 +550,14 @@
             _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
             return;
         }
+        if (_custom && _clockId == FixedClock && !(Math.Abs(_zoneHours) <= 14))
+        {
+            _message = "The standard-time offset must be between −14 and +14 hours.";
+            return;
+        }
         var site = _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
         string label = _custom ? LatLon(_lat, _lon) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+        string? zoneId = _custom ? (_clockId == FixedClock ? LocalTimeZones.FixedId(_zoneHours) : _clockId) : null;
         var cal = Astronomy.Calendar;
         var start = new SkyTime(AstroCalendar.UtDays(new CalendarDate(from, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
         var end = new SkyTime(AstroCalendar.UtDays(new CalendarDate(to + 1, 1, 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360);
@@ -405,6 +575,7 @@
                 return HistoricalEclipses.Find(site, start, end, solar, lunar, Progress, cts.Token);
             }, cts.Token);
             (_results, _site, _siteLabel, _siteIsCustom, _model) = (list, site, label, _custom, model);
+            (_siteZoneId, _siteZoneHours) = (zoneId, LocalTimeZones.ParseFixed(zoneId));
             (_open, _variant, _limit) = (null, 2, 200);
         }
         catch (OperationCanceledException) { _message = "Search cancelled."; }
@@ -433,8 +604,11 @@
         _recMessage = null;
         _path = null;
         if (_open == null) return;
-        if (!e.IsSolar && _recKind is not ("RoseEclipsed" or "SetEclipsed" or "Timed")) _recKind = "RoseEclipsed";
-        if (_recKind == "Timed" || !e.IsSolar) _recRef = e.IsSolar ? TimeReference.AfterSunrise : TimeReference.AfterSunset;
+        if (!e.IsSolar && _recKind is not ("RoseEclipsed" or "SetEclipsed" or "MagnitudeAtRise" or "MagnitudeAtSet" or "Timed")) _recKind = "RoseEclipsed";
+        // Clocks offered for one kind only (moonrise, night watches, the Sun's or Moon's altitude) fall back to a common one.
+        bool fits = e.IsSolar ? _recClock is not ("AfterMoonrise" or "BeforeMoonset" or "Geng" or "MoonAltitude")
+            : _recClock != "SunAltitude";
+        if (!fits) { _recClock = e.IsSolar ? "AfterSunrise" : "AfterSunset"; ClockChanged(); }
         if (e is HistoricalSolarEclipse { GlobalKind: not CosineKitty.EclipseKind.Partial } s) _ = SketchPath(s);
     }
 
@@ -533,12 +707,88 @@
     private readonly List<RecordRow> _records = new();
     private string _recKind = "Total", _recUnit = "h";
     private RecordContact _recContact = RecordContact.Begin;
-    private TimeReference _recRef = TimeReference.AfterSunrise;
-    private double _recMag = 0.9, _recTime = 1, _recTol = 0.25, _recLat, _recLon;
+    private string _recClock = "AfterSunrise";   // a TimeReference name, or Ke / Shi / Geng (converted here)
+    private double _recMag = 0.9, _recMagTol = 0.05, _recTime = 1, _recTol = 0.25, _recLat, _recLon;
+    private string _magUnit = "1";               // divisor: 1 (fraction), 12 (fingers, digits), 10 or 15 (fēn)
+    private string _seasonalHow = "nth", _altUnit = "deg";
+    private int _shiBranch = 6, _geng = 3, _gengPoint, _side;
+    private ShiHalf _shiHalf = ShiHalf.Whole;
+    private double? _shiKe;
+    private double _kePerDay = 100, _duskKe = ChineseTime.DuskKe;
+    private bool _keMean;
+    private string _hzMode = "flat";             // flat, skyline, eye
+    private double _hzSkyline = 0.5, _hzEye = 12.5;
+    private Limb _limb = Limb.Upper;
     private bool _recOther, _recBusy;
     private double _recProgress;
     private string? _recMessage;
     private CancellationTokenSource? _recCts;
+
+    /// <summary>The statement depends on where the body rises or sets (so the horizon row is shown and applied).</summary>
+    private bool UsesHorizon => _recKind is "NotCentral" or "MagnitudeAtLeast" or "MagnitudeAtMost" or "RoseEclipsed" or "SetEclipsed"
+        or "MagnitudeAtRise" or "MagnitudeAtSet" || _recKind == "Timed" && _recClock is not ("Sundial" or "MeanTime" or "Ke" or "Shi");
+
+    /// <summary>A sensible value and allowance for the clock just chosen, in its own unit.</summary>
+    private void ClockChanged()
+    {
+        (double Time, double Tol) d = _recClock switch
+        {
+            "SeasonalDay" or "SeasonalNight" => (_seasonalHow == "nth" ? 3 : 2.5, 0),
+            "Ke" => (50, 1),
+            "Shi" => (_recTime, 1),
+            "Geng" => (_recTime, 0),
+            "SunAltitude" or "MoonAltitude" => (10, 1),
+            "Sundial" or "MeanTime" => (12, 0.25),
+            _ => (1, 0.25),
+        };
+        (_recTime, _recTol) = d;
+        if (_recClock is "Sundial" or "MeanTime" or "AfterSunrise" or "BeforeSunset" or "AfterSunset" or "BeforeSunrise" or "AfterMoonrise" or "BeforeMoonset")
+            _recUnit = "h";
+    }
+
+    /// <summary>The timed statement as the core wants it: value and allowance in the reference's own unit, and the record's words.</summary>
+    private EclipseRecord? TimedRecord(GeoLocation site, out string? error)
+    {
+        error = null;
+        var c = _recContact;
+        if (!double.IsFinite(_recTol) || _recTol < 0) { error = "The allowance must be zero or more."; return null; }
+        string Num(double v) => v.ToString("0.##", Inv);
+        switch (_recClock)
+        {
+            case "Ke":
+                if (!double.IsFinite(_recTime) || _recTime < 0 || _recTime > _kePerDay) { error = $"Kè after midnight: 0 to {Num(_kePerDay)}."; return null; }
+                return new EclipseRecord(RecordKind.Timed, site, ChineseTime.KeHours(_recTime, _kePerDay), ChineseTime.KeHours(_recTol, _kePerDay), c,
+                    _keMean ? TimeReference.MeanTime : TimeReference.Sundial) { Wording = $"{Num(_recTime)} kè after midnight ({Num(_kePerDay)}-kè day)" };
+            case "Shi":
+                if (_shiKe is { } k && !(k >= 0 && k <= 20)) { error = "Kè within a double hour: 0 to 20, or empty."; return null; }
+                var (h, hw) = ChineseTime.Shi(_shiBranch, _shiHalf, _shiKe, _kePerDay);
+                return new EclipseRecord(RecordKind.Timed, site, h, hw + ChineseTime.KeHours(_recTol, _kePerDay), c,
+                    _keMean ? TimeReference.MeanTime : TimeReference.Sundial) { Wording = ChineseTime.ShiText(_shiBranch, _shiHalf, _shiKe) };
+            case "Geng":
+                if (!double.IsFinite(_duskKe) || _duskKe < 0 || _duskKe > 10) { error = "Dusk: 0 to 10 kè after sunset."; return null; }
+                var (w, ww) = ChineseTime.Watch(_geng, _gengPoint > 0 ? _gengPoint : null);
+                return new EclipseRecord(RecordKind.Timed, site, w, ww + _recTol / 5, c, TimeReference.NightWatch)
+                    { DuskKe = _duskKe, KePerDay = _kePerDay, Wording = ChineseTime.WatchText(_geng, _gengPoint > 0 ? _gengPoint : null) };
+            case "SeasonalDay" or "SeasonalNight":
+                bool nth = _seasonalHow == "nth";
+                if (!double.IsFinite(_recTime) || _recTime < (nth ? 1 : -12) || _recTime > (nth ? 12 : 24)) { error = nth ? "The hour: 1 to 12." : "Seasonal hours: −12 to 24."; return null; }
+                string part = _recClock == "SeasonalDay" ? "day" : "night";
+                return new EclipseRecord(RecordKind.Timed, site, nth ? _recTime - 0.5 : _recTime, (nth ? 0.5 : 0) + _recTol, c, Enum.Parse<TimeReference>(_recClock))
+                    { Wording = nth ? $"in the {Ordinal((int)Math.Round(_recTime))} seasonal hour of the {part}" : null };
+            case "SunAltitude" or "MoonAltitude":
+                double f = _altUnit switch { "cubit" => RecordUnits.CubitDeg, "finger" => RecordUnits.FingerDeg, _ => 1 };
+                if (!double.IsFinite(_recTime) || Math.Abs(_recTime * f) > 90) { error = "The altitude must be within ±90°."; return null; }
+                return new EclipseRecord(RecordKind.Timed, site, _recTime * f, _recTol * f, c, Enum.Parse<TimeReference>(_recClock))
+                    { Side = _side, Wording = _altUnit == "deg" ? null : $"{Num(_recTime)} {(_altUnit == "cubit" ? "cubits" : "fingers")} high ± {Num(_recTol)}" };
+            default:
+                double unit = _recUnit switch { "min" => 1 / 60.0, "us" => 4 / 60.0, _ => 1 };
+                if (!double.IsFinite(_recTime) || Math.Abs(_recTime * unit) > 24) { error = "The time must be a number within 24 hours."; return null; }
+                return new EclipseRecord(RecordKind.Timed, site, _recTime * unit, _recTol * unit, c,
+                    Enum.TryParse<TimeReference>(_recClock, out var r) ? r : TimeReference.AfterSunrise);
+        }
+    }
+
+    private static string Ordinal(int n) => n + (n % 100 is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     /// <summary>Work out the ΔT ranges one statement allows (off the UI thread, with progress and cancel) and add it to the list.</summary>
     private async Task AddRecord(HistoricalEclipse e)
@@ -550,20 +800,37 @@
             _recMessage = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
             return;
         }
-        double unit = _recUnit switch { "min" => 1 / 60.0, "us" => 4 / 60.0, _ => 1 };
-        if (kind == RecordKind.Timed && (!double.IsFinite(_recTime) || !double.IsFinite(_recTol) || _recTol < 0 || Math.Abs(_recTime * unit) > 24))
-        {
-            _recMessage = "The time must be a number within 24 hours, the allowance zero or more.";
-            return;
-        }
         var site = _recOther ? new GeoLocation(_recLat, _recLon, 0) : _site;
         string place = _recOther ? LatLon(_recLat, _recLon) : "Here";
-        var record = kind switch
+        double div = double.Parse(_magUnit, Inv);
+        string? magWords = div == 1 ? null : $"{_recMag.ToString("0.##", Inv)} {(div == 12 ? "fingers/digits" : $"fēn of {div}")}";
+        if (kind is RecordKind.MagnitudeAtLeast or RecordKind.MagnitudeAtMost or RecordKind.MagnitudeAtRise or RecordKind.MagnitudeAtSet
+            && (!double.IsFinite(_recMag) || _recMag < 0 || !double.IsFinite(_recMagTol) || _recMagTol < 0))
         {
-            RecordKind.MagnitudeAtLeast or RecordKind.MagnitudeAtMost => new EclipseRecord(kind, site, _recMag),
-            RecordKind.Timed => new EclipseRecord(kind, site, _recTime * unit, _recTol * unit, _recContact, _recRef),
+            _recMessage = "The magnitude and its allowance must be zero or more.";
+            return;
+        }
+        EclipseRecord? record;
+        string? error = null;
+        record = kind switch
+        {
+            RecordKind.MagnitudeAtLeast or RecordKind.MagnitudeAtMost => new EclipseRecord(kind, site, _recMag / div) { Wording = magWords },
+            RecordKind.MagnitudeAtRise or RecordKind.MagnitudeAtSet => new EclipseRecord(kind, site, _recMag / div, _recMagTol / div) { Wording = magWords },
+            RecordKind.Timed => TimedRecord(site, out error),
             _ => new EclipseRecord(kind, site),
         };
+        if (record == null) { _recMessage = error; return; }
+        if (UsesHorizon)
+            record = record with
+            {
+                HorizonAltDeg = _hzMode switch { "skyline" => _hzSkyline, "eye" => -HistoricalEclipses.HorizonDipDeg(_hzEye), _ => 0 },
+                Limb = _limb,
+            };
+        if (!(Math.Abs(record.HorizonAltDeg) <= 10))
+        {
+            _recMessage = "The skyline must be within ±10°, the eye height zero or more.";
+            return;
+        }
         var model = _model;
         var cts = _recCts = new CancellationTokenSource();
         _recBusy = true;
@@ -627,10 +894,13 @@
         if (_siteIsCustom)
         {
             var here = Astronomy.Location;
-            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest)
+            // The typed place keeps the clock chosen for it (local mean, sundial or a typed offset), not the device's zone.
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest
+                || here.TimeZoneId != _siteZoneId)
                 Places.VisitAsGuest(new ObserverLocation
                 {
                     Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                    TimeZoneId = _siteZoneId,
                 });
         }
         Nav.NavigateTo("/?select=" + (e.IsSolar ? "sun" : "moon"));
