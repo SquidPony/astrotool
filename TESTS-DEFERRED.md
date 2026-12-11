@@ -426,14 +426,6 @@ Test file: TimeSystemsTests.cs (ChineseTime and LocalTimeZones in a new EclipseR
 ### ZenithPassages and Gnomon
 Test file: new ZenithGnomonTests.cs
 
-- [Zenith passages and gnomon] Unit: `ZenithPassages.Find` at 19.692° N, −98.844°, 2025: zenith days 18 May and 24 Jul (LMT), nadir 22 Jan and 19 Nov; interval 67 d.
-- [Zenith passages and gnomon] Unit: at 14.70° N, years 2023–2026: zenith 29 Apr and 12/13 Aug; Aug→Apr interval 260 d each year.
-- [Zenith passages and gnomon] Unit: Syene 24.09° N, year −239: no zenith passage; closest noon offset −0.369° (±0.002).
-- [Zenith passages and gnomon] Unit: Lima −12.046°: zenith days 16 Feb and 24 Oct 2025; offsets carry the right sign (north = positive).
-- [Zenith passages and gnomon] Unit: horizon calendar at Teotihuacan 2025, level 0°, centre: the "same azimuth" date of the May sunrise is the July passage ±1 d; opposite-azimuth dates lie near the nadir passages.
-- [Zenith passages and gnomon] Unit: `Gnomon.Tip`: alt 45° az 180° horizontal → (0, +1); south wall square to it → (0, −1); plumb on a wall → null; equinox points at y = tan φ, x = tan H / cos φ.
-- [Zenith passages and gnomon] Unit: `Gnomon.Seasons` lengths equal h·cot(apparent altitude); upper limb shorter, lower limb longer.
-- [Zenith passages and gnomon] Unit: `ZenithPassages.Calendrical`: 260 → "260 (tzolk'in), 13 × 20, 20 × 13"; 65 → "5 × 13"; 67 → "".
 
 ---
 

@@ -859,6 +859,8 @@ Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 Git
 ## Tier 1 tests: archaeo, curvigram, zenith (2026-12-11)
 Subagent; TESTS-DEFERRED Tier 1 sections Archaeo/Heliacal/LunarExtremes/Measurements/JPL, Curvigram, Instrument,
 Showpieces/FindDarkWindow/Tonight, ZenithPassages and Gnomon. Lines with a passing test are deleted from those sections.
-- Tests added: InstrumentTests (all 6; the Instrument section is done).
+- Tests added: InstrumentTests (all; the Instrument section is done). ZenithGnomonTests (all 8 lines: Teotihuacan
+  2025, 14.70° N 2023–26 (Apr→Aug is 105 or 106 d: 13 Aug in 2023), Syene −239 (−0.3685°), Lima, horizon calendar
+  (opposite-azimuth sunsets 2–3 d from the nadir days), Calendrical, Gnomon.Tip/equinox line, Seasons).
 - Failures found and fixed: none yet.
 - Lines left: (in progress)
