@@ -55,9 +55,9 @@ public class SkySceneTests
     {
         var stars = SkyCatalog.Stars;
         // Hipparcos to V 8 plus the restored bright stars and the Miras at maximum (DECISIONS 2026-12-10, "Mira
-        // variables drawn at their maximum"): 41,205 rows, 9,904 of them brighter than V 6.6 (was 9,000-10,000 rows).
+        // variables drawn at their maximum"): 41,205 rows, 9,901 of them brighter than V 6.6 (was 9,000-10,000 rows).
         Assert.Equal(41_205, stars.Count);
-        Assert.Equal(9_904, SkyCatalog.BrightStars.Count);
+        Assert.Equal(9_901, SkyCatalog.BrightStars.Count);
         Assert.Equal("Sirius", stars[0].ProperName);
         Assert.True(stars.Zip(stars.Skip(1)).All(p => p.First.VMag <= p.Second.VMag));
         var polaris = stars.Single(s => s.ProperName == "Polaris");

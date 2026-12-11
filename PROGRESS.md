@@ -863,4 +863,5 @@ StarMotion/StarProjector.
 - Baseline (`dotnet test AstroTool.Core.Tests`, 32 s wall incl. build, 8 s of tests): 298 tests, 297 pass, 1 fails:
   `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` (asserted 9,000-10,000 stars; the list has 41,205).
   Nothing pinned to pre-755 CE UT dates failed under the ΔT lunar term or the DE441 refit.
-- Fixed: that test now pins 41,205 rows and 9,904 bright.
+- Fixed: that test now pins 41,205 rows and 9,901 bright (DECISIONS said 9,904: the file has 9,901 rows with V < 6.6, counted
+  independently too; DECISIONS corrected).
