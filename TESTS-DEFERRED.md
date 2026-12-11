@@ -195,19 +195,7 @@ Test file: new CurvigramTests.cs
 
 ### DeltaT and DateReliability
 Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
-
-- [Date-range warning] SUPERSEDED (Outside levels at −9501 and 3001 replaced by 'DE441 fit extended' (Outside only beyond −9998 / 9999)). As first written: `DateReliability.Describe(year)` levels: 2026 Ok, 1 BCE (0) Ok, −1000 Ok, −1500 Caution, −3000 Caution, −9500 Caution, −9501 Outside, 3000 Caution, 3001 Outside.
-- [Date-range warning] SUPERSEDED (caution start now about 1130 BCE and 2600-2700 CE ('Source check of from-memory values')). As first written: The caution starts between 1350 and 1250 BCE and between 2550 and 2700 CE (σ crosses 900 s once on each side).
-- [Date-range warning] SUPERSEDED (the 9501 BCE boundary is gone after 'DE441 fit extended'). As first written: `Describe(SkyTime)` uses the calendar year shown to the user: 31 Dec 9501 BCE and 1 Jan 9502 BCE (Julian) fall on different sides.
-- [Date-range warning] SUPERSEDED (σ at −3000 is now 8,978 s: about 37.5° and 1.4°). As first written: RotationDeg = σ h × 15.041 and MoonDeg = σ h × 0.549 (−3000: about 35° and 1.3°).
-- [Date-range warning] Wording: years print as BCE through `AstroCalendar.YearText` ("9501 BCE", "3000 CE" in the span text); numbers use invariant culture under a comma-decimal culture.
-- [Date-range warning] σ ≥ 12 h (before about 6300 BCE): the detail says the time of day is not known and gives no rotation figure.
-- [Date-range warning] Pluto: the caveat appears for years < 1 only, and nowhere when `PlutoCaveat` is null.
-- [Date-range warning] Ok dates: `Badge` and `Message` empty; Details still filled.
-- [Date-range warning] `Describe(new SkyTime(NaN))` does not throw.
-- [Date-range warning] `DateReliability.Span`: 0.05 → "0.05 s", 40 → "40 s", 1500 → "25 min", 8400 → "2.3 h", 100000 → "1.2 days".
-- [Source check of from-memory values] `DateReliability.Describe(year)` levels: −1100 Ok, −1150 Caution, 2600 Ok, 2700 Caution (SMH model); the levels listed under "Date-range warning" are unchanged (−1000 Ok, −1500 Caution).
-- [DE441 fit extended] New test wanted: `DateReliability.Describe(-9998)` and `Describe(9999)` are not `Outside`; `Describe(-9999)` and `Describe(10000)` are; the details for −9998 quote Moon 2.4′ and Jupiter and Saturn 4.8′, for 9000 quote 0.4′ and 1.5′.
+All checks done (2026-12-11; test names in PROGRESS "Tier 1 tests: eclipses, ΔT, time").
 
 ### Historical eclipses (HistoricalEclipses)
 Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift checks beside DeltaTTests.cs)

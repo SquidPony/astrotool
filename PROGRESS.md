@@ -872,4 +872,9 @@ Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is 
   Seconds_is_the_published_value_plus_the_lunar_term, TT_to_UT_inversion_converges_across_755_and_at_3000_BCE,
   Published_SMH_values_are_the_authors, Published_EM_values_are_the_Canons_polynomials,
   A_shift_raises_Seconds_in_its_scope_only_and_nests, LunarCrescent_Find_keeps_a_callers_shift. No failures in code.
-In progress: DateReliabilityTests, then HistoricalEclipsesTests, EclipseRecordTests.
+- DateReliabilityTests (new, 30 pass): Levels_by_year, The_caution_starts_once_on_each_side (1132 BCE, 2650 CE),
+  An_instant_is_rated_by_the_calendar_year_shown, Edges_of_the_fit_quote_the_eras_accuracy, Rotation_and_Moon_follow_sigma,
+  Years_print_as_BCE_and_numbers_are_invariant_under_a_comma_culture, Half_a_day_or_more_gives_no_time_of_day_and_no_rotation,
+  No_Pluto_caveat_while_it_is_null, Ok_dates_have_no_badge_or_message_but_details, Not_a_number_does_not_throw, Span_text.
+  No failures in code. TESTS-DEFERRED "DeltaT and DateReliability": all lines done.
+In progress: HistoricalEclipsesTests, then EclipseRecordTests.
