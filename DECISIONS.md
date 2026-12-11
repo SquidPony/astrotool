@@ -1402,6 +1402,11 @@ outside the repo. Verdicts: confirmed / corrected / unverifiable.
   temperature are optional inputs of the Sightline panel only; the default stays the formula's 1010 hPa and 10 °C
   everywhere so that the panel, the declination lines and the engine's drawn Sun and Moon agree. Site-height pressure
   for the whole engine is proposed, not done (it belongs in SkyEngine).
+  Tested 2026-12-11 (ArchaeoAuditTests): the engine's `RefractionAngle(Normal)` below −1° true (1.9.0) is Bennett's
+  inverse less a 0.50′ join offset, times Astronomy Engine's nadir taper (h + 90)/89, so it falls short of
+  `RefractionForTrue` by 0.50′ at −1°, 1.23′ at −2.2° and 1.44′ at −2.5°. The deferred check's "within 1.2′ from −1°
+  to −2.5°" was an estimate that ignored the taper; the test pins the computed 0.50′ and 1.44′ (±0.01′) instead of
+  loosening a bound. Below the refraction spread at the horizon (±0.15°), so the engine code is left as it is.
 - **Lunar targets are quoted at their geocentric declination** (ε ± i) and compared with the parallax-corrected
   Moon-centre declination of the sightline (Thom's and Ruggles' practice), instead of shifting the target by the
   parallax and showing that shifted number under the standstill's name.
@@ -1457,6 +1462,10 @@ outside the repo. Verdicts: confirmed / corrected / unverifiable.
   already dark, from now to dawn; otherwise the next window within 24 h. No −12° night: −6°, then the horizon, each with
   a note; midnight sun: the 6 h around the Sun's lowest point; polar night: 24 h. Sun sampled every 10 min, crossings
   bisected to ~10 s; objects sampled every 10 min plus the window's ends (apparent altitude, refraction on).
+  Tested 2026-12-11 (ShowpiecesTests): the polar-night branch needs the Sun below −12° all day: noon altitude
+  90° − φ − 23.44° < −12°, i.e. φ above 78.56° even at the December solstice. The deferred check's 78° N is just
+  short of it (noon Sun −11.4°, a 21.6 h window ending near noon, no note: correct by the rule), so the test checks
+  that and uses 80° N for the 24 h polar-night window. Code unchanged.
 - **Equipment filter is an exact match** on the least equipment that shows an object well (eye / binoculars / small
   70-100 mm / larger 150 mm+), not "everything this equipment can reach": with "up to" semantics the largest class
   would be the whole list.

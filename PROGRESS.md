@@ -886,3 +886,26 @@ Gaia acknowledgement given in ESA's full wording. Test ties the count to the CSV
 Not run: `build_sky_data.py` + `extend_stars.py` rebuild (and extend_stars keeping rv_kms): VizieR's query service
 (CfA "database not reachable", CDS "Page unavailable") down for hip2/hip_noastro/bsc all session. Retry later.
 Needs app: the remaining Tier 0 lines (UI, network log, phone perf.log, survey photo cache), each marked in TESTS-DEFERRED.
+
+## Tier 1 tests: archaeo, curvigram, zenith (2026-12-11)
+Subagent; TESTS-DEFERRED Tier 1 sections Archaeo/Heliacal/LunarExtremes/Measurements/JPL, Curvigram, Instrument,
+Showpieces/FindDarkWindow/Tonight, ZenithPassages and Gnomon. Lines with a passing test are deleted from those sections.
+- Tests added: InstrumentTests (all; the Instrument section is done). ZenithGnomonTests (all 8 lines: Teotihuacan
+  2025, 14.70° N 2023–26 (Apr→Aug is 105 or 106 d: 13 Aug in 2023), Syene −239 (−0.3685°), Lima, horizon calendar
+  (opposite-azimuth sunsets 2–3 d from the nadir days), Calendrical, Gnomon.Tip/equinox line, Seasons).
+  CurvigramTests (all 5 lines: RugglesRSC p 1/2001, peaks −30.03° 10.68σ / −17.01° 1.11σ vs skyscapeR −30.11/−17.00;
+  paste parsing incl. decimal commas and bad rows; field-log CSV round trip; target lines 2026/2500 BCE).
+  ShowpiecesTests (all 9 lines; 78° N is not polar night by the −12° rule (noon Sun −11.4°), so 80° N tests the
+  24 h branch: DECISIONS "Telescope targets"; the card's "does not rise in the dark" text left as [Tier 2]).
+  ArchaeoAuditTests.cs, a new file so the re-pinning agent's edits to ArchaeoTests/StandstillHeliacalTests/
+  HeliacalVisibilityTests cannot conflict: classes ArchaeoAuditTests (refraction both ways, pressure, engine
+  refraction below −1°, rise azimuths, engine sunrise/moonrise against Sightline limbs, lunar/solar/star matches,
+  751 hPa, TimeMidpoints 2026/2000/3000 BCE), LunarExtremesTests (March 2025), HeliacalArcusVisionisTests (Memphis
+  2000 BCE AV default/9/10/11 and the 1° variant, 2770 BCE, 3000 BCE, Alexandria 139 CE, method text). Existing
+  ArchaeoTests, HorizonProfileTests, MeasurementTests, StandstillHeliacalTests, HeliacalVisibilityTests,
+  MeasurementSaveCompatTests, SkyEngineJplTests rerun: all pass unchanged (Sirius 18 Jul 2000 BCE).
+- Failures found: no code bugs. Two expectations were wrong and are recorded in DECISIONS: 78° N is not polar night
+  by the −12° rule (test uses 80° N); engine refraction below −1° is 1.44′ (not ≤ 1.2′) under RefractionForTrue at
+  −2.5° (test pins 0.50′ and 1.44′).
+- Lines left in my sections: sky.js refraction() vs the engine [Tier 2] (JavaScript); the Telescope targets card's
+  "does not rise in the dark" text [Tier 2]. Curvigram, Instrument, ZenithPassages and Gnomon sections are empty.

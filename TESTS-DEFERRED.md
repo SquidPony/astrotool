@@ -103,23 +103,7 @@ Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move
 ### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
 Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.cs, MeasurementSaveCompatTests.cs, SkyEngineJplTests.cs (HorizonProfileTests, MeasurementTests, ShowpieceTests and JplHorizonsTests named in the notes do not exist)
 
-- [Archaeo audit fixes] `Archaeo.RefractionForTrue(h − RefractionFromApparent(h))` returns `RefractionFromApparent(h)` within 0.01″ for h from −1.5° to 90°; 34.5′ at h = 0; within 0.1′ of Sæmundsson above 0°.
-- [Archaeo audit fixes] `RefractionFromApparent(0, 751, 10)` = 25.6′ (pressure scaling); `PressureAtHeight(0)` = 1010, `(2430)` = 751 hPa.
-- [Archaeo audit fixes] `Archaeo.RiseAzimuth` June solstice 2026, flat horizon: Stonehenge centre 49.69°, upper limb 49.25° (engine: 49.70°, 49.28°); Callanish 39.56° and 38.88° (engine 39.59°, 38.91°).
-- [Archaeo audit fixes] `Archaeo.RiseAzimuth` major standstill north, Moon: Stonehenge 40.97°, Callanish 26.20° (the old geometric values were 40.26° and 24.80°).
-- [Archaeo audit fixes] `Archaeo.Sightline` on the engine's Moon at moonrise 2025-03-07 at Callanish (az 25.99°, apparent altitude 0): `Moon.CentreDeg` within 0.03° of the geocentric declination; `DeclinationDeg` within 0.01° of the topocentric one.
-- [Archaeo audit fixes] `Archaeo.Sightline` at the engine's upper-limb sunrise azimuth, altitude 0 (Stonehenge, solstice 2026): `Sun.UpperLimbDeg` within 0.02° of the Sun's declination; `Sun.CentreDeg` 0.23° more.
-- [Archaeo audit fixes] `Archaeo.Sightline`: lunar matches carry the geocentric target declination (major-n = ε + 5.145°) and offset = target − `Moon.CentreDeg`; solar ones target − `Sun.CentreDeg`; `Detail` has both limb offsets.
-- [Archaeo audit fixes] `Archaeo.Sightline`: a star match at an apparent altitude below its magnitude (in degrees) says it is not visible that low; above it, no remark.
-- [Archaeo audit fixes] `Archaeo.Sightline` with pressure 751 hPa, 5 °C: refraction at 0.6° altitude is 21.0′ (27.8′ standard) and the declination 0.10° higher at Stonehenge's latitude, azimuth 49.95°.
-- [Archaeo audit fixes] `Archaeo.TimeMidpoints`: 2026: May +16.47°, Aug +16.42°, Nov −16.19°, Feb −16.25°, mid-solstice +0.74°; 2000 BCE: +16.63°, +16.84°, −16.70°, −16.48°, +0.48°; 3000 BCE mid-solstice +0.27°.
-- [Archaeo audit fixes] `LunarExtremes.Find` 2025: north +28.72° on 7 Mar, south −28.73° on 22 Mar; `ParallaxDeg` 0.90°–1.02°; rise azimuth equals `RiseAzimuth` with that parallax; at Callanish 7 Mar rise 25.74°.
-- [Archaeo audit fixes] `Heliacal.Find` Sirius, Memphis, 2000 BCE (Julian): default (AV 9.9°, star at 0°) 18 July; AV 9°, 10°, 11° give 17, 18, 19 July; with `visibilityAltitude` 1 each is one day later; Alexandria 139 CE AV 9° gives 20 July.
-- [Archaeo audit fixes] `Heliacal.Find` method text names the definition (true altitude 0°), or the variant when `visibilityAltitude` ≠ 0.
-- [Refraction below −1°] RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
-- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
-- [Binary motions, ΔT lunar correction, grid culling] Heliacal rising of Sirius at Memphis, 3000 and 2000 BCE (`StandstillHeliacalTests`, `HeliacalVisibilityTests`): rerun; Sirius is 2′ from where it was, dates should not move by more than a day. Also logged as (Radial velocities and space motion): Heliacal rising of Sirius at Memphis, 3000 BCE and 2000 BCE (existing `StandstillHeliacalTests` / `HeliacalVisibilityTests`): rerun; dates may move by at most a day, re-pin only after checking the direction.
-- [Binary motions, ΔT lunar correction, grid culling] `SkyEngineJplTests` Sirius row passes its own proper motion (Hipparcos): unaffected; confirm.
+- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°. [Tier 2]
 
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
@@ -170,11 +154,6 @@ Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTest
 ### Curvigram
 Test file: new CurvigramTests.cs
 
-- [Curvigrams] Paste the 37 RugglesRSC declinations (skyscapeR 0.2.2 `data/RugglesRSC.rda`) as "name, dec" with ± δ 2 and latitude 57, horizon for δ rows 0, untick all saved rows, 2,000 runs, seed 1: p 0.0005, z-peaks about −30.0° (10.7σ) and −17.0° (1.1σ), as the console check.
-- [Curvigrams] Paste the field log's own CSV (Copy as CSV) into the box: same rows and δ as the saved ones (rows read by header).
-- [Curvigrams] Paste with semicolons and decimal commas ("A;112,5;0,5;1,2;0,2") and with tabs from a spreadsheet; a bad row gives "Line n: …" and the rest still load.
-- [Curvigrams] Target lines at 2026 and 2500 BCE (lat 57, horizon 0, centre): June solstice +23.44 / +23.97, mid-points +0.74 / +0.38, major standstill N geocentric +28.58 / +29.12 and seen +27.68 / +28.21 (console values).
-- [Review fixes, eclipses/curvigram/zenith/sky] Curvigram paste: tab-separated rows with decimal commas ("Temple 1<TAB>112,5<TAB>0,5<TAB>1,2<TAB>0,2", as a spreadsheet copies on a German or French system) give az 112.5, alt 1.2; comma-separated and semicolon lists unchanged.
 
 ### DeltaT and DateReliability
 Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
@@ -244,7 +223,6 @@ Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift ch
 ### Instrument
 Test file: new InstrumentTests.cs
 
-- [Sky view observing aids] `Instrument.Field()`: binoculars 6.5° gives a 6.5° circle; 600 mm + 25 mm eyepiece of 52° gives 24× and 2.17°; 135 mm lens with a 23.5 × 15.6 mm sensor gives 9.95° × 6.61°; zero, negative, NaN or over-170° inputs give null; `Label()` and `Angle()` read "49′", "1.25°", "6.5°".
 
 ### LunarCrescent, CrescentSighting, LunarSix, MonthStarts
 Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
@@ -339,15 +317,7 @@ Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in A
 ### Showpieces, FindDarkWindow, Tonight
 Test file: new ShowpiecesTests.cs
 
-- [Telescope targets: showpieces list] showpieces.csv: every id resolves (SkyCatalog.DeepSky / SkyCatalog.Star), no duplicates, category and equipment from the allowed sets, all 110 Messier objects present (221 rows).
-- [Telescope targets: showpieces list] `Showpieces.Find`: "M42", "NGC 1976" and "hip:95947" resolve; a deep-sky object not on the list (IC 10) gives null.
-- [Telescope targets: showpieces list] `FindDarkWindow`, 51.5° N on 2026-12-21: at 12:00 UT the window runs from nautical dusk to nautical dawn (match `EventEngine` twilight events within 1 min), DarkNow false.
-- [Telescope targets: showpieces list] Same place at 23:00 UT: DarkNow, Start = now, End = nautical dawn; at 07:00 UT (after dawn) the next evening's window.
-- [Telescope targets: showpieces list] 60° N at the June solstice: no −12° darkness, falls back to −6° with its note; 66° N: horizon fallback; 70° N: midnight sun, 6 h around the Sun's lowest point, SunLimitDeg NaN.
-- [Telescope targets: showpieces list] 78° N in December (polar night): window is the next 24 h with the polar-night note; southern site (−33.4°) in December: short summer night.
-- [Telescope targets: showpieces list] `Tonight`: for an object transiting in the window, max altitude equals the transit altitude within 0.1° and the best time is within 5 min of transit; for one setting at dusk, best time = window start.
-- [Telescope targets: showpieces list] `Tonight`: 47 Tuc from 51.5° N has a negative max altitude, sorts at the bottom and reads "does not rise in the dark"; order is reaching 10° first, then by max altitude.
-- [Telescope targets: showpieces list] `Tonight` at 3000 BCE and 5000 CE: no exception, altitudes sane (stars with proper motion, deep sky precessed).
+- [Telescope targets: showpieces list] The Telescope targets card reads "does not rise in the dark" for 47 Tuc from 51.5° N (Core: max altitude −32.8°, sorted at the bottom: ShowpiecesTests). [Tier 2]
 
 ### SkyCatalog, CatalogStar, FaintStars, tycho2.bin
 Test file: SkySceneTests.cs (the stale count) plus new SkyCatalogTests.cs and FaintStarsTests.cs
@@ -410,14 +380,6 @@ Test file: TimeSystemsTests.cs (ChineseTime and LocalTimeZones in a new EclipseR
 ### ZenithPassages and Gnomon
 Test file: new ZenithGnomonTests.cs
 
-- [Zenith passages and gnomon] Unit: `ZenithPassages.Find` at 19.692° N, −98.844°, 2025: zenith days 18 May and 24 Jul (LMT), nadir 22 Jan and 19 Nov; interval 67 d.
-- [Zenith passages and gnomon] Unit: at 14.70° N, years 2023–2026: zenith 29 Apr and 12/13 Aug; Aug→Apr interval 260 d each year.
-- [Zenith passages and gnomon] Unit: Syene 24.09° N, year −239: no zenith passage; closest noon offset −0.369° (±0.002).
-- [Zenith passages and gnomon] Unit: Lima −12.046°: zenith days 16 Feb and 24 Oct 2025; offsets carry the right sign (north = positive).
-- [Zenith passages and gnomon] Unit: horizon calendar at Teotihuacan 2025, level 0°, centre: the "same azimuth" date of the May sunrise is the July passage ±1 d; opposite-azimuth dates lie near the nadir passages.
-- [Zenith passages and gnomon] Unit: `Gnomon.Tip`: alt 45° az 180° horizontal → (0, +1); south wall square to it → (0, −1); plumb on a wall → null; equinox points at y = tan φ, x = tan H / cos φ.
-- [Zenith passages and gnomon] Unit: `Gnomon.Seasons` lengths equal h·cot(apparent altitude); upper limb shorter, lower limb longer.
-- [Zenith passages and gnomon] Unit: `ZenithPassages.Calendrical`: 260 → "260 (tzolk'in), 13 × 20, 20 × 13"; 65 → "5 × 13"; 67 → "".
 
 ---
 
