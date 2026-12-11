@@ -922,14 +922,16 @@ TESTS-DEFERRED.md Tier 2 "Medicine wheels". Scratch (session scratchpad): `mw/` 
   + `Sky/MedicineWheelData.cs`; 8 tests in `MedicineWheelTests.cs` pass. Card `MedicineWheelsCard.razor` (one line after the
   Zenith card): lines at any epoch, published/level/terrain horizon, heliacal risings, epoch scan with Eddy's dating, pole and
   zenith stars, look-elsewhere list, copy to Curvigram. Both compile checks pass. No Places presets added.
-- Left: Merriot 2014 full text (repository refused all session; retry `https://scholarworks.montana.edu/handle/1/9132`) and her
-  measurements into the data; Robinson 1980, Schaefer 1986, Haack 1987, Vogt 1993, Liebmann 2002, Eddy 1977 and Kehoe & Kehoe
+- Left: (Merriot 2014 full text: DONE, see "Merriot 2014 in the medicine-wheel card"); Robinson 1980, Schaefer 1986, Haack 1987, Vogt 1993, Liebmann 2002, Eddy 1977 and Kehoe & Kehoe
   1979 unread; Moose Mountain etc. not in the data; in-app checks (Tier 2); Android compile; merge.
 - Owner questions for Dr. Merriot (defaults applied, all reversible):
   (a) Eddy's dating is not reproduced (Sun 6.9° below Aldebaran's line at the 1972 solstice here, "about 9°" in Eddy; 11° at
       about 1190 CE, not 1700). Does she know how Eddy got 9°, or a later correction? Default: show both, ours computed.
+      → PARTLY ANSWERED: Fries 1980 got A.D. 1270 after refraction; she dates the last alignment 1100 ± 100 (pp. 118, 23).
   (b) Her stone/spoke azimuths, the distant sighting stone (WyoFile 2019: ~4 miles, solstice sunrise ~3200 BCE) and which
       stones she pairs with which pole stars: may we add them, with page numbers from the dissertation? Default: not added.
+      → DONE 2026-12-11 (dissertation read): her numbers are in the "Merriot 2014" data set; no stone/spoke azimuth table
+      exists in it; pole-star pairing asked again as Merriot question (5).
   (c) Robinson's F–D azimuth: we derived 142.9° from Eddy's cairn positions with no horizon altitude. Default: shown, flagged.
   (d) Eddy's 11° arcus visionis for Aldebaran (after Lockyer) as the default, rather than the app's magnitude rule (12.5°).
   (e) Should the card name the nations (Crow, Eastern Shoshone, Northern Arapaho, Northern Cheyenne, Lakota and others) as it
@@ -940,19 +942,44 @@ research; owner OK'd looking it up) could not be read: scholarworks.montana.edu 
 2026-12-11 01:00–01:30 PT (WebFetch and curl). Retry later:
 https://scholarworks.montana.edu/server/api/core/bitstreams/506070f3-ea3d-4c10-a66a-c2e23fec3327/content
 (also .../2898a082-9f2f-45cd-a184-1980dc068ac0/content); then add her measurements to MedicineWheelData with page
-citations. Or ask the owner for a copy.
+citations. Or ask the owner for a copy. → DONE: the owner supplied the PDF (2026-12-11); see the Merriot 2014 section above.
 
 
 ## Merriot 2014 in the medicine-wheel card (2026-12-11)
-Branch worktree-agent-a36e8c6c2f635dccb (ff from feat/make-functional 0700078). Source: Dr. Merriot's dissertation PDF
-(owner download; session scratchpad `merriot/MerriotI0514.pdf`, text `merriot_txt/`, renders `merriot_png*/`). Printed page =
-PDF page − 11. Not copied into the repo: facts with page cites only.
-- Done so far: read in full (ch. 1–2, 4–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Core
-  `Sky/Merriot2014.cs` (her data with pages + engine comparisons), `MedicineWheelData.BighornMerriot` (Robinson's targets
-  on Eddy's lines, her latitude), 15 tests `MerriotDataTests.cs` pass (+ the 8 Eddy tests).
-- Card: data selector Eddy 1974 / Merriot 2014 / Both (lines, heliacal, scan per set; plan; sources); her analyses in
-  `MedicineWheelMerriot.razor` (shown for Merriot/Both). Windows compile passes.
-- Next: app check on the hidden desktop (prefs backup first), research-note section, DECISIONS, questions.
+Branch worktree-agent-a36e8c6c2f635dccb (ff from feat/make-functional 0700078; not merged, not pushed). Source: Dr.
+Merriot's dissertation PDF (owner download; session scratchpad `merriot/`). Printed page = PDF page − 11. Facts with page
+cites only. DECISIONS 2026-12-11 "Merriot 2014 in the medicine-wheel card"; notes docs/research/medicine-wheels.md §1.6.
+- Done: read in full (ch. 1–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Core `Sky/Merriot2014.cs` (her data
+  + engine comparisons), `MedicineWheelData.BighornMerriot` (Robinson's targets on Eddy's lines, her latitude), Pleiades and
+  Spica targets. Card: data selector Eddy 1974 / Merriot 2014 / Both + `MedicineWheelMerriot.razor`. 15 tests in
+  `MerriotDataTests.cs` + 8 Eddy tests pass; full suite and Windows compile pass. Checked in the Windows app (hidden
+  desktop, port 9421): Merriot and Both render, heliacal and fit buttons work, no errors; prefs restored (SHA-256 same).
+- Left: Android compile; merge; her answers below. Not done (no data): 28-spoke vs lunar-mansion test (no spoke azimuths);
+  outlier lines (no azimuths); her northern-horizon numbers (unpublished).
+- Questions for Dr. Merriot (defaults applied; everything shows her printed value beside ours):
+  (1) Table 6.1, AD 4000: printed +0°52.5′ above the N horizon; the engine has −0°52.6′. A dropped minus? AD 6000: printed
+      −8°03.5′, engine −8°30′. Default: both shown.
+  (2) Table 6.1 "Zenith above the Wheel" runs 1.0°–1.8° below Capella's upper-culmination altitude in every row (e.g. AD
+      2000: 87°35.5′ vs 88°49.6′). How was it read (Starry Night at a set time?) Default: both shown; her conclusions
+      (nearest the zenith about AD 3800; within ~2° AD 500–4500) agree with the engine.
+  (3) Capella's ecliptic latitude: 22.53° (p. 133) vs 22.86° (J2000) here. Source or epoch of hers?
+  (4) Robinson's F–A Pleiades: on Eddy's F–A azimuth (065°) the Pleiades miss by 4.3° at AD 1100, while E–B Aldebaran,
+      F–B Spica, F–O Sirius, F–D Fomalhaut fit within 0.6° (best epoch AD 1075). Did Robinson (1986) or she use another
+      azimuth for F–A, or a different star of the cluster? May we add Robinson's printed azimuths if she has the paper?
+  (5) Image 6.7: which cairn does each star belong to? With Deneb on E (p. 148) and the sky mirrored, Polaris lands 7° from
+      C and Vega 10° from F; the others between cairns. Default: shown as our reading, labelled.
+  (6) Her northern-horizon measurements (2011, p. 131) and the outlier alignment of 21 Sep 2009 (note 144): any numbers
+      (azimuths, altitudes) we may add with a citation? The card shows the terrain-model dip meanwhile.
+  (7) Spoke azimuths: does she have a table (WAS 1958 map or her survey) so the 28-segment / lunar-mansion comparison can be
+      computed? Default: not computed.
+  (8) Precession: she uses 24,000 years (Vedic) and a day per 66.6 years; the engine (Vondrák 2011) gives 25,774 years and a
+      day per 70.6 years. Default: both shown; the engine's model runs all computations.
+  (9) "Sweet spot": the rising-point shift grows steadily with latitude in the engine (larger at 60° than at 45°). Does she
+      mean a balance with other factors (the zenith star; fewer stars rising further north)? Default: numbers shown.
+Earlier "Medicine wheels (2026-12-11)" questions answered by the dissertation: (a) partly: Fries 1980 (A.D. 1270, refraction)
+and her A.D. 1100 ± 100 side with the engine's ~1190, not Eddy's 1700 (how Eddy got 9° is still open); (b) done: her data are
+in (she published no stone/spoke azimuths; the ~4-mile sighting stone of the 2019 talk is not in the dissertation); (c) still
+open (her Image 5.4 shows Robinson's F–D Fomalhaut, no azimuth; ours fits Fomalhaut within 0.6° at 1100).
 
 
 ## Tier 1 tests: eclipses, ΔT, time (2026-12-11)

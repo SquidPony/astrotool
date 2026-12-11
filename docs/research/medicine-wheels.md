@@ -98,6 +98,9 @@ probably 1700**, in reasonable agreement with the tree-ring date 1760. Eddy's Fi
   different horizon), or Fig. 8's horizon curves differ from a direct computation. Secondary sources quoting "AD 1200–1700"
   for the Aldebaran line (Wikipedia; Stanford SOLAR Center page) may reflect later work (Robinson?) not read here.
   **Open question for Dr. Merriot.**
+  Update from Merriot 2014 (§1.6): Fries (1980), correcting Eddy for refraction, got A.D. 1270, and Merriot with Robinson
+  dates the last alignment to A.D. 1100 ± 100 (p. 118, p. 23): both near the engine's 1190, not Eddy's 1700. How Eddy got
+  "about 9°" remains open.
 
 ### 1.4 Later astronomical work and critiques
 - Robinson, J. H. 1980, "Fomalhaut and cairn D at the Big Horn and Moose Mountain medicine wheels", Archaeoastronomy
