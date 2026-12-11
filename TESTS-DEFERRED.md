@@ -109,12 +109,6 @@ looser than the new fit. Lines marked SUPERSEDED name the newer expected value.
 ### Re-running the existing suite
 Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move)
 
-- [Match my sky, fainter stars, fade sliders] SUPERSEDED (star-catalogue size now 41,205 rows (see 'Castor, γ Vir, Miras'); 248 tests is the 1.6.0 count). As first written: Rerun the whole Core suite (248 tests at 1.6.0): the star catalogue grew from 9,827 to 41,057 rows.
-- [Archaeo audit fixes] Rerun `ArchaeoTests`, `HorizonProfileTests`, `MeasurementTests`, `StandstillHeliacalTests`, `HeliacalVisibilityTests`: defaults changed (star at 0° for arcus visionis, inverse-Bennett refraction, new CSV columns).
-- [Radial velocities and space motion] Sightline matches (`Archaeo`): rerun existing tests; a declination for Arcturus or α Cen at an ancient epoch that was pinned to the old value needs re-pinning (α Cen moves 0.5° at 3000 BCE).
-- [Radial velocities and space motion] Rerun the whole Core suite: `SkySceneTests`, `ShowpieceTests`, `ObjectInfo` tests touch the changed code (Catalog_has_the_naked_eye_sky_brightest_first is known stale: leave).
-- [Binary motions, ΔT lunar correction, grid culling] Rerun the whole Core suite; expected to move with ΔT (re-pin after checking the size: Moon about 0.55″ per second of ΔT, Sun 0.04″): `AncientSkyJplTests`, `DeepTimeAccuracyTests`, `ArchaeoTests`, `StandstillHeliacalTests`, `HeliacalVisibilityTests`, historical-eclipse tests, anything built from a UT date before 755 CE. Tests built from TT are unaffected. Also logged as (ΔT refit and eclipse extras): Rerun the tests pinned to UT dates before 755 CE (list under round 5): they move again, by the difference of the two terms (25 s at 763 BCE = Moon 14″; 155 s at 3000 BCE = Moon 1.4′).
-- [DE441 fit extended] Whole Core suite still passes with the refitted coefficients (`DeepTimeAccuracyTests`, `AncientSkyJplTests`, `ArchaeoTests`, eclipse tests): reference values from 6501 BCE to 3000 CE should move by a few hundredths of an arcminute at most; earlier ones by up to the era's accuracy (new segments there).
 - [Castor, γ Vir, Miras] Normal Stars and close-approach tests that pin α Gem or γ Vir places or passages (ancient dates) still pass, or are re-pinned by up to the shift above.
 
 ### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
@@ -322,36 +316,14 @@ Test file: new CloseApproachesTests.cs
 ### Pluto deep-time series
 Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; SystemSceneTests.cs for the two scene checks)
 
-- [Pluto deep-time correction] SUPERSEDED (4190 CE is now inside the series, expect about 1e-5 AU ('DE441 fit extended')). As first written: Run `PlutoDeepTimeTests` as rewritten (never run): `MatchesDe441` rows within 5e-5 AU of Horizons DE441 inside the series (measured 5e-6 to 1e-5), 4190 CE within 0.03 AU (measured 0.007).
-- [Pluto deep-time correction] `PlutoDeepTimeTests.ReadyCheckReportsTheCrawlWithoutDoingIt`: `PlutoReadyAt` is true at J2000 and 8130 BCE without any crawl, false at tt −4,500,000.5 until `WarmPluto`; confirm no other test asks for Pluto earlier than that first.
-- [Pluto deep-time correction] SUPERSEDED (edge list changed ('DE441 fit extended'): ends at tt −4,382,159.925 and +2,921,926.95). As first written: `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges`: one-day steps across both ends of the series (tt −4,218,637.5 and +748,762.5) and three inner edges stay between 1e-4 and 5e-3 AU.
-- [Pluto deep-time correction] Tighter continuity: position predicted one day across each series end from the state before it is within 1e-6 AU of the state after it (measured 1e-7); across inner century edges within 5e-5 AU (measured 3e-6 to 1e-5).
-- [Pluto deep-time correction] `HelioState(Pluto)` and `HelioVector(Pluto)` give the same position (measured identical) and the velocity equals a central difference of positions over ±1 day to 1e-9 AU/day, inside the series and in the crawl beyond it.
-- [Pluto deep-time correction] `BaryState(Pluto)` minus `BaryState(Sun)` equals `HelioState(Pluto)` to 1e-12 AU.
-- [Pluto deep-time correction] `RawEngineOnThisThread` still gives the stock Pluto: equals the previous build's values at J2000 and 1000 CE (inside the stock table), and differs from the series by about 0.7° at 1000 BCE.
-- [Pluto deep-time correction] Existing JPL present-day checks for Pluto (`JplHorizonsTests` or equivalent, limit 1′) still pass; expected error now a few arcseconds or less.
-- [Pluto deep-time correction] `SystemSceneTests.Pluto_outside_the_engine_table_does_not_depend_on_what_was_asked_before` and `Bronze_age_frame_has_every_orbit_including_Pluto` still pass (both instants are now inside the series; the comment about the crawl is out of date).
+- [Pluto deep-time correction] `RawEngineOnThisThread` equals the previous build's stock Pluto bit for bit at J2000 and 1000 CE (needs the old build; `PlutoDeepTimeTests.Raw_engine_still_gives_the_stock_Pluto` already checks the stock table, 6e-5 AU from DE441 at J2000, and 35′ from the series at 1000 BCE).
 - [Pluto deep-time correction] SUPERSEDED (series span is now about 9998 BCE to 9999 CE ('DE441 fit extended')). As first written: Speed: `FrameBenchmark` at 2500 BCE: first frame no slower than before (the 470 ms cold crawl is gone), steady frames no slower; `SkyEngine.PlutoReady` returns true at once for any date in 9551 BCE – 4050 CE with `DeferSlowPluto` on.
-- [Pluto deep-time correction] Speed: 20,000 `HelioVector(Pluto)` calls at random deep-time instants average under 15 µs on the PC (measured 10–11; was 14–15).
-- [Pluto deep-time correction] SUPERSEDED (9900 BCE and 4500 CE are now inside the series; only dates beyond the date fields still crawl). As first written: Outside the span: Pluto at 9900 BCE and 4500 CE appears after the background warm-up (`DeferSlowPluto`), within 30–50 AU of the Sun; first call cost under 0.2 s (measured 11 ms and 34–110 ms).
-- [Pluto deep-time correction] SUPERSEDED (9800 BCE is now inside the series; use a date before tt -4,500,000.5 to exercise the crawl). As first written: Thread safety: two threads asking for Pluto at 9800 BCE at once get the same position as a single-threaded call.
-- [DE441 fit extended] `PlutoDeepTimeTests.MatchesDe441`: all eight rows within tolerance; the 4190 CE row is now inside the series (expect about 1e-5 AU, tolerance still 0.03).
-- [DE441 fit extended] `PlutoDeepTimeTests.ContinuousAcrossSegmentEdges` with the new edge list (ends at tt −4,382,159.925 and +2,921,926.95): steps of 1e-4 to 5e-3 AU.
-- [DE441 fit extended] `PlutoDeepTimeTests.ReadyCheckReportsTheCrawlWithoutDoingIt`: tt −4,500,000.5 is still before the series (it now starts at −4,382,159.9), so the crawl is still reported and then done.
+- [Pluto deep-time correction] Speed: 20,000 `HelioVector(Pluto)` calls at random deep-time instants average under 15 µs on the PC (measured 10–11; was 14–15). Test: `PlutoDeepTimeTests.Deep_time_calls_are_fast` with ASTROTOOL_BENCH=1 in Release (`ASTROTOOL_BENCH=1 dotnet test AstroTool.Core.Tests -c Release --filter Deep_time_calls_are_fast`); on 2026-12-11 it gave 13–20 µs with the PC 63 % busy with other sessions: rerun on an idle PC.
 
 ### Precession, LongTermFit and the deep-time fit
 Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in AncientSkyJplTests.cs)
 
-- [Vondrák precession in the engine] `Precession.SiderealAdvanceArcsec`: equals the IAU 2006 polynomial within 0.0015" for 1800-2200, and a direct integration of the rate at -70, -12, +8 and +150 centuries within 0.00001".
-- [Vondrák precession in the engine] Engine `Rotation_EQJ_EQD` without nutation equals `Precession.Matrix` (and its transpose for EQD to EQJ) at 3000 BCE; `Iau2006PrecessionOnThisThread` restores the stock matrix, obliquity and sidereal time.
-- [Vondrák precession in the engine] Hour angle: a star on the meridian by the engine (sidereal time = RA of date) has azimuth 180° or 0° from `Rotation_EQJ_HOR` at 3000 BCE and 5000 BCE.
-- [Vondrák precession in the engine] Corrections are continuous across segment edges (T = -90, -65, -40, -15 centuries): Moon and Saturn step by less than 0.05' over one hour.
-- [Vondrák precession in the engine] SUPERSEDED (9600 BCE is now inside the fitted span (see 'DE441 fit extended'); use a date beyond 9999 BCE / 9999 CE). As first written: Outside the span: Jupiter and Saturn at 9600 BCE and 3100 CE stay within 20° of the raw engine (the old runaway was over 100°); Sun and Moon corrections stay bounded at 20000 BCE.
-- [Vondrák precession in the engine] `LongTermFit` throws a clear error when the coefficient file does not match the basis (it used to return zero silently).
 - [Vondrák precession in the engine] Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each).
-- [Vondrák precession in the engine] SUPERSEDED (tolerances to be set from the refit (see 'DE441 fit extended'); the 3000 BCE errors changed). As first written: Tighten the tolerances of `DeepTimeAccuracyTests` and `AncientSkyJplTests` to the new errors (now Moon 0.2', Jupiter 0.5' at 3000 BCE; limits are still 2.5' and 3.5').
-- [DE441 fit extended] New test wanted: `LongTermFit.Sun/Moon/Planet` continuous across each of the eight inner edges and their blend limits (difference over 1e-7 century below 1e-3′).
-- [DE441 fit extended] New test wanted: `LongTermFit.Segments.Length == SegmentEdges.Length - 1` and every coefficient array matches its basis length (a mismatch silently turns the corrections off or throws).
 
 ### Showpieces, FindDarkWindow, Tonight
 Test file: new ShowpiecesTests.cs
@@ -369,51 +341,17 @@ Test file: new ShowpiecesTests.cs
 ### SkyCatalog, CatalogStar, FaintStars, tycho2.bin
 Test file: SkySceneTests.cs (the stale count) plus new SkyCatalogTests.cs and FaintStarsTests.cs
 
-- [Match my sky, fainter stars, fade sliders] SUPERSEDED (star counts: now 41,205 rows, 9,904 bright (see 'Castor, γ Vir, Miras'); the 248 tests figure is also old). As first written: Catalogue file: brightest first, no duplicate HIP, every V < 8.0, 8,870 stars at V <= 6.5 as before, names only on the old rows.
-- [Catalogue start-up] Core: `SkyCatalog.BrightStars` is exactly the first rows of `SkyCatalog.Stars` (same records), all V < 6.6, next star V >= 6.6; `Stars` still has 41,057 rows, brightest first, field for field what the old parser gave (incl. rows with a quoted cell).
-- [Catalogue start-up] Core: `BuildCatalogHead` + `BuildCatalogRest` unpacked (float32 RA, Dec, V, B-V columns, then int32 HIP) equal `BuildCatalog`'s arrays element for element at 2026, 1 CE and 3000 BCE; names carry whole-list indices; `BuildCatalogDeep` has no stars and the same deep-sky list as `BuildCatalog`.
-- [Catalogue start-up] Core: `Stars` and `BrightStars` first touched from two threads at once load once each and agree.
-- [Tycho-2 faint stars] No star of `tycho2.bin` has a Hipparcos number that is in `stars.csv` (re-read the VizieR rows by TYC name); none is fainter than V 10.00 or brighter than 4.90.
+- [Tycho-2 faint stars] No star of `tycho2.bin` has a Hipparcos number that is in `stars.csv` (re-read the VizieR rows by TYC name). (Its magnitude range, now 6.60 to 10.00, is tested in FaintStarsTests.)
 - [Tycho-2 faint stars] Unpacked RA/Dec of 1,000 random stars are within 0.2″ of the catalogue's RAmdeg/DEmdeg; V within 0.005 of VT − 0.090 (BT − VT); B−V within 0.01 of 0.850 (BT − VT) (clamped ones excepted); proper motion within 6 % or 1 mas/yr.
-- [Tycho-2 faint stars] Spot values: TYC 1-13-1 is RA 1.12558°, Dec +2.26739°, V 8.51, B−V 1.54; TYC 4745-785-1 is RA 74.54917°, Dec −5.25168°, V 9.48, B−V 0.12.
-- [Missing bright stars restored] Every line above that quotes 41,057 / 9,827 / 31,230 stars or a 314,330-star `tycho2.bin` now reads 41,095 / 9,859 / 31,236 and 314,300 (3,296,332 bytes).
-- [Missing bright stars restored] `SkyCatalog.Stars`: ids unique; ξ UMa (hip:55203) at RA 169.5455°, Dec +31.5292°, V 3.79, proper motion −453.7, −591.4 mas/yr, named Alula Australis; ξ Sco (hip:78727) V 4.16, no proper name, designation "ξ Sco"; "Grafias" belongs to one star only.
-- [Missing bright stars restored] `CatalogStar` for γ¹ Vel: `Hip` = 1533489176, `HasHip` false, `TychoName` "TYC 8140-6534-1", `DisplayName` "γ1 Vel", `CatalogueIds` "TYC 8140-6534-1 · HD 68243"; `PackTycho(8140, 6534, 1)` gives the same number; a Hipparcos star still reads "HIP n · HD n".
-- [Missing bright stars restored] A star with no designation and no HIP number shows as "HD 108250" (the star beside Acrux); one with no HD number as "TYC 8745-250-1".
-- [Missing bright stars restored] No stars.csv star lies within 3″ of another (no star twice); Mizar A and B are 14.4″ apart with V 2.23 and 3.95; γ² and γ¹ Vel 41″ apart.
-- [Missing bright stars restored] `tycho2.bin`: no star brighter than V 6.6; none whose packed TYC id is in `stars.csv`; none within 3″ of a `stars.csv` star of equal or greater brightness; TYC 3732-1027-1 (1 Cam B, V 6.81) is in it although HIP 21148 is in `stars.csv`.
-- [Radial velocities and space motion] SUPERSEDED (41,095 rows -> 41,205; Sirius RV -5.5 -> -7.7 ('Binary motions' round 5)). As first written: `SkyCatalog.Stars`: 41,095 rows, same ids and order as before; 23,431 have `RadialVelocityKms`; Sirius −5.5, Arcturus −5.2, Spica +1 (Bright Star Catalogue), a V 7.9 star with none is null.
-- [Radial velocities and space motion] Star row parser: a 14-cell row (old layout), a 15-cell row with an empty last cell and one with a value all parse; also for a quoted row (the general splitter path).
-- [Source check of from-memory values] stars.csv: HIP 71683 and 71681 both carry −3619.90, 693.80, 747.17, −22.39 (Kervella et al. 2016, confirmed; no change).
-- [Binary motions, ΔT lunar correction, grid culling] SUPERSEDED (row count 41,095 -> 41,205). As first written: `SkyCatalog.Stars`: still 41,095 rows, same ids and order; Sirius pm −544.25, −1202.31, RV −7.7; Procyon −710.29, −1022.90; 61 Cyg A and B identical pm 4134.48, 3203.90, parallax 286.00, RV −65.2.
-- [Castor, γ Vir, Miras] Castor (HIP 36850) pm −172.93, −98.17 and Porrima (HIP 61941) −568.48, +10.17 mas/yr in `SkyCatalog.Star`; `PositionAt(−5000 y)` moves 4.2′ / 5.7′ from the Hipparcos-pm place (scripts/data/binary_motions.csv).
-- [Castor, γ Vir, Miras] `CatalogStar` parses the var column: ο Cet `VMag` 2.0, `HipparcosVMag` 6.47, `VariableName` "ο Cet", `VariabilityText` "ο Cet: Mira type (GCVS M), V 2.0 to 10.1, period 332 days".
-- [Castor, γ Vir, Miras] A row with a quoted cell (χ Cyg, sptype "S7,1e:") parses var through `SplitCsv`; rows without a var cell (older files) give "".
-- [Castor, γ Vir, Miras] `DisplayName` of HIP 48036 is "R Leo"; search "R Leo" finds it; search "Mira" still finds ο Cet first.
-- [Castor, γ Vir, Miras] stars.csv: 41,205 rows; bright list (V < 6.6) 9,904; no star both in stars.csv and tycho2.bin (R Leo, R Cas, U Ori now only in stars.csv).
 
 ### SkyScene and SkyQuality
 Test file: SkySceneTests.cs
 
-- [Match my sky, fainter stars, fade sliders] SUPERSEDED (now 92 entries, the last the zenith extinction (see 'Sky view observing aids')). As first written: `SkyScene.ExtinctionByAltitude`: 91 values, 0 at the zenith, rising steadily to the horizon, about 0.2-0.4 mag at 30 deg.
-- [Match my sky, fainter stars, fade sliders] `SkyQuality.BortleClass` and `Describe` at the class edges (8.0, 7.5, 6.0, 4.0, 2.5).
-- [Catalogue start-up] SUPERSEDED (same check, newer number in 'Missing bright stars restored' (41,095) and now 41,205 per 'Castor, γ Vir, Miras'). As first written: `SkySceneTests` catalogue test still asserts 9,000-10,000 stars: bring it up to 41,057 (it predates this change).
-- [Missing bright stars restored] `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` (already stale: asserts 9,000-10,000 stars): the count is now 41,095 (`BrightStars` 9,859); bring it up to date.
-- [Sky view observing aids] `SkyScene.ExtinctionByAltitude` has 92 entries, the last the zenith extinction (0.2 to 0.35 at sea level); `PrecessionOfDate` at J2000 is the identity and equals `Precession.Matrix` elsewhere; `EpochYear` is 2000.0 at J2000.
-- [Sky view: true-of-date grid, instrument cycling, field stop] `SkyScene.TrueOfDate(t)` equals `Precession.Matrix(EpochYear(t))` times the engine's nutation: for 2026.9 the pole row differs from the precession-only row by 6–10″ (≤ 17.2″ in the equinox), and applying it to a J2000 star gives the same RA/Dec as `AE.Equator(..., EquatorEpoch.OfDate, ...)` to 0.1″ (aberration off).
+All checks of this group have tests (2026-12-11; names in PROGRESS.md).
 
 ### StarMotion and StarProjector
 Test file: new StarMotionTests.cs (pins against SOFA starpm)
 
-- [Telescope targets: showpieces list] `StarProjector.Altitude` equals `Project(...).AltDeg` for stars with proper motion and parallax (61 Cyg, Barnard's Star) at 2026 and 3000 BCE.
-- [Radial velocities and space motion] `StarMotion.Propagate` against SOFA iauStarpm reference values (e.g. the t_sofa.c starpm case, and α Cen, 61 Cyg, Groombridge 1830 at −5,000 and −12,000 years): within 0.5″ at 3000 BCE, 3″ at 10,000 BCE.
-- [Radial velocities and space motion] `StarMotion.Propagate`: radial velocity changes nothing when years = 0, when parallax ≤ 0, and reverses its shift's sense with the sign of years × velocity; result finite for parallax 0.01 mas with 500 km/s over ±12,000 years.
-- [Radial velocities and space motion] α Cen A and B: 15″ apart at J2000, still under 20″ apart at 3000 BCE and 10,000 BCE; A's J2000-frame place at 3000 BCE is 24′ from the place computed with radial velocity 0.
-- [Radial velocities and space motion] α Cen closest approach from the catalogue values: 0.95–0.98 pc, 27–28 thousand years after J2000.
-- [Radial velocities and space motion] SUPERSEDED (binary-motion round: about 1.7' ('Binary motions, ΔT lunar correction, grid culling')). As first written: Sirius at 3000 BCE: `PositionAt` differs from the zero-velocity place by 1.2′ ± 0.1′; Canopus by under 1″.
-- [Binary motions, ΔT lunar correction, grid culling] Round-4 check "Sirius −5.5" (radial velocity) is now −7.7; "Sirius at 3000 BCE differs from the zero-velocity place by 1.2′" becomes about 1.7′.
-- [Binary motions, ΔT lunar correction, grid culling] 61 Cyg A and B: 31″ apart at J2000 and within 1″ of that at 3000 BCE and 10,000 BCE (were 9′ and 17′ apart).
-- [Binary motions, ΔT lunar correction, grid culling] 70 Oph at 3000 BCE: 15.6′ ± 0.2′ from the place the Hipparcos proper motion gives; η Cas 3.5′; Sirius 2.2′; Procyon 1.2′ (values of `binary_motions.csv` reproduced by `StarMotion.Propagate`).
 - [Binary motions, ΔT lunar correction, grid culling] No row other than the 135 listed in `binary_motions.csv` differs from commit ba541a1 in any cell; in those rows only pm, parallax, radial velocity differ.
 - [Binary motions, ΔT lunar correction, grid culling] Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
 
