@@ -579,5 +579,7 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .data-table tr.note-dim td { color: var(--ink-dim); }
 /* A row in amber (a line that could not be read, an eclipse the scheme misses). */
 .data-table tr.is-amber td { color: #ffb35c; }
+/* "dim": a MUL.APIN group of uncertain identification, a medicine-wheel line outside the tolerance (no rule existed). */
+.data-table tr.dim td, .data-table td.dim { color: var(--ink-dim); }
 .data-table tr.is-event td { font-weight: 700; color: #ffe9a8; background: rgba(255, 196, 0, 0.14); }
 .ev.is-selected { outline: 1px solid rgba(255, 196, 0, 0.6); border-radius: 6px; }

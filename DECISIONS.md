@@ -23,6 +23,16 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   labels came out at 4–5 px. It now keeps at least 600 px and scrolls sideways in a `data-wrap` frame (the line asked
   for "fits the phone's width and stays readable"; both cannot hold, readable won). Also: the z axis printed "-0", and
   a peak near the right edge had its label cut off (now drawn to the left of the peak).
+- **Curvigram labels overlapped** (phone QA run): target lines closer than 11 plot units (the mid-points, the equinox,
+  geocentric and topocentric Moon lines) drew their rotated names over each other. Such lines now share one label
+  ("Equinox +2", "Aldebaran · Minor standstill N"), and a peak label that would cover another moves down a line.
+  Checked in the app with seven pasted structures, six stars and both plot ranges: no two label boxes intersect.
+- **"where the Saturn stood"** (Normal Stars note and night table, phone QA run): a planet now goes by its bare name,
+  only the Moon takes "the"; the target likewise ("from η Psc", "from Jupiter").
+- **Saros scheme, Both:** "(marked below).Row 1 …": Blazor drops a whitespace-only text node, so the space before the
+  solar note is now part of the expression.
+- **`dim` had no CSS rule**: MUL.APIN's uncertain groups and the medicine-wheel lines outside the tolerance were meant
+  to be dim and were not. `.data-table tr.dim td, .data-table td.dim` now are.
 - Small text fixes: "Field log · 1 sightline" (was "1 sightlines"); the Sightline panel's refraction note writes a
   negative temperature with a minus sign.
 - **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
