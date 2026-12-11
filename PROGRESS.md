@@ -1184,3 +1184,8 @@ what's new since 1.6.0. 1.18.1 is on the owner's phone. Grid on 1.18.1: +0.6 ms 
 Left in TESTS-DEFERRED (each annotated): owner-needed checks (camera/live sky, portrait, airplane, clipboard, 3-hour
 run), VizieR rebuild, terrain-tile downloads, side-by-side old build, Tier 4 sources. Owner questions: see each
 section's list (defaults applied). Retry Dr. Merriot's dissertation fetch (MSU ScholarWorks was down).
+
+## Round 16 (2026-12-11 05:40 PT, owner asleep: "keep working")
+Tier 0 star rebuild byte-identical (ad5efae). Two Opus agents: (A) field data export (KML/GeoJSON/CSV via share sheet,
+merge-only import, edit instruments in place; data-safety tests); (B) Egyptian decans, only from published identification
+lists (else a research note and stop). Retry MSU ScholarWorks for Dr. Merriot's dissertation later.
