@@ -269,20 +269,12 @@ Sky-view checks assume the default site unless a line names another.
 ### Castor, γ Vir, Miras (Opus round 8)
 
 ### Babylonian calendar and planetary phenomena (Opus round 8)
-- Planetary phenomena card: on the Tools page after Close approaches; planet chips toggle; Babylon is the default place; Arcus visionis is the default rule; AV box blank = Ptolemy; physical rule shows k, humidity, skyline.
-- Card: "Find phenomena" shows progress and Cancel; 5 planets × 100 years finishes (PC est. 15–20 s with dates); the table scrolls sideways at 360 px; "Show more" past 300 rows.
-- Card: Babylonian column off hides the column; missing apparitions show the note and "—"; "Sky ›" opens the sky at the phenomenon with the planet selected and the Babylon visit label.
 
 ### Zodiac and Goal-Year texts (Opus round 9)
-- Planet card, Years mode: "Babylonian zodiac" on by default adds a Zodiac column (e.g. "3.9° ḪUN"), the select switches Britton/Huber, hover shows the offset and a boundary warning within 2°.
-- Planet card: "ΔT ± σ" adds a column, blank for most rows, "−1 d / 0" style where a day moves; the run takes about three times as long; note gives σ.
-- Planet card, Goal-Year mode: SE 100 with all planets and passages finishes (PC est. 1–2 s); sections in the texts' order Jupiter 71, Jupiter 83, Venus, Mercury, Saturn, Mars 79, Mars 47; "m" marks a month shift; "not predicted" rows dim; Moon line names SE 81/82; Saturn Γ SE 41 7 I → predicted 1 I SE 100, computed 30 XII₂ SE 99.
-- Planet card: switching Years ↔ Goal-Year keeps each mode's inputs; Run in one mode clears the other's results; the DateNotice follows the goal year (SE − 311).
 
 ### Source check 2 (Opus round 9)
 
 ### Round 9 follow-ups (main session)
-- Planet phenomena card: the note under the results says almanacs list stations in right ascension.
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
 - Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field. (Label "true equinox of date (2026.x)" passed 2026-12-11.)
@@ -291,11 +283,7 @@ Sky-view checks assume the default site unless a line names another.
 - Instrument cycling skips an instrument whose numbers give no field (the form refuses such numbers, so it needs a hand-edited save); labels never sit under the taller button column in live sky with record/calibrate buttons. (No instruments → no button: passed 2026-12-11.)
 
 ### Goal-Year Moon sections (Opus round 10)
-- Planet card, Goal-Year mode: a "Moon" chip appears (on by default); with no planet and Moon on, Compare runs; with neither, "Choose at least one planet or the Moon."
-- Planet card, Goal-Year SE 194, Babylon, Moon only: progress runs to 100 % and Cancel stops it; three tables (sums, Lunar Six, eclipses) under "Moon · goal year SE 194".
-- Planet card: Lunar Six cells show dim source, bold predicted (with "c"), computed and "Δ …, day …"; day 1 column reads "30" or "1"; the stats line under the heading lists six names.
-- Planet card: switching to Years mode and running clears the Moon tables; running Goal-Year with Moon off shows the "(not chosen)" note.
-- Planet card on the phone: the Lunar Six table (8 columns of stacked cells) scrolls sideways inside its frame; Moon run time on the phone.
+- Planet card on the phone: Moon run time on the phone. [Tier 3] (The Lunar Six table scrolling sideways inside its frame at 360 px passed 2026-12-11 by emulation; the run takes 1.3 s on the PC.)
 
 ### Curvigrams (Opus round 11)
 - Tools › Curvigram: with saved sightlines, the list (inside "Choose sightlines") shows each with its altitude, ± values and δ; All/None and single ticks change the curve at once; deleting a field-log row updates the card.
@@ -309,10 +297,6 @@ Sky-view checks assume the default site unless a line names another.
 - Sightline panel: "Save to log" message mentions the curvigram.
 
 ### Saros scheme and text comparison (Opus round 11)
-- Windows app, Tools › Historical eclipses › "Babylonian Saros scheme": the default (Early, Lunar, −440 … −400) lays out with rules at group openings; Cancel works.
-- Same, Both, −300 … −240, phase "After the c. −250 revision": solar rows interleave with lunar ones; missed eclipses in amber with onsets.
-- Same, "Your own": row 1 = −746 Feb 6 gives the same rows as Early; a bad row or day gives the message; the 300-year limit message.
-- Windows app, Tools › Planet phenomena › Goal-Year text: "Compare with a text" with the LBAT 1285 lines; bad lines in amber with the reason; the cubit select changes passage fingers.
 
 ### Zenith passages and gnomon (Opus round 12)
 - Windows app, Tools › Zenith passages: default year and site, Compute shows the progress text, Cancel says "Cancelled."; a site at 40° N gives the outside-the-tropics note.

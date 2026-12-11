@@ -16,6 +16,13 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Dimmed table rows were not dim:** `tr.note-dim` set a colour that `.data-table td` overrode, so the Normal Stars
   nights with one body down, the planet card's "not predicted" Goal-Year rows and its other dimmed rows looked like
   the rest. `.data-table tr.note-dim td` now takes the dim colour.
+- **Amber rows were not amber**, for the same reason: "Compare with a text" (lines it cannot read) and the Saros scheme
+  (eclipses the scheme does not list) set `color` on the `<tr>`. Both now use the class `is-amber`
+  (`.data-table tr.is-amber td`).
+- **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
+  as the Early scheme, but its columns are one lower (16/38 for Early's 17/38): a typed phase has no column numbering of
+  its own, so cycles count from the typed one as 0 (`SarosSchemePhase.Column` null). Feb 31 is taken as 3 Mar (the
+  day box allows 1–31); only row and day outside their boxes give the message.
 - **ObserverClock** (sundial LAT = LMT + equation of time, −4.9 min on 2026-01-04 and −0.2 min on 2026-04-14 at
   44.42° E; a fixed UTC+3 the same at −135 and 2026; local ↔ UT round trip within 1 s) is now a Core test
   (`EclipseRecordTests`), not an app check.
