@@ -873,14 +873,14 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   SarosSchemeTests (11 incl. theories: offsets; BB&S table 1 910/912 cells, 901 dates; Early −746…−255 in four spans,
   the 10 missed eclipses by date, 4 seen; Canon = Steele table 3 by lunation, −412 Aug 28 the one midnight date; c. −250
   rows 31/38, nothing seen missed −278…−195; SolarFrom ×3).
-  LunarCrescentTests (36 incl. theories: Yallop/Odeh limits, rule limits, TN 69 table 4 ×8 with Odeh V, Babylon
+  LunarCrescentTests (29 incl. theories: Yallop/Odeh limits, rule limits, TN 69 table 4 ×8 with Odeh V, Babylon
   1990–2019 run (371 lunations, every rule has a first evening, Schaefer vs Yallop 347/23/1), Schaefer k/age/skyline,
   ΔT variants and the 2001 BCE (0, −1) month, month starts and names 568/567 BCE, 13th month, 29/30 rule, Lunar Six
   22 Apr 568, VAT 4956, centres, skylines, refraction, ΔT spread, sums and days, GN 10767, eye height, dip, high and
   southern latitudes, cancel and progress).
   MulApinTests (5: ideal days and Wrap; 1000 BCE table RMS 21.8/20.8/6.6 n 31; scan best free 625 BCE 31.5° 6.5 d,
   fixed at the edge, progress and cancel; ziqpu hour angles; RisingDay vs Heliacal.Find within 1 d, worst 0.96).
-  CloseApproachesTests (29 incl. theories: list, cubit, S&H star places, Jones's Mars–Spica, all twelve Gonzalez
+  CloseApproachesTests (26 incl. theories: list, cubit, S&H star places, Jones's Mars–Spica, all twelve Gonzalez
   cases with contact times ± 3 min and the −123 Saturn miss, Regulus night views, ΔT variants, cancel/progress,
   Moon × 32 stars, Mars loops 1-or-3, turning points ×2, topocentric, modes, degenerate requests and polar sites).
 - Failures found and fixed (own "Fix:" commits): (1) LunarCrescent.Evaluate stopped before every rule had passed
@@ -890,4 +890,4 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   Lag48 not Odeh; S&H places 0.07°; Moon passages with no offset limit; ΔT variant +22 s parallax; topocentric
   Jupiter minutes not 1 s. All in DECISIONS "Tier 1 tests, Babylonian group".
 - Lines left in my sections: two MUL.APIN card checks marked [Tier 2] (scan display and "Use"; ziqpu tooltips).
-- Next: final compile checks and the full run of my classes; then this section can go when merged.
+- Final: both compile checks pass; the 7 classes (116 tests) and HeliacalVisibilityTests (7) pass, 45 s in Debug.
