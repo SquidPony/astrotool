@@ -2,6 +2,64 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Babylonian Saros scheme; compare a text's values with the computation (Opus round 11)
+Code: `AstroTool.Core/Sky/HistoricalEclipses.Saros.cs` (`SarosScheme`), `Sky/GoalYear.Compare.cs` (`GoalYear.CompareText`);
+cards: Historical eclipses, mode "Babylonian Saros scheme" (`HistoricalEclipsesSaros.razor`); planet phenomena, Goal-Year
+mode, "Compare with a text" (`GoalYearTextCompare.razor`). Compiled only; numbers from the console harness in the session
+scratchpad (`saros11/harness`). Downloads (`saros11/dl1–dl3`): Steele 2000 (caeno.org copy), Brack-Bernsen & Steele 2005 (two copies).
+- **Sources read.** Steele, "Eclipse prediction in Mesopotamia", AHES 54 (2000) 421–454: the text (pp. 431–443) and table 3;
+  its tables 2 and 4 are page images that could not be read here. Brack-Bernsen & Steele, "Eclipse prediction and the length of
+  the Saros in Babylonian astronomy", Centaurus 47 (2005) 181–206: table 1 prints Steele's reconstructed lunar scheme, columns
+  1–24 (−746 to −314), as text. Not read: Aaboe et al. 1991 (the Saros Canon itself), Britton's papers, Huber & De Meis 2004.
+- **Layout.** 38 possibilities in 223 months, groups of 8, 7, 8, 7, 8, each opening 5 months after the possibility before
+  (Steele p. 431–432; BB&S § 1). Row r lies 0, 6, …, 42, 47, …, 218 months after row 1. Lunar months by the full moon that
+  follows the month's new moon, solar by the new moon; a possibility is the syzygy of its lunation, the date is the syzygy's
+  (or the eclipse's onset) Babylonian date at Babylon.
+- **Phases.** Early scheme (Steele's "large compilation", LBAT *1414, 1415+1416+1417, *1419): row 1 of column 1 = full moon
+  −746 Feb 6 (BB&S table 1), in use to at least −278 (Steele). Saros Canon (LBAT 1428): Steele's table 3 dates, groups opening
+  −421 Feb 13, −418 Jun 8, −414 Mar 26, −410 Jan 12, −407 May 7 (coded as row 1 = −414 Mar 26). After the c. −250 revision:
+  **inferred, not published** (Steele's table 2 was unreadable): Steele p. 442 gives −248 Apr 19 at a 5-month interval and
+  −245 Sep 11 as a possibility not in the Early scheme. Of the five phases with −248 Apr 19 opening a group, three list
+  −245 Sep 11; over −278 … −195 two of them miss no eclipse seen at Babylon (−248 Apr 19 as row 16 or row 31). Chose row 31
+  (row 1 = −262 Jan 26): each of its 5-month gaps is one or two possibilities from the Early scheme's (row 16: three or
+  four), and with it Steele's solar rule is near the best solar fit (10 misses against a best 9; row 16: 13). Steele's later
+  revisions (c. −200, c. −110) are not modelled; a "your own" phase (a date is row r) covers them and the Canon variants.
+  Solar: Steele p. 443, from −250 to at least −70 the solar scheme has the lunar layout and starts 4 possibilities earlier;
+  coded as solar row 1 = the new moon **before** the full moon of lunar row 35 of the cycle before (the harness: "before" is
+  the better half-month in every top fit). Before −250 Steele calls the solar layout uncertain (Text S, the "Solar Saros");
+  the app applies the same rule to the Early phase and says so. Over −746 … −600 it misses 69 global solar eclipses, 2 seen at
+  Babylon; no fixed phase does better than 58 there (the solar scheme needed frequent revision).
+- **Validation 1, BB&S 2005 table 1 (912 cells).** Each date's full moon located in the Early phase: 910 in the printed
+  column and row; the 2 others are year slips in the table (col 9 row 12 "−579 Aug 4" for −597; col 9 row 14 "−595 Jul 24"
+  for −596). Our full moon's Julian date at Babylon (local mean time) equals the printed one in 901; 5 differ by a day with our
+  full moon within 7 min of midnight (Goldstine's times against ours, −743 Jan 4 00:03, −579 Aug 14 23:53, −521 Jul 6 00:00,
+  −516 Sep 6 23:55, −412 Aug 27 23:58); 4 are slips in the table (col 9 row 2 −602 Oct 26 for Oct 27, col 11 row 16 −559 Jul 9
+  for Jul 6, col 13 row 37 −513 Aug 8 for Aug 6, col 21 row 15 −379 May 17 for May 27).
+- **Validation 2, Steele's statements.** Early phase, −746 … −255, Babylon, nominal ΔT: 1,037 possibilities, 752 with an
+  umbral eclipse, 459 seen; 10 umbral eclipses on no possibility. Seen ones: −339 Sep 29 (1.1 fingers = 0.09; Steele 0.10),
+  −321 Oct 11 (1.5 fingers = 0.13; Steele "−321 Oct 20", not a full moon: a slip), −285 Nov 2 (2.0 fingers) and −281 Feb 25
+  (0.2 fingers): Steele's two "unpredicted, may have been visible" after −314, which he dates −285 Oct 3 and −281 Jan 26, the
+  full moons a month earlier, i.e. the possibilities the scheme had instead (his dates or his wording slipped). None seen is
+  missed before −339, as Steele says ("between −746 and −340 the scheme correctly predicts every eclipse that was visible").
+  Predictions he quotes: −567 Jul 4 (VAT 4946) col 10 row 37; −382 Jun 29 (LBAT 166) col 21 row 9 (a group opening):
+  both possibilities. Table 3: the Canon phase gives 37 of its 38 dates; its first, "−422 Jul 20", cannot be (7 months before
+  −421 Feb 13, which it marks "5 months"); ours is −422 Sep 17. −422 Aug 19 and −408 Nov 11 are Early possibilities and not
+  Canon ones, as his caption says. Huber & De Meis 2004 was not reachable for a third check.
+- **Fingers and onset.** As the Goal-Year Moon section: lunar umbral magnitude × 12, solar the largest phase seen at Babylon;
+  onset first umbral contact (penumbral: maximum) or first contact, in UŠ from sunset or sunrise. Penumbral lunar eclipses
+  count as no eclipse (they are shown, but are not "missed").
+- **Compare with a text.** A text box, one value per line: Lunar Six (month, SE year, name, [day], value, sexagesimal "4;10" or
+  "1,20"), sums ŠÚ+na / ME+GE₆, a planet's phenomenon on a day (Greek letter or its name), a passage by a Normal Star
+  (above/below, "β Gem", "η Tauri", "#12" or part of the Babylonian name, [cubits and fingers]), an eclipse ([fingers], [onset
+  UŠ after/before sunset/sunrise]). Each against the computation for that month or the nearest event of that kind (phenomena
+  within 80 days, passages 40, eclipses 20, umbral ones first); Δ = text − computed in UŠ, fingers or days. Passage distance:
+  latitude difference at the passage in fingers of the chosen cubit, + = the text has the planet further north. Checks: the
+  LBAT 1285 lines (85, from Brack-Bernsen 1999 table 1 as in the round-10 entry) give exactly the round-10 numbers (sums rms
+  1.18 UŠ; Lunar Six same day 43/57, rms 3.28 UŠ over those; eclipse days 15/14, 29/28, 14/14); 25 lines written from computed
+  SE 176 phenomena and passages come back with Δ 0 and day Δ 0. No file pickers; nothing written.
+- **Unverified / left.** The c. −250 phase (inferred) and the solar alignment before −250. Steele's c. −200 and c. −110
+  revisions. The Saros Canon's own column numbering (cycles are named by their row 1). Speed on the phone.
+
 ## 2026-12-10 Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
 - **The RA/Dec grid of date is the true equator and equinox** (was the mean ones). The frame's 3 × 3 matrix is now
   the engine's `Rotation_EQJ_EQD`: Vondrák 2011 precession times Astronomy Engine's nutation, the same rotation the

@@ -689,6 +689,21 @@ marked; "compare with a text" entry on Goal-Year mode. Next: merge both, compile
 ## Saros scheme and text comparison (Opus round 11)
 Branch worktree-agent-a5e3ab872903f29b1 (from feat/make-functional 278ad51). No tests or launches (rule until 2026-12-11);
 console harness in the session scratchpad `saros11/harness`.
-- Done: core `Sky/HistoricalEclipses.Saros.cs` (SarosScheme: 8-7-8-7-8 layout, Early / Saros Canon / inferred c. −250
-  phases, solar 4 possibilities earlier); "Babylonian Saros scheme" mode on the Historical eclipses card.
-- Next: "Compare with a text" on the Goal-Year mode; DECISIONS entry; TESTS-DEFERRED lines.
+Both compile checks pass; not merged. Numbers and sources: DECISIONS.md, top entry. Checks: TESTS-DEFERRED.md, same heading.
+- Done: core `Sky/HistoricalEclipses.Saros.cs` (SarosScheme: 8-7-8-7-8 layout; phases Early (Steele 2000 / Brack-Bernsen &
+  Steele 2005, row 1 = −746 Feb 6), Saros Canon (Steele table 3), c. −250 revision (inferred), your own; solar 4
+  possibilities before the lunar). Historical eclipses card, mode "Babylonian Saros scheme": years (300 at most), lunar /
+  solar / both, possibilities with Babylonian dates, eclipse, seen at Babylon, fingers, onset in UŠ; eclipses on no
+  possibility in amber. 491 years of lunar possibilities 5.9 s on a PC.
+- Done: validation. BB&S 2005 table 1: 910/912 cells in the printed column and row, 901 same date (the rest are 6 slips in
+  the table and 5 full moons at midnight). Steele's unpredicted eclipses reproduced (−339, −321, −285, −281; none seen missed
+  before −339). Saros Canon: 37/38 of table 3.
+- Done: `Sky/GoalYear.Compare.cs` + "Compare with a text" under the Goal-Year mode (`GoalYearTextCompare.razor`): Lunar Six,
+  sums, phenomena, passages (cubit select), eclipses typed one per line; text − computed per row and stats. LBAT 1285 lines
+  reproduce the round-10 numbers; computed lines round-trip to Δ 0.
+- Left: Steele's c. −200 and c. −110 revisions (his table 2 is an image; not read); the c. −250 phase is inferred; solar
+  layout before −250; Huber & De Meis 2004 check; Normal Stars / Lunar crescent cards have no compare box (the Goal-Year one
+  takes Lunar Six and passages of any month); deferred checks; Android compile; merge.
+- Owner questions (defaults applied): (a) c. −250 phase row 31 (row 1 = −262 Jan 26) rather than row 16 (−255 Mar 8), both
+  miss nothing; (b) solar row 1 at the new moon before lunar row 35, also applied before −250; (c) Saros mode always at
+  Babylon (the card's place is ignored there).
