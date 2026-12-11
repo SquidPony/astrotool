@@ -892,4 +892,14 @@ Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is 
   Re-pinned (moved by the 0.42 s/cy² lunar term, which postdates the round-4 numbers): 136 BCE maximum 08:26 → 08:25
   sundial; Nineveh 0.983 → 0.986 and "2.3σ" → "1.9σ"; 721 BCE U1/U4 19:47/23:33 → 19:45/23:32 LMT; Ugarit's window at
   +1.06σ…+1.82σ (was +1.2…+2.0σ). Bug fixed: d0b6da6 summary "Sun -0° up" (negative zero).
-In progress: EclipseRecordTests (Constrain, Intersect, units, ChineseTime, LocalTimeZones).
+- EclipseRecordTests (new, 37 pass, 13 s): Total_not_central_and_magnitude_for_136_BCE, Timed_statements_for_136_BCE,
+  Range_width_follows_the_allowance, Sun_altitude_and_magnitude_at_sunrise_for_136_BCE,
+  A_timed_range_agrees_with_the_engine_under_a_real_DeltaT_shift, Two_sites_of_1133_intersect,
+  Intersect_keeps_open_ends_only_where_they_survive, The_Sun_rose_or_set_eclipsed, The_Moon_rose_or_set_eclipsed,
+  A_penumbral_eclipse_counts_from_P1_to_P4, Lunar_U1_after_sunset_moves_an_hour_of_DeltaT_per_hour,
+  A_contact_the_eclipse_lacks_and_kinds_that_do_not_apply_give_no_range, Cancelling_a_sweep_throws, SMH_table_S4_timings,
+  A_long_count_after_sunset_contains_the_nominal_DeltaT (round 14), Dip_of_the_horizon,
+  Chinese_double_hours_ke_and_watches, Typed_place_clock_ids. No code failures; four expectations corrected
+  (DECISIONS 2026-12-11 "Tier 1 tests for eclipses, ΔT and time").
+Lines left in my sections: two card-only lines marked [Tier 2] (largest phase seen row, bracketed altitudes); lunar
+magnitude at rising/setting (needs SMH table S14's ΔT values); CentralWindows up-down-up (no case found).
