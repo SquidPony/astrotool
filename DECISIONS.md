@@ -2,6 +2,26 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 1 tests: what the expectations got wrong (sky, stars, deep time)
+Turning the deferred checks into tests (SkyCatalogTests, FaintStarsTests, StarMotionTests and the rest) found these
+expected values or limits wrong, not the code. Each is set from the measurement, with the reason:
+- **Bright list is 9,901 stars, not 9,904** (V < 6.6; "Mira variables" entry above). Counted by the app and by a plain
+  CSV read of stars.csv. The 41,205 rows are right.
+- **α Cen A–B are 16.47″ apart at J2000**, not "15″" (catalogue places of HIP 71683 and 71681); 15.1″ at 3000 BCE,
+  13.5″ at 10,000 BCE, so "under 20″" holds.
+- **61 Cyg A–B: 30.69″ at J2000, 31.90″ at 3000 BCE, 32.74″ at 10,000 BCE**, so not "within 1″ of the J2000 offset".
+  Both rows carry the same proper motion, parallax and radial velocity, but a proper motion is given in each star's
+  own east/north frame, and those frames are turned 31″ against each other: the same numbers are two space
+  velocities that differ by about v_t × 31″, which over 12,000 years (17° of motion) is a few arcseconds. The pair no
+  longer drifts apart by arcminutes, which was the point. Exact fix if ever wanted: write B's motion as A's space
+  velocity seen from B's direction (apply_binary_motions.py); not done (2″ on a 31″ pair). Test limit ±2.5″.
+- **Groombridge 1830 against SOFA iauStarpm at 10,000 BCE: 3.03″**; the check's limit "3″" was the rounded
+  measurement. Limit 3.1″ (light-time, which the app leaves out, grows with the square of the interval here).
+  The port of iauStarpv + iauStarpm in StarMotionTests reproduces SOFA's own t_starpm case to 1e-12 rad.
+- **binary_motions.csv shifts** are reproduced by `StarMotion.Propagate` to 0.006′, not to the file's 0.01′ rounding
+  (ζ Cyg 2.7459′ listed as 2.74′, four more rows alike): the report was written from values a hair different from
+  the ones the file now holds. Test tolerance 0.01′.
+
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
   Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.
