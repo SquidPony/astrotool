@@ -685,3 +685,10 @@ Validation pin) and install; deferred tests after the Fri 2026-12-11 reset.
 (A) Curvigrams: declination statistics for saved / pasted orientations (Ruggles, skyscapeR method, Monte Carlo
 significance, target lines at epoch). (B) Babylonian Saros scheme (Steele 2000 / Britton) with actual eclipses
 marked; "compare with a text" entry on Goal-Year mode. Next: merge both, compile checks, push.
+
+## Curvigrams (Opus round 11)
+Branch worktree-agent-a80b76eaadb15e3ea. Declination curvigram of saved and pasted orientations with a random-azimuth
+Monte Carlo test, target lines at an epoch, text table. Core: `AstroTool.Core/Sky/Curvigram.cs`; card:
+`AstroTool/Components/Pages/CurvigramCard.razor` (one line on the Tools page). Method notes: DECISIONS.md.
+- Done: (in progress)
+- Left: (in progress)
