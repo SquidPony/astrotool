@@ -690,5 +690,11 @@ marked; "compare with a text" entry on Goal-Year mode. Next: merge both, compile
 Branch worktree-agent-a80b76eaadb15e3ea. Declination curvigram of saved and pasted orientations with a random-azimuth
 Monte Carlo test, target lines at an epoch, text table. Core: `AstroTool.Core/Sky/Curvigram.cs`; card:
 `AstroTool/Components/Pages/CurvigramCard.razor` (one line on the Tools page). Method notes: DECISIONS.md.
-- Done: (in progress)
-- Left: (in progress)
+- Done: Core (kernels with σ propagated through refraction + declination by Gauss–Hermite; random-azimuth Monte
+  Carlo with pooled envelope, global and cluster p as skyscapeR 2.0.0; z-scores as 0.2.2; fixed seed; target lines;
+  list parser; table text). Card with saved/pasted inputs, epoch, limb, lunar and star lines, test off the UI thread
+  with progress and Cancel, SVG plot, copyable table. Console checks: RugglesRSC reproduces skyscapeR 0.2.2's peaks
+  (−30.03° 10.7σ vs −30.11° 10.34σ; −17.01° 1.11σ vs −17.00° 1.09σ); null size 5.5 %. Both compile checks pass.
+- Left: in-app checks (TESTS-DEFERRED.md "Curvigrams (Opus round 11)"); owner questions: ± as 1σ; skyline as the
+  default null horizon; a built-in RSC example. Not done: skyscapeR's modelTest (specified nulls), exact transformed
+  (skewed) densities, a declination histogram.
