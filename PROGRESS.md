@@ -724,3 +724,9 @@ Both compile checks pass; not merged. Numbers and sources: DECISIONS.md, top ent
 ## Round 11 merged (2026-12-10)
 65bf574 curvigrams, f3dab73 Saros scheme + text comparison. Both compile checks pass; pushed. Android not compiled
 since 1.15.0. Next: a 1.16.0 APK; deferred tests after the Fri 2026-12-11 reset.
+1.16.0 (d0a00b7) built and installed on the phone 2026-12-10, cold start OK.
+
+## Opus round 12 (2026-12-10)
+(A) Zenith/nadir passages, Šprajc horizon-calendar dates, gnomon/shadow tool (new card). (B) MUL.APIN star layer
+(Hunger & Pingree / Hunger & Steele identifications), MUL.APIN heliacal-rising and ziqpu schemes vs computed
+(Schaefer 2007), Egyptian decans only if published identifications. Next: merge both, compile checks, push.
