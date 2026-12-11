@@ -228,11 +228,8 @@ Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
 ### MulApin
 Test file: new MulApinTests.cs
 
-- [MUL.APIN and decans] Heliacal table at 1000 BCE, 32.54°: RMS fixed 21.8 d (mean +20.8), free 6.6 d, n 31 (console values); "never" for no group at these latitudes.
-- [MUL.APIN and decans] Scan: progress and Cancel; result at AV 0 without uncertain: anchor free 625 BCE, 31.5°, RMS 6.5; fixed at the edge (2500 BCE) with "(at the scan's edge)"; ~68 % 1250 BCE – 1 CE, 29.3°–33.8°. "Use" sets epoch and latitude. Time on the phone (PC 0.47 s).
-- [MUL.APIN and decans] Ziqpu table at 1000 BCE, 33°: hour angles as DECISIONS (Leopard rows −14.9, −6.7, +9.4, +33.3°); tooltips show the Oracc line and the stand-in note.
-- [MUL.APIN and decans] Unit: `MulApin.RisingDay` agrees with `Heliacal.Find` within 1 d (Babylon; Sirius, Capella, Aldebaran, Spica, Antares, Vega, Fomalhaut, Arcturus, Alcyone, Betelgeuse; −1400, −1000, 0).
-- [MUL.APIN and decans] Unit: `MulApinRising.IdealDaysFromEquinox`: I 1 = −14, VI 25 = +160, XII 15 = −30; `MulApin.Wrap` keeps ±182.6.
+- [MUL.APIN and decans] Scan on the card (Core scan, progress, Cancel and best fits now in MulApinTests): fixed best shown "(at the scan's edge)"; ~68 % range 1250 BCE – 1 CE, 29.3°–33.8°; "Use" sets epoch and latitude; time on the phone (PC 0.47 s). [Tier 2]
+- [MUL.APIN and decans] Ziqpu table (hour angles now in MulApinTests): tooltips show the Oracc line and the stand-in note. [Tier 2]
 
 ### NormalStars, CubitMeasure and CloseApproaches
 Test file: new CloseApproachesTests.cs

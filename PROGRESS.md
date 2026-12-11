@@ -878,7 +878,9 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   ΔT variants and the 2001 BCE (0, −1) month, month starts and names 568/567 BCE, 13th month, 29/30 rule, Lunar Six
   22 Apr 568, VAT 4956, centres, skylines, refraction, ΔT spread, sums and days, GN 10767, eye height, dip, high and
   southern latitudes, cancel and progress).
+  MulApinTests (5: ideal days and Wrap; 1000 BCE table RMS 21.8/20.8/6.6 n 31; scan best free 625 BCE 31.5° 6.5 d,
+  fixed at the edge, progress and cancel; ziqpu hour angles; RisingDay vs Heliacal.Find within 1 d, worst 0.96).
 - Failures found and fixed: LunarCrescent.Evaluate stopped before every rule had passed (Lag48 had no first evening
   2007 Sep 13 at Babylon): fixed in its own commit. Checks corrected: PredictMonth na 8;40 → 6;40 (arithmetic slip);
   Mars phenomena mode ±1 under sampling; 31-day months by Lag48 not Odeh. All in DECISIONS "Tier 1 tests, Babylonian group".
-- Next: MulApinTests, CloseApproachesTests.
+- Next: CloseApproachesTests.
