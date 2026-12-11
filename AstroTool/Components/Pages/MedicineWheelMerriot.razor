@@ -1,0 +1,218 @@
+@using System.Globalization
+
+@* Dr. Ivy Merriot's 2014 dissertation beside the engine (AstroTool.Core/Sky/Merriot2014.cs; notes in
+   docs/research/medicine-wheels.md, "Merriot 2014"). Shown by MedicineWheelsCard when the Merriot data set is selected.
+   Her numbers are shown as printed, ours beside them; differences are questions for her, never corrections. *@
+<div class="card-title sub">Merriot 2014: her analyses beside the engine</div>
+<p class="note-dim">Dr. Ivy Merriot (PhD, American Studies, Montana State University, 2014) observed at the Wheel through five summer and fall seasons
+    (2009–2014) with the naked eye, binoculars, a transit, GPS and an 8-inch telescope, beside oral histories and a Native Science approach. She reads
+    the Wheel as a place-based instrument for learning the sky and <b>makes no conclusion about the builders' purpose</b> (abstract; p. 172). She
+    published no new azimuth table: her lines are Eddy's cairns with Robinson's targets. Her numbers are printed below as she gives them, the
+    engine's beside them; where they differ, that is a question for her, not a correction. Pages are the dissertation's printed pages.</p>
+<details>
+    <summary class="note-dim" style="cursor:pointer">Her findings and statements (@Merriot2014.Claims.Count, paraphrased, with pages)</summary>
+    <ul class="note-dim">
+        @foreach (var c in Merriot2014.Claims) { <li>@c.Text <i>(@c.Page)</i></li> }
+    </ul>
+</details>
+
+<div class="card-title sub">Robinson's targets and her epoch (A.D. 1100 ± 100, p. 23)</div>
+<p class="note-dim">The lines table above (data set "Merriot 2014") reduces Robinson's targets on Eddy's measured lines. Robinson's test, as she describes it
+    (p. 118): the years in which all the star lines fit their stars together. Fries (1980) dated Eddy's lines to A.D. 1270 after correcting for
+    refraction (p. 118); the engine puts Eddy's Aldebaran 11° at about A.D. 1190 (the dating row above).</p>
+<div class="row">
+    <button class="btn-astro" @onclick="RunFit" disabled="@_fitBusy">@(_fitBusy ? "Fitting…" : "Fit the star lines, 1 BCE–A.D. 2000")</button>
+</div>
+@if (_fitAll != null && _fitFour != null)
+{
+    var a = _fitAll.MinBy(f => f.RmsDeg)!; var b = _fitFour.MinBy(f => f.RmsDeg)!;
+    <div class="sheet-row"><span class="k">All five star lines</span><span class="v">best about @AstroCalendar.YearText(a.Year): RMS @a.RmsDeg.ToString("0.00", Inv)°, worst @a.WorstLine @a.MaxAbsDeg.ToString("0.00", Inv)°</span></div>
+    <div class="sheet-row"><span class="k">Without F–A (Pleiades)</span><span class="v">best about @AstroCalendar.YearText(b.Year): RMS @b.RmsDeg.ToString("0.00", Inv)°, worst @b.WorstLine @b.MaxAbsDeg.ToString("0.00", Inv)°</span></div>
+    <p class="note-dim">Declination offsets with each line's published horizon. On Eddy's F–A azimuth (065°) the Pleiades miss by about 4° at any epoch near
+        hers; the other four lines agree with her A.D. 1100 ± 100. An open question for her: Robinson's own azimuth for F–A.</p>
+}
+
+<div class="card-title sub">Capella: her Table 6.1 (p. 161) and the engine</div>
+<div class="data-wrap">
+    <table class="data-table">
+        <thead><tr><th>Epoch</th><th>Her "zenith above the Wheel"</th><th>Upper culmination here</th><th>Her "altitude above N horizon"</th><th>Lower culmination here: true / sea-level apparent / at the site</th></tr></thead>
+        <tbody>
+            @foreach (var (r, c, sea) in _capella)
+            {
+                <tr>
+                    <td style="text-align:left">@r.Label</td>
+                    <td>@Dms(r.ZenithAltDeg)</td>
+                    <td>@Dms(c.UpperAltDeg) <small>(@Math.Abs(c.ZenithDistanceDeg).ToString("0.00", Inv)° @(c.ZenithDistanceDeg >= 0 ? "S" : "N") of the zenith)</small></td>
+                    <td>@Dms(r.NorthAltDeg)</td>
+                    <td>@Dms(c.LowerTrueAltDeg) / @(sea is { } s ? Dms(s) : "–") / @(c.LowerApparentAltDeg is { } p ? Dms(p) : "–")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="note-dim">Latitude 44°49′32″ (hers), long-term precession with Capella's space motion. Her horizon column equals the engine's true altitude where
+    Capella stays below the horizon, and the apparent altitude with standard sea-level refraction where refraction lifts it above (2000, 3000, 3800),
+    within 0.05°. Two rows differ: A.D. 4000 is printed +0°52.5′, the engine has −0°52.6′ (same size, opposite sign); A.D. 6000 is printed −8°03.5′,
+    the engine −8°30′. Her zenith column is 1.0°–1.8° below Capella's altitude at upper culmination in every row, so it measures something else
+    (perhaps a reading taken off the meridian); her conclusions from it hold here: of the table's years Capella passes nearest the zenith in A.D. 3800
+    (@Math.Abs(_cap3800).ToString("0.00", Inv)° from it), and from A.D. 500 to 4500 it culminates within about 2° of the zenith. Capella's ecliptic latitude:
+    @_capBeta.ToString("0.00", Inv)° here (J2000), 22.53° in her text (p. 133); proper motion as she gives it, 0.0752″ and 0.4268″ a year, matches the catalogue.</p>
+
+<div class="card-title sub">The northern dip and Capella's lowest point (pp. 131–132)</div>
+@if (Profile != null && _dip is { } dip)
+{
+    <div class="sheet-row"><span class="k">Lowest point of the skyline, W–N–E</span><span class="v">azimuth @dip.LowestAzDeg.ToString("0.0", Inv)°, altitude @Signed(dip.LowestAltDeg, 2)°</span></div>
+    <div class="sheet-row"><span class="k">Centre of the dip (within 0.5° of the lowest)</span><span class="v">azimuth @dip.CentreAzDeg.ToString("0.0", Inv)° (@dip.SpanDeg.ToString("0.0", Inv)° wide)</span></div>
+    <div class="sheet-row"><span class="k">Skyline due north (Capella's lowest point is at azimuth 0°)</span><span class="v">@Signed(Profile.AltitudeAt(0), 2)°</span></div>
+    <div class="sheet-row"><span class="k">Capella at lower culmination, @AstroCalendar.YearText(Year)</span><span class="v">true @Signed(_yearCap!.LowerTrueAltDeg, 2)°@(_yearCap.LowerApparentAltDeg is { } ap ? $", apparent {Signed(ap, 2)}°" : ""): @((_yearCap.LowerApparentAltDeg ?? _yearCap.LowerTrueAltDeg) > Profile.AltitudeAt(0) ? "above" : "below") the skyline</span></div>
+    <p class="note-dim">Skyline from the terrain model (no trees or rocks next to the observer) or the site's saved skyline. Her own measurement: the horizon to the
+        north lies below 0° (telescope altitudes, 2011, p. 131); details were to go to a later paper.</p>
+}
+else
+{
+    <p class="note-dim">Compute the wheel's skyline above (Horizon) to see the lowest point of the northern horizon and Capella's lowest point against it. Her
+        own measurement: the northern horizon lies below 0° altitude, and Capella's lowest point is right above the centre of the dip (p. 131).</p>
+}
+
+<div class="card-title sub">The circle of pole stars on the Wheel (pp. 147–149, Image 6.7)</div>
+@if (_ring != null)
+{
+    <div class="data-wrap">
+        <table class="data-table">
+            <thead><tr><th>Star</th><th>Nearest the pole</th><th>Ecliptic λ, β (J2000)</th><th>In her figure: angle, residual</th><th>On the Wheel with Deneb on E</th></tr></thead>
+            <tbody>
+                @foreach (var r in _ring)
+                {
+                    <tr>
+                        <td style="text-align:left">@r.Entry.Name</td>
+                        <td>@AstroCalendar.YearText((int)Math.Round(r.Approach.Year)), @r.Approach.MinPolarDistanceDeg.ToString("0.0", Inv)°</td>
+                        <td>@r.Approach.EclLonDeg.ToString("0.0", Inv)°, @r.Approach.EclLatDeg.ToString("0.0", Inv)°</td>
+                        <td>@r.Entry.FigureAngleDeg.ToString("0", Inv)°, @Signed(r.FigureResidualDeg, 1)°</td>
+                        <td>az @r.WheelAzDeg.ToString("0", Inv)°: cairn @r.NearestCairn @Signed(r.CairnOffsetDeg, 0)°</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p class="note-dim">Nearest the pole: within one precession cycle (10,000 BCE–15,800 CE), long-term precession. Her figure: angles of the star markers about the
+        hub, read from the printed Image 6.7 (about ±2°); after one rotation they follow the stars' ecliptic longitudes in mirror image within
+        @_ring.Max(r => Math.Abs(r.FigureResidualDeg)).ToString("0", Inv)°, as she says (the Wheel as a mirror of the sky). On the surveyed Wheel (Eddy's cairns), with Deneb on
+        the small outlying circle E (p. 148), @string.Join(", ", _ring.Where(r => r.Entry.Id != "hip:102098" && Math.Abs(r.CairnOffsetDeg) < 12).Select(r => $"{r.Entry.Name.Split(' ')[0]} falls {Math.Abs(r.CairnOffsetDeg):0}° from cairn {r.NearestCairn}"));
+        the others lie on the rim between cairns, where her figure puts them. Deneb's distance from the ecliptic pole is @_denebRatio.ToString("0.00", Inv) × the precession circle's radius; cairn E is about
+        @Merriot2014.EddyEOutsideRatio.ToString("0.00", Inv) × the rim's radius by Eddy's description (p. 1035), @_eTable.ToString("0.00", Inv) × by his Table 1 distances.
+        Her precession cycle is 24,000 years (note 46, after Vedic sources); the model here turns once in @_period.ToString("N0", Inv) years at J2000, so the
+        seasons drift a day every @_ypd.ToString("0.0", Inv) years (her 66.6).</p>
+}
+
+<div class="card-title sub">Vega and Capella about A.D. 4000 (p. 134, Image 6.1)</div>
+<p class="note-dim">Their right ascensions are 180° apart in about @(_opposition is { } o ? AstroCalendar.YearText((int)Math.Round(o)) : "–") (her A.D. 4000). In A.D. 4000, when Capella
+    culminates (@Math.Abs(_cap4000).ToString("0.0", Inv)° from the zenith), Vega is at lower culmination at true altitude @Signed(_vegaAlt, 1)° (her figure shows it on the
+    horizon; the northern dip and refraction both raise what is seen).</p>
+
+<div class="card-title sub">Latitude and the moving rising points (p. 135)</div>
+<div class="data-wrap">
+    <table class="data-table">
+        <thead><tr><th>Star</th><th>Equator</th><th>30° N</th><th>The Wheel</th><th>60° N</th></tr></thead>
+        <tbody>
+            @foreach (var (name, shifts) in _shifts)
+            {
+                <tr><td style="text-align:left">@name</td>@foreach (var s in shifts) { <td>@(s is { } v ? v.ToString("0.0", Inv) + "°" : "never rises")</td> }</tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="note-dim">How far each star's rising point moves along a level horizon from 1000 BC to A.D. 1000. It moves further at the Wheel than at the equator, as
+    she says; in these numbers it keeps growing with latitude, so the "sweet spot" near 45° (which she also ties to the zenith star) is a question for
+    her rather than something the engine shows.</p>
+
+<div class="card-title sub">The 28 segments and the outlying circles</div>
+<p class="note-dim">Her overlay of a 28-station lunar-mansion chart on the Wheel (Image 6.2, pp. 139–142) matched large and small sections; she notes it "needs the
+    angular mathematical details carefully studied". No spoke azimuths are published, so the engine cannot test it yet. Grinnell's outlying stone circles
+    (1922; now gone), redrawn in Image 5.3 (p. 122): @string.Join("; ", Merriot2014.Outliers.Select(o => $"{o.DistanceFt:0} ft about {o.ApproxAzimuthDeg:0}°")) (directions read
+    here from the drawing, ±5°). She found one in line with the middle and easternmost cairns and a sharp ridge edge 180° opposite (with M. Fulton,
+    21 September 2009; p. 105, note 144); no azimuth is printed.</p>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>The skyline the card uses (terrain or the site's saved one), or null.</summary>
+    [Parameter] public HorizonProfile? Profile { get; set; }
+    /// <summary>The card's epoch (astronomical year).</summary>
+    [Parameter] public int Year { get; set; }
+
+    private readonly MedicineWheelSite _site = MedicineWheelData.BighornMerriot;
+    private List<(MerriotCapellaRow Row, CapellaCulmination Ours, double? SeaLevel)> _capella = new();
+    private double _cap3800, _cap4000, _capBeta, _denebRatio, _eTable, _period, _ypd, _vegaAlt;
+    private double? _opposition;
+    private List<PoleRingRow>? _ring;
+    private List<(string Name, double?[] Shifts)> _shifts = new();
+    private (double LowestAzDeg, double LowestAltDeg, double CentreAzDeg, double SpanDeg)? _dip;
+    private CapellaCulmination? _yearCap;
+    private List<StarLineFit>? _fitAll, _fitFour;
+    private bool _fitBusy;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            double p = MedicineWheels.SitePressure(_site), lat = Merriot2014.LatitudeDeg;
+            _capella = Merriot2014.CapellaTable.Select(r =>
+            {
+                var c = Merriot2014.Capella(r.Year, lat, p);
+                double? sea = c.LowerTrueAltDeg > -2 ? c.LowerTrueAltDeg + Archaeo.RefractionForTrue(c.LowerTrueAltDeg) : null;
+                return (r, c, sea);
+            }).ToList();
+            _cap3800 = Merriot2014.Capella(3800, lat, p).ZenithDistanceDeg;
+            _cap4000 = Merriot2014.Capella(4000, lat, p).ZenithDistanceDeg;
+            var cap = SkyCatalog.Star("hip:24608")!; var vega = SkyCatalog.Star("hip:91262")!;
+            _capBeta = Merriot2014.EclipticJ2000(cap).LatDeg;
+            _opposition = Merriot2014.MeridianOpposition(cap, vega, 2000, 7000);
+            _vegaAlt = Merriot2014.WhenCulminates(cap, vega, lat, 4000).AltDeg;
+            _ring = Merriot2014.PoleRing(MedicineWheelData.Bighorn).Rows;
+            _denebRatio = Merriot2014.DenebRatio();
+            var cairns = MedicineWheelData.Bighorn.Cairns;
+            _eTable = cairns.First(c => c.Id == "E").DistanceM / cairns.Where(c => c.Id != "E").Average(c => c.DistanceM);
+            (_period, _ypd) = Merriot2014.ModelPrecession();
+            _shifts = new[] { "hip:21421", "hip:17702", "hip:65474", "hip:32349", "hip:113368" }
+                .Select(id => SkyCatalog.Star(id)).Where(s => s != null)
+                .Select(s => (s!.DisplayName, new[] { 0.0, 30.0, lat, 60.0 }.Select(l => Merriot2014.RisingShift(s, l, -999, 1000)).ToArray()))
+                .ToList();
+        }
+        catch (Exception ex) { AppLog.Error("Tools.MedicineWheels.Merriot", ex); }
+    }
+
+    protected override void OnParametersSet()
+    {
+        try
+        {
+            _dip = Profile != null ? Merriot2014.NorthernDip(Profile) : null;
+            _yearCap = Merriot2014.Capella(Year, Merriot2014.LatitudeDeg, MedicineWheels.SitePressure(_site));
+        }
+        catch (Exception ex) { _dip = null; AppLog.Error("Tools.MedicineWheels.Merriot.Dip", ex); }
+    }
+
+    private async Task RunFit()
+    {
+        if (_fitBusy) return;
+        _fitBusy = true;
+        try
+        {
+            var site = _site;
+            (_fitAll, _fitFour) = await Task.Run(() => (Merriot2014.FitStarLines(site, 0, 2000, 25),
+                Merriot2014.FitStarLines(site, 0, 2000, 25, exclude: new[] { "FA" })));
+        }
+        catch (Exception ex) { AppLog.Error("Tools.MedicineWheels.Merriot.Fit", ex); }
+        finally { _fitBusy = false; }
+    }
+
+    private static string Signed(double v, int places) =>
+        (Math.Round(v, places) < 0 ? "−" : "+") + Math.Abs(v).ToString(places == 0 ? "0" : "0." + new string('0', places), Inv);
+
+    /// <summary>Degrees and arcminutes, as her table prints them.</summary>
+    private static string Dms(double v)
+    {
+        double a = Math.Abs(v); int d = (int)a; double m = Math.Round((a - d) * 60, 1);
+        if (m >= 60) { d++; m = 0; }
+        return (v < 0 ? "−" : "") + d.ToString(Inv) + "°" + m.ToString("00.#", Inv) + "′";
+    }
+}

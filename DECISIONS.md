@@ -2,6 +2,26 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Merriot 2014 in the medicine-wheel card: her numbers beside the engine
+- **Source:** Dr. Merriot's dissertation (PDF from the owner), read in full; facts with printed page numbers only, no long
+  passages (her copyright). Notes: docs/research/medicine-wheels.md §1.6.
+- **Data:** she published no azimuth table, so the "Merriot 2014" set (`MedicineWheelData.BighornMerriot`) keeps Eddy's
+  measured lines (azimuth, dip) and changes only the targets to Robinson's figure as she reproduces it (Image 5.4: F–A
+  Pleiades, E–B Aldebaran, F–B Spica, F–O Sirius, F–D Fomalhaut, solstice), at her latitude 44°49′32″ (Eddy's longitude
+  and height). Pleiades = Alcyone. Her other numbers live in `Sky/Merriot2014.cs`: Table 6.1, the stars of Image 6.7 with
+  their figure angles (read from a 2800-px render, star-marker centroids about the hub, ±2°), Grinnell's outliers of Image
+  5.3 (directions read off a not-to-scale drawing, ±5°, labelled so), constants and paraphrased claims with pages.
+- **Engine:** long-term precession (Vondrák 2011) with space motion for Capella, pole approaches and Vega–Capella, not the
+  Astronomy Engine rotation the Eddy tables use (fine near the present, not at ±10,000 years). Image 6.7 tested as a mirror:
+  figure angle = rotation − ecliptic longitude; on the surveyed Wheel the rotation is fixed by Deneb on cairn E (p. 148).
+  Robinson's test (p. 118) as the epoch minimising the RMS of star-line Δδ.
+- **Card:** data selector Eddy 1974 / Merriot 2014 / Both; lines, heliacal risings and the epoch scan run per set; her
+  analyses in `MedicineWheelMerriot.razor` (shown for Merriot or Both). Differences are shown beside her printed values and
+  listed as questions (PROGRESS); nothing of hers is changed.
+- **Findings:** Table 6.1's horizon column is reproduced (true below the horizon, sea-level refracted above) except AD 4000
+  (sign) and AD 6000 (0.45°); the zenith column runs 1.0°–1.8° below upper culmination; Robinson's four star lines fit best
+  at A.D. 1075 (her 1100 ± 100), Pleiades on F–A off by 4.3°; Image 6.7 follows mirrored ecliptic longitudes within 4°.
+
 ## 2026-12-11 Tier 2 app checks, decans and field data: what they found
 - **Field-data import preview:** its sightline titles ("δ -23.90°") and the file's site coordinates used the ASCII
   hyphen, while the field log right above shows "δ −23.90°". The preview now uses the minus sign; the exported KML/

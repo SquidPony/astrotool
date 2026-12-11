@@ -61,7 +61,15 @@ public static class MedicineWheelData
         new("Grey1963", "Grey, D. 1963. [Report of the 1958 survey of the Big Horn Medicine Wheel site]. Plains Anthropologist 8: 27 (as cited by Eddy 1974, ref. 1).",
             "Not read here; its 1958 survey and the tree-ring date (A.D. 1760, cairn F) are quoted by Eddy 1974."),
         new("Merriot2014", "Merriot, I. T. Fisher-Herriges. 2014. Exploratory research of the Big Horn Medicine Wheel acting as an Indigenous place-based pedagogical instrument for learning sky-earth relationships, skywatching fundamentals, and celestial mechanics. PhD dissertation, American Studies, Montana State University. https://scholarworks.montana.edu/handle/1/9132",
-            "Abstract read; the full text could not be downloaded in this session (the repository refused requests), so her measurements are not yet in the data."),
+            "Read in full (2026-12-11). Her numbers (latitude, Table 6.1, the stars of Image 6.7, Robinson's targets of Image 5.4, the epochs) are in the \"Merriot 2014\" data set with printed page numbers; she published no new azimuth table."),
+        new("Robinson1986", "Robinson, J. H. 1986. Medicine wheels: testing the astronomical theory. 2nd Oxford International Conference on Archaeoastronomy, Mérida, Yucatán (abstract in Aveni's collection of the conference papers, per Merriot 2014 p. 119; cited by her in note 22).",
+            "Not read here; its targets (Pleiades, Aldebaran, Spica, Sirius, Fomalhaut, the solstice; 1000–1100 A.D.) are taken from his figure as reproduced in Merriot 2014, Image 5.4 (p. 123)."),
+        new("Robinson1981", "Robinson, J. H. 1981. Astronomical alignments at the Fort Smith medicine wheel. Archaeoastronomy (Bulletin of the Center for Archaeoastronomy) 4 (3) (pages not checked; cited by Merriot 2014, note 11).",
+            "Not read here."),
+        new("Fries1980", "Fries, A. 1980. Vision quests at the Big Horn Medicine Wheel and its date of construction. Archaeoastronomy (Bulletin of the Center for Archaeoastronomy) 3 (4): 21–22 (as cited by Merriot 2014, note 113).",
+            "Not read here; Merriot (p. 118) reports that, adjusting for refraction, Fries dated the alignments to A.D. 1270."),
+        new("Grinnell1922", "Grinnell, G. B. 1922. The medicine wheel. American Anthropologist 24 (3): 299–310 (journal details not checked; Merriot 2014 cites it as \"Grinnell, 1922\").",
+            "Not read here; his outlying stone circles are known from Merriot 2014, Image 5.3 (p. 122)."),
         new("USFS-HPP", "USDA Forest Service, Bighorn National Forest. Medicine Wheel / Medicine Mountain National Historic Landmark (web page, updated 2026) and the Historic Preservation Plan (1996) signed by the Medicine Wheel Alliance, the Medicine Wheel Coalition, Big Horn County, the Forest, the FAA, the Wyoming SHPO and the ACHP.",
             "Page read; the plan itself not read."),
         new("Chapman2019", "Chapman, F. 2019. Medicine Wheel. WyoHistory.org (Wyoming State Historical Society).",
@@ -117,7 +125,44 @@ public static class MedicineWheelData
         "date of A.D. 1760 for wood in cairn F (Grey; Eddy 1974 p. 1035). Mountain-wide use spans about 7,000 years (Chapman 2019).",
         new[] { "Eddy1974", "Robinson1980", "Schaefer1986", "Haack1987", "Vogt1993", "Liebmann2002", "Grey1963", "Merriot2014", "USFS-HPP", "Chapman2019" });
 
+    /// <summary>
+    /// The Bighorn wheel as Dr. Merriot (2014) uses it: her latitude (44°49′32″ N, p. 135; she gives no longitude, so
+    /// Eddy's is kept), Eddy's surveyed cairns (her figures are drawn on Eddy's and the 1958 WAS plans; she published no
+    /// new azimuths), and the targets of Robinson's figure "1000–1100 A.D." as she reproduces it (Image 5.4, p. 123),
+    /// which her field work supported (p. 23: last aligned about A.D. 1100 ± 100). Each line keeps Eddy's measured
+    /// azimuth and horizon altitude (Table 1); only the target changes.
+    /// </summary>
+    public static readonly MedicineWheelSite BighornMerriot = new(
+        "bighorn-merriot2014", "Bighorn Medicine Wheel: Merriot 2014 (Robinson's targets)",
+        Merriot2014.LatitudeDeg, Bighorn.LongitudeDeg, Bighorn.ElevationM, "America/Denver",
+        "Merriot 2014, p. 135: latitude 44°49′32″ N (no longitude given: Eddy's 107°55.3′ W and 2940 m kept)",
+        Bighorn.Cairns,
+        new WheelAlignment[]
+        {
+            new("EO", "E", "O", 55.0, 1.5, 0.18, true, 23.6, "June solstice sunrise (confirmed by her field work)", "sun-rise", "Eddy 1974; Merriot 2014",
+                "Line: Eddy 1974 Table 1; Merriot 2014 pp. 23, 85", false, "Merriot (p. 85): the most distinguishable and uncontested alignment of the Wheel."),
+            new("CO", "C", "O", 308.6, 1.5, -0.25, false, 25.5, "June solstice sunset", "sun-set", "Robinson 1986 (Merriot 2014)",
+                "Line: Eddy 1974 Table 1; target: Merriot 2014 Image 5.4, p. 123", false, "In Robinson's figure as in Eddy's."),
+            new("FA", "F", "A", 65, 1.5, -0.6, true, 16.6, "Pleiades rising (Robinson; Eddy had Aldebaran)", "hip:17702", "Robinson 1986 (Merriot 2014)",
+                "Line: Eddy 1974 Table 1; target: Merriot 2014 Image 5.4, p. 123", false, "Robinson's figure crosses out Eddy's \"Aldebaran rise\" on F–A and writes \"Pleiades\". Alcyone (η Tau) stands for the cluster here."),
+            new("EB", "E", "B", 69, 1.5, -0.4, true, 14.1, "Aldebaran rising", "hip:21421", "Robinson 1986 (Merriot 2014)",
+                "Line: Eddy 1974 Table 1; target: Merriot 2014 Image 5.4, p. 123", false, "In Robinson's figure Aldebaran moves from F–A to E–B (Eddy's alternative)."),
+            new("FB", "F", "B", 99, 1.5, 0, true, -6.7, "Spica rising (Robinson; Eddy had Rigel)", "hip:65474", "Robinson 1986 (Merriot 2014)",
+                "Line: Eddy 1974 Table 1; target: Merriot 2014 Image 5.4, p. 123", false, "Robinson's figure crosses out \"Rigel rises\" on F–B and writes \"Spica\"."),
+            new("FO", "F", "O", 114.5, 1.5, 1.9, true, -15.7, "Sirius rising", "hip:32349", "Robinson 1986 (Merriot 2014)",
+                "Line: Eddy 1974 Table 1; target: Merriot 2014 Image 5.4, p. 123", false, "Kept from Eddy in Robinson's figure."),
+            new("FD", "F", "D", 142.9, 2.0, null, true, null, "Fomalhaut rising", "hip:113368", "Robinson 1986 (Merriot 2014)",
+                "Target: Merriot 2014 Image 5.4, p. 123; azimuth derived from Eddy 1974 Tables 1–2", true,
+                "Azimuth computed here from Eddy's cairn positions (neither Robinson's nor Merriot's value is printed)."),
+        },
+        "As in Eddy's set. Dr. Merriot reads the Wheel as a place-based teaching instrument and makes no claim about the builders' " +
+        "purpose (2014, abstract and p. 172). She dates the last alignment to about A.D. 1100 ± 100 with Robinson (p. 23).",
+        new[] { "Merriot2014", "Robinson1986", "Eddy1974", "Fries1980", "Grinnell1922", "Robinson1981", "Robinson1980", "USFS-HPP", "Chapman2019" });
+
     public static readonly IReadOnlyList<MedicineWheelSite> Sites = new[] { Bighorn };
+
+    /// <summary>The data sets the card can show: Eddy's lines and Merriot's (Robinson's targets).</summary>
+    public static readonly IReadOnlyList<MedicineWheelSite> DataSets = new[] { Bighorn, BighornMerriot };
 
     public static WheelSource? Source(string key) => Sources.FirstOrDefault(s => s.Key == key);
 }
