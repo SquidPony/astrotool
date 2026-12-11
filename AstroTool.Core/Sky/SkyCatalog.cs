@@ -11,12 +11,97 @@ namespace AstroTool.Core.Sky;
 /// <see cref="RadialVelocityKms"/> (km/s, positive = receding) is null where no catalogue gives one; with the parallax
 /// it makes <see cref="PositionAt"/> a full three-dimensional space motion (scripts/data/add_radial_velocities.py).
 /// α Centauri A and B carry the motion and parallax of the pair's centre of mass, not each star's orbital motion.
+/// <see cref="Variability"/> is the GCVS entry of a variable star, empty for the rest (scripts/data/add_variable_stars.py:
+/// "designation;type;max;min;band;period;hipparcos_v"); Mira variables have their GCVS maximum as <see cref="VMag"/>.
 /// </summary>
 public sealed record CatalogStar(
     int Hip, double RaDeg, double DecDeg, double PmRaMas, double PmDecMas, double ParallaxMas,
     double VMag, double? BV, string SpectralType, int Hd,
-    string ProperName, string Bayer, string Flamsteed, string ConstellationAbbr, double? RadialVelocityKms = null)
+    string ProperName, string Bayer, string Flamsteed, string ConstellationAbbr, double? RadialVelocityKms = null,
+    string Variability = "")
 {
+    /// <summary>The GCVS designation of a variable star ("R Leo", "ο Cet"), else null.</summary>
+    public string? VariableName => Variability.Length > 0 ? Variability[..Variability.IndexOf(';')] : null;
+
+    /// <summary>
+    /// The variable-star line of the star's sheet, e.g. "ο Cet: Mira type (GCVS M), V 2.0 to 10.1, period 332 days",
+    /// or null.
+    /// </summary>
+    public string? VariabilityText
+    {
+        get
+        {
+            if (Variability.Length == 0) return null;
+            var f = Variability.Split(';');
+            if (f.Length < 7) return null;
+            string type = VariableTypeName(f[1]);
+            string band = f[4].Length == 0 ? "" : f[4] == "p" ? "photographic " : f[4] + " ";
+            string range = f[3].StartsWith('(')
+                ? $"{band}{Fmt(f[2])}, amplitude {Fmt(f[3].Trim('(', ')'))}"
+                : f[3].Length > 0 ? $"{band}{Fmt(f[2])} to {Fmt(f[3])}" : $"{band}{Fmt(f[2])} at brightest";
+            string period = f[5].Length == 0 ? "" : double.TryParse(f[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var p)
+                ? (p >= 10 ? $", period {p:0} days" : p >= 1 ? $", period {p:0.###} days" : $", period {p * 24:0.##} hours") : "";
+            return $"{f[0]}: {type}, {range}{period}";
+        }
+    }
+
+    /// <summary>
+    /// Hipparcos's (mean) V when <see cref="VMag"/> is the star's GCVS maximum instead (Mira variables), else null.
+    /// </summary>
+    public double? HipparcosVMag
+    {
+        get
+        {
+            if (Variability.Length == 0) return null;
+            var last = Variability[(Variability.LastIndexOf(';') + 1)..];
+            return last.Length > 0 && double.TryParse(last, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+        }
+    }
+
+    private static string Fmt(string mag) =>
+        double.TryParse(mag, NumberStyles.Float, CultureInfo.InvariantCulture, out var m) ? m.ToString("0.0#", CultureInfo.InvariantCulture) : mag;
+
+    private static string VariableTypeName(string code)
+    {
+        string c = code.TrimEnd(':');
+        string name = c.Split('+', '/')[0] switch
+        {
+            "M" => "Mira type",
+            "SR" or "SRA" or "SRB" or "SRC" or "SRD" or "SRS" => "Semiregular",
+            "L" or "LB" or "LC" => "Slow irregular",
+            "EA" => "Algol-type eclipsing binary",
+            "EB" => "β Lyrae-type eclipsing binary",
+            "EW" => "W UMa-type eclipsing binary",
+            "E" => "Eclipsing binary",
+            "ELL" => "Ellipsoidal",
+            "DCEP" or "DCEPS" or "CEP" => "Cepheid",
+            "CW" or "CWA" or "CWB" => "Type II Cepheid",
+            "RRAB" or "RRC" or "RR" => "RR Lyrae type",
+            "RV" or "RVA" or "RVB" => "RV Tauri type",
+            "DSCT" or "DSCTC" => "δ Sct type",
+            "BCEP" or "BCEPS" => "β Cep type",
+            "GCAS" => "γ Cas type",
+            "BE" => "Be star",
+            "ACV" or "ACVO" => "α² CVn type",
+            "ACYG" => "α Cyg type",
+            "GDOR" => "γ Dor type",
+            "LPB" => "Long-period β Cep type",
+            "BY" => "BY Dra type",
+            "RS" => "RS CVn type",
+            "SDOR" => "Luminous blue variable",
+            "RCB" => "R CrB type",
+            "ZAND" => "Symbiotic",
+            "NR" => "Recurrent nova",
+            "N" or "NA" or "NB" or "NC" => "Nova",
+            "UV" or "UVN" => "Flare star",
+            "INS" or "INSA" or "INSB" or "IN" or "INA" or "INB" or "INT" => "Orion type",
+            "PVTEL" => "PV Tel type",
+            "SXARI" => "SX Ari type",
+            _ => "Variable",
+        };
+        return code.EndsWith(':') ? $"{name}? (GCVS {code})" : $"{name} (GCVS {code})";
+    }
+
     /// <summary><see cref="Hip"/> values from here up are not Hipparcos numbers but packed Tycho-2 names.</summary>
     public const int TychoIdBase = 1_000_000_000;
 
@@ -42,11 +127,13 @@ public sealed record CatalogStar(
     /// <summary>"HIP 12345 · HD 6789"; for a star that is not in Hipparcos "TYC 1-2-3 · HD 6789".</summary>
     public string CatalogueIds => (TychoName ?? $"HIP {Hip}") + (Hd > 0 ? $" · HD {Hd}" : "");
 
-    /// <summary>"Sirius", else "α CMa" / "61 Cyg", else "HIP 12345" (not in Hipparcos: "HD 68243", else the Tycho-2 name).</summary>
+    /// <summary>"Sirius", else "α CMa" / "61 Cyg", else a variable star's "R Leo", else "HIP 12345" (not in Hipparcos:
+    /// "HD 68243", else the Tycho-2 name).</summary>
     public string DisplayName =>
         ProperName.Length > 0 ? ProperName :
         Bayer.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Bayer} {ConstellationAbbr}" :
         Flamsteed.Length > 0 && ConstellationAbbr.Length > 0 ? $"{Flamsteed} {ConstellationAbbr}" :
+        VariableName is { } variable ? variable :
         HasHip ? $"HIP {Hip}" :
         Hd > 0 ? $"HD {Hd}" : TychoName!;
 
@@ -232,8 +319,8 @@ public static class SkyCatalog
         return list;
     }
 
-    // hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con,rv_kms
-    // (rv_kms may be empty, or missing altogether as in files from before 2026-12-10: no radial velocity).
+    // hip,ra_deg,dec_deg,pmra_mas,pmdec_mas,plx_mas,vmag,bv,sptype,hd,name,bayer,flamsteed,con,rv_kms,var
+    // (rv_kms and var may be empty, or missing altogether as in older files: no radial velocity, not a variable).
     // Read cell by cell from the line itself (no cell array, no strings for the numbers): this runs for every row on
     // the way to the first frame. A row with a quoted cell takes the general splitter instead.
     private static CatalogStar ParseStar(string line, Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> shared)
@@ -243,7 +330,7 @@ public static class SkyCatalog
             var c = SplitCsv(line);
             return new CatalogStar(int.Parse(c[0], CultureInfo.InvariantCulture), D(c[1]), D(c[2]), D(c[3]), D(c[4]), D(c[5]),
                 D(c[6]), DN(c[7]), c[8], c[9].Length > 0 ? int.Parse(c[9], CultureInfo.InvariantCulture) : 0,
-                c[10], c[11], c[12], c[13], c.Length > 14 && c[14].Length > 0 ? D(c[14]) : null);
+                c[10], c[11], c[12], c[13], c.Length > 14 && c[14].Length > 0 ? D(c[14]) : null, c.Length > 15 ? c[15] : "");
         }
         var rest = line.AsSpan();
         int hip = int.Parse(Cell(ref rest), NumberStyles.Integer, CultureInfo.InvariantCulture);
@@ -258,7 +345,9 @@ public static class SkyCatalog
         string bayer = Shared(Cell(ref rest), shared), flamsteed = Cell(ref rest).ToString(), con = Shared(Cell(ref rest), shared);
         var rvCell = Cell(ref rest); // an empty span when the row ends at the constellation
         double? rv = rvCell.Length == 0 ? null : Num(rvCell);
-        return new CatalogStar(hip, ra, dec, pmRa, pmDec, plx, vmag, bv, sptype, hd, name, bayer, flamsteed, con, rv);
+        var varCell = Cell(ref rest); // empty for all but the variable stars (and in files from before 2026-12-10)
+        string variability = varCell.Length == 0 ? "" : varCell.ToString();
+        return new CatalogStar(hip, ra, dec, pmRa, pmDec, plx, vmag, bv, sptype, hd, name, bayer, flamsteed, con, rv, variability);
     }
 
     /// <summary>The next comma-separated cell of <paramref name="rest"/>, which moves past it. Unquoted rows only.</summary>

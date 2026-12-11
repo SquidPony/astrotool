@@ -11,8 +11,12 @@ not in Hipparcos at all are only added by build_sky_data.py (V < 6.6); fainter o
 Hipparcos is complete to about V 7.3 to 9 depending on colour and latitude, so the faintest half-magnitude is thinner
 than the real sky.
 
-stars.csv may already have the radial-velocity column (rv_kms, last): old rows keep theirs, new rows get an empty
-cell. Run add_radial_velocities.py afterwards to fill it.
+Mira variables are taken at their GCVS maximum, as build_sky_data.py takes them (star_fallbacks.py, kind 4), so the
+Miras that peak between V 6.6 and 8 come in here.
+
+stars.csv may already have the radial-velocity column (rv_kms) and the variable-star column (var): old rows keep
+theirs, new rows get empty cells. Run add_radial_velocities.py, apply_binary_motions.py and add_variable_stars.py
+afterwards to fill them.
 """
 import csv
 import os
@@ -22,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python -I leav
 import star_fallbacks  # noqa: E402
 from build_sky_data import FALLBACK_NOTE  # noqa: E402
 from add_radial_velocities import NOTE as RV_NOTE  # noqa: E402
+from add_variable_stars import NOTE as VAR_NOTE  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 LIMIT = 8.0
@@ -47,8 +52,10 @@ def main(src):
     have = {int(r[0]) for r in old}
     astro = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hip2.tsv"))}
     new, missing = [], 0
-    hipmain = read_tsv(os.path.join(src, "hipmain.tsv"))
-    for m in hipmain:
+    hipmain = {int(m["HIP"]): m for m in read_tsv(os.path.join(src, "hipmain.tsv")) if m["Vmag"]}
+    # Mira variables at their GCVS maximum, as build_sky_data.py has them (star_fallbacks.py, kind 4).
+    hipmain = star_fallbacks.at_maximum(hipmain, star_fallbacks.mira_maxima(src, hipmain, astro))
+    for m in hipmain.values():
         if not m["Vmag"] or float(m["Vmag"]) >= LIMIT:
             continue
         hip = int(m["HIP"])
@@ -62,7 +69,7 @@ def main(src):
                     a["pmRA"] or "0", a["pmDE"] or "0", a["Plx"] or "0",
                     m["Vmag"], a["B-V"] or m["B-V"] or "", m["SpType"].strip(), m["HD"], "", "", "", ""])
     added = []
-    new += star_fallbacks.hipparcos_without_astrometry(src, {int(m["HIP"]): m for m in hipmain}, old, LIMIT, log=added)
+    new += star_fallbacks.hipparcos_without_astrometry(src, hipmain, old, LIMIT, log=added)
     for v, ident, row, why in sorted(added, key=lambda a: a[0]):
         print(f"  added V {v:5.2f} {ident:<18} HD {row[9] or '-':<7} {why}")
     for r in new:
@@ -74,8 +81,10 @@ def main(src):
         f.write("# VizieR I/311) astrometry at epoch J2000, V < 8.0; names (V < 6.6 only) via d3-celestial starnames\n")
         f.write("# (BSD-3). See DECISIONS.md and scripts/data/extend_stars.py.\n")
         f.write(FALLBACK_NOTE)
-        if RV_NOTE and header[-1] == "rv_kms":
+        if RV_NOTE and "rv_kms" in header:
             f.write(RV_NOTE)
+        if "var" in header:
+            f.write(VAR_NOTE)
         w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
         w.writerows(out)

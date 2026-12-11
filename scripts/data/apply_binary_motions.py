@@ -2,10 +2,10 @@
 
 Usage: python -I -X utf8 scripts/data/apply_binary_motions.py <download-dir>
 
-Run it last, after add_radial_velocities.py (which rewrites the rv_kms column). It can be run again: every value it
-writes comes from the tables below or from the downloaded catalogue, never from the row it replaces. Rows, ids,
-order, places and every other cell are kept; the script checks that. alpha Centauri (HIP 71683, 71681) is left to
-add_radial_velocities.py. A star taken off the lists here keeps what the file has: rebuild the file to restore it.
+Run it after add_radial_velocities.py (which rewrites the rv_kms column) and before add_variable_stars.py. It can be
+run again: every value it writes comes from the tables below or from the downloaded catalogue, never from the row
+it replaces. Rows, ids, order, places and every other cell are kept; the script checks that. alpha Centauri
+(HIP 71683, 71681) is left to add_radial_velocities.py. A star taken off the lists here keeps what the file has: rebuild the file to restore it.
 
 Why: Hipparcos measured each star for about three years around 1991.25. For a star that circles a companion, that
 short stretch of its orbit is in the catalogued proper motion, and over 5,000 years it is carried along as if it
@@ -263,7 +263,7 @@ def main(src):
     data = [l for l in lines if l and not l.startswith("#")]
     header = next(csv.reader([data[0]]))
     col = {n: i for i, n in enumerate(header)}
-    assert header[:6] == ["hip", "ra_deg", "dec_deg", "pmra_mas", "pmdec_mas", "plx_mas"] and header[-1] == "rv_kms"
+    assert header[:6] == ["hip", "ra_deg", "dec_deg", "pmra_mas", "pmdec_mas", "plx_mas"] and "rv_kms" in header
 
     out = io.StringIO()
     out.write("\n".join(comments) + "\n" + NOTE + data[0] + "\n")
@@ -278,18 +278,18 @@ def main(src):
             pass
         elif hip in SYSTEMS:
             pmra, pmdec, plx, rv, source = SYSTEMS[hip]
-            new = (f"{pmra:.2f}", f"{pmdec:.2f}", plx or row[col["plx_mas"]], rv if rv is not None else row[-1], source)
+            new = (f"{pmra:.2f}", f"{pmdec:.2f}", plx or row[col["plx_mas"]], rv if rv is not None else row[col["rv_kms"]], source)
         elif v < V_LIMIT and hip in hgca:
             lt = long_term(hgca[hip])
             if lt:
-                new = (f"{lt[0]:.2f}", f"{lt[1]:.2f}", row[col["plx_mas"]], row[-1],
+                new = (f"{lt[0]:.2f}", f"{lt[1]:.2f}", row[col["plx_mas"]], row[col["rv_kms"]],
                        "Hipparcos-Gaia 25-year proper motion (Brandt 2021, ApJS 254, 42)")
         if new is None:
             out.write(line + "\n")
             continue
-        old = (row[col["pmra_mas"]], row[col["pmdec_mas"]], row[col["plx_mas"]], row[-1])
+        old = (row[col["pmra_mas"]], row[col["pmdec_mas"]], row[col["plx_mas"]], row[col["rv_kms"]])
         changed = list(row)
-        changed[col["pmra_mas"]], changed[col["pmdec_mas"]], changed[col["plx_mas"]], changed[-1] = new[:4]
+        changed[col["pmra_mas"]], changed[col["pmdec_mas"]], changed[col["plx_mas"]], changed[col["rv_kms"]] = new[:4]
         assert all(a == b for i, (a, b) in enumerate(zip(row, changed)) if i not in allowed)
         w.writerow(changed)
         # What it moves. "Old" for the report is Hipparcos (the catalogue's own value), so a second run reports the same.

@@ -42,6 +42,19 @@ Files in <download-dir> beyond the Hipparcos tables (VizieR ASU-TSV; CfA mirror 
   tyc2_vt.tsv, suppl_1.tsv   as for build_tycho.py
   bsc.tsv          ?-source=V/50/catalog&-out.add=_RAJ2000,_DEJ2000&-oc.form=d
                    &-out=HR,Name,DM,HD,SAO,ADS,VarID,Vmag,B-V,SpType,pmRA,pmDE,Dmag,Sep,MultID&-out.max=unlimited
+  gcvs.tsv         ?-source=B/gcvs/gcvs_cat&-out=GCVS,RAJ2000,DEJ2000,u_DEJ2000,VarType,l_magMax,magMax,u_magMax,
+                   l_Min1,Min1,u_Min1,n_Min1,flt,Period,u_Period&magMax=%3C11&-out.max=unlimited
+                   (General Catalogue of Variable Stars, GCVS 5.1, Samus et al. 2017, VizieR B/gcvs; 13,847 rows)
+
+4. Mira variables (and the magnitude they are drawn at). The list has one magnitude per star. Hipparcos's V of a
+   Mira is the mean of its measurements over three years, three to six magnitudes below the star at maximum: Mira
+   itself is listed at 6.47, R Leo at 10.35, chi Cyg at 7.91, so R Leo, R Hya's peers and half a dozen more fell below
+   the list's limits and the rest sat at the faint end, while the Bright Star Catalogue lists them as naked-eye
+   stars. mira_maxima() below: a Hipparcos star that the GCVS lists as a Mira (type M) with a V maximum under
+   VAR_MAX_LIMIT and that is matched to it (match_gcvs) gets the GCVS maximum as its V when that is brighter than
+   Hipparcos's by MIRA_MIN_GAIN or more. The maximum is the brightest the GCVS gives, not a typical one: the star at
+   its best, which is when anyone saw it. The add_variable_stars.py column says so on the star's sheet. Other
+   variables keep Hipparcos's V (T CrB, a recurrent nova of V 2.0 at outburst and 10 between, stays in tycho2.bin).
 """
 import math
 import os
@@ -352,4 +365,98 @@ def not_in_hipparcos(src, rows, hipmain, hip_positions, tycho=None, log=None):
             kind = (f"a component inside the entry HIP {t['of_hip']}, whose V is the other star's alone" if "of_hip" in t
                     else "not in Hipparcos")
             log.append((v, "TYC %d-%d-%d" % t["tyc"], out[-1], f"{kind}; position and proper motion from Tycho-2; {note}"))
+    return out
+
+
+# ---------- variable stars (kind 4 in the docstring; the var column: add_variable_stars.py) ----------
+
+VAR_MAX_LIMIT = 8.0    # stars.csv's limit: a Mira brighter than this at maximum is in the list
+MIRA_MIN_GAIN = 1.0    # drawn at maximum when that is at least this much brighter than Hipparcos's V
+GCVS_RADIUS = 15.0     # arcsec: a GCVS entry farther than this from a star of the list is not that star
+GCVS_SAME_PLACE = 2.0  # arcsec: closer than this, a GCVS entry in another band (B, R, K ...) is taken as the star
+GCVS_V_BANDS = {"V", "Hp", "v", "vis", "VT"}
+GCVS_GREEK = {
+    "alf": "α", "bet": "β", "gam": "γ", "del": "δ", "eps": "ε", "zet": "ζ", "eta": "η", "tet": "θ", "iot": "ι",
+    "kap": "κ", "lam": "λ", "mu.": "μ", "nu.": "ν", "ksi": "ξ", "omi": "ο", "pi.": "π", "rho": "ρ", "sig": "σ",
+    "tau": "τ", "ups": "υ", "phi": "φ", "khi": "χ", "psi": "ψ", "ome": "ω",
+}
+
+
+def gcvs_name(name):
+    """'omi Cet' -> 'ο Cet', 'V0973 Cyg' -> 'V973 Cyg', 'alf02 CVn' -> 'α2 CVn'."""
+    p = name.split()
+    if len(p) != 2:
+        return " ".join(p)
+    star, con = p
+    for k, g in GCVS_GREEK.items():
+        if star.startswith(k):
+            star = g + star[len(k):].lstrip("0")
+            break
+    m = re.match(r"^V0*(\d+)$", star)
+    if m:
+        star = "V" + m.group(1)
+    return f"{star} {con}"
+
+
+def _num(text):
+    return float(text) if text else None
+
+
+def load_gcvs(src):
+    """GCVS entries with a position and a maximum: dicts with ra, dec (J2000 degrees), name, type, max, min (None if
+    not given), amplitude (True when the GCVS gives an amplitude in place of a minimum), band, period (days or None)."""
+    out = []
+    for g in read_tsv(os.path.join(src, "gcvs.tsv")):
+        if not g["RAJ2000"] or not g["DEJ2000"] or not g["magMax"]:
+            continue
+        out.append(dict(ra=sexa_deg(g["RAJ2000"], True), dec=sexa_deg(g["DEJ2000"], False), name=gcvs_name(g["GCVS"]),
+                        type=g["VarType"], max=float(g["magMax"]), min=_num(g["Min1"]), amplitude=g["l_Min1"] == "(",
+                        band=g["flt"], period=_num(g["Period"])))
+    return out
+
+
+def match_gcvs(gcvs, points):
+    """{id: GCVS entry} for the points {id: (ra, dec, V)} the GCVS lists: the nearest point within GCVS_RADIUS whose V
+    lies in the GCVS range (0.6 mag to spare); in a band other than V, only an entry within GCVS_SAME_PLACE.
+    Entries of type CST (found constant) are not variables. One entry per point, the nearest."""
+    grid = Grid()
+    for ident, (ra, dec, v) in points.items():
+        grid.add(ra, dec, (ident, v))
+    best = {}
+    for g in gcvs:
+        if g["type"].startswith("CST"):
+            continue
+        faintest = None if g["min"] is None else g["min"] + (g["max"] if g["amplitude"] else 0.0)
+        for s, (ident, v) in grid.near(g["ra"], g["dec"], GCVS_RADIUS):
+            if g["band"] in GCVS_V_BANDS:
+                if faintest is None or not (g["max"] - 0.6 <= v <= faintest + 0.6):
+                    continue
+            elif s > GCVS_SAME_PLACE:
+                continue
+            if ident not in best or s < best[ident][0]:
+                best[ident] = (s, g)
+            break
+    return {ident: g for ident, (s, g) in best.items()}
+
+
+def is_mira(g):
+    return g["type"].rstrip(":").split("+")[0] == "M"
+
+
+def mira_maxima(src, hipmain, astro):
+    """{HIP: GCVS entry} for the Hipparcos stars to be drawn at their GCVS maximum (kind 4 in the docstring).
+
+    hipmain: {HIP: I/239 row}; astro: {HIP: I/311 row with _RAJ2000, _DEJ2000}."""
+    gcvs = [g for g in load_gcvs(src) if is_mira(g) and g["band"] == "V" and g["max"] < VAR_MAX_LIMIT]
+    points = {hip: (float(a["_RAJ2000"]), float(a["_DEJ2000"]), float(hipmain[hip]["Vmag"]))
+              for hip, a in astro.items() if a["_RAJ2000"] and hip in hipmain and hipmain[hip]["Vmag"]}
+    return {hip: g for hip, g in match_gcvs(gcvs, points).items()
+            if float(hipmain[hip]["Vmag"]) - g["max"] >= MIRA_MIN_GAIN}
+
+
+def at_maximum(hipmain, maxima):
+    """hipmain with the V of each star in maxima replaced by its GCVS maximum (rows copied; hipmain is not changed)."""
+    out = dict(hipmain)
+    for hip, g in maxima.items():
+        out[hip] = dict(hipmain[hip], Vmag=f"{g['max']:.2f}")
     return out

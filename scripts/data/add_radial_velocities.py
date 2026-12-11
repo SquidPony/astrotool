@@ -2,8 +2,10 @@
 
 Usage: python -I scripts/data/add_radial_velocities.py <download-dir>
 
-Run it last, after build_sky_data.py and extend_stars.py (it can be run again: it replaces the column). Rows, ids and
-order are kept; only the last column is added, and the two rows of alpha Centauri are changed (below).
+Run it after build_sky_data.py, extend_stars.py and build_tycho.py, before apply_binary_motions.py and
+add_variable_stars.py (it can be run again: it replaces the column). Rows, ids and order are kept; only the rv_kms
+column is added (before add_variable_stars.py's var column, if the file has it), and the two rows of alpha Centauri
+are changed (below).
 
 <download-dir> must contain (CDS catalogue files; the CfA mirror vizier.cfa.harvard.edu/ftp/cats/ serves them too):
   table8.dat.gz   III/252/table8.dat.gz   Pulkovo Compilation of Radial Velocities for 35,495 Hipparcos stars
@@ -75,6 +77,8 @@ def main(src):
     comments = [l for l in lines if l.startswith("#") and l not in note_lines]
     data = [l for l in lines if l and not l.startswith("#")]
     header = next(csv.reader([data[0]]))
+    tail = ["var"] if header[-1] == "var" else []  # add_variable_stars.py's column, kept as it is
+    header = header[:len(header) - len(tail)]
     if header[-1] == COLUMN:
         header = header[:-1]
     width = len(header)
@@ -83,13 +87,15 @@ def main(src):
     out = io.StringIO()
     out.write("\n".join(comments) + "\n" + NOTE)
     w = csv.writer(out, lineterminator="\n")
-    w.writerow(header + [COLUMN])
+    w.writerow(header + [COLUMN] + tail)
     n = dict(pulkovo=0, bsc=0, system=0, none=0)
     bright = dict(total=0, have=0)
     changed = []
     for line in data[1:]:
-        row = next(csv.reader([line]))[:width]
+        cells = next(csv.reader([line]))
+        row = cells[:width]
         assert len(row) == width, line
+        kept = cells[-1:] if tail and len(cells) > width + 1 else [""] * len(tail)
         hip, hd, v = int(row[0]), row[9].strip(), float(row[6])
         if hip in SYSTEM_MOTION:
             row[3], row[4], row[5], rv = SYSTEM_MOTION[hip]
@@ -106,14 +112,10 @@ def main(src):
         if v < 6.0:
             bright["total"] += 1
             bright["have"] += rv != ""
-        before = out.tell()
-        w.writerow(row + [rv])
-        written = out.getvalue()[before:-1]
+        w.writerow(row + [rv] + kept)
         # Everything but the new cell must be the row as it was (the centre-of-mass rows apart).
-        old = line.rsplit(",", 1)[0] if line.count(",") >= width and '"' not in line.rsplit(",", 1)[1] and \
-            len(next(csv.reader([line]))) > width else line
-        if written.rsplit(",", 1)[0] != old:
-            changed.append((hip, old, written))
+        if row != cells[:width]:
+            changed.append((hip, ",".join(cells[:width]), ",".join(row)))
     for hip, old, new in changed:
         print(f"  changed HIP {hip}:\n    was {old}\n    now {new}")
     assert {c[0] for c in changed} <= set(SYSTEM_MOTION), "a row changed that should not have"
