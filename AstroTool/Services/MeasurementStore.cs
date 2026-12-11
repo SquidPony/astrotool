@@ -17,6 +17,20 @@ public sealed class MeasurementStore
     public void Remove(Measurement m) { _items.Remove(m); Save(); }
     public void Clear() { _items.Clear(); Save(); }
 
+    /// <summary>
+    /// Append the sightlines of an import that are not already in the log (same time within 1 s and azimuth within
+    /// 0.0005°: <see cref="FieldData.SameSighting"/>), worked out against the log as it is now. Never removes or
+    /// changes a saved sightline; saves once, and only when something was added.
+    /// </summary>
+    public FieldMerge Merge(IEnumerable<Measurement> incoming)
+    {
+        var plan = FieldData.PlanMerge(_items, incoming);
+        if (plan.ToAdd.Count == 0) return plan;
+        _items.AddRange(plan.ToAdd);
+        Save();
+        return plan;
+    }
+
     private void Save() { SkySettings.Store(Key, _items); Changed?.Invoke(); }
 
     public string Csv() => Measurements.ToCsv(_items);

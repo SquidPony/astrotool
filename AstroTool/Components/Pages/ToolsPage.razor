@@ -195,11 +195,7 @@
                 <button class="ev-go" title="Delete" @onclick="() => Log.Remove(mm)">✕</button>
             </div>
         }
-        <div class="row">
-            <button class="btn-astro" @onclick="CopyCsv" disabled="@(Log.Items.Count == 0)">Copy as CSV</button>
-            <button class="btn-astro" @onclick="ShareCsv" disabled="@(Log.Items.Count == 0)">Share CSV file</button>
-        </div>
-        @if (_logMessage != null) { <div class="note">@_logMessage</div> }
+        <FieldLogTransfer Changed="StateHasChanged" />
     </section>
 
     <CurvigramCard />
@@ -387,25 +383,6 @@
         }
         catch (Exception ex) { AppLog.Error("Tools.HeliacalPhysical", ex); _phys = null; }
         finally { _busy = false; }
-    }
-
-    private string? _logMessage;
-
-    private async Task CopyCsv()
-    {
-        await Clipboard.Default.SetTextAsync(Log.Csv());
-        _logMessage = $"Copied {Log.Items.Count} rows to the clipboard.";
-    }
-
-    private async Task ShareCsv()
-    {
-        try
-        {
-            var path = Path.Combine(FileSystem.CacheDirectory, $"astrotool-sightlines-{DateTime.Now:yyyyMMdd-HHmm}.csv");
-            await File.WriteAllTextAsync(path, Log.Csv());
-            await Share.Default.RequestAsync(new ShareFileRequest { Title = "AstroTool sightlines", File = new ShareFile(path, "text/csv") });
-        }
-        catch (Exception ex) { _logMessage = "Could not share: " + ex.Message; AppLog.Error("Tools.ShareCsv", ex); }
     }
 
     private void ShowMoon(SkyTime t) => Show(t, MoonId);

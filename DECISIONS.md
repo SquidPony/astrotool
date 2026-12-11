@@ -2,6 +2,44 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Field data export and import, instrument editing
+Item 17 of docs/research/archaeoastronomy-needs.md ("shareable site files: lat/lon, measurements, notes; KML export").
+- **Home: Tools › Field log** (`FieldLogTransfer.razor`), where the log and its old "Copy as CSV"/"Share CSV file"
+  buttons were; those two are folded into the one "Export field data" action (format CSV + Copy as text = the old copy).
+  Settings holds no data views, and the Sightline panel saves one sightline at a time.
+- **Formats, by hand (no packages):** KML 2.2 (`XmlWriter`; placemark per sightline = MultiGeometry of a point at the
+  observer and a tessellated line; HTML description in CDATA with only & < > " encoded; every saved number again in
+  ExtendedData with "R" round-trip formatting) and GeoJSON RFC 7946 (`Utf8JsonWriter`; lon,lat order; coordinates to
+  7 decimals ≈ 1 cm; the saved record itself under `properties.measurement`, plus readable flat properties; foreign
+  member `astrotool: {format: "astrotool-field-data", version: 1, …}`). CSV is the existing `Measurements.ToCsv`.
+  Everything in the invariant culture; a test compares the output under de-DE, fr-FR and ar-SA byte for byte.
+- **Sightline lines follow the WGS84 geodesic** (Vincenty direct; tested on his Flinders Peak–Buninyong example to
+  1e-6°). A sphere would turn a line by up to ~0.2° at azimuth 45° (meridian vs prime-vertical radius, 0.7%), which
+  is the size of the measurement errors the lines illustrate. GeoJSON lines carry a point every ~500 m (max 200
+  segments) so the straight-in-lon/lat segments RFC 7946 implies stay on the geodesic; lines crossing ±180° become a
+  MultiLineString split there (§3.1.9). Default length 5 km (choices 0.5–50 km), not saved.
+- **The site** written is `LocationService.OwnSite` (the observer's own site even while a guest place is shown) with
+  its saved skyline (`OwnHorizon.ToText()`) as `horizonProfile`. Import shows the file's site but does not import it.
+- **Files: only `FileSystem.CacheDirectory`, only `astrotool-export-field-data.{kml,geojson,csv}`** (`ExportFiles`):
+  each export overwrites the previous one of its kind (the old Share CSV left a new timestamped file every time);
+  written to `<name>.tmp` then moved over; refuses names that are directories or links, unknown kinds, a relative or
+  missing directory (never created).
+- **Windows gets no share sheet:** the files are saved and the message names them and the folder, with "Show in
+  folder" (Explorer /select). A desktop keeps files in folders; the Windows share UI is a poor fit for files.
+- **Import is parse → preview → confirm.** Accepts AstroTool GeoJSON (records under `properties.measurement`), a JSON
+  array of saved records (the `measurements.v1` format) or `{measurements: [...]}`. A record must have every number
+  of the original 2026-12-04 record (else it would load as 0 = 2000-01-01 noon, latitude 0), finite and in range;
+  missing site/source/note become "", missing atmosphere the standard one. Declinations are kept as saved, not
+  recomputed. Files over 5 MB are refused; the picked file is only read.
+- **Duplicates: time within 1 s and azimuth within 0.0005° (circular)**, against the log and within the file. Exported
+  values round-trip exactly, so this slack only matters for files rounded by other software. `MeasurementStore.Merge`
+  plans again at confirm time against the log as it is then, appends only, saves once; nothing is ever removed or
+  replaced (a same-time/azimuth record with a different note stays as the log had it).
+- **Instruments edited in place:** Edit loads the saved instrument into the same form as Add (only its own kind's
+  numbers; the rest keep the defaults), Save replaces it at the same index, so the shown field-of-view outline stays
+  on it; invalid numbers are refused with the form left open; the Add form is hidden while editing; Remove cancels an
+  edit. The saved JSON keys are unchanged (FieldDataSaveCompatTests).
+
 ## 2026-12-11 Tier 2 app checks, Tools cards: what they found
 - **Historical eclipses, lunar contacts table:** the Sun column printed an ASCII hyphen ("-27°") where every other
   altitude uses the minus sign (−). Fixed in the card; likewise Age, ARCV and DAZ in the crescent tables.

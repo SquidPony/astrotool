@@ -139,53 +139,35 @@
             var ins = Sky.Options.Instruments[k];
             <div class="row">
                 <span class="grow">@ins.Label()@(ins.UsesFieldStop ? $" (field stop {ins.FieldStopMm:0.#} mm)" : "")@(Sky.Options.Fov && Sky.Options.FovPick == k ? " (shown)" : "")</span>
-                <button class="btn-astro" title="Remove @ins.Name" @onclick="() => RemoveInstrument(k)">Remove</button>
-            </div>
-        }
-        <details class="manual">
-            <summary>Add an instrument</summary>
-            <div class="grid2">
-                <label>Kind
-                    <select class="astro-input" @bind="_iKind" aria-label="Kind of instrument">
-                        <option value="@Instrument.Binoculars">Binoculars</option>
-                        <option value="@Instrument.Telescope">Telescope and eyepiece</option>
-                        <option value="@Instrument.Camera">Camera</option>
-                    </select>
-                </label>
-                <label>Name<input class="astro-input" @bind="_iName" placeholder="@(_iKind == Instrument.Binoculars ? "Binoculars 8×42" : _iKind == Instrument.Telescope ? "200 mm f/6 + 10 mm" : "Camera, 135 mm lens")" /></label>
-                @if (_iKind == Instrument.Binoculars)
+                @if (_iEditing == k)
                 {
-                    <label>True field (°)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iField" /></label>
-                }
-                else if (_iKind == Instrument.Telescope)
-                {
-                    <label>Telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
-                    <label>Eyepiece focal length (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iEyepiece" /></label>
-                    <label>Field from
-                        <select class="astro-input" @bind="_iFieldBy" aria-label="Eyepiece field given by">
-                            <option value="apparent">Apparent field (approximate)</option>
-                            <option value="stop">Field stop diameter (exact)</option>
-                        </select>
-                    </label>
-                    @if (_iByStop)
-                    {
-                        <label title="The diameter of the ring inside the eyepiece barrel that bounds the view">Eyepiece field stop (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iStop" /></label>
-                    }
-                    else
-                    {
-                        <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
-                    }
+                    <span class="note-dim" style="margin:0">Editing</span>
                 }
                 else
                 {
-                    <label>Lens or telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
-                    <label>Sensor width (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorW" /></label>
-                    <label>Sensor height (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorH" /></label>
-                    <label>Turned from level (°)<input class="astro-input" type="number" step="1" @bind="_iRot" /></label>
+                    <button class="btn-astro" title="Change @ins.Name" @onclick="() => EditInstrument(k)">Edit</button>
+                    <button class="btn-astro" title="Remove @ins.Name" @onclick="() => RemoveInstrument(k)">Remove</button>
                 }
             </div>
-            <div class="row"><button class="btn-astro" @onclick="AddInstrument">Add</button></div>
-        </details>
+            @if (_iEditing == k)
+            {
+                <div id="instrument-edit">
+                    @InstrumentFields
+                    <div class="row">
+                        <button class="btn-astro primary" @onclick="SaveInstrument">Save changes</button>
+                        <button class="btn-astro" @onclick="CancelEdit">Cancel</button>
+                    </div>
+                </div>
+            }
+        }
+        @if (_iEditing == null)
+        {
+            <details class="manual">
+                <summary>Add an instrument</summary>
+                @InstrumentFields
+                <div class="row"><button class="btn-astro" @onclick="AddInstrument">Add</button></div>
+            </details>
+        }
         @if (_iMessage != null) { <div class="note @(_iError ? "err" : "")">@_iMessage</div> }
     </section>
 
@@ -331,19 +313,67 @@
         }
     }
 
-    // New instrument form (Instruments card).
+    // The form's fields, shared by Add and Edit (Instruments card).
+    private RenderFragment InstrumentFields => __builder =>
+    {
+            <div class="grid2">
+                <label>Kind
+                    <select class="astro-input" @bind="_iKind" aria-label="Kind of instrument">
+                        <option value="@Instrument.Binoculars">Binoculars</option>
+                        <option value="@Instrument.Telescope">Telescope and eyepiece</option>
+                        <option value="@Instrument.Camera">Camera</option>
+                    </select>
+                </label>
+                <label>Name<input class="astro-input" @bind="_iName" placeholder="@(_iKind == Instrument.Binoculars ? "Binoculars 8×42" : _iKind == Instrument.Telescope ? "200 mm f/6 + 10 mm" : "Camera, 135 mm lens")" /></label>
+                @if (_iKind == Instrument.Binoculars)
+                {
+                    <label>True field (°)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iField" /></label>
+                }
+                else if (_iKind == Instrument.Telescope)
+                {
+                    <label>Telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Eyepiece focal length (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iEyepiece" /></label>
+                    <label>Field from
+                        <select class="astro-input" @bind="_iFieldBy" aria-label="Eyepiece field given by">
+                            <option value="apparent">Apparent field (approximate)</option>
+                            <option value="stop">Field stop diameter (exact)</option>
+                        </select>
+                    </label>
+                    @if (_iByStop)
+                    {
+                        <label title="The diameter of the ring inside the eyepiece barrel that bounds the view">Eyepiece field stop (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iStop" /></label>
+                    }
+                    else
+                    {
+                        <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
+                    }
+                }
+                else
+                {
+                    <label>Lens or telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Sensor width (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorW" /></label>
+                    <label>Sensor height (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorH" /></label>
+                    <label>Turned from level (°)<input class="astro-input" type="number" step="1" @bind="_iRot" /></label>
+                }
+            </div>
+    };
+
+    // Instrument form (Instruments card): adds a new instrument, or edits a saved one in place (_iEditing = its index).
+    private const double DefField = 6.5, DefFocal = 600, DefEyepiece = 25, DefApparent = 52, DefSensorW = 23.5, DefSensorH = 15.6, DefStop = 22.7;
     private string _iKind = Instrument.Binoculars, _iName = "";
-    private double _iField = 6.5, _iFocal = 600, _iEyepiece = 25, _iApparent = 52, _iSensorW = 23.5, _iSensorH = 15.6, _iRot, _iStop = 22.7;
+    private double _iField = DefField, _iFocal = DefFocal, _iEyepiece = DefEyepiece, _iApparent = DefApparent, _iSensorW = DefSensorW, _iSensorH = DefSensorH, _iRot, _iStop = DefStop;
     private string _iFieldBy = "apparent";
     private bool _iByStop => _iFieldBy == "stop";
     private string? _iMessage;
     private bool _iError;
+    private int? _iEditing;
 
-    private void AddInstrument()
+    /// <summary>The instrument the form describes, or null (with the message set) when its numbers give no field.</summary>
+    private Instrument? BuildInstrument()
     {
         var ins = new Instrument
         {
-            Kind = _iKind, Name = _iName.Trim(),
+            Kind = _iKind, Name = (_iName ?? "").Trim(),
             TrueFieldDeg = _iKind == Instrument.Binoculars ? _iField : 0,
             FocalLengthMm = _iKind == Instrument.Binoculars ? 0 : _iFocal,
             EyepieceMm = _iKind == Instrument.Telescope ? _iEyepiece : 0,
@@ -359,10 +389,16 @@
         {
             _iError = true;
             _iMessage = "These numbers do not give a field of view: every length and angle must be above zero, and the field under 170°.";
-            return;
+            return null;
         }
         if (ins.Name.Length == 0)
             ins.Name = _iKind == Instrument.Binoculars ? "Binoculars" : _iKind == Instrument.Telescope ? $"{_iFocal:0} mm + {_iEyepiece:0.#} mm" : $"Camera {_iFocal:0} mm";
+        return ins;
+    }
+
+    private void AddInstrument()
+    {
+        if (BuildInstrument() is not { } ins) return;
         Sky.Options.Instruments.Add(ins);
         Sky.Save();
         _iName = "";
@@ -370,11 +406,76 @@
         _iMessage = $"Added: {ins.Label()}. Choose it in the sky view under Layers › Field of view.";
     }
 
+    private void ResetInstrumentForm()
+    {
+        _iKind = Instrument.Binoculars;
+        _iName = "";
+        (_iField, _iFocal, _iEyepiece, _iApparent, _iSensorW, _iSensorH, _iRot, _iStop) =
+            (DefField, DefFocal, DefEyepiece, DefApparent, DefSensorW, DefSensorH, 0, DefStop);
+        _iFieldBy = "apparent";
+    }
+
+    /// <summary>Load a saved instrument into the form: the numbers of its own kind; the others keep their defaults.</summary>
+    private void EditInstrument(int i)
+    {
+        var list = Sky.Options.Instruments;
+        if (i < 0 || i >= list.Count) return;
+        var ins = list[i];
+        ResetInstrumentForm();
+        _iKind = ins.Kind is Instrument.Telescope or Instrument.Camera ? ins.Kind : Instrument.Binoculars;
+        _iName = ins.Name;
+        switch (_iKind)
+        {
+            case Instrument.Binoculars:
+                _iField = ins.TrueFieldDeg;
+                break;
+            case Instrument.Telescope:
+                _iFocal = ins.FocalLengthMm;
+                _iEyepiece = ins.EyepieceMm;
+                _iFieldBy = ins.FieldStopMm > 0 ? "stop" : "apparent";
+                if (ins.FieldStopMm > 0) _iStop = ins.FieldStopMm; else _iApparent = ins.ApparentFieldDeg;
+                break;
+            case Instrument.Camera:
+                _iFocal = ins.FocalLengthMm;
+                _iSensorW = ins.SensorWidthMm;
+                _iSensorH = ins.SensorHeightMm;
+                _iRot = ins.RotationDeg;
+                break;
+        }
+        _iEditing = i;
+        _iError = false;
+        _iMessage = null;
+    }
+
+    /// <summary>Replace the instrument being edited at the same place in the list, so the sky view keeps showing it if
+    /// it was the one shown. Nothing is saved when the numbers give no field.</summary>
+    private void SaveInstrument()
+    {
+        var list = Sky.Options.Instruments;
+        if (_iEditing is not { } i || i < 0 || i >= list.Count) { CancelEdit(); return; }
+        if (BuildInstrument() is not { } ins) return;
+        list[i] = ins;
+        Sky.Save();
+        _iEditing = null;
+        ResetInstrumentForm();
+        _iError = false;
+        _iMessage = $"Saved: {ins.Label()}.";
+    }
+
+    private void CancelEdit()
+    {
+        _iEditing = null;
+        ResetInstrumentForm();
+        _iError = false;
+        _iMessage = null;
+    }
+
     private void RemoveInstrument(int i)
     {
         var o = Sky.Options;
         if (i < 0 || i >= o.Instruments.Count) return;
         string name = o.Instruments[i].Name;
+        CancelEdit();
         o.Instruments.RemoveAt(i);
         // Keep the outline on the instrument it was on; turn it off if that one went.
         if (i == o.FovPick) { o.Fov = false; o.FovPick = 0; }

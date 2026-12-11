@@ -1189,3 +1189,27 @@ section's list (defaults applied). Retry Dr. Merriot's dissertation fetch (MSU S
 Tier 0 star rebuild byte-identical (ad5efae). Two Opus agents: (A) field data export (KML/GeoJSON/CSV via share sheet,
 merge-only import, edit instruments in place; data-safety tests); (B) Egyptian decans, only from published identification
 lists (else a research note and stop). Retry MSU ScholarWorks for Dr. Merriot's dissertation later.
+
+## Field data export (2026-12-11)
+Branch worktree-agent-a6b6a54c5dbe9ce6d (on feat/make-functional ad5efae), not merged. Item 17 of
+docs/research/archaeoastronomy-needs.md. Details: DECISIONS "Field data export and import, instrument editing".
+- Done: Core `FieldData` (KML 2.2 + GeoJSON by hand, sightline lines along the WGS84 geodesic, import parse with
+  checks, merge that never deletes; duplicates = time within 1 s and azimuth within 0.0005°) and `ExportFiles`
+  (writes only `astrotool-export-field-data.{kml,geojson,csv}` in the cache dir). Tools › Field log: "Export field
+  data" (format, line length; share sheet on Android, saved + "Show in folder" on Windows; "Copy as text") and
+  "Import sightlines from a file" (file picker or pasted text → preview → Add). Settings › Instruments: Edit / Save
+  changes / Cancel in place.
+- Tests: FieldDataTests (Vincenty example, azimuth on the ellipsoid, antimeridian split, KML structure/coordinates/
+  ExtendedData, CDATA escaping, GeoJSON structure, export→import equality, de-DE/fr-FR/ar-SA byte-identical, bad input,
+  foreign features, merge never deletes incl. 200 random logs), ExportFilesTests (only its own names, other files
+  byte-identical, no temp left, bad kinds/dirs/directory squat/symlink refused), FieldDataSaveCompatTests (log after
+  import and edited instruments keep the same JSON keys).
+- Windows app check (port 9401, hidden desktop): exported each format and all three (files in the cache dir valid KML/
+  GeoJSON/CSV; only the three files added), import of the same file = 0 new / 1 duplicate, foreign GeoJSON refused,
+  a two-sightline file added 1 and skipped 1, re-import added 0; QA sightline deleted; instrument edit saved, invalid
+  edit refused. Owner's preferences.dat backed up and restored: SHA-256 6eccdd6f…16007e matches; export files removed.
+- Left: phone checks (TESTS-DEFERRED Tier 3 "Field data export and import").
+- Owner questions (defaults applied): (1) default export = all three files, lines 5 km: right? (2) Import only adds
+  sightlines; should it also offer the file's site and skyline (e.g. a colleague's site)? (3) Import KML too (its
+  ExtendedData holds every value)? (4) Windows saves to the app's cache folder instead of a share sheet: want a
+  "Save as…" to Documents instead?

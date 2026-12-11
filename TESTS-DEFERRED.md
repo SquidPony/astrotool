@@ -366,6 +366,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 ### Zenith passages and gnomon (Opus round 12)
 - Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s). [2026-12-11: year scan at 37.4° N under 0.7 s; tables need a tropical site and portrait]
 
+### Field data export and import (2026-12-11; Core tests FieldDataTests, ExportFilesTests, FieldDataSaveCompatTests pass; Windows app checked: export of each format, import preview/merge/duplicates, instrument edit)
+- Phone: Tools › Field log › Export field data with "KML, GeoJSON and CSV" opens the Android share sheet with three files; sending the KML to Google Earth (or Drive, then Earth) shows the site pin and each sightline's line along its azimuth, the description with δ and the note. [needs owner: the share sheet and receiving apps are hers]
+- Phone: each single format shares one file; "Copy as text" pastes the KML/GeoJSON/CSV text into another app. [needs owner: clipboard]
+- Phone: Import › Choose file… opens the Android file picker; a GeoJSON exported on the phone (e.g. from Downloads or Drive) previews as "0 new ones, N already in the log"; a file from another phone adds its sightlines after "Add". [needs owner: her files]
+- Phone: the export/import controls and the instrument editor at 360–411 px portrait (two-column grid, buttons wrap). [needs owner: portrait phone]
+
 ---
 
 ## Tier 4: needs a source or the owner
