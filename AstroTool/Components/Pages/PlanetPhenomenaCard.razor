@@ -14,7 +14,8 @@
         <b>Ψ</b> second station, <b>Ω</b> last appearance in the evening; for Venus and Mercury <b>Ξ</b> first in the west, <b>Ω</b> last in
         the west, <b>Γ</b> first in the east, <b>Σ</b> last in the east. With oppositions and conjunctions, and each date in the
         Babylonian calendar and the Babylonian zodiac. <b>Goal-Year text</b>: for a goal year, the phenomena of the years a Goal-Year Text
-        copies (Jupiter 71 and 83 years before, Venus 8, Mercury 46, Saturn 59, Mars 79 and 47) carried forward, beside those computed for the goal year.</p>
+        copies (Jupiter 71 and 83 years before, Venus 8, Mercury 46, Saturn 59, Mars 79 and 47) carried forward, beside those computed for the goal year; and the Moon: the Lunar Six and eclipses
+        of one Saros (223 months) before, the sums ŠÚ+na and ME+GE₆ of six months before that, and what the Goal-Year rules predict from them.</p>
     <div class="row">
         <span class="field-label">Mode</span>
         <button class="chip @(!_goalMode ? "on" : "")" @onclick="() => _goalMode = false">Years</button>
@@ -40,6 +41,10 @@
         {
             var pp = p;
             <button class="chip @(_planets.Contains(p) ? "on" : "")" @onclick="() => TogglePlanet(pp)">@p</button>
+        }
+        @if (_goalMode)
+        {
+            <button class="chip @(_moon ? "on" : "")" @onclick="() => _moon = !_moon" title="The Moon sections of the text: Lunar Six of the months one Saros (223 months) before, the six sums before them, and the eclipses">Moon</button>
         }
     </div>
     @if (_goalMode)
@@ -203,9 +208,101 @@
                 </div>
             }
         }
-        <p class="note-dim"><b>Moon</b> (not computed here): a Goal-Year Text also copies the sums ŠÚ+na and ME+GE₆ of the second half of
-            SE @(_goalResultSe - 19), and the eclipses and Lunar Six of SE @(_goalResultSe - 18) (223 months, the Saros). The Lunar crescent and
-            Historical eclipses cards give those years.</p>
+        @if (_moonResult == null)
+        {
+            <p class="note-dim"><b>Moon</b> (not chosen): a Goal-Year Text also copies the Lunar Six and the eclipses of the months one Saros
+                (223 months) before the goal year's, and the sums ŠÚ+na and ME+GE₆ of the six months before those (the end of SE @(_goalResultSe - 19)).
+                Choose <b>Moon</b> above to compute them.</p>
+        }
+    }
+
+    @if (_moonResult is { } mr)
+    {
+        <div class="card-title sub">Moon · goal year SE @mr.GoalSe · @_siteLabel</div>
+        <p class="note-dim">What a Goal-Year Text gives for the Moon (Hunger, ADART VI; Brack-Bernsen 1999 on LBAT 1285, goal year SE 194): the
+            Lunar Six of the months 223 lunations before the goal year's months (for SE 194 these were XII₂ of SE 175 and I–XII of SE 176, so not
+            exactly Nisannu to Addaru of Y − 18), the eclipses of the same span, and the sums ŠÚ+na and ME+GE₆ of the six months before it. Values in
+            UŠ (time degrees, 4 minutes), sexagesimal as the texts write them (4;10 = 4⅙ UŠ), each with the day of the Babylonian month it falls
+            on. Computed at the place above with upper limbs on a level horizon, standard refraction; the month's day 1 is the Babylonian
+            calendar's (Schoch's crescent rule at Babylon, Parker and Dubberstein's intercalations). <b>Predicted</b>: the Goal-Year rules of
+            TU 11 and BM 42282+42294 (Brack-Bernsen and Hunger 2002, 2008) applied to the computed source months: ŠÚ and ME grow by a third of
+            their month's ŠÚ+na or ME+GE₆, na and GE₆ shrink by it (because 223 months are 6585⅓ days); NAN shrinks and KUR grows by a third of the
+            sum of 6 months earlier (229 before). <b>c</b>: a corrected rule (when the third exceeds na or GE₆; NAN under 10 UŠ; KUR still 10 UŠ
+            the next morning, the last threshold this app's assumption), which puts the event a day later. Days as Brack-Bernsen (AfO 52):
+            unchanged with the normal rule, one later with a corrected one, one less in a month whose NAN needed the addition.
+            Day 1: "30" after a 29-day month, "1" after a 30-day month. ΔT: @DeltaT.ShortName(_model).</p>
+        @if (mr.Sums.Count > 0)
+        {
+            <div class="card-title sub">Sums of the six months before (section 8 of the texts)</div>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Month</th><th title="ŠÚ + na: how much later the full moon sets from one morning to the next">ŠÚ+na</th><th title="ME + GE₆: how much later the full moon rises from one evening to the next">ME+GE₆</th><th>Used for</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in mr.Sums)
+                        {
+                            <tr><td>@m.Label</td><td>@SexaOr(m.SuNa)</td><td>@SexaOr(m.MeGe6)</td><td class="note-dim">NAN and KUR of @GoalYear.MonthLabel(m.Lunation + GoalYear.SarosMonths + 6)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <div class="card-title sub">Lunar Six: source month → predicted, computed</div>
+        <p class="note-dim">In each cell: the source month's value (dim), the predicted value (Goal-Year rules) and the value computed for the
+            goal year; day:value. Δ under them = computed − predicted. @MoonStatsText</p>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Goal month</th><th>Source</th>@foreach (var n in GoalYear.SixNames) { <th title="@SixTitle(n)">@n</th> }</tr></thead>
+                <tbody>
+                    @foreach (var r in mr.Rows)
+                    {
+                        <tr>
+                            <td>@r.Label<br /><span class="note-dim" title="Day 1 predicted / computed: 30 after a 29-day month, 1 after a 30-day month">day 1: @DayOne(r.Forecast?.PreviousMonthDays) / @DayOne(r.Computed?.PreviousMonthDays)</span></td>
+                            <td>@(r.Source?.Label ?? "—")<br /><span class="note-dim">@(r.Source is { } s0 ? "day 1: " + DayOne(s0.PreviousMonthDays) : "")@(r.SourceBeforeYear(mr.GoalSe) ? " · before Y − 18" : "")</span></td>
+                            @foreach (var n in GoalYear.SixNames)
+                            {
+                                var src = r.Source?.Get(n);
+                                var p = r.Forecast?.Get(n);
+                                var c = r.Computed?.Get(n);
+                                <td title="@(p?.Rule ?? "")">
+                                    <span class="note-dim">@SixCell(src)</span><br />
+                                    <b>@(p == null ? "—" : $"{p.Day?.ToString(Inv) ?? "?"}: {Sexa(p.Us)}{(p.Corrected ? " c" : "")}")</b><br />
+                                    @SixCell(c)<br />
+                                    <span class="note-dim">@DeltaText(p, c)</span>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-title sub">Eclipses: the source span and one Saros later</div>
+        <p class="note-dim">Every lunar and solar eclipse of the source span (the 223 months before the goal year's), and in each eclipse season the
+            full or new moon nearest the node even when there was no eclipse (the possibilities a Saros scheme lists at 6- or 5-month
+            intervals; the Babylonians' own scheme, Steele 2000, is not reconstructed). Magnitude in fingers, 12 = the whole diameter (Huber and
+            De Meis 2004): lunar umbral, solar the largest phase seen here. Onset (first umbral contact; first contact for the Sun) in UŠ from
+            sunset or sunrise, as the texts time eclipses; a lunar eclipse is dated by the night it is seen in. <b>Predicted</b>: the same
+            syzygy 223 months later, onset 6585⅓ days later (the plain Saros shift: the time refinements of Brack-Bernsen and Steele 2005 are
+            not used). Δ = computed − predicted onset.</p>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th></th><th>Source</th><th>Eclipse</th><th>Predicted</th><th>Computed goal year</th><th>Δ h</th></tr></thead>
+                <tbody>
+                    @for (int ei = 0; ei < mr.Eclipses.Count; ei++)
+                    {
+                        var e = mr.Eclipses[ei];
+                        var tx = _eclTimes![ei];
+                        <tr class="@(e.Source == null && e.Target == null ? "note-dim" : "")">
+                            <td title="@(e.InScheme ? "Nearest the node in its season" : "Not the syzygy nearest the node")">@(e.Solar ? "☉" : "☾")@(e.MonthsAfterPrevious is { } mo ? $" +{mo}" : "")</td>
+                            <td>@(e.SourceDate?.Short ?? (e.Source == null && e.SourceLatDeg == 0 ? "(no source)" : "—"))<br /><span class="note-dim">Moon's latitude @Signed(e.SourceLatDeg, "F2")°</span></td>
+                            <td style="text-align:left">@(e.Source is { } se ? GoalYear.EclipseText(se) : e.TargetSyzygy != null && e.SourceDate != null ? "no eclipse" : "")@if (e.Source != null) { <br /><span class="note-dim">onset @tx.Source</span> }</td>
+                            <td>@(e.PredictedDate?.Short ?? "")@if (tx.Predicted != null) { <br /><span class="note-dim">@tx.Predicted</span> }</td>
+                            <td style="text-align:left">@(e.TargetDate?.Short ?? "")@(e.Target is { } te ? " · " + GoalYear.EclipseText(te) : e.TargetSyzygy != null ? "no eclipse" : "")@if (e.Target != null) { <br /><span class="note-dim">onset @tx.Target</span> }</td>
+                            <td>@(e.DeltaHours is { } dh ? Signed(dh, "F1") : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </section>
 
@@ -279,7 +376,7 @@
     private bool Ready()
     {
         _message = null;
-        if (_planets.Count == 0) { _message = "Choose at least one planet."; return false; }
+        if (_planets.Count == 0 && !(_goalMode && _moon)) { _message = _goalMode ? "Choose at least one planet or the Moon." : "Choose at least one planet."; return false; }
         if (_custom && (!(Math.Abs(_lat) <= 90) || !(Math.Abs(_lon) <= 180) || !double.IsFinite(_height)))
         {
             _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
@@ -365,7 +462,7 @@
             }, cts.Token);
             (_results, _dates, _site, _siteLabel, _siteIsCustom, _model, _resultBab, _resultRule, _resultAv, _limit) =
                 (list, dates, site, label, _custom, model, bab, _rule, av, 300);
-            (_shifts, _sigma, _resultZodiac, _resultNorm, _goal) = (shifts, sigma, _zodiac, _norm, null);
+            (_shifts, _sigma, _resultZodiac, _resultNorm, _goal, _moonResult) = (shifts, sigma, _zodiac, _norm, null, null);
             if (list.Count == 0) _message = "No phenomena in that span.";
         }
         catch (OperationCanceledException) { _message = "Search cancelled."; }
@@ -374,6 +471,56 @@
     }
 
     private sealed record GoalSection(GoalYearPeriod Period, List<GoalYearRow> Rows);
+    private sealed record EclipseTimes(string? Source, string? Predicted, string? Target);
+
+    // Goal-Year Moon sections.
+    private bool _moon = true;
+    private GoalYearMoonResult? _moonResult;
+    private List<EclipseTimes>? _eclTimes;
+    private List<GoalYearSixStat>? _moonStats;
+
+    /// <summary>UŠ as the texts write them, sexagesimal to the sixtieth: 4;10.</summary>
+    private static string Sexa(double us)
+    {
+        int m = (int)Math.Round(Math.Abs(us) * 60);
+        return (us < 0 && m > 0 ? "−" : "") + $"{m / 60};{(m % 60).ToString("00", Inv)}";
+    }
+
+    private static string SexaOr(double? us) => us is { } v ? Sexa(v) : "—";
+
+    private static string SixCell(GoalYearSixValue? v) => v == null ? "—" : $"{v.Day?.ToString(Inv) ?? "?"}: {Sexa(v.Us)}";
+
+    /// <summary>The texts' day 1: "30" after a 29-day month, "1" after a 30-day one.</summary>
+    private static string DayOne(int? previousMonthDays) => previousMonthDays switch
+    {
+        29 => "30",
+        30 => "1",
+        null => "?",
+        var d => $"{d}?",
+    };
+
+    private static string DeltaText(GoalYearSixPrediction? p, GoalYearSixValue? c)
+    {
+        if (p == null || c == null) return "";
+        string s = "Δ " + Signed(c.Us - p.Us, "F1");
+        if (p.Day is { } pd && c.Day is { } cd && pd != cd) s += $", day {Signed(cd - pd, "F0")}";
+        return s;
+    }
+
+    private static string SixTitle(string n) => n switch
+    {
+        "NAN" => "Sunset to moonset on the evening of first visibility (day 1)",
+        "ŠÚ" => "Moonset to sunrise, at the last moonset before sunrise (full moon)",
+        "na" => "Sunrise to moonset, at the first moonset after sunrise",
+        "ME" => "Moonrise to sunset, at the last moonrise before sunset",
+        "GE₆" => "Sunset to moonrise, at the first moonrise after sunset",
+        _ => "Moonrise to sunrise on the last morning the old moon is seen",
+    };
+
+    private string MoonStatsText => _moonStats == null || _moonStats.Count == 0 ? ""
+        : "Over this goal year, computed − predicted: " + string.Join("; ", _moonStats.Select(s =>
+            $"{s.Name} rms {s.RmsUs.ToString("F1", Inv)} UŠ, same day {s.SameDay}/{s.DayCount}"))
+          + ". A day off usually means the computed month began a day from the predicted one (the calendar's crescent rule is Schoch's, the texts' NAN rule 10 UŠ), or a value near 0 changed sides.";
 
     private async Task RunGoal()
     {
@@ -393,17 +540,20 @@
         var periods = GoalYear.Periods.Where(p => _planets.Contains(p.Planet) && (passages || p.Section == GoalYearSection.Phenomena)).ToList();
         var stars = NormalStars.SachsHunger.Select(ApproachTarget.For).Where(t => t != null).Select(t => t!).ToList();
         var model = DeltaT.Current;
+        bool moon = _moon;
         var cts = _cts = new CancellationTokenSource();
         _busy = true;
         _progress = 0;
         try
         {
-            // CPU-bound: two Babylonian years of one planet per section, about 0.05–0.15 s each on a PC, plus the calendar.
-            var sections = await Task.Run(() =>
+            // CPU-bound: two Babylonian years of one planet per section, about 0.05–0.15 s each on a PC, plus the calendar;
+            // the Moon about 35 months of Lunar Six and two years of eclipses, 1–2 s on a PC.
+            var (sections, moonResult, eclTimes) = await Task.Run(() =>
             {
                 using var scope = DeltaT.Use(model);
                 var cal = new BabylonianCalendar();
                 var list = new List<GoalSection>();
+                double share = !moon ? 1 : periods.Count == 0 ? 0 : 0.5;
                 for (int i = 0; i < periods.Count; i++)
                 {
                     var per = periods[i];
@@ -411,13 +561,25 @@
                         ? GoalYear.Phenomena(per, goalSe, site, cal, options, correction, cts.Token)
                         : GoalYear.Passages(per, goalSe, site, cal, stars, correction, cts.Token);
                     list.Add(new GoalSection(per, rows));
-                    Progress((i + 1.0) / periods.Count);
+                    Progress(share * (i + 1.0) / periods.Count);
                 }
-                return list;
+                GoalYearMoonResult? m = null;
+                List<EclipseTimes>? times = null;
+                if (moon)
+                {
+                    m = GoalYear.Moon(goalSe, site, cal, null, f => Progress(share + (1 - share) * f), cts.Token);
+                    // The horizon times need rise/set searches: done here, not while drawing.
+                    times = m.Eclipses.Select(e => new EclipseTimes(
+                        e.Source is { } s ? GoalYear.HorizonTime(GoalYear.Onset(s), site) : null,
+                        e.PredictedTime is { } p ? GoalYear.HorizonTime(p, site) : null,
+                        e.Target is { } t ? GoalYear.HorizonTime(GoalYear.Onset(t), site) : null)).ToList();
+                }
+                return (list, m, times);
             }, cts.Token);
             (_goal, _goalResultSe, _goalResultCorrection, _site, _siteLabel, _siteIsCustom, _model, _resultRule, _resultAv) =
                 (sections, goalSe, correction, site, label, _custom, model, _rule, av);
             (_resultZodiac, _resultNorm, _results, _shifts) = (_zodiac, _norm, null, null);
+            (_moonResult, _eclTimes, _moonStats) = (moonResult, eclTimes, moonResult == null ? null : GoalYear.Stats(moonResult.Rows));
         }
         catch (OperationCanceledException) { _message = "Search cancelled."; }
         catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.PlanetPhenomena.GoalYear", ex); }

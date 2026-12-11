@@ -64,7 +64,7 @@ public sealed record GoalYearRow(GoalYearPeriod Period, string Letter, string Wh
 /// <para><b>Periods</b> (Steele's review of Hunger, ADART VI, 2006, pp. ix–xiii, in Aestimatio 4 (2007) 144–147; Gray
 /// 2009, table 2.6): Jupiter's Greek-letter phenomena from Y − 71, its Normal Star passages from Y − 83; Venus both from
 /// Y − 8; Mercury both from Y − 46; Saturn both from Y − 59; Mars's phenomena from Y − 79 and its passages from Y − 47;
-/// the Moon: the sums ŠÚ+na and ME+GE₆ of the second half of Y − 19, eclipses and the Lunar Six of Y − 18.</para>
+/// the Moon: the sums ŠÚ+na and ME+GE₆ of the last six months of Y − 19, eclipses and the Lunar Six of the 223 months before Y (see GoalYear.Moon.cs).</para>
 /// <para><b>Months and computed corrections</b>: Gray 2009 table 6.1. Mercury 569 months − 1 day; Venus 99 months − 3
 /// days (passages − 1); Mars 977 + 6 (phenomena), 581 + 14 (passages); Jupiter 878 + 1 (phenomena), 1027 − 7 (passages);
 /// Saturn 730 − 6 (phenomena), − 15 (passages).</para>
@@ -74,7 +74,7 @@ public sealed record GoalYearRow(GoalYearPeriod Period, string Letter, string Wh
 /// − 6 days (BM 41004) or − 5 days (BM 34560). Jupiter 71 and Mars 79 years: no correction in days in the texts
 /// (for Jupiter 71 years BM 34560 and the ACT give −5° or −6° in longitude).</para>
 /// </summary>
-public static class GoalYear
+public static partial class GoalYear
 {
     public static readonly IReadOnlyList<GoalYearPeriod> Periods = new GoalYearPeriod[]
     {
@@ -93,7 +93,7 @@ public static class GoalYear
     /// <summary>Lunar sections: (what, years before the goal year).</summary>
     public static readonly IReadOnlyList<(string What, int Years)> Lunar = new[]
     {
-        ("Sums ŠÚ+na and ME+GE₆, second half of the year", 19),
+        ("Sums ŠÚ+na and ME+GE₆, the last six months of the year", 19),
         ("Eclipses of the Sun and Moon (observed and predicted)", 18),
         ("Lunar Six", 18),
     };

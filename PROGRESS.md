@@ -656,3 +656,21 @@ Done:
   unchanged (console check of the JSON only).
 Left: nothing of the three. Not done: a mean-of-date grid beside the true one (would be a second matrix per frame);
 editing a saved instrument in place.
+
+## Goal-Year Moon sections (Opus round 10)
+Branch worktree-agent-a89982526193e6527 (from feat/make-functional 46fe9e0). No tests or launches (rule until
+2026-12-11); console harness in the session scratchpad `gym10/`.
+- Sources read: Steele 2007 (Aestimatio 4); Brack-Bernsen & Hunger 2002 (TU 11) section V; Brack-Bernsen & Hunger
+  2008 (SCIAMVS 9, BM 42282+42294): the six rules and the corrected cases; Brack-Bernsen, "Prediction of Days and
+  Pattern" (AfO 52): days stay, +1 for a corrected rule, −1 when NAN needs the addition; Brack-Bernsen 1999 (Swerdlow
+  ed., scanned): LBAT 1285, goal year SE 194, whole lunar section transcribed (table 1).
+- Done: core `Sky/GoalYear.Moon.cs` (Lunar Six of the months 223 before the goal year's, the six sums before them,
+  the Goal-Year rules with their corrected cases and days, eclipses with fingers and the Saros prediction); Goal-Year
+  mode of the planet card: Moon chip, sums / Lunar Six / eclipse tables, off the UI thread with progress and Cancel.
+  DECISIONS entry (top), TESTS-DEFERRED section of the same name. Both compile checks pass.
+- Done: LBAT 1285 compared row by row (DECISIONS): sums within ±2 UŠ, 12/13 day-1s, days mostly agree; found that
+  round 7 had checked the text against the wrong month (XII₂ SE 175, not I SE 176).
+- Left: KUR correction threshold (ours, 10 UŠ); the Babylonian Saros scheme itself; ADART VI beyond LBAT 1285; typing
+  a text's own values into the card; the deferred checks; Android compile; merge.
+- Owner questions (defaults applied): KUR threshold 10 UŠ (12 fits our months as well); Moon computed at the card's
+  place (Babylon by default) with upper limbs and no dip, as the Lunar crescent card.
