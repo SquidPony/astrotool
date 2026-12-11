@@ -553,8 +553,8 @@ public static partial class HistoricalEclipses
                 {
                     int j = i;
                     while (j < 2 * n && g[j + 1] < 0) j++;
-                    double from = i == 0 ? -n * step : Bisect(s => -G(s), (i - n) * step, (i - 1 - n) * step);
-                    double to = j == 2 * n ? n * step : Bisect(s => -G(s), (j - n) * step, (j + 1 - n) * step);
+                    double from = i == 0 ? -n * step : BisectSeconds(s => -G(s), (i - n) * step, (i - 1 - n) * step);
+                    double to = j == 2 * n ? n * step : BisectSeconds(s => -G(s), (j - n) * step, (j + 1 - n) * step);
                     raw.Add((from, to, i == 0, j == 2 * n));
                     i = j;
                 }
@@ -570,7 +570,7 @@ public static partial class HistoricalEclipses
                     }
                     double m = (a + b) / 2;
                     if (G(m) < 0)
-                        raw.Add((Bisect(s => -G(s), m, (i - 1 - n) * step), Bisect(s => -G(s), m, (i + 1 - n) * step), false, false));
+                        raw.Add((BisectSeconds(s => -G(s), m, (i - 1 - n) * step), BisectSeconds(s => -G(s), m, (i + 1 - n) * step), false, false));
                 }
             }
 
