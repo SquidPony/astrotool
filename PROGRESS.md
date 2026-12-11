@@ -540,8 +540,16 @@ Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
 
 ## Babylonian calendar and planetary phenomena (Opus round 8)
 Branch worktree-agent-a65c144b3b4ea3771 (from feat/make-functional 58ea404). No tests or launches (rule until
-2026-12-11); checks go to TESTS-DEFERRED.md; console harness in the session scratchpad `bab/`.
-- Source: P&D's month table as encoded in R. H. van Gent's converter (babycal_dat.js, fetched to scratchpad
-  `bab/dl1`): intercalations, kings, every day 1 from 626 BCE to 76 CE (used only to check, not copied in).
-- Done: (in progress) Heliacal.cs: one-twilight entry for planets.
-- Left: BabylonianCalendar core; dates on Normal Stars / Lunar Six; horizon dip; planetary phenomena card.
+2026-12-11); checks in TESTS-DEFERRED.md under the same heading; console harness in the session scratchpad `bab/`.
+Both compile checks pass (Windows target, tests project). Not merged. DECISIONS entry of the same name has the numbers.
+- Done: `Sky/BabylonianCalendar.cs` (crescent months at Babylon, numbered by Parker-Dubberstein's intercalations via
+  van Gent's converter table, 19-year cycle after 499 BCE, kings to SE 160; cycle carried on after 76 CE, estimated
+  before 626 BCE, both marked). Labels match P&D for all 8,670 months; day 1 the same in 93.6 % (Schoch rule).
+- Done: Babylonian date column on Normal Stars rows (checkbox) and on the Lunar Six; the crescent card's month names
+  now come from the calendar. Lunar Six eye height (dip 1.76' sqrt h), default 0 m (SMH 2016 use no height).
+- Done: `Sky/PlanetPhenomena.cs` + `PlanetPhenomenaCard.razor` (after Normal Stars): Gamma Phi Theta Psi Omega / Xi Omega Gamma
+  Sigma, stations, oppositions, conjunctions; arcus visionis (Ptolemy, default) or the physical model; Babylonian dates.
+- Left: the deferred checks; Android compile; merge; month-level check of planet records (Diary months); Jupiter/Mars
+  records; a Theta threshold of its own; zodiac sign per phenomenon; a sourced height for the walls of Babylon.
+- Owner questions (defaults applied): calendar rule Schoch (matches P&D best) rather than the card's Yallop; Lunar Six
+  eye height 0 m; planet rule arcus visionis (closer to the Saturn records) rather than the physical model.
