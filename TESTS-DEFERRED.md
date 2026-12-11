@@ -290,16 +290,10 @@ Sky-view checks assume the default site unless a line names another.
 ### Saros scheme and text comparison (Opus round 11)
 
 ### Zenith passages and gnomon (Opus round 12)
-- Windows app, Tools › Zenith passages: default year and site, Compute shows the progress text, Cancel says "Cancelled."; a site at 40° N gives the outside-the-tropics note.
-- Same card: passage tables (±4 days, the passage row highlighted, "disc over the zenith" on 2–3 days); interval rows with 13/20 marks; BCE year (e.g. 500 BCE) gives Julian dates and the DateNotice.
-- Same card: horizon calendar with a saved skyline vs level horizon; the limb select changes azimuths by about 0.3°; nadir checkbox adds rows; hover titles show miss and step.
-- Gnomon: height, slope, facing, square-to-surface tick update the numbers and plot at once; a vertical wall with a plumb gnomon shows the message; "Sky's time" copies the sky's instant.
-- Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
 
 ### MUL.APIN and decans (Opus round 12)
 - MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.)
-- Tools › MUL.APIN: the star list table fills (65 rows) on Windows and the phone; columns scroll sideways on the phone.
-- Changing epoch, latitude, place, AV offset and "count uncertain" recomputes at once; AV offset clears an old scan.
+- Tools › MUL.APIN: the star list table fills (65 rows) on the phone. [Tier 3] (Windows, and 360 px emulation with the columns scrolling sideways: passed 2026-12-11)
 
 ### Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
 

@@ -33,6 +33,10 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   solar note is now part of the expression.
 - **`dim` had no CSS rule**: MUL.APIN's uncertain groups and the medicine-wheel lines outside the tolerance were meant
   to be dim and were not. `.data-table tr.dim td, .data-table td.dim` now are.
+- **Zenith card, a line's number was off, not the app:** "the limb select changes azimuths by about 0.3°". At
+  Chichén Itzá (20.7° N) upper limb against centre moves sunrise and sunset by 0.11°, which is right there: the Sun
+  climbs steeply (about 69° to the horizon), so its 0.27° semi-diameter in altitude is about 0.1° of azimuth; 0.3°
+  holds only at high latitudes.
 - Small text fixes: "Field log · 1 sightline" (was "1 sightlines"); the Sightline panel's refraction note writes a
   negative temperature with a minus sign.
 - **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
