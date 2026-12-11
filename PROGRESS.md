@@ -1184,3 +1184,11 @@ what's new since 1.6.0. 1.18.1 is on the owner's phone. Grid on 1.18.1: +0.6 ms 
 Left in TESTS-DEFERRED (each annotated): owner-needed checks (camera/live sky, portrait, airplane, clipboard, 3-hour
 run), VizieR rebuild, terrain-tile downloads, side-by-side old build, Tier 4 sources. Owner questions: see each
 section's list (defaults applied). Retry Dr. Merriot's dissertation fetch (MSU ScholarWorks was down).
+
+## Field data export (2026-12-11)
+Branch worktree-agent-a6b6a54c5dbe9ce6d (on feat/make-functional ad5efae). Item 17 of docs/research/archaeoastronomy-needs.md.
+- Done: Core `FieldData` (KML 2.2 + GeoJSON writers by hand, WGS84 geodesic sightline lines, import parse with checks,
+  merge planning that never deletes; duplicates = within 1 s and 0.0005° azimuth) and `ExportFiles` (cache-dir writer,
+  fixed names `astrotool-export-field-data.{kml,geojson,csv}` only). Tests: FieldDataTests, ExportFilesTests,
+  FieldDataSaveCompatTests.
+- Next: Tools › Field log export/import UI (FieldDataCard), instrument editing in Settings, docs, Windows check.
