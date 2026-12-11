@@ -156,6 +156,12 @@ public sealed record LunarSixOptions
     public HorizonProfile? Horizon { get; init; }
     public double PressureHPa { get; init; } = Archaeo.StandardPressureHPa;
     public double TemperatureC { get; init; } = Archaeo.StandardTemperatureC;
+    /// <summary>
+    /// Observer's eye above the plain (m), e.g. on a wall or a temple terrace: the level horizon then lies
+    /// <see cref="LunarCrescent.DipDeg"/> below the astronomical one. Not applied to a measured skyline, which is already
+    /// seen from the observer's height.
+    /// </summary>
+    public double ObserverHeightM { get; init; }
 }
 
 /// <summary>One of the Lunar Six: the interval between the Sun's and the Moon's crossing of the horizon.</summary>
@@ -547,7 +553,7 @@ public static class LunarCrescent
     /// the sunset of the first evening that passes <paramref name="criterion"/>; KUR is taken on the last morning
     /// that passes it before the next conjunction. Risings and settings follow <paramref name="horizon"/>: apparent
     /// horizon (Bennett refraction for the given pressure and temperature), topocentric Moon, upper limbs or centres,
-    /// the measured skyline if one is given; no dip of the horizon. With ΔT uncertain by 30 s or more the whole
+    /// the measured skyline if one is given, else a level horizon lowered by the dip for the observer's height. With ΔT uncertain by 30 s or more the whole
     /// month is repeated at ΔT ± σ.
     /// </summary>
     public static LunarSixMonth LunarSix(GeoLocation where, SkyTime inMonth, CrescentCriterion criterion,
@@ -680,7 +686,7 @@ public static class LunarCrescent
         if (o.UpperLimb)
             alt += Math.Asin((body == Body.Sun ? SunRadiusKm : MoonRadiusKm) / (eq.dist * AE.KM_PER_AU)) / Deg;
         alt += Archaeo.RefractionForTrue(alt, o.PressureHPa, o.TemperatureC);
-        return alt - (o.Horizon?.AltitudeAt(hor.azimuth) ?? 0);
+        return alt - (o.Horizon?.AltitudeAt(hor.azimuth) ?? -DipDeg(o.ObserverHeightM));
     }
 
     /// <summary>
@@ -728,6 +734,13 @@ public static class LunarCrescent
         }
         return (lo + hi) / 2;
     }
+
+    /// <summary>
+    /// Dip of the sea-level (plain) horizon for an eye <paramref name="heightM"/> metres up, degrees: 1.76′ √h, the
+    /// navigators' rule with the usual allowance for terrestrial refraction (geometric dip 1.93′ √h). 10 m: 5.6′;
+    /// 30 m: 9.6′. Heights are clamped to 0–3000 m.
+    /// </summary>
+    public static double DipDeg(double heightM) => heightM > 0 ? 1.76 * Math.Sqrt(Math.Min(heightM, 3000)) / 60 : 0;
 
     // ---------------------------------------------------------------- helpers
 

@@ -135,6 +135,84 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   from ORB6's elements, not quoted. Licence: ORB6 is a USNO/GSU compilation, credited in Settings; FK5 and Gaia DR3
   were already credited (owner question 9).
 
+## 2026-12-10 Babylonian calendar, Lunar Six dip, planetary Greek-letter phenomena (Opus round 8)
+Code: `AstroTool.Core/Sky/BabylonianCalendar.cs`, `Sky/PlanetPhenomena.cs`, `LunarSixOptions.ObserverHeightM` and
+`LunarCrescent.DipDeg`, `HeliacalPhysical.PlanetTwilight` (one twilight, same verdict as `Find`). Cards: Babylonian
+dates on `NormalStarsCard` and the Lunar Six (`LunarCrescentCard`), new `PlanetPhenomenaCard` after Normal Stars.
+Compiled only (rule until 2026-12-11); numbers from a console harness in the session scratchpad (`bab/harness`).
+- **Source of the calendar.** Parker and Dubberstein, *Babylonian Chronology 626 B.C.–A.D. 75* (4th ed. 1971), read
+  through R. H. van Gent's Babylonian calendar converter (webspace.science.uu.nl/~gent0113/babylon/, file
+  `stylefiles/babycal_dat.js`, fetched 2026-12-10): the day 1 (Julian day number) of all 8,670 months from Nisannu
+  626 BCE to Addaru 76 CE with year and month (VI₂, XII₂ coded), and a king list by SE year. The book itself was not seen.
+  Only facts are in the code: the 48 intercalary years before the cycle, the cycle rule, P&D's four departures from it,
+  the kings. P&D's day-1 dates are used only to check (not copied in).
+- **What the table says.** From SE −187 (499/498 BCE) every year follows the 19-year cycle: Addaru II in SE years ≡ 1,
+  4, 7, 9, 12, 15 (mod 19), Ulūlu II in ≡ 18; except SE −134 (447/446) and −115 (428/427) with Addaru II in place of
+  Ulūlu II, and SE −73 (386/385) Addaru II / −72 (385/384) none in place of the reverse. Before that, irregular. This
+  matches Britton's "about 498 BCE" for the start of the cycle (quoted in the brief; Britton 2007 not read).
+- **Method.** Lunations are numbered as in Meeus ch. 49 (mean new moon 2451550.09766 + 29.530588861 k, TT; from
+  memory, used only to count). P&D's first Nisannu (5 April 626 BCE) is lunation −32,464, and every one of their
+  8,670 months is the next lunation after the one before (checked: no gaps). Year, month and intercalary flag follow
+  from the table; day 1 is our own first crescent at Babylon (`LunarCrescent`, 29-or-30-day rule), so a date can be a
+  day off P&D where the crescent is borderline. Days run from sunset to sunset at Babylon (the almanac sunset).
+  P&D's Julian date is the day after the evening that begins the Babylonian day (their 23 April 568 BCE = evening of
+  22 April), checked against VAT 4956.
+- **Default rule Schoch (Indian), not Yallop.** P&D computed with Schoch's criterion. Against their day 1: Schoch 8,114
+  of 8,670 the same day (93.6 %), 439 a day early, 115 a day late, 2 by two days; Yallop A–B 8,004 (92.3 %); Odeh A
+  88 % (late), lag 48 min 88 %, Yallop A–C 83 % (early). End to end, `DateOf` at 3,000 random instants gives P&D's
+  day, month and year 93.4 % of the time. One outside check: the Diary BM 36390 puts the lunar eclipse of 20 Sept
+  331 BCE (evening) on 13 Ulūlu; P&D's table and ours both give 14, so the month began a day later than either
+  computation (van Gent's page caption; the tablet not read).
+- **Outside the table.** After 76 CE the cycle is carried on (marked "*": no tablets). Before 626 BCE (marked "?"),
+  Nisannu is the month whose mean conjunction falls 8.4 days before to 21.1 after the spring equinox: the window
+  centred on P&D's 626–500 BCE mean (+6.4 d; their range there −23 to +31 d, so a year can be a month off). The 13th
+  month of such a year is called XII₂ without evidence.
+- **Years and kings.** SE from 311 BCE (Arsacid = SE − 64 shown beside it); before that the king and regnal year from
+  van Gent's list (P&D): accession years count to the old king; 626/625 is shown as "Nabopolassar, accession year";
+  Alexander III's Babylonian years continue his Macedonian count (+6), Philip III and Alexander IV +1 (van Gent's
+  offsets, not checked against P&D). Kings are named up to SE 160 as in van Gent; SE only after that.
+- **Lunar Six dip.** `ObserverHeightM` lowers the level horizon by 1.76′ √h (navigators' rule with terrestrial
+  refraction; geometric 1.93′ √h; both from memory). Default 0 m. The brief asked for the walls of Babylon "as SMH
+  2016 use", but SMH 2016 (Proc. R. Soc. A 472, read 2026-12-10 on PMC) use no height: Babylon "lies in a flat plain",
+  no horizon-profile correction, mean refraction 34′. So 0 m stays the default and the height is a setting (owner
+  question). Effect, GN 10767 (Huber's month in Brack-Bernsen): 0 m ŠÚ 13.31 na 1.96 ME 7.90 GE₆ 1.36; 10 m 13.00,
+  2.25, 8.20, 1.07; 30 m 12.78, 2.47, 8.42, 0.85 (Huber 13.1, 2.2, 8.0, 1.3); NA and KUR move < 0.02 UŠ. The Babylonian
+  days of that month (SE 181 IV 1, 12, 13, 13, 14, 27) agree with Huber's day numbers. Not applied with a skyline.
+- **Planetary phenomena: definitions.** Γ Φ Θ Ψ Ω (outer), Ξ Ω Γ Σ (Venus, Mercury) as in Gray 2009 table 1.4
+  and the usual literature. Visibility steps day by day outward from each conjunction: the first seen twilight after it
+  is Γ / Ξ, the first seen stepping back from it is Ω / Σ (so a first sighting is the first, whatever the Moon does
+  later). Θ: stepping back from opposition, the first evening on which the planet rises after sunset with the Sun at
+  least AV down. Stations: extremes of apparent longitude on the true ecliptic of date (golden section to ~1 min).
+  Oppositions and conjunctions refined to apparent longitude of date.
+- **Visibility thresholds.** Default: arcus visionis, the Sun's true altitude ≤ −AV when the planet is at true altitude
+  0 (the definition `Heliacal` uses for stars), with Ptolemy's values, Almagest XIII.7 (Toomer 1984): Saturn 11°,
+  Jupiter 10°, Mars 11½°, Venus 5°, Mercury 10° (as already tabulated in docs/research/heliacal-visibility.md, with
+  Schoch's ranges). Option: the app's physical model, each twilight as `HeliacalPhysical` judges it (Schaefer;
+  k derived, humidity 40 %). Θ is always by arcus visionis.
+- **Against Babylonian records** (Babylon, ΔT as the app; record texts as quoted in Gray 2009, appendix B and table
+  2.5, thesis fetched from etheses.dur.ac.uk/101; month of the record not in the excerpt, so the month is taken to be
+  ours (the sign agrees) and only the day compared):
+  Saturn Γ SE 38 rec. 21 (ideal 19): AV 14 XII, physical 26 XII. SE 102 rec. 22: AV 20 II, phys 27 II. SE 109 rec.
+  ~11 (ideal 11): AV 9 V, phys 17 V. SE 126 rec. 22 (ideal 21): AV 21 XII, phys 6 XII₂. SE 143 rec. 27: AV 23 VI,
+  phys 29 VI. Saturn Ω SE 148 "from the 11th I did not see it": AV 15 VIII, phys 7 VIII. Saturn Θ SE 48 rec. 18: ours
+  10 IX, 13 days before opposition (the record fits AV ≈ 4–5° for Θ, if the month is IX). Venus Γ SE 192 rec. ~25:
+  AV 20 I, phys 25 I. Mercury Ω SE 206 rec. 5: AV 7 III, phys 27 II.
+  So Ptolemy's AV is 1–7 days early for Saturn Γ (implied Babylonian AV ≈ 12–13°, inside Schoch's 10.5–13°), the
+  physical model 2–14 days late (it implies 14–18° for Saturn, too strict at Babylon's derived k); for Venus the
+  model hit the day; Mercury one case each way. Hence arcus visionis is the default rule on the card.
+- **Modern check** (Astronomy Engine; values I remember from almanacs, not fetched): Mars Φ 2024-12-06 23:33 UT,
+  ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01; Jupiter Φ 2024-10-09 07:04, ☍ 2024-12-07 20:57, Ψ 2025-02-04 09:39;
+  Saturn Φ 2024-06-29, ☍ 2024-09-08 04:33, Ψ 2024-11-15; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ
+  2025-04-13; Mercury inferior ☌ 2024-08-19, 2024-12-06, 2025-03-24: all on the published days.
+- **From memory, not checked against a source:** Meeus's mean-new-moon constants (counting only); the dip rule 1.76′ √h;
+  the 2024-25 almanac dates above; that P&D used Schoch's criterion; Britton's 498 BCE (from the brief).
+- **Speed (PC, Release).** Calendar: about 20–25 ms per block of 6 months touched, then ~0.1 ms per date; P&D's whole
+  range (8,670 months) in 8 s. Planet phenomena, arcus visionis: 30–70 ms per planet and two years; physical 50–280 ms
+  (Mercury the slowest).
+- **Not done.** Recorded-month check of the planet records (needs the Diary month); Θ threshold of its own; Jupiter
+  and Mars records; the Babylonian sidereal zodiac sign of each phenomenon; ΔT ± σ for phenomena; the walls of Babylon
+  as a preset height (no source for a height found).
+
 ## 2026-12-10 Close approaches (Normal Stars): list, cubit, method and what it agrees with (Fable round 7)
 - **What it is.** Tools page card "Close approaches (Normal Stars)" (`Components/Pages/NormalStarsCard.razor`), engine
   `AstroTool.Core/Sky/CloseApproaches.cs`, table and units `AstroTool.Core/Sky/NormalStars.cs`. Passages of the Moon,

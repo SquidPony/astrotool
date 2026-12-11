@@ -54,7 +54,7 @@
     </div>
     <div class="row">
         <label class="check" title="A month has 29 or 30 days whatever the sky does: after day 30 the next month begins even if the rule says the crescent was not yet seen"><input type="checkbox" @bind="_thirty" /> 29 or 30 days</label>
-        <label class="check" title="Number the months from Nisannu, taken as the first month beginning on or after the spring equinox. Intercalary months are not predicted."><input type="checkbox" @bind="_names" /> Babylonian month names</label>
+        <label class="check" title="Name each lunation's month and year as the Babylonian calendar did: Parker and Dubberstein's intercalations 626 BCE – 76 CE (the 19-year cycle after 499 BCE), and a Babylonian date column in the Lunar Six"><input type="checkbox" @bind="_names" /> Babylonian calendar</label>
         <label class="check" title="Also the old crescent on the mornings before conjunction (needed for KUR)"><input type="checkbox" @bind="_mornings" /> Old crescent</label>
     </div>
     <details class="date-notice">
@@ -70,6 +70,7 @@
             <label class="check" title="First and last gleam: the upper limbs of Sun and Moon on the apparent horizon"><input type="radio" name="l6limb" checked="@_upperLimb" @onchange="() => _upperLimb = true" /> Upper limbs</label>
             <label class="check" title="The centres of Sun and Moon on the apparent horizon"><input type="radio" name="l6limb" checked="@(!_upperLimb)" @onchange="() => _upperLimb = false" /> Centres</label>
             <label class="check" title="@(SkylineAvailable ? "Risings and settings on this site's measured skyline (Lunar Six), and the crescent must clear it (Schaefer model)" : "No skyline is set for this site, or another place is chosen")"><input type="checkbox" @bind="_useHorizon" disabled="@(!SkylineAvailable)" /> Site skyline</label>
+            <label class="check" title="The observer's eye above the plain, e.g. on the city wall or a temple terrace: the level horizon dips 1.76′ √h below the astronomical one (5.6′ at 10 m, 9.6′ at 30 m), so the Sun and Moon rise earlier and set later. Not used with a measured skyline.">Eye height <input class="astro-input" type="number" step="5" min="0" max="3000" style="width:5em" @bind="_eyeHeight" /> m</label>
         </div>
         <p>Sunset and moonset for the lag, and so the best time and every rule, are almanac ones: upper limb, 34′ refraction, level
             horizon. The skyline is used by the Schaefer model and by the Lunar Six only.</p>
@@ -88,9 +89,10 @@
     {
         <div class="card-title sub">@_starts.Count month beginnings · @_siteLabel</div>
         <p class="note-dim">Day 1 begins at the sunset named, the first evening that passes “@LunarCrescent.CriterionName(_ranCriterion)”.
-            Times are local mean time at the place; dates in the @CalName. @if (_ranNames) { <span>Month names: Nisannu is taken as the first
-            month beginning on or after the spring equinox. The Babylonians' own intercalations are not predicted, so a name can be a month
-            off, and a 13th month is only marked.</span> } Tap a month for its evenings, mornings and Lunar Six.</p>
+            Times are local mean time at the place; dates in the @CalName. @if (_ranNames) { <span>Months and years: each lunation named as in
+            Parker and Dubberstein's table (626 BCE – 76 CE: their intercalations, the 19-year cycle from 499 BCE); after 76 CE the cycle carried on
+            (marked *), before 626 BCE Nisannu estimated from the equinox (marked ?). The day 1 shown here is this place's and this rule's.</span> }
+            Tap a month for its evenings, mornings and Lunar Six.</p>
         @foreach (var m in _starts.Take(_limit))
         {
             var mm = m;
@@ -98,7 +100,7 @@
             <div class="ev @(open ? "is-selected" : "")">
                 <span class="ev-icon">☽</span>
                 <div class="ev-main" style="cursor:pointer" @onclick="() => Toggle(mm)">
-                    <div class="ev-title">@DateOf(m.Sighting.SunEvent)@(m.BabylonianName is { } bn ? " · " + bn : "")@(m.LengthDays is { } len ? $" · {len} days" : "")</div>
+                    <div class="ev-title">@DateOf(m.Sighting.SunEvent)@(_ranNames ? " · " + BabMonth(m) : "")@(m.LengthDays is { } len ? $" · {len} days" : "")</div>
                     <div class="ev-detail">@Summary(m)</div>
                     @if (ShiftNote(m) is { } sn)
                     {
@@ -139,12 +141,12 @@
                 @if (_six is { } six && ReferenceEquals(_sixFor, m))
                 {
                     var n = six.Nominal;
-                    <div class="card-title sub">Lunar Six <small>(@(_sixUpper ? "upper limbs" : "centres") on the @(_sixSkyline ? "site skyline" : "level apparent horizon"), @_sixPressure.ToString("F0", Inv) hPa, @_sixTemp.ToString("F0", Inv) °C)</small></div>
+                    <div class="card-title sub">Lunar Six <small>(@(_sixUpper ? "upper limbs" : "centres") on the @(_sixSkyline ? "site skyline" : _sixEye > 0 ? $"level apparent horizon seen from {_sixEye.ToString("F0", Inv)} m (dip {(LunarCrescent.DipDeg(_sixEye) * 60).ToString("F1", Inv)}′)" : "level apparent horizon"), @_sixPressure.ToString("F0", Inv) hPa, @_sixTemp.ToString("F0", Inv) °C)</small></div>
                     <div class="data-wrap">
                         <table class="data-table">
-                            <thead><tr><th></th><th>Interval</th><th>Day</th><th>Date</th><th>From – to</th><th>min</th><th>UŠ</th>@if (six.Minus != null) { <th>ΔT ± σ</th> }</tr></thead>
+                            <thead><tr><th></th><th>Interval</th><th>Day</th><th>Date</th><th>From – to</th><th>min</th><th>UŠ</th>@if (six.Minus != null) { <th>ΔT ± σ</th> }@if (_sixBab != null) { <th title="The day at Babylon in the Babylonian calendar: months from the first crescent at Babylon by Schoch's rule, Parker and Dubberstein's intercalations">Babylonian</th> }</tr></thead>
                             <tbody>
-                                @foreach (var (v, lo, hi, what) in SixRows(six))
+                                @foreach (var (v, lo, hi, what, idx) in SixRows(six).Select((r, i) => (r.V, r.Lo, r.Hi, r.What, i)))
                                 {
                                     <tr>
                                         <td><b>@what.Name</b></td>
@@ -157,10 +159,11 @@
                                             <td>@v.Minutes.ToString("F1", Inv)</td>
                                             <td><b>@v.Us.ToString("F2", Inv)</b></td>
                                             @if (six.Minus != null) { <td>@SixSpread(v, lo, hi)</td> }
+                                            @if (_sixBab != null) { <td title="@(_sixBab[idx]?.Long)">@(_sixBab[idx]?.Short ?? "—")</td> }
                                         }
                                         else
                                         {
-                                            <td colspan="@(six.Minus != null ? 6 : 5)" class="note-dim">@what.Missing</td>
+                                            <td colspan="@(5 + (six.Minus != null ? 1 : 0) + (_sixBab != null ? 1 : 0))" class="note-dim">@what.Missing</td>
                                         }
                                     </tr>
                                 }
@@ -184,8 +187,10 @@
                         visibility; ŠÚ at the last moonset before sunrise and na at the first moonset after sunrise; ME at the last moonrise
                         before sunset and GE₆ at the first moonrise after sunset; KUR on the last morning the Moon is seen. Day 1 begins at
                         the sunset of first visibility by the rule chosen; ME and GE₆ are dated, as in the Diaries and Goal-Year texts, by
-                        the day that begins at their sunset (ME is measured just before it), so they fall on consecutive days. Topocentric Moon, refraction by Bennett's formula; the dip of the horizon for a raised observer is not
-                        included. The Diaries' own measurements scatter by a degree or two about such values, more for long intervals.</p>
+                        the day that begins at their sunset (ME is measured just before it), so they fall on consecutive days. Topocentric Moon, refraction by Bennett's formula;
+                        a raised observer (Eye height, in the settings) sees the level horizon lowered by the dip, 1.76′ √h. The Diaries' own measurements scatter by a degree or two about such values, more for long intervals.@if (_sixBab != null) { <span> Babylonian: the day at Babylon in the Babylonian calendar
+                        (months from the first crescent at Babylon by Schoch's rule, Parker and Dubberstein's intercalations), which can differ by a day from the
+                        Day column when this place or rule differs.</span> }</p>
                 }
             }
         }
@@ -207,6 +212,8 @@
     private int _fromYear, _fromMonth = 1, _months = 13;
     private CrescentCriterion _criterion = CrescentCriterion.Yallop, _ranCriterion;
     private bool _thirty = true, _names, _mornings = true, _upperLimb = true, _useHorizon = true;
+    private double _eyeHeight, _sixEye;
+    private BabylonianDate?[]? _sixBab;
     private double? _k, _tempC;
     private double _rh = 40, _age = 36;
     private bool _busy, _sixBusy;
@@ -273,8 +280,8 @@
         double startUt = AstroCalendar.UtDays(new CalendarDate(_fromYear, Math.Clamp(_fromMonth, 1, 12), 1, 0, 0, 0, cal)) - site.LongitudeDeg / 360;
         double endUt = startUt + months * 29.530589;
         bool names = _names, thirty = _thirty;
-        // The month in progress on the 1st, and with names the year back to its Nisannu.
-        double searchFrom = startUt - 31 - (names ? 400 : 0);
+        // The month in progress on the 1st.
+        double searchFrom = startUt - 31;
         var horizon = _useHorizon && SkylineAvailable ? Astronomy.Horizon : null;
         var options = new CrescentOptions
         {
@@ -300,7 +307,7 @@
             {
                 using var scope = DeltaT.Use(model);
                 var lunations = LunarCrescent.Find(site, new SkyTime(searchFrom), new SkyTime(endUt), options, Progress, cts.Token);
-                var all = LunarCrescent.MonthStarts(lunations, criterion, thirty, names);
+                var all = LunarCrescent.MonthStarts(lunations, criterion, thirty);
                 // Keep the month in progress at the start and those that begin in the span asked for.
                 int first = all.FindLastIndex(m => m.Sighting.SunEvent.Ut <= startUt);
                 return all.Skip(Math.Max(first, 0)).ToList();
@@ -346,19 +353,31 @@
         bool upper = _upperLimb;
         var skyline = _useHorizon ? _ranHorizon : null;
         double pressure = Archaeo.PressureAtHeight(site.HeightM), temp = _tempC ?? Archaeo.StandardTemperatureC;
-        var horizon = new LunarSixOptions { UpperLimb = upper, Horizon = skyline, PressureHPa = pressure, TemperatureC = temp };
+        double eye = double.IsFinite(_eyeHeight) ? Math.Clamp(_eyeHeight, 0, 3000) : 0;
+        bool bab = _ranNames;
+        var horizon = new LunarSixOptions { UpperLimb = upper, Horizon = skyline, PressureHPa = pressure, TemperatureC = temp, ObserverHeightM = eye };
         var inMonth = m.Lunation.Conjunction.AddDays(2);
         var cts = _sixCts = new CancellationTokenSource();
         _sixBusy = true;
         try
         {
-            var six = await Task.Run(() =>
+            var (six, babDates) = await Task.Run(() =>
             {
                 using var scope = DeltaT.Use(model);
-                return LunarCrescent.LunarSix(site, inMonth, criterion, horizon, options);
+                var r = LunarCrescent.LunarSix(site, inMonth, criterion, horizon, options);
+                BabylonianDate?[]? d = null;
+                if (bab)
+                {
+                    // The Babylonian day of each interval, by the same dating rule as the Day column: NA, ME and GE₆ by
+                    // the day that begins at their sunset, ŠÚ, na and KUR by the night before their sunrise.
+                    var cal = new BabylonianCalendar();
+                    d = r.Nominal.All.Select((v, i) => v == null ? null
+                        : cal.DateOf(i is 0 or 3 or 4 ? v.SunEvent.AddDays(0.02) : v.SunEvent, cts.Token)).ToArray();
+                }
+                return (r, d);
             }, cts.Token);
             if (!cts.IsCancellationRequested)
-                (_six, _sixFor, _sixUpper, _sixSkyline, _sixPressure, _sixTemp) = (six, m, upper, skyline != null, pressure, temp);
+                (_six, _sixFor, _sixUpper, _sixSkyline, _sixPressure, _sixTemp, _sixEye, _sixBab) = (six, m, upper, skyline != null, pressure, temp, skyline != null ? 0 : eye, babDates);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { _sixMessage = "Could not compute: " + ex.Message; AppLog.Error("Tools.LunarSix", ex); }
@@ -446,6 +465,13 @@
     private string PhysTitle(CrescentSighting s) => s.Physical is { } p
         ? $"Best at {Clock(p.Time)}: Moon {p.MoonAltDeg.ToString("F1", Inv)}° up, Sun {p.SunAltDeg.ToString("F1", Inv)}°, crescent {p.Magnitude.ToString("F1", Inv)} mag, {p.MagAtEye.ToString("F1", Inv)} after {p.ExtinctionMag.ToString("F1", Inv)} mag of extinction (k = {p.ZenithExtinction.ToString("F2", Inv)}); eye's limit {p.LimitingMag.ToString("F1", Inv)} against a sky of {p.SkyMagPerArcsec2.ToString("F1", Inv)} mag/arcsec²"
         : "The Moon sets before the Sun, or the model was not run";
+
+    /// <summary>"I Nisannu · Nbk II 37": the lunation's month and year in the Babylonian calendar (BabylonianCalendar.Label).</summary>
+    private static string BabMonth(MonthStart m)
+    {
+        var (y, month, ic) = BabylonianCalendar.Label(BabylonianCalendar.LunationOf(m.Lunation.Conjunction.Ut));
+        return $"{BabylonianCalendar.MonthText(month, ic)} · {BabylonianCalendar.YearShort(y)}";
+    }
 
     private string Summary(MonthStart m)
     {

@@ -503,3 +503,23 @@ list after the reset and delete lines as they are done.
 - stars.csv: 41,205 rows; bright list (V < 6.6) 9,904; no star both in stars.csv and tycho2.bin (R Leo, R Cas, U Ori now only in stars.csv).
 - Sky view at default limit: Mira, R Leo, R Hya, χ Cyg drawn; nothing new at R Leo's place in the faint layer (no double dot).
 - Start-up time on the phone with the larger stars.csv (+146 kB): bright-list load not slower than before (perf.log).
+
+## Babylonian calendar and planetary phenomena (Opus round 8)
+- `BabylonianCalendar.Label(-32464 + n)` for every month of P&D's table (626 BCE – 76 CE) gives P&D's year, month and VI₂/XII₂ (harness: 8,670 of 8,670).
+- `BabylonianCalendar` (Schoch) day 1 against P&D's day 1 minus one (their Julian date follows the evening): same day in ≥ 93 % of months, never off by more than 2 (harness: 8,114 same, 439 a day early, 115 a day late, 2 by two days).
+- `DateOf` at random instants in the table: day, month and year as P&D (harness 93.4 % of 3,000); a time 10 min after a Babylon sunset belongs to the new day, 10 min before to the old one.
+- `DateOf`: 23 April 568 BCE noon = 1 I Nebuchadnezzar II 37; 3 April 311 BCE = 1 I SE 1; 20 Sept 331 BCE 22h = 14 VI Darius III 5 (P&D; the Diary BM 36390 says 13).
+- `YearInfo`: SE −134, −115, −73 Addaru II, −72 none (P&D's departures from the cycle); SE 387+ basis Cycle; SE −315 basis Estimated; CycleIntercalation(1)=12, (18)=6, (2)=null.
+- Before 626 BCE every year has 12 or 13 months and Nisannu's conjunction lies 8.4 days before to 21.1 after the equinox; across 626 BCE the months run on without a gap or a repeat.
+- `LunarSixOptions.ObserverHeightM`: 0 m gives the round-7 values; GN 10767 at 30 m: ŠÚ 12.78, na 2.47, ME 8.42, GE₆ 0.85 UŠ (NA and KUR change < 0.02); a skyline ignores the height.
+- `LunarCrescent.DipDeg`: 10 m = 5.6′, 30 m = 9.6′, negative or NaN height = 0.
+- `PlanetPhenomena.Find` stations and oppositions 2024-25 (London): Mars Φ 2024-12-06 23:33, ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01 UT; Jupiter Φ 2024-10-09, ☍ 2024-12-07 20:57, Ψ 2025-02-04; Saturn ☍ 2024-09-08 04:33; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ 2025-04-13; within 10 min of a published almanac.
+- `PlanetPhenomena.Find` at Babylon, arcus visionis: Saturn Γ SE 126 on 21 XII (record 22, ideal 21); Venus Γ SE 192 within 5 days of 25 I; every outer-planet synodic period yields Ω, ☌, Γ, Φ, Θ, ☍, Ψ in that order.
+- Mercury, physical rule: an apparition with no visible day returns a row with the "not seen" note (no time, no Babylonian date) rather than nothing.
+- `HeliacalPhysical.Find` after the OneTwilight refactor gives the same results as before for Sirius 2025 at Alexandria and Venus 2026 (the existing heliacal tests).
+- Planetary phenomena card: on the Tools page after Close approaches; planet chips toggle; Babylon is the default place; Arcus visionis is the default rule; AV box blank = Ptolemy; physical rule shows k, humidity, skyline.
+- Card: "Find phenomena" shows progress and Cancel; 5 planets × 100 years finishes (PC est. 15–20 s with dates); the table scrolls sideways at 360 px; "Show more" past 300 rows.
+- Card: Babylonian column off hides the column; missing apparitions show the note and "—"; "Sky ›" opens the sky at the phenomenon with the planet selected and the Babylon visit label.
+- Normal Stars card: "Babylonian dates" adds a column and a detail line; Moon × 32 stars for 20 years with dates still finishes (est. +1–2 s on a PC); progress reaches 100 %.
+- Crescent card: "Babylonian calendar" names each month as P&D (e.g. VAT 4956 year: "I Nisannu · Nbk II 37" on 22 April 568 BCE); the Lunar Six table gets a Babylonian column; Eye height 30 m changes ŠÚ/na/ME/GE₆ by about ±0.5 UŠ and the subtitle shows the dip.
+- Android target compiles (only Windows and the tests project were compiled).
