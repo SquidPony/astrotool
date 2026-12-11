@@ -1,0 +1,304 @@
+@using System.Globalization
+@inject IJSRuntime JS
+@implements IDisposable
+
+@* MUL.APIN: its star list with identifications, its dated heliacal risings and ziqpu pairs against computed ones
+   (AstroTool.Core/Sky/MulApin.cs; the list is the sky layer's data, wwwroot/data/mulapin.json). *@
+<section class="card" id="mulapin">
+    <div class="card-title">MUL.APIN: stars, risings, ziqpu</div>
+    <p class="note-dim">The Babylonian compendium MUL.APIN (tablet 1) lists the stars of the paths of Enlil, Anu and Ea, the dates in an
+        ideal year (12 months of 30 days) on which groups first appear in the morning, and pairs of a culminating (<i>ziqpu</i>) and a rising
+        group. Text: Oracc GKAB, Mul-Apin 1 (Q002715); edition of record Hunger &amp; Steele 2018. Identifications: Hunger &amp; Pingree 1989
+        and Hunger &amp; Steele 2018, page by page through the IAU All Skies Encyclopaedia (Planetarium Babylonicum). The sky view draws
+        the list: Layers › MUL.APIN stars.</p>
+
+    <details>
+        <summary class="note-dim" style="cursor:pointer">The star list: names, identifications, sources (@(_entries?.Count ?? 0))</summary>
+        @if (_entries == null) { <div class="note-dim">@(_listMessage ?? "Loading…")</div> }
+        else
+        {
+            <p class="note-dim">Certainty as the sources give it: <b>firm</b> agreed; <b>probable</b> given without a query but disputed by
+                others (column "Other views"); <b>uncertain</b> queried by the source itself or only a region. Not listed: Marduk's star
+                (Nēberu) and the planets.</p>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Line</th><th>Path</th><th>Name</th><th>Meaning</th><th>Identification</th><th>Certainty</th><th>Source</th><th>Other views</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in _entries)
+                        {
+                            <tr>
+                                <td>@e.Line</td><td>@e.Path</td>
+                                <td style="text-align:left">@e.Name</td>
+                                <td style="text-align:left">@e.Gloss</td>
+                                <td style="text-align:left">@e.Ident</td>
+                                <td>@e.Cert</td>
+                                <td style="text-align:left"><small>@e.Src</small></td>
+                                <td style="text-align:left"><small>@e.Alt</small></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </details>
+
+    <div class="card-title sub">Heliacal risings: the text against the sky</div>
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Epoch year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Epoch era">
+            <option value="BCE">BCE</option><option value="CE">CE</option>
+        </select>
+        <span class="field-label">Latitude</span>
+        <input class="astro-input" type="number" step="0.05" min="20" max="45" style="flex:0 0 5.5em" value="@_lat.ToString("0.##", Inv)" @onchange="SetLat" aria-label="Latitude" />
+        <select class="astro-input" style="flex:0 0 8em" value="" @onchange="PickPlace" aria-label="Place">
+            <option value="">Place…</option>
+            @foreach (var (name, lat) in Places) { <option value="@lat.ToString(Inv)">@name @lat.ToString("0.00", Inv)°</option> }
+        </select>
+    </div>
+    <div class="row">
+        <label class="field-label" title="Added to the arcus visionis by magnitude (11.5° + 1.1° × V, 9.5°–17°): positive = a hazier horizon, later risings">AV offset <input class="astro-input" style="flex:0 0 4.5em;width:4.5em" type="number" step="0.5" min="-4" max="6" value="@_avOffset.ToString("0.#", Inv)" @onchange="SetAv" /> °</label>
+        <label class="check"><input type="checkbox" checked="@_withUncertain" @onchange="e => { _withUncertain = (bool)e.Value!; Recompute(); }" /> count uncertain identifications</label>
+    </div>
+    @if (_fit != null)
+    {
+        <div class="sheet-row"><span class="k">RMS of computed − text, equinox at I 15</span><span class="v">@F1(_fit.Rms) days (mean @Signed(_fit.Mean), n @_fit.Count)</span></div>
+        <div class="sheet-row"><span class="k">RMS with the mean removed <small>(the calendar's anchor left free)</small></span><span class="v">@F1(_fit.RmsFreeOffset) days</span></div>
+    }
+    <p class="note-dim">Text date as days after the vernal equinox: the text puts the solstices and the autumn equinox on IV 15, VII 15 and X 15,
+        so the vernal equinox is I 15; ideal days are scaled to the tropical year (× 365.24/360). Computed: first morning on which the star, on a level
+        horizon (true altitude 0°), rises with the Sun at least the arcus visionis below the horizon (classical criterion, as Tools › Heliacal
+        rising), counted from the true equinox of the epoch. A group appears with the first of its listed stars (our choice of stars). VI 1 is
+        broken; the Arrow's evening rising on X 15 is left out.</p>
+    @if (_results != null)
+    {
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Group</th><th>Stars computed</th><th>First</th><th>AV</th><th>Text</th><th>Computed</th><th>Δ days</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _results)
+                    {
+                        <tr class="@(r.Entry.Group.Uncertain ? "dim" : null)" title="@($"Mul-Apin 1, line {r.Entry.Line} (Oracc)")">
+                            <td>@Roman(r.Entry.Month) @r.Entry.Day</td>
+                            <td style="text-align:left">@r.Entry.Group.Name@(r.Entry.Group.Uncertain ? " (?)" : "")</td>
+                            <td style="text-align:left"><small>@r.Entry.Group.Stars</small></td>
+                            <td style="text-align:left">@r.Star?.DisplayName</td>
+                            <td>@r.ArcusVisionisDeg.ToString("F1", Inv)°</td>
+                            <td>@Signed(r.TextDays)</td>
+                            <td>@(r.ComputedDays is { } c ? Signed(MulApin.Wrap(c)) : "never")</td>
+                            <td>@(r.Residual is { } d ? Signed(d) : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <div class="card-title sub">Which epoch and latitude fit best</div>
+    <p class="note-dim">Scans 2500 BCE – 1 CE (25-year steps) and latitudes 28°–40° (0.25°) for the smallest RMS, both ways. The fixed anchor
+        mostly measures where the ideal calendar sits against the equinox, which drifts with precession by about 1.4 days a century; with
+        the anchor free only the spacing of the dates counts, and the minimum is shallow. The ranges assume independent errors of the size of
+        the RMS (Δχ² = 2.3 and 6.2 for two parameters), which schematic 5-day dates do not quite give: read them as a guide.</p>
+    <div class="row">
+        <button class="btn-astro" @onclick="Scan" disabled="@_busy">@(_busy ? $"Scanning… {_progress * 100:0} %" : "Scan")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="() => _cts?.Cancel()">Cancel</button> }
+    </div>
+    @if (_scanMessage != null) { <div class="note">@_scanMessage</div> }
+    @if (_scan != null && _scan.Count > 0)
+    {
+        var bestFixed = _scan.MinBy(f => f.Rms)!;
+        var bestFree = _scan.MinBy(f => f.RmsFreeOffset)!;
+        var (y68, l68) = Range(bestFree, 2.3);
+        var (y95, l95) = Range(bestFree, 6.18);
+        <div class="sheet-row"><span class="k">Equinox at I 15</span><span class="v">@AstroCalendar.YearText(bestFixed.Year), @bestFixed.LatitudeDeg.ToString("0.00", Inv)°: RMS @F1(bestFixed.Rms) d @(bestFixed.Year <= ScanFrom ? "(at the scan's edge)" : "") <button class="chip" @onclick="() => Use(bestFixed)">Use</button></span></div>
+        <div class="sheet-row"><span class="k">Anchor free</span><span class="v">@AstroCalendar.YearText(bestFree.Year), @bestFree.LatitudeDeg.ToString("0.00", Inv)°: RMS @F1(bestFree.RmsFreeOffset) d, text dates @Signed(-bestFree.Mean) d from the computed <button class="chip" @onclick="() => Use(bestFree)">Use</button></span></div>
+        <div class="sheet-row"><span class="k">Anchor free, ~68 % / ~95 %</span><span class="v">@y68; @l68 / @y95; @l95</span></div>
+        <details>
+            <summary class="note-dim" style="cursor:pointer">RMS (anchor free) by epoch at @bestFree.LatitudeDeg.ToString("0.00", Inv)° and by latitude at @AstroCalendar.YearText(bestFree.Year)</summary>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Epoch</th><th>RMS free</th><th>RMS fixed</th><th>Mean</th></tr></thead>
+                    <tbody>
+                        @foreach (var f in _scan.Where(f => Math.Abs(f.LatitudeDeg - bestFree.LatitudeDeg) < 1e-6 && (1 - f.Year) % 100 == 0 || f == bestFree).OrderBy(f => f.Year))
+                        {
+                            <tr><td>@AstroCalendar.YearText(f.Year)</td><td>@F2(f.RmsFreeOffset)</td><td>@F2(f.Rms)</td><td>@Signed(f.Mean)</td></tr>
+                        }
+                    </tbody>
+                </table>
+                <table class="data-table">
+                    <thead><tr><th>Latitude</th><th>RMS free</th></tr></thead>
+                    <tbody>
+                        @foreach (var f in _scan.Where(f => f.Year == bestFree.Year && Math.Abs(f.LatitudeDeg * 2 - Math.Round(f.LatitudeDeg * 2)) < 1e-6).OrderBy(f => f.LatitudeDeg))
+                        {
+                            <tr><td>@f.LatitudeDeg.ToString("0.0", Inv)°</td><td>@F2(f.RmsFreeOffset)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+    <p class="note-dim"><b>Published:</b> Schaefer 2007 (AAS meeting 210, abstract 42.05; reported, abstract not seen here): 1370 ± 100 BCE, within
+        about 100 km of latitude 35.1° N (Assur). De Jong 2007 (WZKM 97, "Astronomical dating of the rising star list in MUL.APIN"; summary
+        seen, paper not): 1400–1100 BCE, Assur region. Hunger &amp; Pingree 1989: around 1000 BCE, near Assur; they reject the c. 2300 BCE of
+        Papke 1978 and van der Waerden, which came from taking the ideal dates at face value (as the fixed anchor here does). Their stars,
+        visibility models and treatment of the calendar differ from the choices here, so the numbers need not agree.</p>
+
+    <div class="card-title sub">Ziqpu: culminating while another rises</div>
+    <p class="note-dim">At @AstroCalendar.YearText(_year), latitude @_lat.ToString("0.00", Inv)°: the culminating group's hour angle at the moment
+        the rising group's first star rises (true altitude 0°; + = already past the meridian, 15° = 1 hour), and how far from the zenith it
+        culminates (+ = south). The text's pairs (I iv 10–30) say the first is "in the middle of the sky opposite your chest". The Leopard's
+        shoulder, chest, shin and heel are not identified in the sources read: Deneb stands for the Leopard.</p>
+    @if (_ziqpu != null)
+    {
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Culminating</th><th>Rising</th><th>Hour angle</th><th>Zenith dist.</th></tr></thead>
+                <tbody>
+                    @foreach (var (z, c) in _ziqpu)
+                    {
+                        <tr title="@($"Mul-Apin 1, line {z.Line} (Oracc){(z.Note != null ? ": " + z.Note : "")}")">
+                            <td>@Roman(z.Month) @z.Day</td>
+                            <td style="text-align:left">@z.Culminating.Name@(z.Part.Length > 0 ? " (" + z.Part + ")" : "") <small class="note-dim">@z.Culminating.Stars</small></td>
+                            <td style="text-align:left">@z.Rising.Name <small class="note-dim">@c?.RisingStar.DisplayName</small></td>
+                            <td>@(c is { } v ? $"{Signed(v.HourAngleDeg)}° ({Signed(v.HourAngleDeg * 4)} min)" : "does not rise")</td>
+                            <td>@(c is { } w ? Signed(w.ZenithDistanceDeg) + "°" : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly (string, double)[] Places = { ("Babylon", 32.54), ("Nippur", 32.13), ("Uruk", 31.32), ("Assur", 35.46), ("Nineveh", 36.36) };
+    private const int ScanFrom = -2499, ScanTo = 1; // 2500 BCE – 1 CE, 25-year steps on round historical years
+
+    private sealed class Entry
+    {
+        public int N { get; set; }
+        public int Line { get; set; }
+        public string Path { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Gloss { get; set; } = "";
+        public string Ident { get; set; } = "";
+        public string Cert { get; set; } = "";
+        public string Src { get; set; } = "";
+        public string? Alt { get; set; }
+    }
+
+    private List<Entry>? _entries;
+    private string? _listMessage;
+    private int _year = -999;
+    private double _lat = 32.54, _avOffset;
+    private bool _withUncertain;
+    private IReadOnlyList<MulApinRisingResult>? _results;
+    private MulApinFit? _fit;
+    private List<(MulApinZiqpu, (double HourAngleDeg, double ZenithDistanceDeg, CatalogStar RisingStar)?)>? _ziqpu;
+    private List<MulApinFit>? _scan;
+    private string? _scanMessage;
+    private bool _busy;
+    private double _progress;
+    private long _lastTick;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized() => Recompute();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _entries = await JS.InvokeAsync<List<Entry>>("AstroTool.sky.cultureEntries", "mulApin");
+            if (_entries.Count == 0) _listMessage = "The list could not be read.";
+        }
+        catch (Exception ex) { _listMessage = "The list could not be read."; AppLog.Error("Tools.MulApin.List", ex); _entries = null; }
+        StateHasChanged();
+    }
+
+    private void Recompute()
+    {
+        try
+        {
+            _results = MulApin.ComputeAll(_year, _lat, _avOffset);
+            _fit = MulApin.Fit(_results, _year, _lat, _withUncertain);
+            _ziqpu = MulApin.Ziqpu.Select(z => (z, MulApin.ZiqpuCheck(z, _year, _lat))).ToList();
+        }
+        catch (Exception ex) { AppLog.Error("Tools.MulApin.Compute", ex); }
+    }
+
+    private void SetYear(int year) { _year = year; Recompute(); }
+    private void SetLat(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _lat = Math.Clamp(v, 0, 60); Recompute(); }
+    }
+    private void PickPlace(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _lat = v; Recompute(); }
+    }
+    private void SetAv(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _avOffset = Math.Clamp(v, -6, 10); _scan = null; Recompute(); }
+    }
+    private void Use(MulApinFit f) { _year = f.Year; _lat = f.LatitudeDeg; Recompute(); }
+
+    private async Task Scan()
+    {
+        if (_busy) return;
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _progress, _scanMessage) = (true, 0, null);
+        double av = _avOffset; bool unc = _withUncertain;
+        try
+        {
+            _scan = await Task.Run(() => MulApin.Scan(ScanFrom, ScanTo, 25, 28, 40, 0.25, av, unc, cts.Token, new SyncProgress(Report)), cts.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _scanMessage = "Scan cancelled.";
+        }
+        catch (Exception ex) { _scanMessage = "Could not compute: " + ex.Message; AppLog.Error("Tools.MulApin.Scan", ex); }
+        finally { _busy = false; }
+    }
+
+    private sealed class SyncProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+
+    private void Report(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    // Epochs and latitudes whose free-anchor χ² is within d of the best (χ² = n · RMS² / RMS_min²).
+    private (string Years, string Lats) Range(MulApinFit best, double d)
+    {
+        double s2 = best.RmsFreeOffset * best.RmsFreeOffset;
+        var inside = _scan!.Where(f => f.Count > 0 && f.Count * (f.RmsFreeOffset * f.RmsFreeOffset - s2) / s2 <= d).ToList();
+        if (inside.Count == 0) return ("", "");
+        int y0 = inside.Min(f => f.Year), y1 = inside.Max(f => f.Year);
+        double l0 = inside.Min(f => f.LatitudeDeg), l1 = inside.Max(f => f.LatitudeDeg);
+        string ys = $"{AstroCalendar.YearText(y0)} – {AstroCalendar.YearText(y1)}" + (y0 <= ScanFrom || y1 >= ScanTo ? " (scan edge)" : "");
+        string ls = $"{l0.ToString("0.0", Inv)}°–{l1.ToString("0.0", Inv)}°";
+        return (ys, ls);
+    }
+
+    public void Dispose() => _cts?.Cancel();
+
+    private static readonly string[] Romans = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" };
+    private static string Roman(int m) => Romans[m];
+    private static string F1(double v) => double.IsNaN(v) ? "–" : v.ToString("F1", Inv);
+    private static string F2(double v) => double.IsNaN(v) ? "–" : v.ToString("F2", Inv);
+    private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F1", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+}
