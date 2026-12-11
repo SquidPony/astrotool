@@ -594,3 +594,12 @@ Both compile checks pass (Windows target, tests project). Not merged. DECISIONS 
   records; a Theta threshold of its own; zodiac sign per phenomenon; a sourced height for the walls of Babylon.
 - Owner questions (defaults applied): calendar rule Schoch (matches P&D best) rather than the card's Yallop; Lunar Six
   eye height 0 m; planet rule arcus visionis (closer to the Saturn records) rather than the physical model.
+
+## Source check 2 (Opus round 9, branch worktree-agent-a7cbee92e72d2f8da)
+From feat/make-functional 92c6fd6. Second look-up of values written from memory; table in DECISIONS.md "Source check 2
+(Opus round 9)". Downloads in the session scratchpad `src9/dl`. No tests or launches (rule until 2026-12-11).
+Done:
+- Chinese time units against Suishu ch. 19, Stephenson 2007 (JAHH 10, 211) and Sôma, Kawabata & Tanikawa 2004 (PASJ
+  56, 887): kè counts by period, dusk/dawn 2.5 kè, watches confirmed; "n kè" now the middle of the n-th kè (was its
+  start: 7.2 min); Song sources count zǐ from 0:00 (new "Song count", set from the eclipse's year: 1 h).
+Left: see the DECISIONS table as it fills in.
