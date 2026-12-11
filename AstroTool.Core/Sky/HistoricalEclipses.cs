@@ -574,35 +574,77 @@ public static partial class HistoricalEclipses
                 }
             }
 
+            // The Sun must be up at mid-eclipse (larger ΔT = earlier on the local clock). Its altitude there is sampled
+            // across each window every UpStep of ΔT, ends included, and a near miss between samples is refined, so a
+            // Sun-up stretch is found wherever it lies in the window (not only when it holds an end or the midpoint);
+            // a window may give two stretches, or none.
+            double UpAt(double shift) { Peak(shift, true, out double x, out _); return SunAltitude(x, shift) - _upAirless; }
+            string? Which(double shift) { Peak(shift, true, out double x, out _); return Moment(x, shift).AzimuthDeg < 180 ? "sunrise" : "sunset"; }
             var windows = new List<DeltaTWindow>();
             foreach (var (from0, to0, openLow, openHigh) in raw)
             {
-                double from = from0, to = to0;
-                // The Sun must be up at mid-eclipse. Larger ΔT = earlier on the local clock.
-                double UpAt(double shift) { Peak(shift, true, out double x, out _); return SunAltitude(x, shift) - _upAirless; }
-                string? Which(double shift) { Peak(shift, true, out double x, out _); return Moment(x, shift).AzimuthDeg < 180 ? "sunrise" : "sunset"; }
-                bool lowUp = UpAt(from + 0.01) > 0, highUp = UpAt(to - 0.01) > 0;
-                string? horizonLow = null, horizonHigh = null;
-                if (!lowUp && !highUp)
+                var pts = UpSamples(UpAt, from0 + 0.01, Math.Max(from0 + 0.01, to0 - 0.01));
+                for (int k = 0; k < pts.Count; k++)
                 {
-                    double mid = (from + to) / 2;
-                    if (UpAt(mid) <= 0) continue;
-                    from = BisectSeconds(UpAt, mid, from); horizonLow = Which(from);
-                    to = BisectSeconds(UpAt, mid, to); horizonHigh = Which(to);
-                }
-                else if (!lowUp) { from = BisectSeconds(UpAt, to - 0.01, from); horizonLow = Which(from); }
-                else if (!highUp) { to = BisectSeconds(UpAt, from + 0.01, to); horizonHigh = Which(to); }
+                    if (pts[k].Up <= 0) continue;
+                    int e = k;
+                    while (e + 1 < pts.Count && pts[e + 1].Up > 0) e++;
+                    double from = from0, to = to0;
+                    string? horizonLow = null, horizonHigh = null;
+                    if (k > 0) { from = BisectSeconds(UpAt, pts[k].Shift, pts[k - 1].Shift); horizonLow = Which(from); }
+                    if (e < pts.Count - 1) { to = BisectSeconds(UpAt, pts[e].Shift, pts[e + 1].Shift); horizonHigh = Which(to); }
 
-                var type = Phase(PeakX((from + to) / 2), (from + to) / 2).Type;
-                if (type is not (SiteSolarType.Total or SiteSolarType.Annular)) type = Phase(PeakX(from0 + 0.01), from0 + 0.01).Type;
-                bool lowOpen = openLow && horizonLow == null, highOpen = openHigh && horizonHigh == null;
-                double p = sigma <= 0 ? (from <= 0 && to >= 0 ? 1 : 0)
-                    : (highOpen ? 1 : NormalCdf(to / sigma)) - (lowOpen ? 0 : NormalCdf(from / sigma));
-                windows.Add(new DeltaTWindow(dt + from, dt + to, type, lowOpen, highOpen, horizonLow, horizonHigh, p));
+                    var type = Phase(PeakX((from + to) / 2), (from + to) / 2).Type;
+                    if (type is not (SiteSolarType.Total or SiteSolarType.Annular)) type = Phase(PeakX(pts[k].Shift), pts[k].Shift).Type;
+                    bool lowOpen = openLow && horizonLow == null, highOpen = openHigh && horizonHigh == null;
+                    double p = sigma <= 0 ? (from <= 0 && to >= 0 ? 1 : 0)
+                        : (highOpen ? 1 : NormalCdf(to / sigma)) - (lowOpen ? 0 : NormalCdf(from / sigma));
+                    windows.Add(new DeltaTWindow(dt + from, dt + to, type, lowOpen, highOpen, horizonLow, horizonHigh, p));
+                    k = e;
+                }
             }
             return windows;
 
             double PeakX(double shift) { Peak(shift, true, out double x, out _); return x; }
+        }
+
+        /// <summary>ΔT step (s) of the Sun-up samples: 1.25° of rotation, so the Sun's altitude moves at most ~1.25° between two.</summary>
+        private const double UpStep = 300;
+
+        /// <summary>
+        /// f (the Sun's altitude above the limit) at <paramref name="lo"/>, <paramref name="hi"/> and every
+        /// <see cref="UpStep"/> or less between, in order. Where the samples peak at or a little under zero (within
+        /// 1.5°, more than f can rise between two samples), the peak is found to ~1 s and added, so that a short Sun-up
+        /// stretch between two Sun-down samples is not stepped over.
+        /// </summary>
+        private static List<(double Shift, double Up)> UpSamples(Func<double, double> f, double lo, double hi)
+        {
+            int m = Math.Max(1, (int)Math.Ceiling((hi - lo) / UpStep));
+            var pts = new List<(double Shift, double Up)>(m + 2);
+            for (int k = 0; k <= m; k++) { double s = k == m ? hi : lo + (hi - lo) * k / m; pts.Add((s, f(s))); }
+            if (pts.Any(p => p.Up > 0)) return pts;   // the common case: the stretch is already bracketed
+
+            var extra = new List<(double Shift, double Up)>();
+            for (int k = 0; k <= m; k++)
+            {
+                double u = pts[k].Up;
+                if (u <= -1.5 || (k > 0 && pts[k - 1].Up >= u) || (k < m && pts[k + 1].Up > u)) continue;
+                double a = pts[Math.Max(0, k - 1)].Shift, b = pts[Math.Min(m, k + 1)].Shift;
+                if (b - a < 2) continue;
+                const double g = 0.6180339887498949;
+                double c = b - g * (b - a), d = a + g * (b - a), fc = f(c), fd = f(d);
+                while (b - a > 1)
+                {
+                    if (fc > fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = f(c); }
+                    else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = f(d); }
+                }
+                double s = (a + b) / 2, v = f(s);
+                if (v > 0) extra.Add((s, v));
+            }
+            if (extra.Count == 0) return pts;
+            pts.AddRange(extra);
+            pts.Sort((x, y) => x.Shift.CompareTo(y.Shift));
+            return pts;
         }
 
         /// <summary>Root in seconds of ΔT between a shift where f is positive and one where it is not, to 0.05 s.</summary>
