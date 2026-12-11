@@ -148,8 +148,23 @@ public sealed class SurveyImageTests : IDisposable
         Assert.Equal("10′ across", m57.FovText);
 
         var sirius = SurveyImageSource.ForObject("hip:32349")!;
-        Assert.Equal(SurveyImageSource.StarFovDeg, sirius.FovDeg, 9);
         Assert.Equal(-16.7, sirius.DecDeg, 1);
+        Assert.InRange(sirius.FovDeg, 1.9, 2.0); // V −1.46: wider than its saturated disc (~27′ on DSS2)
+        Assert.Equal(1.0, SurveyImageSource.ForObject("hip:91262")!.FovDeg, 1); // Vega, V 0.03
+        Assert.Equal("12′ across", SurveyImageSource.ForObject("hip:60000")!.FovText); // a 4th-magnitude star
+    }
+
+    [Fact]
+    public void Bright_stars_get_a_field_wider_than_their_plate_disc()
+    {
+        // 12′ for V 3.5 and fainter; 10^(0.2 ΔV) wider above it; never past 3°; NaN keeps the plain star field.
+        Assert.Equal(SurveyImageSource.StarFovDeg, SurveyImageSource.FovForStar(3.5), 9);
+        Assert.Equal(SurveyImageSource.StarFovDeg, SurveyImageSource.FovForStar(9.9), 9);
+        Assert.Equal(SurveyImageSource.StarFovDeg, SurveyImageSource.FovForStar(double.NaN), 9);
+        Assert.Equal(0.665, SurveyImageSource.FovForStar(0.89), 3); // V 0.89: 12′ × 10^0.522 = 40′
+        Assert.Equal(SurveyImageSource.MaxFovDeg, SurveyImageSource.FovForStar(-5), 9);
+        double prev = double.MaxValue;
+        for (double v = -3; v <= 6; v += 0.25) { var f = SurveyImageSource.FovForStar(v); Assert.True(f <= prev); prev = f; }
 
         Assert.Null(SurveyImageSource.ForObject("jupiter")); // moving bodies: no survey photo
         Assert.Null(SurveyImageSource.ForObject("moon"));

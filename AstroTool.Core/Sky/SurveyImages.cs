@@ -105,6 +105,20 @@ public sealed class SurveyImageSource
             : UnknownSizeFovDeg;
 
     /// <summary>
+    /// Field of view for a star of magnitude <paramref name="vMag"/>: 12′ for V 3.5 and fainter, wider for brighter
+    /// stars (×10^(0.2 (3.5 − V)), up to 3°). On the survey plates a bright star is a saturated disc that grows with
+    /// its brightness (Altair's is wider than 12′, Sirius's about 27′): a 12′ cutout of it showed only the disc's
+    /// flat colour or noise (Vega, Arcturus, Sirius, Altair; Tier 2 checks 2026-12-11). Vega gets 1°, Sirius about 2°.
+    /// </summary>
+    public static double FovForStar(double vMag) =>
+        double.IsFinite(vMag) && vMag < BrightStarMag
+            ? Math.Min(StarFovDeg * Math.Pow(10, 0.2 * (BrightStarMag - vMag)), MaxFovDeg)
+            : StarFovDeg;
+
+    /// <summary>Stars brighter than this get a wider survey field (<see cref="FovForStar"/>).</summary>
+    public const double BrightStarMag = 3.5;
+
+    /// <summary>
     /// The DSS2 colour cutout for a catalogue star ("hip:32349") or deep-sky object ("M31", "NGC 7000"); null for
     /// anything else (planets, the Moon: they move, a survey plate shows the wrong field). Stars use the catalogue's
     /// J2000-epoch position, close to the plates' own epochs.
@@ -112,7 +126,7 @@ public sealed class SurveyImageSource
     public static SurveyRequest? ForObject(string? id, int sizePx = DefaultSizePx)
     {
         if (string.IsNullOrEmpty(id)) return null;
-        if (SkyCatalog.Star(id) is { } s) return new SurveyRequest(Dss2Color, s.RaDeg, s.DecDeg, StarFovDeg, sizePx);
+        if (SkyCatalog.Star(id) is { } s) return new SurveyRequest(Dss2Color, s.RaDeg, s.DecDeg, FovForStar(s.VMag), sizePx);
         if (FaintStars.Find(id) is { } f) return new SurveyRequest(Dss2Color, f.RaDeg, f.DecDeg, StarFovDeg, sizePx);
         if (SkyCatalog.DeepSky(id) is { } d) return new SurveyRequest(Dss2Color, d.RaDeg, d.DecDeg, FovForDeepSky(d.MajorArcmin), sizePx);
         return null;
