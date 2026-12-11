@@ -120,23 +120,7 @@ Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move
 ### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
 Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.cs, MeasurementSaveCompatTests.cs, SkyEngineJplTests.cs (HorizonProfileTests, MeasurementTests, ShowpieceTests and JplHorizonsTests named in the notes do not exist)
 
-- [Archaeo audit fixes] `Archaeo.RefractionForTrue(h − RefractionFromApparent(h))` returns `RefractionFromApparent(h)` within 0.01″ for h from −1.5° to 90°; 34.5′ at h = 0; within 0.1′ of Sæmundsson above 0°.
-- [Archaeo audit fixes] `RefractionFromApparent(0, 751, 10)` = 25.6′ (pressure scaling); `PressureAtHeight(0)` = 1010, `(2430)` = 751 hPa.
-- [Archaeo audit fixes] `Archaeo.RiseAzimuth` June solstice 2026, flat horizon: Stonehenge centre 49.69°, upper limb 49.25° (engine: 49.70°, 49.28°); Callanish 39.56° and 38.88° (engine 39.59°, 38.91°).
-- [Archaeo audit fixes] `Archaeo.RiseAzimuth` major standstill north, Moon: Stonehenge 40.97°, Callanish 26.20° (the old geometric values were 40.26° and 24.80°).
-- [Archaeo audit fixes] `Archaeo.Sightline` on the engine's Moon at moonrise 2025-03-07 at Callanish (az 25.99°, apparent altitude 0): `Moon.CentreDeg` within 0.03° of the geocentric declination; `DeclinationDeg` within 0.01° of the topocentric one.
-- [Archaeo audit fixes] `Archaeo.Sightline` at the engine's upper-limb sunrise azimuth, altitude 0 (Stonehenge, solstice 2026): `Sun.UpperLimbDeg` within 0.02° of the Sun's declination; `Sun.CentreDeg` 0.23° more.
-- [Archaeo audit fixes] `Archaeo.Sightline`: lunar matches carry the geocentric target declination (major-n = ε + 5.145°) and offset = target − `Moon.CentreDeg`; solar ones target − `Sun.CentreDeg`; `Detail` has both limb offsets.
-- [Archaeo audit fixes] `Archaeo.Sightline`: a star match at an apparent altitude below its magnitude (in degrees) says it is not visible that low; above it, no remark.
-- [Archaeo audit fixes] `Archaeo.Sightline` with pressure 751 hPa, 5 °C: refraction at 0.6° altitude is 21.0′ (27.8′ standard) and the declination 0.10° higher at Stonehenge's latitude, azimuth 49.95°.
-- [Archaeo audit fixes] `Archaeo.TimeMidpoints`: 2026: May +16.47°, Aug +16.42°, Nov −16.19°, Feb −16.25°, mid-solstice +0.74°; 2000 BCE: +16.63°, +16.84°, −16.70°, −16.48°, +0.48°; 3000 BCE mid-solstice +0.27°.
-- [Archaeo audit fixes] `LunarExtremes.Find` 2025: north +28.72° on 7 Mar, south −28.73° on 22 Mar; `ParallaxDeg` 0.90°–1.02°; rise azimuth equals `RiseAzimuth` with that parallax; at Callanish 7 Mar rise 25.74°.
-- [Archaeo audit fixes] `Heliacal.Find` Sirius, Memphis, 2000 BCE (Julian): default (AV 9.9°, star at 0°) 18 July; AV 9°, 10°, 11° give 17, 18, 19 July; with `visibilityAltitude` 1 each is one day later; Alexandria 139 CE AV 9° gives 20 July.
-- [Archaeo audit fixes] `Heliacal.Find` method text names the definition (true altitude 0°), or the variant when `visibilityAltitude` ≠ 0.
-- [Refraction below −1°] RefractionAngle(Normal) equals Sæmundsson at ≥ −1°, is continuous at −1°, and within 1.2′ of Archaeo.RefractionForTrue from −1° to −2.5°; JplHor unchanged.
-- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°.
-- [Binary motions, ΔT lunar correction, grid culling] Heliacal rising of Sirius at Memphis, 3000 and 2000 BCE (`StandstillHeliacalTests`, `HeliacalVisibilityTests`): rerun; Sirius is 2′ from where it was, dates should not move by more than a day. Also logged as (Radial velocities and space motion): Heliacal rising of Sirius at Memphis, 3000 BCE and 2000 BCE (existing `StandstillHeliacalTests` / `HeliacalVisibilityTests`): rerun; dates may move by at most a day, re-pin only after checking the direction.
-- [Binary motions, ΔT lunar correction, grid culling] `SkyEngineJplTests` Sirius row passes its own proper motion (Hipparcos): unaffected; confirm.
+- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°. [Tier 2]
 
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs

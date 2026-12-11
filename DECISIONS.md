@@ -1391,6 +1391,11 @@ outside the repo. Verdicts: confirmed / corrected / unverifiable.
   temperature are optional inputs of the Sightline panel only; the default stays the formula's 1010 hPa and 10 °C
   everywhere so that the panel, the declination lines and the engine's drawn Sun and Moon agree. Site-height pressure
   for the whole engine is proposed, not done (it belongs in SkyEngine).
+  Tested 2026-12-11 (ArchaeoAuditTests): the engine's `RefractionAngle(Normal)` below −1° true (1.9.0) is Bennett's
+  inverse less a 0.50′ join offset, times Astronomy Engine's nadir taper (h + 90)/89, so it falls short of
+  `RefractionForTrue` by 0.50′ at −1°, 1.23′ at −2.2° and 1.44′ at −2.5°. The deferred check's "within 1.2′ from −1°
+  to −2.5°" was an estimate that ignored the taper; the test pins the computed 0.50′ and 1.44′ (±0.01′) instead of
+  loosening a bound. Below the refraction spread at the horizon (±0.15°), so the engine code is left as it is.
 - **Lunar targets are quoted at their geocentric declination** (ε ± i) and compared with the parallax-corrected
   Moon-centre declination of the sightline (Thom's and Ruggles' practice), instead of shifting the target by the
   parallax and showing that shifted number under the standstill's name.
