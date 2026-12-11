@@ -613,10 +613,13 @@
         if (_siteIsCustom)
         {
             var here = Astronomy.Location;
-            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest)
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest
+                || here.TimeZoneId != LocalTimeZones.MeanId)
+                // A typed place has no zone: local mean time, as in the card's tables (null would mean the device's zone).
                 Places.VisitAsGuest(new ObserverLocation
                 {
                     Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                    TimeZoneId = LocalTimeZones.MeanId,
                 });
         }
         Nav.NavigateTo("/?select=" + planet.ToString().ToLowerInvariant());
