@@ -720,3 +720,7 @@ Both compile checks pass; not merged. Numbers and sources: DECISIONS.md, top ent
 - Owner questions (defaults applied): (a) c. −250 phase row 31 (row 1 = −262 Jan 26) rather than row 16 (−255 Mar 8), both
   miss nothing; (b) solar row 1 at the new moon before lunar row 35, also applied before −250; (c) Saros mode always at
   Babylon (the card's place is ignored there).
+
+## Round 11 merged (2026-12-10)
+65bf574 curvigrams, f3dab73 Saros scheme + text comparison. Both compile checks pass; pushed. Android not compiled
+since 1.15.0. Next: a 1.16.0 APK; deferred tests after the Fri 2026-12-11 reset.
