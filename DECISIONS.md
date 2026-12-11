@@ -2,6 +2,69 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Deep-time accuracy audit (2026-12-11)
+Independent check that accuracy does not degrade silently away from J2000, against references the corrections were not
+fitted to. Permanent as `DeepTimeAuditTests` (offline; reference tables and sources in
+`AstroTool.Core.Tests/Fixtures/audit/README.md`, scripts in `scripts/audit/`). **No bug found; nothing in the engine
+changed.**
+- **Bodies vs DE441 (Horizons, fetched today)** at 44 new random TT instants, 4 per era, none within 3 days of any fit or
+  check instant (regenerated from `fetch_de441_samples.py`'s seeds). Error = ICRF astrometric direction (Moon: geometric
+  vector), so neither ΔT nor the frame of date enters. Budget = the Vendor README's worst case for that body and era,
+  made geocentric at that instant (heliocentric worst × r/Δ + Sun's worst × R/Δ). Worst error per era (arcmin), and
+  the largest share of its budget any body used:
+
+  | Era | Sun | Moon | Mercury | Venus | Mars | Jupiter | Saturn | Uranus | Neptune | Pluto | max share |
+  |---|---|---|---|---|---|---|---|---|---|---|---|
+  | 9999–9501 BCE | 0.06 | 1.66 | 0.11 | 0.45 | 0.16 | 2.62 | 1.28 | 0.27 | 0.04 | 0.002 | 0.62 |
+  | 9501–8501 BCE | 0.06 | 0.86 | 0.33 | 0.15 | 0.30 | 1.11 | 1.45 | 0.34 | 0.06 | 0.002 | 0.86 |
+  | 8501–7001 BCE | 0.09 | 0.77 | 0.12 | 0.07 | 0.11 | 1.53 | 1.47 | 0.35 | 0.04 | 0.002 | 0.76 |
+  | 7001–5001 BCE | 0.07 | 0.50 | 0.14 | 0.04 | 0.49 | 1.59 | 1.82 | 0.50 | 0.23 | 0.002 | 0.87 |
+  | 5001–3001 BCE | 0.02 | 0.13 | 0.07 | 0.01 | 0.11 | 0.75 | 0.50 | 0.12 | 0.17 | 0.001 | 0.51 |
+  | 3001–1001 BCE | 0.06 | 0.10 | 0.11 | 0.03 | 0.35 | 0.40 | 0.32 | 0.21 | 0.28 | 0.002 | 0.90 |
+  | 1001 BCE–1000 CE | 0.03 | 0.04 | 0.04 | 0.03 | 0.18 | 0.39 | 0.43 | 0.14 | 0.18 | 0.002 | 0.64 |
+  | 1000–3000 CE | 0.01 | 0.03 | 0.17 | 0.04 | 0.02 | 0.14 | 0.15 | 0.06 | 0.24 | 0.002 | 0.89 |
+  | 3000–5500 CE | 0.02 | 0.04 | 0.07 | 0.11 | 0.10 | 0.36 | 0.27 | 0.14 | 0.08 | 0.001 | 0.58 |
+  | 5500–8000 CE | 0.09 | 0.15 | 0.27 | 0.06 | 0.16 | 0.35 | 0.37 | 0.11 | 0.16 | 0.001 | 0.77 |
+  | 8000–9999 CE | 0.08 | 0.17 | 0.12 | 0.09 | 0.18 | 1.17 | 0.97 | 0.33 | 0.08 | 0.001 | 1.00 |
+
+  Every instant is inside its budget (largest share 1.00: Uranus in 8184 CE, 0.325′ of 0.326′); nothing grows faster
+  than documented. The test allows 1.25 × budget + 0.01′.
+- **Frame of date vs Horizons.** Horizons' apparent places differ from the engine's by a pure rotation of the frame
+  (fitted per instant on all ten bodies after taking off each body's ephemeris error; what no rotation explains is
+  0.65–0.69″ in every era, the Moon's apparent-vs-geometric offset). The rotation: pole tilt / turn about the pole
+  0.01′/0.03′ at 1000–3000 CE, 0.10′/0.12′ at 3001–1001 BCE, 0.36′/0.64′ at 5001–3001 BCE, 0.81′/1.55′ at 7001–5001
+  BCE, 1.49′/3.18′ at 9999–9501 BCE; 0.23′/0.18′ at 8000–9999 CE. The engine's precession is ERFA's `eraLtp` to
+  1e-6″ at every epoch from 9998 BCE to 9999 CE (so Vondrák et al. 2011 exactly; the frame bias of `eraLtpb` adds
+  0.023″, left out on purpose), so this is Horizons' own long-term frame, not ours: apparent places of date
+  near 9999 BCE carry up to ~3′ of model difference between the two precession models. Earlier notes measured it only to
+  5000 BCE (0.8′); now measured to 9999 BCE.
+- **Nutation** (engine: 5-term IAU 2000B on linear arguments). True pole / equinox against ERFA `ltpb` × full IAU 2000B:
+  0.11″ / 0.22″ worst over 9998 BCE – 9999 CE; against × IAU 2000A: 3.4″ / 6.2″ worst (at 9998 BCE). The two ERFA
+  models themselves part by up to 6″ in Δψ there (2000A's polynomial arguments against 2000B's linear ones), so nutation
+  is uncertain by a few arcseconds at ±10,000 years: below every other error.
+- **Stars vs ERFA** (`eraStarpm` from stars.csv's own J2000 values, then `eraLtpb`): Capella, Vega, Polaris, Thuban,
+  Sirius, Arcturus at 16 years from −9000 to 9000. Space motion alone agrees to 0.007″ (SOFA's light-time term); mean
+  place of date to 0.026″ (the frame bias). No growth with |t| beyond that.
+- **Capella and Merriot Table 6.1** (latitude 44°49′32″): upper-culmination altitude from the ERFA pipeline equals
+  `Merriot2014.Capella` to 0.01″ in all 13 rows (e.g. AD 2000 88.8271°, AD 3800 89.9485°, 3000 BC 71.1016°). So her
+  "Zenith above the Wheel" column, 1.0°–1.8° lower in every row, is not explained by our star place or precession (the
+  owner question stands). Her lower-culmination column matches the ERFA value to 0.01° in 8 of 13 rows; the other five
+  (AD 2000, 3000, 3800, 4000, 6000) are as `MerriotDataTests` already describes.
+- **ΔT vs the authors' files** (figshare, today; HMNAO's server answered 503): at 50 epochs `PublishedSeconds` equals
+  Table S15 evaluated independently to 0.001 s inside −720…2019 and the 4500-year table's rows to its rounding (≤ 5 s;
+  0 s at the extrapolated rows −2000…−800 and 2020…2500). One row differs, −700: table 20,250 s, spline and ours
+  20,050 s, the typo `DeltaT.cs` already notes. `Seconds − PublishedSeconds` is exactly `LunarEphemerisCorrection` at
+  every epoch (0.42 s/cy² before 755: 319 s at −2000, 4,856 s at 9999 BCE, both well inside σ); that is the only
+  deviation. Beyond −2000 and 2500 the parabola cannot be checked against a table (the authors publish none).
+- **Numbers that grow with |t|** (scan of the engine, corrections, Pluto series, calendar, time scales, sky.js): all
+  double precision; at 4.4 million days a double holds a time to 80 µs, and TT → UT → TT round-trips exactly at
+  T = −119.977, −100, +79.998. Calendar dates of all 44 instants equal Horizons' own (Julian before 1582, BCE as
+  astronomical year + 1) to 2 ms. Correction polynomials are evaluated only inside each segment's fitted span (|u| ≤ 1.33
+  in a blend; held at the ends of the whole span, as documented); Pluto's series index is clamped; angle arguments up to 1e6 rad lose 1e-10 rad. The
+  sky view's Float32 star vectors (0.01″) are built from finished places of date. Nothing found.
+- **Not done:** beyond Horizons' span (before 21 March 9999 BCE, after 30 December 9999 CE) nothing can be checked
+  without the DE441 kernels; the 17 days 21 March – 7 April 9999 BCE before the fit's start were not sampled.
+
 ## 2026-12-11 Merriot 2014 in the medicine-wheel card: her numbers beside the engine
 - **Source:** Dr. Merriot's dissertation (PDF from the owner), read in full; facts with printed page numbers only, no long
   passages (her copyright). Notes: docs/research/medicine-wheels.md §1.6.
