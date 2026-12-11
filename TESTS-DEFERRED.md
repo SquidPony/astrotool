@@ -200,12 +200,6 @@ Sky-view checks assume the default site unless a line names another.
 - `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°. [2026-12-11: the panel shows whole degrees, which agreed with the sheet for the three rows tried; 0.01° needs a Core test]
 
 ### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
-- Sightline panel: pressure and temperature boxes (blank = 1010 hPa, 10 °C) change the refraction line and δ; "Pressure for site height" appears only above 150 m and fills the box; rows "Sun here" and "Moon here" show three values each; lunar matches read e.g. +28.58°.
-- Sightline panel at phone width: the six inputs and the longer notes fit; tooltips are not needed to read the conventions.
-- Tools › Epoch: each target shows "rises az centre (upper limb)"; at Stonehenge 2026 June solstice 49.7° (49.3°), major standstill N 41.0° (40.5°); "never" where a declination does not rise; Year row reads e.g. "2500 BCE = astronomical year −2499 (Julian calendar)".
-- Tools › Epoch: "The Sun by counting days" rows appear for 2026, 2000 BCE and 3000 BCE without delay or error (the solstice search runs once per page load).
-- Tools › Lunar extremes: intro shows ε ± i for the epoch; "Smallest northern monthly extreme" has a rise azimuth; scan time unchanged (one extra Moon position per extreme).
-- Tools › Heliacal, arcus visionis: Sirius at Memphis 2000 BCE with AV 10° reads 18 July; the note states the definition; the tour action `toolsHeliacal` still works.
 
 ### Earlier, still not seen on screen
 
@@ -243,24 +237,10 @@ Sky-view checks assume the default site unless a line names another.
 - Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker. [2026-12-11 not judged: needs a date with the quarter Moon up beside Sagittarius]
 
 ### Historical eclipse tool (Fable round 4)
-- Tools page: the card shows after the heliacal card; default years are the clock's year ± 25; BCE/CE selects work (1 BCE = astronomical 0); swapping from and to still searches the right span.
-- "Other place" shows lat/lon/height fields prefilled with the site; a latitude of 95 gives the message and no search.
-- A span over 500 years is cut to 500 with the message naming the years searched.
-- Find eclipses: the button shows "Searching… n %", the page stays responsive (scrolls) meanwhile, Cancel stops it with "Search cancelled", leaving the page mid-search does not throw.
-- Results: count line "n of m eclipses · place"; "Seen here only" and "Penumbral" filter without a new search; more than 200 rows shows "Show more".
-- Tap a solar row: greatest eclipse, kind, ΔT, window rows with percentages, the five-row ΔT table (tap a row: contacts table follows it), totality duration; text wraps and the tables scroll sideways on the phone.
-- Tap a lunar row: contacts table with five altitude columns and the Sun column; P/U notes readable on the phone.
-- "Sky ›" on a solar row opens the sky view paused at the local maximum with the Sun selected, and the Sun is visibly eclipsed for a place inside the path; on a lunar row the Moon is selected at greatest eclipse.
-- With "Other place" the note under the list says the sky is drawn for the app's site.
-- SUPERSEDED (threshold now about 1130 BCE). As first written: DateNotice under the buttons warns for a span centred before about 1300 BCE and is silent for modern years.
-- Changing the ΔT model in Settings and searching again changes the nominal ΔT and σ on the card (model name shown).
 
 ### Source check of from-memory values
-- App: the caution flag now appears when animating across about 1130 BCE (not 1300 BCE); DateNotice warns for a span centred before about 1130 BCE.
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
-- SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (12,001 s in 11,256–12,179; Qufu 20,259 s; 97 s)). As first written: Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
-- SUPERSEDED (97 s, not 122 s; description sentence per 'ΔT refit and eclipse extras'). As first written: Settings › ΔT model: description ends with the sentence about the term before 755 CE; Time systems card at 763 BCE shows ΔT 122 s larger than 1.11.0.
 - Grid lines and labels look as in 1.11.0 (side by side). (No missing segment at an edge or the horizon at 185°–1°, rolled, zenith and horizon: passed 2026-12-11.)
 - Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.) [needs owner: camera]
 
@@ -268,74 +248,24 @@ Sky-view checks assume the default site unless a line names another.
 - Solar-system view: no jump when animating across 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE. (All planets and Pluto on their orbits at 9999 BCE and 9999 CE, and animating across 9501 BCE, passed 2026-12-11.)
 
 ### ΔT refit and eclipse extras (Fable round 6)
-- Supersedes under "Binary motions, ΔT lunar correction, grid culling (Fable round 5)": `DeltaT.LunarEphemerisCorrection` is 33.3 s at −135, 89.9 s at −708, 96.7 s at −762, 164.2 s at −1222, 591.9 s at −2999 (0 at 755 and after, 0 for NaN, zero slope at 755).
-- Supersedes there: card values are now 136 BCE Babylon nominal 12,001 s inside 11,256–12,179; 181 BCE Chang'an 12,556 s inside 11,828–12,751; 709 BCE Qufu (35.53° N 117.02° E) nominal 20,259 s, 7 s below the window 20,266–21,200; Time systems card at 763 BCE shows ΔT 97 s (not 122 s) above the published value.
-- Settings › ΔT model: both descriptions end "0.42 s × centuries before 755, squared: 97 s at 763 BCE".
-- Card: search with "Other place" (Babylon 32.55, 44.42; 140–130 BCE; Solar), tap "Sky ›" on 15 Apr 136 BCE: the sky view shows the Sun totally eclipsed about 35° up in the east-south-east, the place label is the amber button "Viewing from 32.55° N, 44.42° E · ↩ <site>"; tapping it returns to the own site and the label is plain again.
-- Sky labels keep clear of the amber button (sky.js measures `.sky-loc`); on the phone it sits under the heading line and does not cover the buttons at the right.
-- Card, open a solar eclipse: "What a record says" row; kinds list for the Sun has nine entries, for the Moon three; choosing "A timed contact…" shows contact, value, unit, reference and ± fields on one wrapping row; "At another place" shows lat/lon.
-- Card: add "Total here", then "A timed contact" (first contact, 24 ° (UŠ), after sunrise, ± 2): two rows with ΔT ranges, an "All 2 together" row, and the sentence saying whether the nominal ΔT agrees or how many seconds and σ it is off; ✕ removes a row; opening another eclipse clears the list.
-- Card: a statement that cannot hold says "no ΔT within … of nominal"; invalid latitude or time shows the message and adds nothing; "Working… n %" and Cancel appear on the phone for a sweep at 3000 BCE.
-- Card, path sketch: amber band through or beside the white dot as the window table says (inside the band exactly when the nominal row says total/annular); blue dashes west and pink dashes east by the stated degrees; grid labels readable; for a modern eclipse (σ under a second) only the band and the note "less than the line's width"; for a partial eclipse no sketch.
-- Path sketch at 3000 BCE (σ over 2 h): the view widens (up to ± 70° of longitude) and the three bands stay inside it; at latitude 65° the scale stays true (band not stretched).
 
 ### Sightline warning while visiting a place (main session, 2026-12-10)
 
 ### Lunar crescent and Lunar Six (Fable round 7)
-- Card: Tools shows "Lunar crescent and Lunar Six" between the lunar extremes and heliacal cards; default From is the current month and year, 13 months; "Find crescents" lists 13–14 months with the month in progress first.
-- Card: Babylon chip sets 32.55, 44.42; From Mar 568 BCE, 14 months, names ticked: a row reads "Sat 22 Apr 568 BCE · I Nisannu · 30 days" (weekday as the app gives it) with sunset, lag in min and UŠ, age, q, V, Schaefer; DateNotice shows the ΔT caution.
-- Card: tapping a month opens conjunction, the evenings table (first passing evening highlighted) and the mornings table; columns scroll sideways on a 411 px phone; the "q at ΔT ∓ σ" column only for ancient dates; hover or long-press on the q, V and Schaefer cells gives the wording.
-- Card: "Lunar Six of this month" fills the table (six rows: day, date, from–to, min, UŠ, ΔT ± σ), the two sums and the month length; switching to Centres or Site skyline and pressing again changes the heading and the values.
-- Card: 2000 BCE, 26 months from Jan: the month of 23 Jun 2001 BCE shows the amber "Hangs on ΔT" line.
-- Card: "Sky ›" on a month row opens the sky at the best moment with the Moon selected, as a visit when the place was typed (amber "Viewing from" button).
-- Card: 1300 months runs with a moving percentage and Cancel works; 1301 is cut to 1300 with the message; an invalid latitude gives the message and no search.
-- Card: a site without a skyline, or "Other place", has the Site skyline box disabled; with Old crescent unticked there is no mornings table and KUR says why.
-- Card: the "Sky and horizon settings" fold opens and closes and reads well in the dark theme (it borrows the DateNotice style).
 
 ### Normal Stars and close approaches (Fable round 7)
-- Card: opens on the Tools page after Historical eclipses; body chips switch the span to 1 month (Moon) or 1 year (planet); Babylon chip fills 32.55 / 44.42; "Find passages" shows progress and Cancel.
-- Card at 360–411 px: the five-column table fits or scrolls sideways without breaking the page; tapping a row opens the detail under it and tapping again closes it; "Show more" appears past 300 rows.
-- Card detail: Normal Star line (number, written name, meaning), time with LMT/zone label and UT, above/below in cubits and degrees, altitudes, occultation lines with dark/bright limb, the four night rows (grey when one is down), the ΔT table for the Moon.
-- Card: changing the cubit preset and running again changes the cubit columns only; "Other…" accepts 2.2; the source line under the row changes with the preset.
-- Card: "Seen here only" and "Occultations" filter without a new search; the count line reads "n of m passages".
-- Card: "Or a star" finds "Sirius", "δ Sgr", "HIP 85927", shows the chip with magnitude, ✕ removes it; an unknown name shows the message.
-- Card: the Normal Stars list (details element) shows 37 rows with longitudes for the typed year; changes when the year changes.
-- "Sky ›" from a Babylon search: sky view at the passage (or the disappearance), amber "Viewing from Babylon" label, Moon selected; own site unchanged afterwards. From the current site: no visit.
-- DateNotice under the button follows the typed year (caution before about 1130 BCE).
 
 ### Eclipse record statements (Opus round 8)
-- `ObserverClock` with `LocalClock.ApparentSolar` at 44.42° E: offset − LMT offset = equation of time (−4.9 min on 2026-01-04, −0.2 min on 2026-04-14); label "LAT"; `FromLocal(Local(t))` returns t within 1 s; FixedOffset uses the offset at −135 and 2026 alike.
-- Card: Other place, Clock = Standard time UTC+3, search, open an eclipse: an extra "UTC+3" column in the contacts table = UT + 3 h; "Sky ›": the time bar shows UTC+3 at a 136 BCE date and at a 2017 date; with Sundial it shows LAT; with Local mean time LMT; the device zone never appears for the typed place.
-- Card, What a record says: kinds list has "rose/set eclipsed by…" with magnitude, unit (fraction, fingers/digits, fēn 10, fēn 15) and ±; Timed shows contact and a grouped "Counted" list (moonrise, gēng and Moon altitude only for lunar; Sun altitude only for solar); each clock shows its own inputs (shí: branch with hours, half, kè, ±; gēng: watch, point, dusk kè; seasonal: "in hour no." / "hours passed"; altitude: unit, cubit size, side) and kè-day select for the Chinese ones.
-- Card: the Horizon row (Flat / Skyline ° / Eye height m with the dip shown, limb select) appears for horizon statements and not for sundial, mean time, kè and shí; the added row's text ends "horizon −0.10°, lower limb" when not flat.
-- Card: switching an open solar eclipse's "Counted" to gēng and then opening a solar eclipse falls back to "after sunrise"; invalid entries (kè over the day, hour 13, altitude 100°, skyline 20°) show a message and add nothing.
 
 ### Castor, γ Vir, Miras (Opus round 8)
 
 ### Babylonian calendar and planetary phenomena (Opus round 8)
-- Planetary phenomena card: on the Tools page after Close approaches; planet chips toggle; Babylon is the default place; Arcus visionis is the default rule; AV box blank = Ptolemy; physical rule shows k, humidity, skyline.
-- Card: "Find phenomena" shows progress and Cancel; 5 planets × 100 years finishes (PC est. 15–20 s with dates); the table scrolls sideways at 360 px; "Show more" past 300 rows.
-- Card: Babylonian column off hides the column; missing apparitions show the note and "—"; "Sky ›" opens the sky at the phenomenon with the planet selected and the Babylon visit label.
-- Normal Stars card: "Babylonian dates" adds a column and a detail line; Moon × 32 stars for 20 years with dates still finishes (est. +1–2 s on a PC); progress reaches 100 %.
-- Crescent card: "Babylonian calendar" names each month as P&D (e.g. VAT 4956 year: "I Nisannu · Nbk II 37" on 22 April 568 BCE); the Lunar Six table gets a Babylonian column; Eye height 30 m changes ŠÚ/na/ME/GE₆ by about ±0.5 UŠ and the subtitle shows the dip.
 
 ### Zodiac and Goal-Year texts (Opus round 9)
-- Planet card, Years mode: "Babylonian zodiac" on by default adds a Zodiac column (e.g. "3.9° ḪUN"), the select switches Britton/Huber, hover shows the offset and a boundary warning within 2°.
-- Planet card: "ΔT ± σ" adds a column, blank for most rows, "−1 d / 0" style where a day moves; the run takes about three times as long; note gives σ.
-- Planet card, Goal-Year mode: SE 100 with all planets and passages finishes (PC est. 1–2 s); sections in the texts' order Jupiter 71, Jupiter 83, Venus, Mercury, Saturn, Mars 79, Mars 47; "m" marks a month shift; "not predicted" rows dim; Moon line names SE 81/82; Saturn Γ SE 41 7 I → predicted 1 I SE 100, computed 30 XII₂ SE 99.
-- Planet card: switching Years ↔ Goal-Year keeps each mode's inputs; Run in one mode clears the other's results; the DateNotice follows the goal year (SE − 311).
-- Normal Stars card: "Babylonian zodiac" (on by default) adds a column on rows, a Zodiac column in the Normal Stars list (e.g. Regulus in A, Spica near 29° ABSIN around −100), and a detail line for mover and star.
 
 ### Source check 2 (Opus round 9)
-- Card: open a Song-dynasty eclipse (e.g. 1059 or 1221): "Song count" is ticked and the shí list reads zǐ 00:00–02:00; open a Tang or Ming eclipse: unticked, zǐ 23:00–01:00.
-- Card: "kè after midnight" 25 with ± 0.5 at Chang'an gives the same ΔT range as a sundial time of 6.12 h ± 0.24 h (6:07 ± 14 min); 100 is rejected ("0 to 99").
-- Card: the kè select reads "100 kè (to 1628)", "96 kè (Liang 507–544; from 1628, Qing)", "108 kè (Liang 544 – Chen c. 560)", "120 kè (5 BCE; Wang Mang)"; the note under the statements cites Suishu, Stephenson 2007, Sôma et al. 2004 and Huber and De Meis 2004.
-- Lunar crescent card: the rules legend names Bruin 1977 and Fatoohi 1998 for L12 and "his rough formula" for F; no verdict changes against the round-7 numbers.
-- Eclipse card: the eye-height dip for 12.5 m still reads 0.10° (formula unchanged, comment only).
 
 ### Round 9 follow-ups (main session)
-- Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.
-- Planet phenomena card: the note under the results says almanacs list stations in right ascension.
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
 - Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field. (Label "true equinox of date (2026.x)" passed 2026-12-11.)
@@ -344,40 +274,18 @@ Sky-view checks assume the default site unless a line names another.
 - Instrument cycling skips an instrument whose numbers give no field (the form refuses such numbers, so it needs a hand-edited save); labels never sit under the taller button column in live sky with record/calibrate buttons. (No instruments → no button: passed 2026-12-11.)
 
 ### Goal-Year Moon sections (Opus round 10)
-- Planet card, Goal-Year mode: a "Moon" chip appears (on by default); with no planet and Moon on, Compare runs; with neither, "Choose at least one planet or the Moon."
-- Planet card, Goal-Year SE 194, Babylon, Moon only: progress runs to 100 % and Cancel stops it; three tables (sums, Lunar Six, eclipses) under "Moon · goal year SE 194".
-- Planet card: Lunar Six cells show dim source, bold predicted (with "c"), computed and "Δ …, day …"; day 1 column reads "30" or "1"; the stats line under the heading lists six names.
-- Planet card: switching to Years mode and running clears the Moon tables; running Goal-Year with Moon off shows the "(not chosen)" note.
-- Planet card on the phone: the Lunar Six table (8 columns of stacked cells) scrolls sideways inside its frame; Moon run time on the phone.
+- Planet card on the phone: Moon run time on the phone. [Tier 3] (The Lunar Six table scrolling sideways inside its frame at 360 px passed 2026-12-11 by emulation; the run takes 1.3 s on the PC.)
 
 ### Curvigrams (Opus round 11)
-- Tools › Curvigram: with saved sightlines, the list (inside "Choose sightlines") shows each with its altitude, ± values and δ; All/None and single ticks change the curve at once; deleting a field-log row updates the card.
-- Run the test: button shows "Testing… n %", Cancel stops it with "Test cancelled."; same seed twice gives the same p and peaks; another seed differs slightly.
-- Changing the epoch, limb, lunar lines or stars keeps a finished test; changing the structures or the horizon option drops it.
-- Plot: white curve, orange ticks, grey 95 % band and dashed mean after a test, z panel below with peak labels; yellow/blue/pink target lines with rotated labels not overlapping the curve badly; hover (Windows) or long-press (phone) on a line shows its title.
-- Plot range "all targets" widens to every line; "the data" keeps at least 20°; the SVG fits the phone's width and the text stays readable.
-- Stars box: "Sirius, Capella, xyz" draws two pink lines and says "Not found: xyz".
-- Horizon option "this site's skyline" appears only when a skyline is set, and the test then runs on it (compare p with "own altitude").
-- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ.
-- Sightline panel: "Save to log" message mentions the curvigram.
+- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ. [2026-12-11 not run: Copy writes the system clipboard, which held the owner's own (HTML) content; run at the PC]
 
 ### Saros scheme and text comparison (Opus round 11)
-- Windows app, Tools › Historical eclipses › "Babylonian Saros scheme": the default (Early, Lunar, −440 … −400) lays out with rules at group openings; Cancel works.
-- Same, Both, −300 … −240, phase "After the c. −250 revision": solar rows interleave with lunar ones; missed eclipses in amber with onsets.
-- Same, "Your own": row 1 = −746 Feb 6 gives the same rows as Early; a bad row or day gives the message; the 300-year limit message.
-- Windows app, Tools › Planet phenomena › Goal-Year text: "Compare with a text" with the LBAT 1285 lines; bad lines in amber with the reason; the cubit select changes passage fingers.
 
 ### Zenith passages and gnomon (Opus round 12)
-- Windows app, Tools › Zenith passages: default year and site, Compute shows the progress text, Cancel says "Cancelled."; a site at 40° N gives the outside-the-tropics note.
-- Same card: passage tables (±4 days, the passage row highlighted, "disc over the zenith" on 2–3 days); interval rows with 13/20 marks; BCE year (e.g. 500 BCE) gives Julian dates and the DateNotice.
-- Same card: horizon calendar with a saved skyline vs level horizon; the limb select changes azimuths by about 0.3°; nadir checkbox adds rows; hover titles show miss and step.
-- Gnomon: height, slope, facing, square-to-surface tick update the numbers and plot at once; a vertical wall with a plumb gnomon shows the message; "Sky's time" copies the sky's instant.
-- Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
 
 ### MUL.APIN and decans (Opus round 12)
 - MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.) [needs owner: camera]
-- Tools › MUL.APIN: the star list table fills (65 rows) on Windows and the phone; columns scroll sideways on the phone.
-- Changing epoch, latitude, place, AV offset and "count uncertain" recomputes at once; AV offset clears an old scan.
+- Tools › MUL.APIN: the star list table fills (65 rows) on the phone. [Tier 3] (Windows, and 360 px emulation with the columns scrolling sideways: passed 2026-12-11)
 
 ### Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
 
@@ -388,21 +296,12 @@ Sky-view checks assume the default site unless a line names another.
 ---
 
 ### Review-doubt fixes (Opus round 14)
-- App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
 
 ### Medicine wheels (2026-12-11; Core tests MedicineWheelTests.cs pass; the card was compiled, never opened)
-- Tools › Medicine wheels: the card renders below Zenith passages; "About these sites" opens and reads correctly; the plan shows O and
-  cairns A–F with orange (solstice), blue (star) and grey lines and a dashed F–D.
-- Lines table at 1700 CE: Eddy δ column matches the data (EO +23.6 … EB +14.1); the "here" δ within 0.25° of it; F→D has "*".
-- Change the epoch (e.g. 1000 CE, 2000 CE, 3000 BCE via the era select): Δδ and target azimuths change smoothly; tolerance field works.
 - "Compute the wheel's skyline": shows tile counts, progress, Cancel works; afterwards the horizon switches to "Skyline profile" and the
-  message lists the skyline altitude along each line beside Eddy's dips (do they agree within ~0.5°? FO should be clearly positive).
-- With the app's site set to the Bighorn preset and a saved skyline, "use this site's saved skyline" appears and works.
-- Heliacal "Compute": Aldebaran about +6 d, Rigel +34 d, Sirius +57 d at 1700 CE (published horizon, AV 11°); no UI freeze.
-- Scan 1000–1900 every 50: progress and Cancel; the Aldebaran line reads about 1190 CE; table columns line up; 400-epoch limit message.
-- Pole and zenith table (−9000 to 2000 every 1000): Thuban near the pole about −2800 if the step hits it, Polaris at 2000; Capella column.
-- "Copy the lines for the Curvigram card", then paste into the Curvigram card: 10 rows parse with latitude 44.83 and no problems.
-- Narrow (phone-width) window: tables scroll inside data-wrap; nothing overflows the card.
+  message lists the skyline altitude along each line beside Eddy's dips (do they agree within ~0.5°? FO should be clearly positive). [2026-12-11 not run: it downloads 117 elevation tiles into the owner's app cache; the tile count "117 tiles, 0 cached" shows. Run at the PC]
+- With the app's site set to the Bighorn preset and a saved skyline, "use this site's saved skyline" appears and works. [2026-12-11 not run: the saved skyline needs the same tile download]
+- "Copy the lines for the Curvigram card", then paste into the Curvigram card: 10 rows parse with latitude 44.83 and no problems. [2026-12-11: the text itself parses so in MedicineWheelTests; the clipboard round trip not run, the clipboard held the owner's own content]
 
 ## Tier 3: needs the phone
 

@@ -174,9 +174,9 @@
             below @Signed(_resultOptions.SunAltitudeLimitDeg, "F0")° and both were above a flat horizon. ΔT: @DeltaT.ShortName(_model).
             @if (_babDates != null) { <span><b>Babylonian</b>: the day at Babylon (sunset to sunset) in the Babylonian calendar: month from the first
             crescent at Babylon by Schoch's rule, months and years by Parker and Dubberstein's intercalations (* after 76 CE: the 19-year cycle
-            carried on; ? before 626 BCE: estimated). </span> }@if (_resultZodiac) { <span><b>Zodiac</b>: where the @_resultMover.Name stood in the
+            carried on; ? before 626 BCE: estimated). </span> }@if (_resultZodiac) { <span><b>Zodiac</b>: where @MoverName(_resultMover) stood in the
             Babylonian sidereal zodiac at the passage, origin @BabylonianZodiac.NormName(_resultNorm). </span> }Tap a row for the rest.</p>
-        <div class="data-wrap">
+        <div class="data-wrap detail-host">
             <table class="data-table">
                 <thead><tr><th>When</th>@if (_babDates != null) { <th>Babylonian</th> }@if (_resultZodiac) { <th>Zodiac</th> }<th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
                 <tbody>
@@ -197,7 +197,7 @@
                         {
                             <tr>
                                 <td colspan="@(5 + (_babDates != null ? 1 : 0) + (_resultZodiac ? 1 : 0))" style="white-space:normal;text-align:left;padding:4px 2px 12px">
-                                    @Detail(e, cubit)
+                                    <div class="row-detail">@Detail(e, cubit)</div>
                                 </td>
                             </tr>
                         }
@@ -218,6 +218,8 @@
 
 @code {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    /// <summary>"the Moon", but a planet by its bare name ("where Saturn stood").</summary>
+    private static string MoverName(SkyEngine.SolarSystemBody b) => b.Id == "moon" ? "the Moon" : b.Name;
 
     /// <summary>Babylon as Stephenson's studies place it: 32.55° N, 44.42° E (Gonzalez 2017 prints 42.42° E, a slip).</summary>
     private const double BabylonLat = 32.55, BabylonLon = 44.42;
@@ -452,10 +454,13 @@
         if (_siteIsCustom)
         {
             var here = Astronomy.Location;
-            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest)
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest
+                || here.TimeZoneId != LocalTimeZones.MeanId)
+                // A typed place has no zone: local mean time, as in the card's tables (null would mean the device's zone).
                 Places.VisitAsGuest(new ObserverLocation
                 {
                     Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                    TimeZoneId = LocalTimeZones.MeanId,
                 });
         }
         Nav.NavigateTo("/?select=" + e.Mover.Id);
@@ -527,7 +532,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="note-dim">Where the @e.Mover.Name stood from the @e.Target.Name when the night began and ended, the two twilights before the
+            <p class="note-dim">Where @MoverName(e.Mover) stood from @e.Target.Name when the night began and ended, the two twilights before the
                 passage and the two after: what a Diary's "beginning of the night" or "last part of the night" can be set against.
                 "Behind" is east (rising and setting later), "in front" west. The Diaries do not say how the directions were
                 judged: the ecliptic columns follow Graßhoff's reading (latitude and longitude), the equator column gives the same

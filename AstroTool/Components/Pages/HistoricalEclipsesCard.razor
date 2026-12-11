@@ -241,7 +241,7 @@
                                     {
                                         <td>@Alt(lv.Moments[k])</td>
                                     }
-                                    <td>@((m.SunAltitudeDeg ?? 0).ToString("F0", Inv))°</td>
+                                    <td>@((m.SunAltitudeDeg ?? 0).ToString("F0", Inv).Replace("-", "−"))°</td>
                                 </tr>
                             }
                         </tbody>

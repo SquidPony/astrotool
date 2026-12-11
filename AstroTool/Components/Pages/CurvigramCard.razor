@@ -412,7 +412,9 @@
         double Py(double y) => PB - y / ymax * (PB - PT);
 
         var sb = new StringBuilder();
-        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:100%\" viewBox=\"0 0 {W} {h}\" role=\"img\" aria-label=\"Curvigram of declinations with target lines\">");
+        // At least 600 px wide, so its 9–10 px labels stay readable on a phone: there the plot scrolls sideways in its frame.
+        sb.Append("<div class=\"data-wrap\">");
+        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:none;min-width:600px\" viewBox=\"0 0 {W} {h}\" role=\"img\" aria-label=\"Curvigram of declinations with target lines\">");
         // Frame and x ticks.
         double span = x1 - x0, tick = span > 60 ? 10 : span > 24 ? 5 : 2;
         foreach (var (top, bottom) in tested ? new[] { (PT, PB), (ZT, ZB) } : new[] { (PT, PB) })
@@ -462,7 +464,7 @@
             for (double z = Math.Ceiling(zmin / zt) * zt; z <= zmax; z += zt)
             {
                 sb.Append(Inv, $"<line x1=\"{XL - 4}\" y1=\"{F(Zy(z))}\" x2=\"{XL}\" y2=\"{F(Zy(z))}\" stroke=\"#8fa6c6\"/>");
-                Text(sb, XL - 6, Zy(z) + 3, "#8fa6c6", 9, z.ToString("0", Inv), "end");
+                Text(sb, XL - 6, Zy(z) + 3, "#8fa6c6", 9, (Math.Abs(z) < 1e-9 ? 0 : z).ToString("0;−0", Inv), "end");
             }
             sb.Append("<path fill=\"rgba(160,180,210,0.22)\" stroke=\"none\" d=\"");
             Band(sb, c.X, c.ZUpper!, c.ZLower, In, Px, Zy, zmin);
@@ -472,19 +474,29 @@
             sb.Append("<path fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.6\" d=\"");
             Line(sb, c.X, c.Z!, In, Px, Zy);
             sb.Append("\"/>");
+            var placed = new List<(double X0, double X1, double Y)>();
             foreach (var p in _test!.Peaks)
             {
                 if (!In(p.DeclinationDeg)) continue;
                 sb.Append(Inv, $"<circle cx=\"{F(Px(p.DeclinationDeg))}\" cy=\"{F(Zy(p.Z))}\" r=\"2.5\" fill=\"#ffb35c\"/>");
-                Text(sb, Px(p.DeclinationDeg) + 4, Zy(p.Z) - 4, "#ffb35c", 10, $"{Dec(p.DeclinationDeg)}° {p.Z.ToString("F1", Inv)}σ", "start");
+                // Near the right edge the label goes to the left of the peak, or it would run off the plot; a label that
+                // would cover one already drawn moves down a line (about 6 units a character at size 10).
+                string label = $"{Dec(p.DeclinationDeg)}° {p.Z.ToString("F1", Inv)}σ";
+                bool left = Px(p.DeclinationDeg) > XR - 90;
+                double x = Px(p.DeclinationDeg) + (left ? -4 : 4), w = label.Length * 6;
+                double lx0 = left ? x - w : x, lx1 = left ? x : x + w, y = Math.Max(ZT + 10, Zy(p.Z) - 4);
+                while (placed.Any(b => lx0 < b.X1 && b.X0 < lx1 && Math.Abs(b.Y - y) < 11) && y < ZB - 4) y += 12;
+                placed.Add((lx0, lx1, y));
+                Text(sb, x, y, "#ffb35c", 10, label, left ? "end" : "start");
             }
         }
-        sb.Append("</svg>");
+        sb.Append("</svg></div>");
         return new MarkupString(sb.ToString());
     }
 
     private void Targets(StringBuilder sb, Func<double, double> px, Func<double, bool> inRange, double top, double bottom, bool labels)
     {
+        var shown = new List<(double X, string Name, string Colour)>();
         foreach (var t in _lines)
         {
             if (!inRange(t.DeclinationDeg)) continue;
@@ -493,10 +505,25 @@
             double x = px(t.DeclinationDeg);
             string title = System.Net.WebUtility.HtmlEncode($"{t.Name}: {Dec(t.DeclinationDeg)}° ({t.Note})");
             sb.Append(Inv, $"<line x1=\"{F(x)}\" y1=\"{top}\" x2=\"{F(x)}\" y2=\"{bottom}\" stroke=\"{colour}\" stroke-width=\"1\" opacity=\"0.8\"{dash}><title>{title}</title></line>");
-            if (labels)
-                sb.Append(Inv, $"<text transform=\"translate({F(x - 2)},{top + 4}) rotate(-90)\" fill=\"{colour}\" font-size=\"9\" text-anchor=\"end\">{System.Net.WebUtility.HtmlEncode(t.Name)}</text>");
+            shown.Add((x, t.Name, colour));
+        }
+        if (!labels) return;
+        // Rotated labels are about 10 units wide: lines closer than that share one label (names joined, or the first
+        // and a count when that gets longer than the panel), so no two labels are drawn over each other.
+        shown.Sort((a, b) => a.X.CompareTo(b.X));
+        for (int i = 0; i < shown.Count;)
+        {
+            int j = i + 1;
+            while (j < shown.Count && shown[j].X - shown[i].X < LabelGap) j++;
+            var names = shown.Skip(i).Take(j - i).Select(g => g.Name).Distinct().ToList();
+            string text = string.Join(" · ", names);
+            if (text.Length > 38) text = names[0] + $" +{names.Count - 1}";
+            sb.Append(Inv, $"<text transform=\"translate({F(shown[i].X - 2)},{top + 4}) rotate(-90)\" fill=\"{shown[i].Colour}\" font-size=\"9\" text-anchor=\"end\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+            i = j;
         }
     }
+
+    private const double LabelGap = 11;
 
     private static void Line(StringBuilder sb, double[] x, double[] y, Func<double, bool> inRange, Func<double, double> px, Func<double, double> py)
     {

@@ -1125,3 +1125,28 @@ Card timings are tap-to-result from screenshots polled every ~0.5 s (resolution 
   clipboard paste (reads the owner's clipboard); 3-hour charger run; a -Measure APK; a low-end phone.
 - Not reached: pinch-zoom checks (20°/1° idle redraw, faint stars, tycho2.bin fetch), 5-year resend, Tonight list,
   survey photos, DE441 9600 BCE redraw, eclipse statements and sketch, compare box, animation with grid of date.
+
+## Tier 2 app checks: Tools cards (2026-12-11)
+Done (branch worktree-agent-a8c8c8b07b52548a3, Windows app on a hidden desktop, CDP on port 9371; phone widths by
+emulation at 360/411 px). Owner's preferences.dat backed up first and **restored at the end: SHA-256
+6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e matches the original** (the run had switched the ΔT
+model and back, added and deleted four test sightlines, set and cleared a test skyline). No terrain tiles fetched; the
+owner's Stonehenge sightline untouched.
+- Passed: about 98 checks deleted from the Tier 2 Tools-card sections (historical eclipses incl. records, clocks, path
+  sketch and Saros scheme; ΔT refit card values; Source checks; crescent and Lunar Six; Normal Stars; planet phenomena,
+  zodiac, Goal-Year planets/Moon/text comparison; Sightline panel; curvigram; MUL.APIN; zenith and gnomon; medicine
+  wheels; Epoch, lunar extremes, heliacal; review-doubt curvigram line), plus two SUPERSEDED eclipse lines whose
+  replacements passed. ObserverClock (LAT = LMT + EoT, fixed offset) became a Core test.
+- Fixed (DECISIONS "2026-12-11 Tier 2 app checks, Tools cards"): typed places from the crescent, Normal Stars and planet
+  cards were shown on the device's zone (now LMT); Normal Stars row details unreadable on a phone; dimmed rows (note-dim,
+  dim) and amber rows never coloured (cell colour won); curvigram plot unreadable at 360 px, "-0" tick, clipped and
+  overlapping labels; "where the Saturn stood"; Saros note missing a space; Thuban missing from the pole column (V 3.5
+  limit); hyphens for minus signs in several tables; "1 sightlines".
+- Left (annotated in TESTS-DEFERRED): medicine-wheel skyline and saved-skyline checks (would download 117 terrain tiles
+  into the owner's cache); curvigram "Copy table" and the wheel's copy-to-curvigram round trip (the system clipboard held
+  the owner's content); [Tier 3]: Goal-Year Moon run time on the phone, MUL.APIN list on the phone.
+- Owner questions (defaults applied): (1) medicine-wheel pole stars now to V 4 so Thuban shows (was 3.5); say if 3.5 was
+  meant. (2) Curvigram plot on a phone keeps 600 px and scrolls sideways rather than shrinking to the card; the
+  alternative is a taller phone layout. (3) Saros "Your own" phase numbers cycles from the typed one as 0, one lower than
+  the Early scheme's columns for the same anchor: keep, or number them like the scheme it matches?
+- End state: both compile checks pass; dotnet test 790/790.

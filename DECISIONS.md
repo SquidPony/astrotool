@@ -2,6 +2,59 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 2 app checks, Tools cards: what they found
+- **Historical eclipses, lunar contacts table:** the Sun column printed an ASCII hyphen ("-27°") where every other
+  altitude uses the minus sign (−). Fixed in the card; likewise Age, ARCV and DAZ in the crescent tables.
+- **"Sky ›" from the crescent, Normal Stars and planet-phenomena cards showed a typed place on the device's zone.**
+  Their visits passed no `TimeZoneId`, and a null zone means the device's (`AstronomyService.Zone`), so Babylon in
+  2026 read "09:04 UTC−7" on a PC in California while the card said sunset 18:11. They now visit on local mean time
+  ("LMT"), the clock of their tables, as the eclipse card does with its own clock choice; a visit already on another
+  clock is replaced.
+- **Normal Stars, an opened row on the phone:** the details sat in a table cell as wide as the whole scrolling table
+  (about 1000 px at 360 px), so every line ran off the screen. The cell's contents now stick to the visible width
+  (`.detail-host` is a size container, `.row-detail` sticky at `100cqw`); the nights and ΔT tables scroll inside it.
+- **Dimmed table rows were not dim:** `tr.note-dim` set a colour that `.data-table td` overrode, so the Normal Stars
+  nights with one body down, the planet card's "not predicted" Goal-Year rows and its other dimmed rows looked like
+  the rest. `.data-table tr.note-dim td` now takes the dim colour.
+- **Amber rows were not amber**, for the same reason: "Compare with a text" (lines it cannot read) and the Saros scheme
+  (eclipses the scheme does not list) set `color` on the `<tr>`. Both now use the class `is-amber`
+  (`.data-table tr.is-amber td`).
+- **Curvigram plot on a phone was unreadable:** the 640-unit SVG shrank to the card (about 300 px), so its 9–10 px
+  labels came out at 4–5 px. It now keeps at least 600 px and scrolls sideways in a `data-wrap` frame (the line asked
+  for "fits the phone's width and stays readable"; both cannot hold, readable won). Also: the z axis printed "-0", and
+  a peak near the right edge had its label cut off (now drawn to the left of the peak).
+- **Curvigram labels overlapped** (phone QA run): target lines closer than 11 plot units (the mid-points, the equinox,
+  geocentric and topocentric Moon lines) drew their rotated names over each other. Such lines now share one label
+  ("Equinox +2", "Aldebaran · Minor standstill N"), and a peak label that would cover another moves down a line.
+  Checked in the app with seven pasted structures, six stars and both plot ranges: no two label boxes intersect.
+- **"where the Saturn stood"** (Normal Stars note and night table, phone QA run): a planet now goes by its bare name,
+  only the Moon takes "the"; the target likewise ("from η Psc", "from Jupiter").
+- **Saros scheme, Both:** "(marked below).Row 1 …": Blazor drops a whitespace-only text node, so the space before the
+  solar note is now part of the expression.
+- **`dim` had no CSS rule**: MUL.APIN's uncertain groups and the medicine-wheel lines outside the tolerance were meant
+  to be dim and were not. `.data-table tr.dim td, .data-table td.dim` now are.
+- **Zenith card, a line's number was off, not the app:** "the limb select changes azimuths by about 0.3°". At
+  Chichén Itzá (20.7° N) upper limb against centre moves sunrise and sunset by 0.11°, which is right there: the Sun
+  climbs steeply (about 69° to the horizon), so its 0.27° semi-diameter in altitude is about 0.1° of azimuth; 0.3°
+  holds only at high latitudes.
+- **Medicine wheels, pole and zenith table: Thuban never appeared**, the pole star of the third millennium BCE, because
+  the column took stars to V 3.5 and Thuban is V 3.65. The card now asks `PoleStars` for V ≤ 4 (header says so): 3001 BCE
+  reads "Thuban 1.2°", 4001 and 2001 BCE list it beside Edasich and Kochab. Owner question in PROGRESS.
+- Small text fixes: "Field log · 1 sightline" (was "1 sightlines"); the Sightline panel's refraction note writes a
+  negative temperature with a minus sign.
+- **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
+  as the Early scheme, but its columns are one lower (16/38 for Early's 17/38): a typed phase has no column numbering of
+  its own, so cycles count from the typed one as 0 (`SarosSchemePhase.Column` null). Feb 31 is taken as 3 Mar (the
+  day box allows 1–31); only row and day outside their boxes give the message.
+- **ObserverClock** (sundial LAT = LMT + equation of time, −4.9 min on 2026-01-04 and −0.2 min on 2026-04-14 at
+  44.42° E; a fixed UTC+3 the same at −135 and 2026; local ↔ UT round trip within 1 s) is now a Core test
+  (`EclipseRecordTests`), not an app check.
+- **Line overtaken by later work, not a bug:** "With Other place the note under the list says the sky is drawn for the
+  app's site" dates from round 4; since round 6 "Sky ›" visits the typed place (amber label), and the note says so.
+  The record-statement kinds grew from 9/3 (round 6) to 11/5 (round 8 added "rose/set eclipsed by…"). The crescent
+  card's "568 BCE shows the ΔT caution" predates the caution's move to about 1130 BCE (Source check): 568 BCE (σ 3 min)
+  now has none, 1200 BCE and 2001 BCE do.
+
 ## 2026-12-11 Tier 2 app checks, sky view: what they found
 - **Survey photo of a bright star was useless.** A 12′ DSS2 cutout of Vega, Arcturus, Sirius or Altair showed flat
   colour or noise: on the plates a bright star is a saturated disc wider than 12′ (Altair's fills it, Sirius's is

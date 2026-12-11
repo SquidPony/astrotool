@@ -40,7 +40,7 @@ XII2 175 15 lunar eclipse 8 fingers 64 before sunrise   [fingers], [onset: UŠ a
             <tbody>
                 @foreach (var r in _rows)
                 {
-                    <tr style="@(r.Kind == "?" ? "color:#ffb35c" : "")">
+                    <tr class="@(r.Kind == "?" ? "is-amber" : "")">
                         <td>@r.Line</td>
                         @if (r.Kind == "?")
                         {
