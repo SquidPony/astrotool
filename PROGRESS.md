@@ -529,3 +529,11 @@ Fable agent stopped at its limit; finished on Opus 2026-12-10. Not merged yet.
 - Left: the checks logged in TESTS-DEFERRED ("Normal Stars and close approaches") after 2026-12-11; Android
   build; phone speed; merge into feat/make-functional; Babylonian calendar dates on rows (needs the lunar-calendar
   agent's month starts); stations / first-last visibilities vs Normal Stars.
+
+## Opus round 8 (2026-12-10, owner: "Continue."; Fable at its limit until Fri 15:00 PT)
+1.13.0 installed on the phone 2026-12-10 (cold start OK). Three Opus agents in worktrees:
+(A) Babylonian calendar (Parker–Dubberstein intercalations) on Normal Stars / Lunar Six rows, horizon dip,
+planetary Greek-letter phenomena card; (B) eclipse record statements: local solar time for typed places, seasonal
+hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
+centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
+Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
