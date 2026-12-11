@@ -594,3 +594,7 @@ Both compile checks pass (Windows target, tests project). Not merged. DECISIONS 
   records; a Theta threshold of its own; zodiac sign per phenomenon; a sourced height for the walls of Babylon.
 - Owner questions (defaults applied): calendar rule Schoch (matches P&D best) rather than the card's Yallop; Lunar Six
   eye height 0 m; planet rule arcus visionis (closer to the Saturn records) rather than the physical model.
+1.14.0 (92c6fd6) built and installed on the phone 2026-12-10, cold start OK. Then GHSA-rqwp-67g9-2w53 (published
+2026-12-10, ASP.NET Core DoS) flagged transitive Microsoft.Extensions.Validation 10.0.0 (via WebView.Maui →
+Components.Forms); pinned 10.0.16 in AstroTool.csproj (OSV clean); Windows build clean, no vulnerable packages left.
+The installed 1.14.0 APK predates the pin (no server in the app, so no practical exposure); next APK carries it.
