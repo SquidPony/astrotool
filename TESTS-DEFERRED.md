@@ -45,10 +45,8 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 ### Tycho-2 faint stars (Fable round 3)
 
 ### Missing bright stars restored
-- Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V. [not run: VizieR's query service was down on 2026-12-11 (CfA mirror "database is not currently reachable", CDS "Page unavailable") for hip2.tsv, hip_noastro.tsv and bsc.tsv; `build_tycho.py` gave a byte-identical `tycho2.bin`]
 
 ### Radial velocities and space motion (Fable round 4)
-- `extend_stars.py` after `add_radial_velocities.py` keeps the column. [not run: needs hip2.tsv, VizieR down on 2026-12-11; the rerun of add_radial_velocities.py itself passed]
 
 ### ΔT refit and eclipse extras (Fable round 6)
 

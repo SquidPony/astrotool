@@ -883,8 +883,9 @@ Done and passed:
 - Credits: every Tier 0 credit present and checked against the scripts (CreditsTests).
 Failed and fixed: ff7344d Settings said 127 Hipparcos-Gaia stars, binary_motions.csv has 128 (since the Mira change);
 Gaia acknowledgement given in ESA's full wording. Test ties the count to the CSV (DECISIONS 2026-12-11).
-Not run: `build_sky_data.py` + `extend_stars.py` rebuild (and extend_stars keeping rv_kms): VizieR's query service
-(CfA "database not reachable", CDS "Page unavailable") down for hip2/hip_noastro/bsc all session. Retry later.
+Rebuild, run later (2026-12-11, CfA VizieR back): `build_sky_data.py`, `extend_stars.py`, `build_tycho.py`, `add_radial_velocities.py`,
+in that order with `apply_binary_motions.py` and `add_variable_stars.py` after, on fresh hip2/hip_noastro/bsc downloads: git diff empty
+(stars.csv, tycho2.bin, binary_motions.csv all byte-identical; deepsky.csv not rebuilt, no OpenNGC files). The extend_stars rv_kms line passed too.
 Needs app: the remaining Tier 0 lines (UI, network log, phone perf.log, survey photo cache), each marked in TESTS-DEFERRED.
 
 ## Tier 1 tests: archaeo, curvigram, zenith (2026-12-11)
