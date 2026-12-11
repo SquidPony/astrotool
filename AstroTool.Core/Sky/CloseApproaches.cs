@@ -342,26 +342,16 @@ public static class CloseApproaches
                 if (Math.Abs(p1) < 90 && Math.Abs(g) < 90 && Math.Sign(p1) != Math.Sign(g) && p1 != 0)
                 {
                     if (RefineRoot(pair, ut - step, ut, pad) is { } root) Add(pair, root);
+                    // The coarse function (no annual aberration of the star, ~20″) crossed but the full one does not near
+                    // this bracket: a planet turning within ~20″ of the target, whose real crossings and recrossing lie in
+                    // the next interval. Look at the turning point over both neighbouring intervals.
+                    else if (!moon) TurningPoint(pair, ut - 2 * step, ut + step);
                 }
                 else if (!moon && k >= 2 && Math.Sign(p1) == Math.Sign(p2) && Math.Sign(p1) == Math.Sign(g)
                     && Math.Abs(p1) <= Math.Abs(p2) && Math.Abs(p1) <= Math.Abs(g) && Math.Abs(p1) < 1.5)
                 {
                     // A planet turning back close to the target's longitude: it may cross and recross between samples.
-                    // The turning point is the extreme of the signed difference (towards zero), not a minimum of its
-                    // absolute value: that has two zeros when it does cross, and a search could settle on either.
-                    double a = ut - 2 * step, fa = pair.G(a), fb = pair.G(ut);
-                    if (fa != 0 && fb != 0 && Math.Sign(fa) == Math.Sign(fb))
-                    {
-                        double sg = Math.Sign(fa);
-                        double tx = Minimise(x => sg * pair.G(x), a, ut, 30.0 / 86400), fx = pair.G(tx);
-                        if (Math.Sign(fx) != Math.Sign(fa) && fx != 0)
-                        {
-                            Add(pair, Root(pair.G, a, fa, tx, fx));
-                            Add(pair, Root(pair.G, tx, fx, ut, fb));
-                        }
-                    }
-                    else if (fa != 0 && fb != 0 && RefineRoot(pair, a, ut, 0.02) is { } once)
-                        Add(pair, once); // aberration moved the full function across zero where the coarse one stayed short
+                    TurningPoint(pair, ut - 2 * step, ut);
                 }
             }
             if (list.Count >= maxResults) break;
@@ -369,6 +359,25 @@ public static class CloseApproaches
         list.Sort((a, b) => a.Time.CompareTo(b.Time));
         progress?.Invoke(1);
         return list;
+
+        // The turning point is the extreme of the signed full difference (towards zero) in [a, b], not a minimum of its
+        // absolute value: that has two zeros when it does cross, and a search could settle on either.
+        void TurningPoint(Pair pair, double a, double b)
+        {
+            double fa = pair.G(a), fb = pair.G(b);
+            if (fa != 0 && fb != 0 && Math.Sign(fa) == Math.Sign(fb))
+            {
+                double sg = Math.Sign(fa);
+                double tx = Minimise(x => sg * pair.G(x), a, b, 30.0 / 86400), fx = pair.G(tx);
+                if (Math.Sign(fx) != Math.Sign(fa) && fx != 0)
+                {
+                    Add(pair, Root(pair.G, a, fa, tx, fx));
+                    Add(pair, Root(pair.G, tx, fx, b, fb));
+                }
+            }
+            else if (fa != 0 && fb != 0 && RefineRoot(pair, a, b, 0.02) is { } once)
+                Add(pair, once); // aberration moved the full function across zero where the coarse one stayed short
+        }
 
         void Add(Pair pair, double ut)
         {

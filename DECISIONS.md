@@ -152,6 +152,45 @@ expected values or limits wrong, not the code. Each is set from the measurement,
 - **Not done:** the deflection of the vertical; refraction other than standard on the horizon (±0.15°, ≈ half a day
   in date); declination-based (not azimuth) matching for alignments that miss the skyline; Šprajc's error bars.
 
+## 2026-12-11 Tier 1 tests, Babylonian group: expectations corrected and samples taken
+Unit tests written from the TESTS-DEFERRED checks (BabylonianCalendarTests, PlanetPhenomenaTests, GoalYearTests,
+SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests). Fixtures in AstroTool.Core.Tests/Fixtures/
+babylonian (P&D's day 1 per month via van Gent; LBAT 1285 as Brack-Bernsen 1999 table 1; BB&S 2005 table 1), used only by tests.
+- **Check corrected, not the code.** `PredictMonth` "ŠÚ 4, na 2 (third 2;20) → ŠÚ 0;20, na 8;40": a third of 2;20 needs
+  ŠÚ+na = 7, so ŠÚ 5, na 2; the rule (BM 42282+ rev. 14′–16′, na = (ŠÚ+na) − ŠÚ) then gives na = 7 − 0;20 = 6;40. The
+  8;40 was an arithmetic slip in the check; the test asserts 6;40.
+- **Sampled to keep each test near 10 s** (Debug build; the harness numbers were Release over the full ranges):
+  P&D day 1 every 6th SE year (2,164 months, 94 % the same day; harness 93.6 %); DateOf 250 random instants (harness
+  3,000); Goal-Year phenomena every 3rd goal year of SE 60–120 (Venus every 2nd, Mercury every 4th), passages every 2nd
+  of SE 60–100; Stats SE 100–104 (harness 100–140); ΔT σ for phenomena 7 years at −300 and −1500 (harness 20).
+  Thresholds are the harness values with room for the smaller sample (stated in each test).
+- **Mars phenomena mode within ±1 day.** Mars's 79-year Δ is broad (82 % within a day of the mode; the counts at +5 and
+  +6 are close), so a sample of goal years can put the mode at +5 where the full harness run gave +6 (Gray +6). The
+  test accepts +5 … +7; the other planets' modes are asserted exactly.
+- **Bug fixed: crescent search stopped too early** (`LunarCrescent.Evaluate`, commit "Fix: crescent search ends only
+  when every rule has passed once"). It stopped after three evenings once q > 0.216, so the 48-minute lag rule had no
+  first evening on 2007 Sep 13 at Babylon (lag 46.4 min, q 0.57) and that month would have been forced a day early; the
+  same cut applied to mornings (KUR). It now goes on (up to six twilights) until every rule has passed once. Effects
+  checked by the tests: Babylon 1990–2019 Schaefer vs Yallop unchanged (347/23/1), P&D day 1 still 93 %, LBAT 1285
+  comparison unchanged.
+- **31-day months without the 29-or-30-day rule are rare at Babylon.** The check said Odeh A gives them; none by Odeh A
+  in 568–556 BCE or 1990–2019, one by the 48-minute lag in 1990–2019 (no rule gives a 28-day month there). The test
+  uses that one: with the rule it becomes 30 days and the next start is marked Forced.
+- **Bug fixed: planet passages lost near a station** (`CloseApproaches.Find`, commit "Fix: planet passages lost when
+  the coarse scan crosses …"). The coarse scan leaves out the star's annual aberration (~20″). With a planet turning
+  within that of a star's longitude, the coarse difference could change sign in one daily interval while the real
+  crossing and recrossing lay in the next; the root search found nothing there and the turning-point search was not
+  tried, so both passages were dropped. Such a bracket now falls back to the turning-point search over both
+  neighbouring intervals. Test: a synthetic star 1″ inside each of Mars's two stations of 2024–25 (the first needed the fix).
+- **Close-approach checks corrected.** (1) Sachs & Hunger's star places are printed to 0.1°: δ Sco at 0 comes out
+  214.76 against 214.7 (0.061°; β Sco beside it 0.03°), so the tolerance is 0.07° (rounding 0.05 + models 0.02), not
+  0.06. (2) "Moon × 32 stars, 133–135 passages each" holds with no offset limit; the default 15° limit drops some
+  passages of α Gem, ε Leo and θ Leo (~10° north of the ecliptic: 94, 111, 109 in −300…−290). (3) ΔT ± σ moves the
+  Antares occultation of −79 by 120 s for σ = 98 s, not σ ± 20 s: seen from Babylon the Earth's extra turn also
+  changes the Moon's parallax (~22 s here); geocentric the shift is σ to 1 s. (4) Topocentric Jupiter: the latitude
+  offset moves under 0.001° as stated, but the instant by up to 7.4 min (−300…−288), not under 1 s: a 2″ parallax over
+  Jupiter's slow motion, longest near stations.
+
 ## 2026-12-11 MUL.APIN: star layer, risings and ziqpu against the sky; decans not done (Opus round 12)
 - **What.** Layers › "MUL.APIN stars (Babylonian)" (off by default; `SkyOptions.MulApin`, old saved options load with
   it false) draws 65 names of the star list (Enlil, Anu, Ea; tablet 1) from `wwwroot/data/mulapin.json`. Tools ›

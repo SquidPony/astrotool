@@ -1035,3 +1035,39 @@ Tier 1 merged 2026-12-11 (archaeo c6f5142, eclipses/ΔT 218374d, sky/deep time a
 Babylonian test group still running. Tier 2 split in two sequential halves because every Windows instance shares the
 owner's preferences.dat (%LOCALAPPDATA%\User Name\com.squidpony.astrotool\Settings): each QA agent backs it up first and
 restores it (hash-checked) at the end. Half A (sky view, layers, settings) running; half B (Tools cards) after it.
+
+## Tier 1 tests: Babylonian group (2026-12-11)
+Subagent, worktree branch off feat/make-functional. TESTS-DEFERRED Tier 1 sections: Babylonian calendar/zodiac/phenomena/
+Goal-Year/Saros, LunarCrescent, MulApin, NormalStars/CloseApproaches, and the GoalYear NAN line of round 14. Fixtures
+from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go in AstroTool.Core.Tests/Fixtures/babylonian.
+- Tests added (all pass): BabylonianCalendarTests (12: P&D labels all 8,670 months; Schoch day 1 on every 6th SE year,
+  2,164 → same day 94 %, never ±3; DateOf 250 random instants 94 %; sunset boundary; known dates; YearInfo; before
+  626 BCE; across 626 BCE; MonthLunation and BabylonianDate.Lunation; Spica in the zodiac; offset and wrap).
+  PlanetPhenomenaTests (8: NAOJ oppositions/conjunctions ± 5 min and longitude stations ± 10 min of the harness;
+  Saturn Γ SE 126 = 21 XII, Venus Γ SE 192 = 20 I; outer-planet order ×3; Mercury "not seen" rows; ΔT σ at −300 and
+  −1500, 7 years each). HeliacalVisibilityTests (existing) pass after the OneTwilight refactor.
+  GoalYearTests (25 incl. theories: PredictMonth rules; ParseSexagesimal; FindNormalStar; Moon(194) months, sums,
+  I SE 176 source, eclipses and recurrences, HorizonTime, DateOfEclipse; CompareText on LBAT 1285 (sums ± 0.03 UŠ,
+  Lunar Six same day 43/57, eclipse day Δ 1, 1, 0), NA as NAN, round trip of SE 176; ComputeMonth at 68° N; phenomena
+  and passage modes against Gray per planet (sampled); Stats SE 100–104; the 17 Mar 136 BCE month's days).
+  SarosSchemeTests (11 incl. theories: offsets; BB&S table 1 910/912 cells, 901 dates; Early −746…−255 in four spans,
+  the 10 missed eclipses by date, 4 seen; Canon = Steele table 3 by lunation, −412 Aug 28 the one midnight date; c. −250
+  rows 31/38, nothing seen missed −278…−195; SolarFrom ×3).
+  LunarCrescentTests (29 incl. theories: Yallop/Odeh limits, rule limits, TN 69 table 4 ×8 with Odeh V, Babylon
+  1990–2019 run (371 lunations, every rule has a first evening, Schaefer vs Yallop 347/23/1), Schaefer k/age/skyline,
+  ΔT variants and the 2001 BCE (0, −1) month, month starts and names 568/567 BCE, 13th month, 29/30 rule, Lunar Six
+  22 Apr 568, VAT 4956, centres, skylines, refraction, ΔT spread, sums and days, GN 10767, eye height, dip, high and
+  southern latitudes, cancel and progress).
+  MulApinTests (5: ideal days and Wrap; 1000 BCE table RMS 21.8/20.8/6.6 n 31; scan best free 625 BCE 31.5° 6.5 d,
+  fixed at the edge, progress and cancel; ziqpu hour angles; RisingDay vs Heliacal.Find within 1 d, worst 0.96).
+  CloseApproachesTests (26 incl. theories: list, cubit, S&H star places, Jones's Mars–Spica, all twelve Gonzalez
+  cases with contact times ± 3 min and the −123 Saturn miss, Regulus night views, ΔT variants, cancel/progress,
+  Moon × 32 stars, Mars loops 1-or-3, turning points ×2, topocentric, modes, degenerate requests and polar sites).
+- Failures found and fixed (own "Fix:" commits): (1) LunarCrescent.Evaluate stopped before every rule had passed
+  (Lag48 had no first evening 2007 Sep 13 at Babylon). (2) CloseApproaches.Find dropped both passages of a planet
+  turning within ~20″ of a star when the coarse scan crossed but the full function did not near that bracket.
+  Checks corrected (code right): PredictMonth na 8;40 → 6;40; Mars phenomena mode ±1 under sampling; 31-day months by
+  Lag48 not Odeh; S&H places 0.07°; Moon passages with no offset limit; ΔT variant +22 s parallax; topocentric
+  Jupiter minutes not 1 s. All in DECISIONS "Tier 1 tests, Babylonian group".
+- Lines left in my sections: two MUL.APIN card checks marked [Tier 2] (scan display and "Use"; ziqpu tooltips).
+- Final: both compile checks pass; the 7 classes (116 tests) and HeliacalVisibilityTests (7) pass, 45 s in Debug.

@@ -344,7 +344,9 @@ public static class LunarCrescent
             eveningSeeds.Add(ss.ut);
             evenings.Add(s);
             t = ss.AddDays(0.5);
-            if (i >= 2 && s.Q > 0.216) break; // three evenings at least, on until the crescent is plain (class A)
+            // Three evenings at least, on until the crescent is plain (class A) and every rule has passed once: a rule
+            // still failing then (a short lag on an autumn evening, Odeh's zone A) would otherwise have no first evening.
+            if (i >= 2 && s.Q > 0.216 && EveryRulePassed(evenings, options.Physical)) break;
         }
         if (options.Mornings)
         {
@@ -361,7 +363,7 @@ public static class LunarCrescent
                 if (s == null) break;
                 morningSeeds.Insert(0, rises[i]);
                 mornings.Insert(0, s);
-                if (n >= 2 && s.Q > 0.216) break;
+                if (n >= 2 && s.Q > 0.216 && EveryRulePassed(mornings, options.Physical)) break;
             }
         }
 
@@ -383,6 +385,12 @@ public static class LunarCrescent
         }
         return new Lunation(new SkyTime(conjUt), evenings, mornings, sigma, minus, plus);
     }
+
+    private static readonly CrescentCriterion[] Rules = Enum.GetValues<CrescentCriterion>();
+
+    /// <summary>Every rule (Schaefer's only when the physical model runs) passes on at least one of <paramref name="seen"/>.</summary>
+    private static bool EveryRulePassed(List<CrescentSighting> seen, bool physical) =>
+        Rules.All(c => (c == CrescentCriterion.Schaefer && !physical) || seen.Exists(e => e.Meets(c)));
 
     /// <summary>One twilight. <paramref name="sunSeedUt"/> is the UT of the sunset (sunrise) within a few minutes.</summary>
     private static CrescentSighting? Sighting(Observer obs, double sunSeedUt, bool evening, double conjUt, CrescentOptions options)

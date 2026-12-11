@@ -102,48 +102,6 @@ Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
 
-- [Lunar crescent and Lunar Six] Goal-Year SE 194 for SE 176 month I: month begun 17 Mar 136 BCE gives ŠÚ d14, na d15, ME d15, GE₆ d16 (days exact).
-- [Babylonian calendar and planetary phenomena] `BabylonianCalendar.Label(-32464 + n)` for every month of P&D's table (626 BCE – 76 CE) gives P&D's year, month and VI₂/XII₂ (harness: 8,670 of 8,670).
-- [Babylonian calendar and planetary phenomena] `BabylonianCalendar` (Schoch) day 1 against P&D's day 1 minus one (their Julian date follows the evening): same day in ≥ 93 % of months, never off by more than 2 (harness: 8,114 same, 439 a day early, 115 a day late, 2 by two days).
-- [Babylonian calendar and planetary phenomena] `DateOf` at random instants in the table: day, month and year as P&D (harness 93.4 % of 3,000); a time 10 min after a Babylon sunset belongs to the new day, 10 min before to the old one.
-- [Babylonian calendar and planetary phenomena] `DateOf`: 23 April 568 BCE noon = 1 I Nebuchadnezzar II 37; 3 April 311 BCE = 1 I SE 1; 20 Sept 331 BCE 22h = 14 VI Darius III 5 (P&D; the Diary BM 36390 says 13).
-- [Babylonian calendar and planetary phenomena] `YearInfo`: SE −134, −115, −73 Addaru II, −72 none (P&D's departures from the cycle); SE 387+ basis Cycle; SE −315 basis Estimated; CycleIntercalation(1)=12, (18)=6, (2)=null.
-- [Babylonian calendar and planetary phenomena] Before 626 BCE every year has 12 or 13 months and Nisannu's conjunction lies 8.4 days before to 21.1 after the equinox; across 626 BCE the months run on without a gap or a repeat.
-- [Babylonian calendar and planetary phenomena] `PlanetPhenomena.Find` stations and oppositions 2024-25 (London): Mars Φ 2024-12-06 23:33, ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01 UT; Jupiter Φ 2024-10-09, ☍ 2024-12-07 20:57, Ψ 2025-02-04; Saturn ☍ 2024-09-08 04:33; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ 2025-04-13; within 10 min of a published almanac.
-- [Babylonian calendar and planetary phenomena] `PlanetPhenomena.Find` at Babylon, arcus visionis: Saturn Γ SE 126 on 21 XII (record 22, ideal 21); Venus Γ SE 192 within 5 days of 25 I; every outer-planet synodic period yields Ω, ☌, Γ, Φ, Θ, ☍, Ψ in that order.
-- [Babylonian calendar and planetary phenomena] Mercury, physical rule: an apparition with no visible day returns a row with the "not seen" note (no time, no Babylonian date) rather than nothing.
-- [Babylonian calendar and planetary phenomena] `HeliacalPhysical.Find` after the OneTwilight refactor gives the same results as before for Sirius 2025 at Alexandria and Venus 2026 (the existing heliacal tests).
-- [Zodiac and Goal-Year texts] `BabylonianZodiac.Place` of Spica (hip 65474, `CloseApproaches.EclipticOfDate`) on 1 Jan −100: Britton 29°15′ ± 0.2′ of ABSIN, Huber 29°08′ (Swiss Ephemeris docs: 29°15′02″, 29°07′59″); at year 0 Britton 29°15′.
-- [Zodiac and Goal-Year texts] `BabylonianZodiac.OffsetDeg`: Britton 3.20° at year 0 and 4.58° at −100; Huber 3.084° at year 0 and 4.467° (4°28′) at −100; `Place` wraps 359.9° + offset into ḪUN and returns Sign 0–11.
-- [Zodiac and Goal-Year texts] `GoalYear.Phenomena` with `GoalYearCorrection.None`, goal years SE 60–120 at Babylon, arcus visionis: modal Δ Jupiter 0, Venus −4, Mercury −1, Saturn −6, Mars +6 days (Gray 2009 table 6.1: +1, −3, −1, −6, +6).
-- [Zodiac and Goal-Year texts] `GoalYear.Passages`, SE 60–100: modal Δ Jupiter (83) −8, Venus −2, Mercury −1, Saturn −13, Mars (47) +13 (Gray: −7, −1, −1, −15, +14).
-- [Zodiac and Goal-Year texts] Month shift share over SE 60–120: Venus and Mercury 5–6 %, Jupiter 71 years 15 %, Saturn 29 %, Jupiter 83 years about 41–44 % (Gray ch. 6: 6 %, 17 %, 28 %, 44 %).
-- [Zodiac and Goal-Year texts] `BabylonianCalendar.MonthLunation`: Nisannu of SE 1 = `NisannuLunation(1)`; in an Addaru II year month 12 intercalary = month 12 + 1; asking VI₂ of a year without one gives VI.
-- [Zodiac and Goal-Year texts] `BabylonianDate.Lunation` equals the lunation `DateOf` found (its MonthStart is `MonthOf(Lunation)`'s sunset).
-- [Zodiac and Goal-Year texts] `PlanetPhenomena.DeltaTDayShifts` at Babylon, arcus visionis: −300…−280 (σ 119 s) no visibility moves; −1500…−1480 (σ 1,869 s) 3–5 % move by one day, none lost.
-- [Goal-Year Moon sections] `GoalYear.PredictMonth` on numbers: ŠÚ 4, na 3, (ŠÚ+na 7) → ŠÚ 6;20 na 0;40, same days; na 2 (third 2;20 > na) → ŠÚ 0;20 na 8;40, both a day later; na equal to the third → both 0, "no ŠÚ or na".
-- [Goal-Year Moon sections] `PredictMonth`: NAN 12 with (ŠÚ+na)₋₆ 9 → 9 < 10, so NAN 18, `NanAddition` true, every other day of the month one less; NAN 14 → 11, days kept.
-- [Goal-Year Moon sections] `PredictMonth`: KUR 15 with (ME+GE₆)₋₆ 12 → 19, normal (19 − 12 < 10); KUR 25 → 29 − 12 = 17 ≥ 10, so corrected to 17, day + 1.
-- [Goal-Year Moon sections] `PredictMonth.PreviousMonthDays` = old length + (this month's addition) − (previous month's addition): 29 + 1 − 0 = 30.
-- [Goal-Year Moon sections] `GoalYear.Moon(194, Babylon)`: Rows run I … XII₂ SE 194; sources XII₂ SE 175 and I–XII SE 176 (as LBAT 1285); Sums VII–XII SE 175.
-- [Goal-Year Moon sections] `GoalYear.Moon(194)` sums: VII 175 ŠÚ+na 16.97, ME+GE₆ 7.86 … XII 175 7.07, 13.75 (± 0.05; LBAT 1285: 15, 8 … 8;40, 14;30).
-- [Goal-Year Moon sections] `GoalYear.Moon(194)` sources: I SE 176 begins the evening of 16 April 136 BCE, NAN 23.2, ŠÚ 14: 4.95, na 15: 2.68, ME 14: 14.37, GE₆ 15: 0.26, KUR 27: 15.69.
-- [Goal-Year Moon sections] `GoalYear.Stats` over goal years SE 100–140 at Babylon: day 1 as predicted in 444 of 507 months; there ŠÚ/na days 96 %, ME/GE₆ 97 %, KUR 87 %; same-day median |Δ| 0.3–0.6 UŠ (PC: 15 s for the 41 years).
-- [Goal-Year Moon sections] `GoalYear.Eclipses(194)`: lunar 14 XII₂ SE 175 8.7 fingers, solar 28 XII₂ SE 175 total at Babylon (15 Apr 136 BCE), lunar 14 VI SE 176 9.9 fingers dated by the night (onset before sunset); each recurs 223 lunations later in I, I, VII SE 194.
-- [Goal-Year Moon sections] `GoalYear.HorizonTime`: a lunar onset 64 UŠ before sunrise reads "64 UŠ before sunrise"; a daytime instant "by day, … after sunrise".
-- [Goal-Year Moon sections] `GoalYear.DateOfEclipse`: a lunar eclipse beginning by day is dated by the day that begins at the next sunset.
-- [Saros scheme and text comparison] Unit: `SarosScheme.Offsets` = 0, 6 … 42, 47 … 83, 88 … 130, 135 … 171, 176 … 218, and 223 to the next row 1; group starts 1, 9, 16, 24, 31.
-- [Saros scheme and text comparison] Unit: the Early phase reproduces Brack-Bernsen & Steele 2005 table 1 (912 cells: 910 same column/row, 901 same date; the rest are the slips and midnight cases in DECISIONS).
-- [Saros scheme and text comparison] Unit: Early −746 … −255 at Babylon misses exactly 10 umbral lunar eclipses, 4 of them seen (−339 Sep 29, −321 Oct 11, −285 Nov 2, −281 Feb 25).
-- [Saros scheme and text comparison] Unit: the Saros Canon phase gives Steele 2000 table 3 (37 of 38; its first row is −422 Sep 17, not Jul 20) and does not list −422 Aug 19 or −408 Nov 11.
-- [Saros scheme and text comparison] Unit: the inferred c. −250 phase: −248 Apr 19 is row 31 (5 months), −245 Sep 11 row 38; no eclipse missed −278 … −195.
-- [Saros scheme and text comparison] Unit: `SarosScheme.SolarFrom` puts solar row 1 at the new moon before lunar row 35 of the cycle before; solar cycle numbers equal the lunar ones.
-- [Saros scheme and text comparison] Unit: `GoalYear.ParseSexagesimal`: "4;10" 4.1667, "1,20" 80, "1,20;30" 80.5, "4.17", "½", "-2;30"; "4;1x" null.
-- [Saros scheme and text comparison] Unit: `CompareText` on the LBAT 1285 lines (scratchpad saros11/lbat1285.txt) gives the DECISIONS sums (−1.97 … +1.60 UŠ) and day Δs.
-- [Saros scheme and text comparison] Unit: round trip: lines written from computed phenomena and passages of SE 176 come back with Δ 0 and day Δ 0 (harness mode roundtrip).
-- [Saros scheme and text comparison] Unit: `GoalYear.FindNormalStar`: "β Gem", "beta Geminorum", "η Tauri", "#12", a part of the Babylonian name; comments "# …" and " // …" ignored, "#12" kept.
-- [Review fixes, Babylonian tools] Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.
-- [Review fixes, Babylonian tools] Compare with a text: "XII2 175 NA 11" is read as NAN (same row as "NAN 11"); "XII2 175 na 11" and "Na" stay the full-moon na.
 
 ### Curvigram
 Test file: new CurvigramTests.cs
@@ -167,58 +125,16 @@ Test file: new InstrumentTests.cs
 ### LunarCrescent, CrescentSighting, LunarSix, MonthStarts
 Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
 
-- [Lunar crescent and Lunar Six] `LunarCrescent.YallopClass`: 0.217 A, 0.216 B, −0.014 C, −0.160 D, −0.232 E, −0.293 F, −0.5 F; `OdehZone`: 5.65 A, 5.64 B, 2 B, 1.99 C, −0.96 C, −0.97 D.
-- [Lunar crescent and Lunar Six] Yallop TN 69 Table 4 No. 86 (Cape Town −33.9, 18.5; evening 1913-11-28): ARCL 10.3, ARCV 10.3, DAZ 0.0, age 16.4 h, lag 53.1 min, π 58.7′, W′ 0.26′, q −0.001 (± 0.1 in the angles, ± 0.002 in q).
-- [Lunar crescent and Lunar Six] Same table: No. 159 (29.7, −82.4; 1979-01-28) q +0.034, lag 46.9; No. 274 (15.6, 35.6; 1984-10-26) q +2.409, DAZ 16.7; No. 266 (1984-06-01) q +2.100; No. 270 (1984-08-28) q +2.143; No. 71 (38.0, 23.7; 1879-05-23) q +2.182; No. 72 (1879-06-22) q +2.359; No. 75 (1879-12-15) q +2.433.
-- [Lunar crescent and Lunar Six] Odeh V for those rows (harness values, not published ones): No. 86 V 3.41 (B), No. 159 V 3.68 (B), No. 274 V 27.3 (A).
-- [Lunar crescent and Lunar Six] `CrescentSighting`: Maunder at DAZ 0 passes above ARCV 11.0, at DAZ 20 above 6.0; Indian at DAZ 0 above 10.37, DAZ 20 above 6.22; Bruin at W 0.5′ above 8.58°; lag rules pass at exactly 48 and 40 min.
-- [Lunar crescent and Lunar Six] `LunarCrescent.Find`, Babylon (32.55, 44.42), 1990–2019: 371 lunations; each has at least 3 evenings and 3 mornings in time order; ages of evenings positive, of mornings negative; a first evening exists for every rule.
-- [Lunar crescent and Lunar Six] Same run: Schaefer margin ≥ 0 for every evening with q > 0.05 and < 0 for every twilight with q < −0.232; first evening by Schaefer equals Yallop A–B in 347 lunations (± 5), earlier in about 23.
-- [Lunar crescent and Lunar Six] Schaefer margin rises with a smaller k (0.2 against 0.4) and falls with observer age 70 against 25; with a 5° skyline to the west a thin first crescent that passed on a level horizon fails.
-- [Lunar crescent and Lunar Six] `Lunation.Minus/Plus`: null in 2000 CE; present at 500 BCE and 2000 BCE with the same number of evenings as nominal; `FirstEveningShift` is (0, 0) for most months and (0, −1) for the month beginning 23 June 2001 BCE at Babylon.
-- [Lunar crescent and Lunar Six] `MonthStarts`, Babylon, March 568 BCE on, Yallop A–B: starts on the evenings of 22 Apr, 22 May, 20 Jun, 19 Jul, 18 Aug, 16 Sep, 16 Oct, 15 Nov, 15 Dec 568 and 14 Jan, 12 Feb, 14 Mar, 12 Apr 567 BCE; lengths 30, 29, 29, 30, 29, 30, 30, 30, 30, 29, 30, 29.
-- [Lunar crescent and Lunar Six] Month names for that run: 22 Apr 568 BCE = I Nisannu … 14 Mar 567 = XII Addaru, 12 Apr 567 = I Nisannu; the month beginning 24 Mar 568 (before the equinox) is unnamed; a year with 13 months between two Nisannus marks the 13th.
-- [Lunar crescent and Lunar Six] 29-or-30-day rule: with a strict rule (Odeh A) no month is longer than 30 or shorter than 29 days and moved starts have `Forced`; without the rule 31-day months occur.
-- [Lunar crescent and Lunar Six] `LunarSix`, Babylon, month of 22 Apr 568 BCE, defaults: NA day 1 15.92 UŠ, ŠÚ day 13 3.60, na day 14 3.76, ME day 14 9.91, GE₆ day 15 3.58, KUR day 27 14.02, length 30 (± 0.05 UŠ).
-- [Lunar crescent and Lunar Six] Huber's GN 10767 (Brack-Bernsen): month of conjunction 18 Jul 131 BCE at Babylon, Yallop A–B, upper limbs: month before 29 days, NA d1 12.8, ŠÚ d12 13.3, na d13 2.0, ME d13 7.9, GE₆ d14 1.4, length 30 (Huber 12.8; 13.1, 2.2, 8.0, 1.3; ± 0.3 UŠ, days exact).
-- [Lunar crescent and Lunar Six] VAT 4956 records: month of 20 Jun 568 BCE NA 22.82 UŠ (recorded 20°), na on day 15 8.25 (recorded 7°30′); month of 12 Feb 567 BCE NA 17.15 (recorded 14°30′); month of 14 Mar 567 BCE na on day 12 0.57 (recorded 1°30′).
-- [Lunar crescent and Lunar Six] Centres instead of upper limbs: NA and KUR change by under 0.05 UŠ; ŠÚ and GE₆ grow and na and ME shrink by 0.6–0.8 UŠ; in the month of 14 Mar 567 BCE the change-over moves a day (ŠÚ 0.06 on day 12, na 7.79 on day 13).
-- [Lunar crescent and Lunar Six] Skyline 2° all round, month of 22 Apr 568 BCE: NA 15.77, ŠÚ day 14 1.87, na day 15 5.88, ME day 14 4.25, GE₆ day 15 9.31; skyline 3° between azimuth 240° and 300° only: NA 15.70, ŠÚ day 14 0.38, na day 15 7.34; a body that never crosses the skyline within 4 hours falls back to the level-horizon time.
-- [Lunar crescent and Lunar Six] Refraction: 35 °C and 1000 hPa change ŠÚ, na, ME, GE₆ of that month by 0.12–0.13 UŠ and NA by under 0.02.
-- [Lunar crescent and Lunar Six] Lunar Six ΔT spread: ± 0.03 UŠ at 568 BCE; larger at 2000 BCE (σ 62 min), with "another day" where the change-over moves; none shown for modern dates.
-- [Lunar crescent and Lunar Six] ŠÚ + na and ME + GE₆ are each between 5 and 25 UŠ at Babylon through 568/567 BCE; every interval is positive; the days of ŠÚ and na differ by 1, of ME and GE₆ by 1 (both dated by the day beginning at their sunset).
-- [Lunar crescent and Lunar Six] High latitude (65° N, 2000–2005) and southern (−45°, 3001 BCE): `Find` and `LunarSix` return without exception; midsummer months with no sunset give fewer evenings, not a crash; `MonthStarts` skips a lunation without evenings.
-- [Lunar crescent and Lunar Six] Cancelling `Find` mid-run throws `OperationCanceledException`; progress reaches 1.
-- [Babylonian calendar and planetary phenomena] `LunarSixOptions.ObserverHeightM`: 0 m gives the round-7 values; GN 10767 at 30 m: ŠÚ 12.78, na 2.47, ME 8.42, GE₆ 0.85 UŠ (NA and KUR change < 0.02); a skyline ignores the height.
-- [Babylonian calendar and planetary phenomena] `LunarCrescent.DipDeg`: 10 m = 5.6′, 30 m = 9.6′, negative or NaN height = 0.
 
 ### MulApin
 Test file: new MulApinTests.cs
 
-- [MUL.APIN and decans] Heliacal table at 1000 BCE, 32.54°: RMS fixed 21.8 d (mean +20.8), free 6.6 d, n 31 (console values); "never" for no group at these latitudes.
-- [MUL.APIN and decans] Scan: progress and Cancel; result at AV 0 without uncertain: anchor free 625 BCE, 31.5°, RMS 6.5; fixed at the edge (2500 BCE) with "(at the scan's edge)"; ~68 % 1250 BCE – 1 CE, 29.3°–33.8°. "Use" sets epoch and latitude. Time on the phone (PC 0.47 s).
-- [MUL.APIN and decans] Ziqpu table at 1000 BCE, 33°: hour angles as DECISIONS (Leopard rows −14.9, −6.7, +9.4, +33.3°); tooltips show the Oracc line and the stand-in note.
-- [MUL.APIN and decans] Unit: `MulApin.RisingDay` agrees with `Heliacal.Find` within 1 d (Babylon; Sirius, Capella, Aldebaran, Spica, Antares, Vega, Fomalhaut, Arcturus, Alcyone, Betelgeuse; −1400, −1000, 0).
-- [MUL.APIN and decans] Unit: `MulApinRising.IdealDaysFromEquinox`: I 1 = −14, VI 25 = +160, XII 15 = −30; `MulApin.Wrap` keeps ±182.6.
+- [MUL.APIN and decans] Scan on the card (Core scan, progress, Cancel and best fits now in MulApinTests): fixed best shown "(at the scan's edge)"; ~68 % range 1250 BCE – 1 CE, 29.3°–33.8°; "Use" sets epoch and latitude; time on the phone (PC 0.47 s). [Tier 2]
+- [MUL.APIN and decans] Ziqpu table (hour angles now in MulApinTests): tooltips show the Oracc line and the stand-in note. [Tier 2]
 
 ### NormalStars, CubitMeasure and CloseApproaches
 Test file: new CloseApproachesTests.cs
 
-- [Normal Stars and close approaches] `NormalStars.All` has 37 rows, `SachsHunger` 32, `Core` 28; every row's `Star` is found in stars.csv; numbers unique and rising in longitude at −300 (except within the Cancer and Scorpius groups).
-- [Normal Stars and close approaches] `CubitMeasure.Format`: 2.3° → "1 cubit" (2.3°/24), "1 cubit 4 fingers" (2°/24), "28 fingers" (2½°/30); 5° at 2½°/30 = "2 cubits"; 0.25° at 2.3° = "2½ fingers"; 3.45° at 2.3° = "1½ cubits"; 0.02° = "less than ¼ finger"; a negative input gives the same text as its absolute value.
-- [Normal Stars and close approaches] `CloseApproaches.EclipticOfDate` at −300 and 0 for η, γ, δ Cnc, β, δ Sco within 0.06° of Sachs & Hunger's values (DECISIONS table source: Gray 2009 tables 3.1a, 3.2a).
-- [Normal Stars and close approaches] Mars and Spica at −270 Oct 22 00:00 LMT Babylon, geocentric (`At`): Mars 172.065° / +1.099°, dLon −0.262°, dLat 3.006° ± 0.005 (Jones via Bremner table 2: −0.264°, 3.005°).
-- [Normal Stars and close approaches] `Find` Moon × α Sco at Babylon over −79 Sep 22–25: one passage, `Occultation.Occulted`, disappearance 18:24 LMT ± 3 min, reappearance 19:24.
-- [Normal Stars and close approaches] Same for the other eleven Gonzalez 2017 cases in DECISIONS (dates, in/out times, the −123 Saturn near miss of 0.8′ ± 0.3′).
-- [Normal Stars and close approaches] −132 Oct 28 Regulus: `NightViews` has a dawn row with the Moon behind (DLon > 0) by 0.3–0.4°; evening rows before the passage have DLon < 0.
-- [Normal Stars and close approaches] `DeltaTVariants` at −79 Sep 23: + σ variant is earlier by σ within 20 s, − σ later; both still occulted; with σ = 0 the list is empty.
-- [Normal Stars and close approaches] `Find` is cancellable (token cancelled mid-run throws OperationCanceledException) and reports progress rising 0 → 1.
-- [Normal Stars and close approaches] No duplicate passages: Moon × 32 stars over 10 years gives each star 133–135 passages; no two rows of one star within 20 days.
-- [Normal Stars and close approaches] Planet turning points: Mars × 32 stars over 100 years in longitude mode: every star with a retrograde loop over it shows 3 passages, never 2 within a loop; least-separation mode ≥ longitude mode in count.
-- [Normal Stars and close approaches] Turning point with a double crossing between two daily samples (a planet stationary within ~0.1° of a star's longitude): both passages found, a day or less apart, opposite `Eastward`; a station that stops just short gives none (fixed 2026-12-10: was a search on |difference|).
-- [Normal Stars and close approaches] Topocentric off for the Moon moves a passage by up to about 2 h and the latitude offset by up to 1°; for Jupiter by under 1 s / 0.001°.
-- [Normal Stars and close approaches] Right-ascension mode: at each row DRaDeg ≈ 0 (|x| < 1e-4°); longitude mode: DLonDeg ≈ 0; least separation: SeparationDeg ≤ separation 5 min either side.
-- [Normal Stars and close approaches] `Find` with the mover among the targets, an empty target list, or to ≤ from returns an empty list; southern and polar sites do not throw (NightViews may be empty).
 
 ### Pluto deep-time series
 Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; SystemSceneTests.cs for the two scene checks)
@@ -267,6 +183,9 @@ Test file: new ZenithGnomonTests.cs
 ### Review-doubt fixes (Opus round 14)
 - Core: CentralWindows on an eclipse whose window has the Sun up at both ends and down between: not tested (the off-centre case is: HistoricalEclipsesTests.A_window_clipped_by_sunrise_keeps_its_Sun_up_stretch). No real case turned up in a scan of 7 sites (Rome to Iceland, 400 BCE to 1200 CE, both horizon sides); it needs a polar-summer geometry found or built.
 - Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
+
+- Core: CentralWindows on an eclipse whose window has the Sun up only off-centre (or up at both ends, down between) gives the Sun-up stretch(es) with sunrise/sunset edges; windows of ordinary cases unchanged.
+- Core: Constrain with a Timed AfterSunset record of 17.3 h (2010 Dec 21 lunar U1, 60° N 25° E) contains the nominal ΔT.
 
 ## Tier 2: needs the app on Windows
 
