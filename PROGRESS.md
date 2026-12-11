@@ -820,3 +820,9 @@ note while visiting, MUL.APIN fetch once, "NA" = NAN in the compare box. Open do
 1.17.0 (263dd72) built and installed on the phone 2026-12-11, cold start OK.
 Next: after the Fri 2026-12-11 15:00 PT reset, work through TESTS-DEFERRED.md (start with the save-file and settings
 checks, then the cards by round), then a 1.17.x GitHub release (built without -Measure).
+
+## Deferred tests triaged (round 14)
+Done: TESTS-DEFERRED.md rewritten into five tiers in run order (0 data and machine 31, 1 Core unit tests 258 in 18 class groups with the test file named,
+2 Windows app 217, 3 phone 38, 4 source or owner 11). 569 checks before; 555 kept (36 of them marked SUPERSEDED) plus 14 exact duplicates folded in and
+listed, so 569 are accounted for. No check text dropped; no tests run, no code touched.
+Next: after the reset, work the tiers top to bottom; start Tier 1 with the stale pins (catalogue count, pre-755 CE UT dates, PlutoDeepTimeTests).
