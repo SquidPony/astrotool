@@ -307,7 +307,9 @@ Compiled only (rule until 2026-12-11); numbers from a console harness in the ses
 - **Modern check** (Astronomy Engine; values I remember from almanacs, not fetched; Source check 2: the stations are not on the almanacs' days, which list stations in right ascension): Mars Φ 2024-12-06 23:33 UT,
   ☍ 2025-01-16 02:37, Ψ 2025-02-24 02:01; Jupiter Φ 2024-10-09 07:04, ☍ 2024-12-07 20:57, Ψ 2025-02-04 09:39;
   Saturn Φ 2024-06-29, ☍ 2024-09-08 04:33, Ψ 2024-11-15; Venus Φ 2025-03-02, inferior ☌ 2025-03-23 01:05, Ψ
-  2025-04-13; Mercury inferior ☌ 2024-08-19, 2024-12-06, 2025-03-24: all on the published days.
+  2025-04-13; Mercury inferior ☌ 2024-08-19, 2024-12-06, 2025-03-24. Source check 2: oppositions and
+  conjunctions within 3 min of NAOJ 2024–25; stations are in longitude, almanacs give them in right ascension (same
+  engine: within 8 min of NAOJ), 3.5 h to 2.6 d apart.
 - **From memory, not checked against a source** (Source check 2 has found sources for most): Meeus's mean-new-moon constants (counting only); the dip rule 1.76′ √h;
   the 2024-25 almanac dates above; that P&D used Schoch's criterion; Britton's 498 BCE (from the brief).
 - **Speed (PC, Release).** Calendar: about 20–25 ms per block of 6 months touched, then ~0.1 ms per date; P&D's whole

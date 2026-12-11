@@ -141,7 +141,10 @@ public sealed record CubitMeasure(string Key, string Name, double DegreesPerCubi
     public static readonly CubitMeasure Norm2Half24 = new("2.5/24", "2½° · 24 fingers", 2.5, 24,
         "2½° divided into the Diaries' 24 fingers; finger 6.25′.");
 
-    public static readonly IReadOnlyList<CubitMeasure> Presets = new[] { Empirical, Norm2, Norm2Half, Norm2Half24 };
+    public static readonly CubitMeasure Fatoohi22 = new("2.2", "2.2° · 24 fingers", 2.2, 24,
+        "Fatoohi & Stephenson (1998, Archiv für Orientforschung 44/45), as given by Fatoohi (1998) pp. 8 and 17; finger 0.092°.");
+
+    public static readonly IReadOnlyList<CubitMeasure> Presets = new[] { Empirical, Fatoohi22, Norm2, Norm2Half, Norm2Half24 };
 
     /// <summary>A cubit of any size with 24 fingers.</summary>
     public static CubitMeasure Custom(double degreesPerCubit) =>
