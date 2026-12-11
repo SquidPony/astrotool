@@ -2,6 +2,80 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Goal-Year Moon sections: Lunar Six, sums, eclipses and the Goal-Year rules (Opus round 10)
+Code: `AstroTool.Core/Sky/GoalYear.Moon.cs` (`GoalYear.Moon`, `ComputeMonth`, `PredictMonth`, `Stats`, `Eclipses`);
+card: Goal-Year mode of `PlanetPhenomenaCard` (Moon chip, three tables). Compiled only; numbers from a console harness
+in the session scratchpad (`gym10/harness`). Downloads in `gym10/dl1–dl3`.
+- **Sources read.** Steele's review of ADART VI (Aestimatio 4, 2007): the ten sections, and that the Lunar Six were
+  predicted from the same interval 18 years earlier ± ⅓ of a sum from 18 years or 18 years + 6 months earlier.
+  Brack-Bernsen & Hunger 2002 (TU 11, SCIAMVS 3) section V, eqs. V.1–V.6 and V.1c. Brack-Bernsen & Hunger 2008
+  (SCIAMVS 9, "BM 42282+42294 and the Goal-Year Method", epub.uni-regensburg.de/57957): eqs. 1–6, 1c–5c, the text's
+  own forms 7–10 for the case "⅓ of the sum exceeds na (GE₆)", and "no ŠÚ or na" when equal. Brack-Bernsen, "Prediction
+  of Days and Pattern of the Babylonian Lunar Six" (AfO 52, read in round 7): the day rule and KUR's eq. 6C.
+  Brack-Bernsen 1999 ("Goal-Year Tablets: Lunar Data and Predictions", in Swerdlow ed., pp. 149–177;
+  epub.uni-regensburg.de/58007, a scan, read page by page as images): section 7 and table 1, the whole lunar part of
+  LBAT 1285 (goal year SE 194).
+- **What the texts copy (corrects the brief).** Not "the second half of each month of Y − 19": one ŠÚ+na and one
+  ME+GE₆ per month for the **six months before the first Lunar Six month** ("the last six months of Y − 19"; LBAT 1285:
+  VII–XII SE 175). The Lunar Six are those of the months **223 lunations before each goal-year month**, so not exactly
+  Nisannu–Addaru of Y − 18: for SE 194 (13 months) XII₂ SE 175 and I–XII SE 176 (Brack-Bernsen 1999, p. 158). The six
+  sums are exactly the months 229 before the goal year's first six months, which the rules for NAN and KUR need; the
+  later months' sums come from the Lunar Six section itself. Eclipses: those of the same 223-month span.
+- **Rules as coded.** Month i from i − 223 and i − 229 (sums S = ŠÚ+na, R = ME+GE₆): NAN = NAN − S₋₂₂₉/3, under
+  10 UŠ NAN + ⅔S₋₂₂₉ (TU 11 obv. 37; BM 42282+ §3); ŠÚ = ŠÚ + S/3, na = na − S/3, and if S/3 > na: ŠÚ = S/3 − na,
+  na = S − ŠÚ (rev. 14′–16′), both a day later; equal: both 0 ("no ŠÚ or na", rev. 17′–18′); ME/GE₆ the same with R
+  (rev. 19′–26′); KUR = KUR + R₋₂₂₉/3 (TU 11 V.6, BB&H 2008 eq. 6, reconstructed; AfO 52 prints eq. 6 with R of the same
+  month but its 6C with "old − 6": followed TU 11), corrected to KUR − ⅔R₋₂₂₉ a day later when the old moon would still
+  be seen next morning. **That threshold is ours**: no source gives it; 10 UŠ as for NAN. Checked over SE 100–140
+  (444 months whose day 1 came as predicted): KUR days right with limit 8 UŠ 331, **10 UŠ 385**, 12 UŠ 390, 14 UŠ 351,
+  16 UŠ 312, never correcting 293. Days (AfO 52): kept with the normal rule, +1 with a corrected one, −1 for every event
+  of a month whose NAN needed the addition; the month before is then old length + (this month's addition) − (the
+  previous month's).
+- **Computed values.** `LunarCrescent.LunarSix` at the card's place (upper limbs, level horizon, standard refraction,
+  no dip), the calendar's crescent rule (Schoch), no ΔT variants. Day numbers count from the Babylonian calendar's day 1
+  of the month. Where the calendar's day 1 is not the rule's own first evening (29/30-day rule), NAN is the lag on the
+  calendar's evening.
+- **LBAT 1285 against computed, row by row** (Babylon; text − computed, UŠ):
+  Sums VII–XII SE 175: ŠÚ+na −1.97, −1.63, −1.35, +0.98, −0.65, +1.60 (rms 1.4); ME+GE₆ +0.14, +0.49, +1.16, −1.20,
+  −0.86, +0.75 (rms 0.85).
+  Day 1 ("30"/"1"): 12 of 13 agree. XII₂ SE 175: the text has day 1 = "30" with NAN 11; ours begins a day later (NAN
+  28.5; Schoch's rule rejects so thin a crescent), so that month's other five days are all one higher in the text.
+  Other months, days agree: ŠÚ 9/11, na 9/10, ME 8/10, GE₆ 8/10, KUR 9/11; the misses are a near-zero interval on the
+  other side (I and XI: ME/GE₆ a day apart; X: ŠÚ/na) or one KUR (IV, X). Same-day medians: NAN −3.3 (11 months; the
+  text smaller, as in VAT 4956: a thin crescent is lost before it sets), ŠÚ −1.0, na +0.55, ME +0.7, GE₆ −1.4, KUR −1.8.
+  ŠÚ and GE₆ smaller, na and ME larger: the text's Moon is seen longer at both horizons than our level-horizon,
+  upper-limb Moon; a 12.5 m dip (the walls, eclipse-statements entry) gives about a third of it. The text mixes measured
+  and predicted values (the Brack-Bernsen table drops the remarks), so this is not a test of the engine alone.
+  Eclipses: the three dates transcribed, lunar XII₂ 175 "night 15", solar XII₂ 175 "day 29", lunar VI 176 "night 14":
+  ours 14 XII₂ (8.7 fingers, 64 UŠ before sunrise), 28 XII₂ (total at Babylon, 15 April 136 BCE), 14 VI (9.9 fingers,
+  begins before sunset, so dated by the night). The two in XII₂ are one less only by that month's late day 1. The text
+  has five eclipse entries; Brack-Bernsen gives only three dates.
+  The rules applied to the text's own numbers (its sums and Lunar Six) against our computed SE 194: days 8/10 (ŠÚ, na),
+  7/10–11 (ME, GE₆, KUR), NAN 10/10; rms 2.4–5.6 UŠ, driven by the day swaps. No Diary of SE 194 was at hand to check
+  the goal year itself.
+- **Correction to round 7.** Its "Goal-Year text SE 194, year SE 176 month I" check used the month that began on
+  17 March 136 BCE, which is XII₂ SE 175 (P&D's intercalary month); I SE 176 began on the evening of 16 April. Against
+  the right month: NAN 23.2 (text 21, Hunger 2006 as quoted in AfO 52; Brack-Bernsen's 1999 table leaves it blank), ŠÚ
+  14: 4.95 (4;10), na 15: 2.68 (4), KUR 27: 15.7 (15); ME 14: 14.4 / GE₆ 15: 0.26 against ME 15: 3;20 / GE₆ 16: 10;40
+  (the evening of day 15 has the Moon rising 0.3 UŠ after sunset in ours, 3.3 before in the text). Round 7's
+  unexplained "NAN 11 against 21" was the wrong month.
+- **The rules against our own computed months** (goal years SE 100–140, Babylon, 507 months): day 1 where predicted
+  in 444 (88 %; the rest: the calendar's Schoch rule against the texts' 10 UŠ NAN rule); in those, days right ŠÚ/na
+  96 %, ME/GE₆ 97 %, KUR 87 %, and where the day is right computed − predicted median |Δ| ŠÚ 0.29, na 0.36, ME 0.41,
+  GE₆ 0.43, NAN 0.62, KUR 0.62 UŠ (95 %: 1.0–1.9). Length of the month before right in 386/507 (76 %).
+- **Eclipses.** `HistoricalEclipses.Find` over the source span and the goal year at the card's place. Possibilities:
+  every syzygy with an eclipse, plus in each season the full (new) moon with the smallest |latitude| (5- or 6-month
+  intervals result). The Babylonian Saros scheme itself (Steele 2000) is not reconstructed. Fingers = 12 × magnitude
+  (lunar umbral; solar the largest phase seen, else at maximum at the site). Onset = first umbral contact (penumbral:
+  maximum), solar first contact; told as UŠ after sunset / before sunrise (by day: after sunrise / before sunset).
+  Predicted = onset + 6585⅓ days (the ⅓ day of TU 11 and BB&H); the refinements of Brack-Bernsen & Steele 2005 (not
+  read) are not used. SE 194: predicted onsets 0.0–2.9 h from the computed ones.
+- **Speed.** One goal year (about 35 months of Lunar Six and two years of eclipses) 0.7–1.1 s on a PC, Release;
+  41 goal years 15 s. Not measured on the phone.
+- **Not done / unverified.** KUR threshold (ours). The five eclipse entries of LBAT 1285 beyond the three dates. The
+  rest of ADART VI. The scanned table was read by eye (a misread digit is possible; values as in the harness). The
+  card shows the rules on computed source months only; typing a text's values in is not offered.
+
 ## 2026-12-10 Babylonian zodiac, Goal-Year texts, ΔT ± σ for planet phenomena (Opus round 9)
 Code: `AstroTool.Core/Sky/BabylonianZodiac.cs`, `Sky/GoalYear.cs`, `PlanetPhenomena.DeltaTDayShifts`,
 `BabylonianCalendar.MonthLunation` / public `NisannuLunation` / `BabylonianDate.Lunation`. Cards: `PlanetPhenomenaCard`
@@ -1489,7 +1563,7 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   3°20′, na 15th 4° (measured), GE₆ 16th 10°40′ (others predicted, "I did not watch"), NAN 21°, month before 30 days.
   Ours for the month begun 17 March 136 BCE: ŠÚ d14 4.1, na d15 2.2, ME d15 6.0, GE₆ d16 7.7 (ME + GE₆ 13.7 against
   14.0): the four days agree. NAN comes out 11.0 (q −0.011, borderline) and the month before 29 days, against the text's
-  21° and 30: not explained (the text's NAN is a Babylonian prediction); a weak check of days only.
+  21° and 30: not explained (the text's NAN is a Babylonian prediction); a weak check of days only. (Round 10: this was the wrong month, XII₂ SE 175; see "Goal-Year Moon sections" at the top.)
 - **Lunar Six against records.** Also checked against recorded values of the diary VAT 4956
   (568/567 BCE), Babylon 32.55° N 44.42° E, Yallop A–B, upper limbs, level horizon, 1010 hPa, 10 °C.
   Recorded → computed: XI 1 NA 14°30′ → 17.15 UŠ; XII 12 na 1°30′ → 0.57 UŠ on day 12 (both records read in the fetched

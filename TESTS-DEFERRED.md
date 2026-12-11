@@ -552,3 +552,22 @@ list after the reset and delete lines as they are done.
 ## Round 9 follow-ups (main session)
 - Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.
 - Planet phenomena card: the note under the results says almanacs list stations in right ascension.
+
+## Goal-Year Moon sections (Opus round 10)
+- `GoalYear.PredictMonth` on numbers: ŠÚ 4, na 3, (ŠÚ+na 7) → ŠÚ 6;20 na 0;40, same days; na 2 (third 2;20 > na) → ŠÚ 0;20 na 8;40, both a day later; na equal to the third → both 0, "no ŠÚ or na".
+- `PredictMonth`: NAN 12 with (ŠÚ+na)₋₆ 9 → 9 < 10, so NAN 18, `NanAddition` true, every other day of the month one less; NAN 14 → 11, days kept.
+- `PredictMonth`: KUR 15 with (ME+GE₆)₋₆ 12 → 19, normal (19 − 12 < 10); KUR 25 → 29 − 12 = 17 ≥ 10, so corrected to 17, day + 1.
+- `PredictMonth.PreviousMonthDays` = old length + (this month's addition) − (previous month's addition): 29 + 1 − 0 = 30.
+- `GoalYear.Moon(194, Babylon)`: Rows run I … XII₂ SE 194; sources XII₂ SE 175 and I–XII SE 176 (as LBAT 1285); Sums VII–XII SE 175.
+- `GoalYear.Moon(194)` sums: VII 175 ŠÚ+na 16.97, ME+GE₆ 7.86 … XII 175 7.07, 13.75 (± 0.05; LBAT 1285: 15, 8 … 8;40, 14;30).
+- `GoalYear.Moon(194)` sources: I SE 176 begins the evening of 16 April 136 BCE, NAN 23.2, ŠÚ 14: 4.95, na 15: 2.68, ME 14: 14.37, GE₆ 15: 0.26, KUR 27: 15.69.
+- `GoalYear.Stats` over goal years SE 100–140 at Babylon: day 1 as predicted in 444 of 507 months; there ŠÚ/na days 96 %, ME/GE₆ 97 %, KUR 87 %; same-day median |Δ| 0.3–0.6 UŠ (PC: 15 s for the 41 years).
+- `GoalYear.Eclipses(194)`: lunar 14 XII₂ SE 175 8.7 fingers, solar 28 XII₂ SE 175 total at Babylon (15 Apr 136 BCE), lunar 14 VI SE 176 9.9 fingers dated by the night (onset before sunset); each recurs 223 lunations later in I, I, VII SE 194.
+- `GoalYear.HorizonTime`: a lunar onset 64 UŠ before sunrise reads "64 UŠ before sunrise"; a daytime instant "by day, … after sunrise".
+- `GoalYear.DateOfEclipse`: a lunar eclipse beginning by day is dated by the day that begins at the next sunset.
+- Planet card, Goal-Year mode: a "Moon" chip appears (on by default); with no planet and Moon on, Compare runs; with neither, "Choose at least one planet or the Moon."
+- Planet card, Goal-Year SE 194, Babylon, Moon only: progress runs to 100 % and Cancel stops it; three tables (sums, Lunar Six, eclipses) under "Moon · goal year SE 194".
+- Planet card: Lunar Six cells show dim source, bold predicted (with "c"), computed and "Δ …, day …"; day 1 column reads "30" or "1"; the stats line under the heading lists six names.
+- Planet card: switching to Years mode and running clears the Moon tables; running Goal-Year with Moon off shows the "(not chosen)" note.
+- Planet card on the phone: the Lunar Six table (8 columns of stacked cells) scrolls sideways inside its frame; Moon run time on the phone.
+- Android target compiles.

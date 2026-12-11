@@ -86,7 +86,7 @@ public sealed record GoalYearSixStat(string Name, int Count, double MeanUs, doub
 /// Y's months (Brack-Bernsen 1999 on LBAT 1285: for SE 194, whose months are I–XII and XII₂, the months XII₂ of SE 175
 /// and I–XII of SE 176, so not exactly Nisannu to Addaru of Y − 18); the eclipses (observed or predicted) of the same
 /// span; and the sums ŠÚ+na and ME+GE₆ of the six months before it, "the last six months of Y − 19" (LBAT 1285: months
-/// VII–XII of SE 175). The brief's "second half of each month" is not what the texts have: each sum is one number per
+/// VII–XII of SE 175). Each sum is one number per
 /// month.</para>
 /// <para><b>The Goal-Year rules</b> (Brack-Bernsen and Hunger 2002, eqs. V.1–V.6; 2008, eqs. 1–6, 1c–5c, 7–10; texts
 /// TU 11 and BM 42282+42294). Month i from month i − 223 and the sums of i − 229:
