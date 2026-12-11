@@ -21,6 +21,18 @@ expected values or limits wrong, not the code. Each is set from the measurement,
 - **binary_motions.csv shifts** are reproduced by `StarMotion.Propagate` to 0.006′, not to the file's 0.01′ rounding
   (ζ Cyg 2.7459′ listed as 2.74′, four more rows alike): the report was written from values a hair different from
   the ones the file now holds. Test tolerance 0.01′.
+- **Pluto's heliocentric velocity matches the rate of its position to 1.1e-8 AU/day**, not 1e-9 (2503 BCE; 3e-10
+  in 2050, 2.3e-9 in the integrator beyond 9999 CE). Cause: the Sun's barycentric velocity comes from VSOP87's own
+  derivatives (`CalcVsopPosVel`), which leave out the rate of the long-term correction of the giant planets, while
+  the position includes the correction. 1e-8 AU/day is 3e-6 of Pluto's speed; the same omission makes Earth's
+  velocity, used for aberration, wrong by about 3e-5 of itself (0.0006″ of aberration). Not fixed: differentiating
+  the corrections would cost every velocity call for nothing visible. Test limit 3e-8 AU/day.
+- **Pluto speed (20,000 deep-time `HelioVector` calls):** the plain `dotnet test` run is a Debug build, 38-40 µs a
+  call; Release after a warm-up pass 13-20 µs on 2026-12-11 with the CPU 63 % busy with other sessions (9-10 µs
+  measured 2026-12-10). The test asserts 150 µs by default (catches a return of the crawl, which costs milliseconds)
+  and the stated 15 µs only with ASTROTOOL_BENCH=1, like `FrameBenchmark`.
+- `DeepTimeDiagnostics.ReportPluto` (new; samples of build_pluto_fit.py, 3,000 instants) reproduces the stated fit:
+  direction at most 0.0036′ in every era from 9999 BCE to 9999 CE, distance at most 1.3 ppm.
 
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).

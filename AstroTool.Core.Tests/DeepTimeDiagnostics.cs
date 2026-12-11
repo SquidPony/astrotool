@@ -218,6 +218,31 @@ public class DeepTimeDiagnostics
     }
 
     /// <summary>
+    /// Pluto against DE441 on the held-out instants of scripts/data/build_pluto_fit.py (pluto-check-h9.txt: heliocentric
+    /// geometric ICRF vectors of the Pluto system barycentre, 3,000 instants), by era: the engine's
+    /// <c>HelioVector(Pluto)</c>, i.e. the DE441 series minus the Sun's barycentric place from the corrected giant
+    /// planets. Direction in arcminutes, distance in ppm. A no-op without the samples.
+    /// </summary>
+    [Fact]
+    public void ReportPluto()
+    {
+        if (string.IsNullOrEmpty(Dir) || !File.Exists(Path.Combine(Dir, "pluto-check-h9.txt"))) return;
+        var errors = LoadVectors("pluto-check-h9").Select(s =>
+        {
+            var mine = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(s.Tt));
+            double cos = (mine.x * s.V.x + mine.y * s.V.y + mine.z * s.V.z) / (mine.Length() * s.V.Length());
+            return (T: s.Tt / 36525, Arcmin: Math.Acos(Math.Min(1, cos)) * 180 / Math.PI * 60, Ppm: (mine.Length() / s.V.Length() - 1) * 1e6);
+        }).ToList();
+        for (int i = 0; i < Eras.Length - 1; i++)
+        {
+            var e = errors.Where(x => x.T >= Eras[i] && x.T < Eras[i + 1]).ToList();
+            if (e.Count == 0) continue;
+            _out.WriteLine($"{EraName(i),-26} direction rms {Math.Sqrt(e.Average(x => x.Arcmin * x.Arcmin)):F4}' max {e.Max(x => x.Arcmin):F4}'   " +
+                           $"distance rms {Math.Sqrt(e.Average(x => x.Ppm * x.Ppm)):F2} max {e.Max(x => Math.Abs(x.Ppm)):F2} ppm  ({e.Count})");
+        }
+    }
+
+    /// <summary>
     /// What other choices would leave: for each trial (number of equal segments, polynomial degree, modulation order)
     /// fit on the "fit" epochs and print the residuals on the "check" epochs, all eras and 3000 BCE onward.
     /// </summary>
