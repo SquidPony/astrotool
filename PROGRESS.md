@@ -646,3 +646,12 @@ Owner questions 13–15.
 Both compile checks pass; pushed. Android target last compiled with 1.14.0 (before round 9).
 Opus round 10 next: (A) Goal-Year Moon sections; (B) sky view: nutation in the grid of date, one-tap instrument
 cycling, field stop.
+
+## Goal-Year Moon sections (Opus round 10)
+Branch worktree-agent-a89982526193e6527 (from feat/make-functional 46fe9e0). No tests or launches (rule until
+2026-12-11); console harness in the session scratchpad `gym10/`.
+- Sources read: Steele 2007 (Aestimatio 4); Brack-Bernsen & Hunger 2002 (TU 11) section V; Brack-Bernsen & Hunger
+  2008 (SCIAMVS 9, BM 42282+42294): the six rules and the corrected cases; Brack-Bernsen, "Prediction of Days and
+  Pattern" (AfO 52): days stay, +1 for a corrected rule, −1 when NAN needs the addition; Brack-Bernsen 1999 (Swerdlow
+  ed., scanned): LBAT 1285, goal year SE 194, whole lunar section transcribed (table 1).
+- In progress: core `Sky/GoalYear.Moon.cs`, then the card, then the LBAT 1285 row-by-row check.
