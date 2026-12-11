@@ -13,6 +13,37 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   append it last, so run on their own over the finished stars.csv they reorder the note block; the full order
   (radial velocities, binary motions, variable stars) puts it back byte for byte. Not a bug; run the whole tail.
 
+## 2026-12-11 Medicine wheels: Eddy's Bighorn data, the sky at any epoch, and cultural care
+- **What:** Tools › "Medicine wheels" (`MedicineWheelsCard.razor`; Core `Sky/MedicineWheels.cs`, data `Sky/MedicineWheelData.cs`;
+  notes `docs/research/medicine-wheels.md`). Owner's question: what the app has for Indigenous North Americans, the Sheep Eaters
+  (Tukudeka) and the medicine wheels. Main user Dr. Ivy Merriot's own research is the Bighorn wheel (MSU PhD 2014).
+- **Data:** only Eddy 1974 (Science 184: 1035–1043, read from a scan): cairn azimuths from O (Table 2, 1972 column), separations
+  and the nine lines with dip, azimuth and declination (Table 1), ±1.5° (p. 1037). Robinson's F–D (Fomalhaut) is a claim known
+  from secondary sources; its azimuth (142.9°) is computed from Eddy's positions and flagged as derived. Dips are apparent horizon
+  altitudes: with refraction at the site's pressure (710 hPa) they reproduce Eddy's declinations within 0.25°.
+- **Method:** each line reduced with `Archaeo.Sightline` at the June solstice of the epoch (Sun limbs, star δ of date with proper
+  motion); targets: June solstice Sun, Aldebaran, Rigel, Sirius, Fomalhaut, Betelgeuse, Capella. Horizon: published dip (level
+  around the line), level 0°, or a skyline (`TerrainHorizon` traced to 100 km at the published ground height, or the site's
+  saved skyline when the app is at the wheel). Heliacal rising: `Heliacal.Find` with the star's true altitude set to the horizon
+  in its direction and the arcus visionis measured below that line (Eddy's "heliacal horizon"; default 11° after Eddy/Lockyer).
+  Solstice separation: Sun's depression below the star's horizon line when it rises, interpolated between the mornings either
+  side of the solstice instant (one morning to the next differs by about 0.6°).
+- **Validation:** Table 1 δ within 0.25°; 1972 Δδ and Δaz as Eddy's within 0.2°–0.5°; heliacal order Aldebaran +5.8 d, Rigel
+  +33.9 d, Sirius +56.9 d from the solstice at 1700 CE (Eddy: a lunar month apart). **Not reproduced:** Eddy's dating. Here
+  the Sun is 6.9° below Aldebaran's line at the 1972 solstice (Eddy "about 9°"; a hand reduction agrees with the engine), so
+  11° falls near 1190 CE, not 1700; the rate (0.55°/century) agrees. Recorded as an open question, shown in the card.
+- **Merriot 2014:** cited as her interpretation beside Eddy and the critiques; the card adds the pole stars over the precession
+  cycle (with their swing in azimuth at the wheel), bright stars near the zenith by epoch (Capella), and heliacal risings of
+  the claimed stars. Her dissertation could not be downloaded (repository 429 / dropped connections; not worked around), so her
+  measurements are not in the data: questions in PROGRESS.
+- **Cultural care:** published scholarship only, each number with its source; targets are labelled as astronomers' hypotheses,
+  not the builders' intent; critiques (Schaefer 1986, Haack 1987, Vogt 1993, Liebmann 2002) listed, with the look-elsewhere
+  point made in the card (other bright stars inside the lines' ranges are listed). No Indigenous star names or meanings, no
+  retold oral traditions in the app (the note cites where they are published). Only the published NHL position is used; no
+  other wheel added (no published azimuths read; positions unchecked). Stellarium's Lakota sky culture was withdrawn in 2022
+  over copyright: listed as a reference, not used. No Places presets added (Bighorn was already there and agrees to 50 m).
+- **Curvigram:** the card copies the lines in the Curvigram card's paste format (name, az, ±az, alt, ±alt, lat); a test parses it.
+
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
   Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.

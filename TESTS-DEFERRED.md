@@ -694,6 +694,20 @@ Sky-view checks assume the default site unless a line names another.
 - App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
 - App: open the Sightline panel at a guest place, tap the top-bar guest label: δ and matches change to the own site.
 
+### Medicine wheels (2026-12-11; Core tests MedicineWheelTests.cs pass; the card was compiled, never opened)
+- Tools › Medicine wheels: the card renders below Zenith passages; "About these sites" opens and reads correctly; the plan shows O and
+  cairns A–F with orange (solstice), blue (star) and grey lines and a dashed F–D.
+- Lines table at 1700 CE: Eddy δ column matches the data (EO +23.6 … EB +14.1); the "here" δ within 0.25° of it; F→D has "*".
+- Change the epoch (e.g. 1000 CE, 2000 CE, 3000 BCE via the era select): Δδ and target azimuths change smoothly; tolerance field works.
+- "Compute the wheel's skyline": shows tile counts, progress, Cancel works; afterwards the horizon switches to "Skyline profile" and the
+  message lists the skyline altitude along each line beside Eddy's dips (do they agree within ~0.5°? FO should be clearly positive).
+- With the app's site set to the Bighorn preset and a saved skyline, "use this site's saved skyline" appears and works.
+- Heliacal "Compute": Aldebaran about +6 d, Rigel +34 d, Sirius +57 d at 1700 CE (published horizon, AV 11°); no UI freeze.
+- Scan 1000–1900 every 50: progress and Cancel; the Aldebaran line reads about 1190 CE; table columns line up; 400-epoch limit message.
+- Pole and zenith table (−9000 to 2000 every 1000): Thuban near the pole about −2800 if the step hits it, Polaris at 2000; Capella column.
+- "Copy the lines for the Curvigram card", then paste into the Curvigram card: 10 rows parse with latitude 44.83 and no problems.
+- Narrow (phone-width) window: tables scroll inside data-wrap; nothing overflows the card.
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.

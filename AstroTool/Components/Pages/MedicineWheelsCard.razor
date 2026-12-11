@@ -1,0 +1,485 @@
+@using System.Globalization
+@using System.Text
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.TerrainService Terrain
+@implements IDisposable
+
+@* Medicine wheels: the published alignments of the Bighorn wheel against the sky at any epoch (AstroTool.Core/Sky/MedicineWheels.cs,
+   data and sources in MedicineWheelData.cs; reading notes in docs/research/medicine-wheels.md). *@
+<section class="card" id="medicinewheels">
+    <div class="card-title">Medicine wheels: published alignments</div>
+
+    <details>
+        <summary class="note-dim" style="cursor:pointer"><b>About these sites</b> (please read)</summary>
+        <p class="note-dim">Medicine wheels are living sacred places of many Plains nations. The Bighorn wheel is sacred to the Crow, Eastern
+            Shoshone, Northern Arapaho, Northern Cheyenne, Lakota and others; it is used for ceremony today and is managed by the Bighorn
+            National Forest under a Historic Preservation Plan (1996) agreed with tribal consulting parties (Medicine Wheel Alliance,
+            Medicine Wheel Coalition). Visit only on the public path, keep back during ceremonies, take no photographs of them and do not
+            touch offerings (Forest Service guidance).</p>
+        <p class="note-dim">This card uses only published scholarship, with the source of every number. The targets below are hypotheses of
+            astronomers (Eddy 1974; Robinson 1980) and are <b>not</b> statements of what the builders or their descendants intended or believe;
+            critics (Schaefer 1986; Haack 1987; Vogt 1993; Liebmann 2002) doubt the stellar alignments. Oral traditions recorded by the nations
+            themselves (for example the Crow account of Burnt Face) are not reproduced here: read them in their published, community-endorsed
+            form. No Indigenous star names or meanings are given or reconstructed. Only the publicly listed landmark position is used; the
+            locations of unpublished or restricted sites are not, and should not be, added.</p>
+    </details>
+
+    <div class="row">
+        <span class="field-label">Wheel</span>
+        <select class="astro-input" style="flex:1 1 16em" value="@_site.Id" @onchange="PickSite" aria-label="Wheel">
+            @foreach (var s in MedicineWheelData.Sites) { <option value="@s.Id">@s.Name</option> }
+        </select>
+    </div>
+    <p class="note-dim">@_site.CoordinateSource. @_site.About</p>
+
+    @((MarkupString)Plan())
+
+    <div class="card-title sub">Horizon</div>
+    <div class="row">
+        <label class="check"><input type="radio" name="mwhor" checked="@(_mode == WheelHorizonMode.Published)" @onchange="() => SetMode(WheelHorizonMode.Published)" /> Published altitudes (Eddy's dip angles)</label>
+        <label class="check"><input type="radio" name="mwhor" checked="@(_mode == WheelHorizonMode.Level)" @onchange="() => SetMode(WheelHorizonMode.Level)" /> Level 0°</label>
+        <label class="check"><input type="radio" name="mwhor" checked="@(_mode == WheelHorizonMode.Profile)" disabled="@(Profile == null)" @onchange="() => SetMode(WheelHorizonMode.Profile)" /> Skyline profile</label>
+    </div>
+    <div class="row">
+        <button class="btn-astro" @onclick="ComputeSkyline" disabled="@_terrainBusy" title="Elevation tiles (AWS Terrain Tiles) are downloaded once and cached">@(_terrainBusy ? $"Computing skyline… {_terrainText}" : $"Compute the wheel's skyline ({_tiles} tiles, {_cached} cached)")</button>
+        @if (_terrainBusy) { <button class="btn-astro" @onclick="() => _terrainCts?.Cancel()">Cancel</button> }
+        @if (SiteSkylineHere) { <label class="check"><input type="checkbox" checked="@_useSiteSkyline" @onchange="e => { _useSiteSkyline = (bool)e.Value!; Recompute(); }" /> use this site's saved skyline</label> }
+    </div>
+    @if (_terrainMessage != null) { <div class="note">@_terrainMessage</div> }
+    <p class="note-dim">Published: each line on a level horizon at the altitude Eddy measured along it (1974, Table 1: apparent, "horizontal dip
+        angle"; with refraction at the site's pressure, @Archaeo.PressureAtHeight(_site.ElevationM).ToString("0", Inv) hPa, these reproduce his
+        declinations within 0.25°). The skyline is a terrain model traced to 100 km (no trees or rocks next to the observer); Robinson's F–D line
+        has no published altitude and uses the skyline if computed, else 0°.</p>
+
+    <div class="card-title sub">The lines at an epoch</div>
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Epoch year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Epoch era">
+            <option value="CE">CE</option><option value="BCE">BCE</option>
+        </select>
+        <label class="field-label" title="Declination tolerance added to each line's range for a 'match' (Eddy used ±1° for the stars)">± <input class="astro-input" style="flex:0 0 4em;width:4em" type="number" step="0.5" min="0" max="5" value="@_tol.ToString("0.#", Inv)" @onchange="SetTol" />°</label>
+    </div>
+    @if (_lines != null)
+    {
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Line</th><th>Az ±</th><th>Horizon</th><th>δ (range)</th><th>Eddy δ</th><th>Proposed target (by)</th><th>Target δ</th><th>Δδ</th><th>Target az</th><th>Δaz</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _lines)
+                    {
+                        var claim = Claimed(r);
+                        <tr title="@r.Line.Note">
+                            <td>@r.Line.From→@r.Line.To@(r.Line.Derived ? "*" : "")</td>
+                            <td>@r.Line.AzimuthDeg.ToString("0.0", Inv)° ±@r.Line.AzimuthErrDeg.ToString("0.#", Inv)</td>
+                            <td>@Signed2(r.HorizonAltDeg)°@(r.HorizonFromProfile ? " (skyline)" : "")</td>
+                            <td>@Dec(r.DeclinationDeg) <small>(@Dec(r.MinDeg)…@Dec(r.MaxDeg))</small></td>
+                            <td>@(r.Line.PublishedDecDeg is { } pd ? Dec(pd) : "–")</td>
+                            <td style="text-align:left">@(r.Line.Claim ?? "none proposed") <small>@(r.Line.Claim != null ? "(" + r.Line.ClaimedBy + ")" : "")</small></td>
+                            @if (claim != null)
+                            {
+                                <td>@Dec(claim.TargetDecDeg)</td>
+                                <td class="@(claim.Within ? "" : "dim")">@Signed2(claim.OffsetDeg)@(claim.UpperLimbOffsetDeg is { } u ? $" (upper limb {Signed2(u)})" : "")</td>
+                                <td>@(claim.AzimuthDeg is { } az ? az.ToString("0.0", Inv) + "°" : "never")</td>
+                                <td>@(claim.AzimuthDiffDeg is { } d ? Signed1(d) + "°" : "")</td>
+                            }
+                            else { <td></td><td></td><td></td><td></td> }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">δ: declination of the horizon point (refraction removed); for the Sun, Δδ compares the solstice Sun's centre (ε of the
+            epoch) with the Sun-centre declination of the line, and in brackets its upper limb (first or last gleam). Star declinations are of
+            date, with proper motion. Target az: where the target rises or sets on the horizon used (Sun: upper limb; refraction for 1010 hPa,
+            slightly more than at the site). Δaz = target − line, Eddy's last column. Dimmed Δδ: outside the line's range ± tolerance.
+            * Azimuth computed here from Eddy's cairn positions, not Robinson's published value.</p>
+        @if (_otherStars.Count > 0)
+        {
+            <p class="note-dim">Other bright stars (V ≤ 1.5) inside some line's range at @AstroCalendar.YearText(_year): @string.Join("; ", _otherStars).
+                Any line points at some star; that is why one alignment alone proves nothing.</p>
+        }
+        <div class="row">
+            <button class="btn-astro" @onclick="CopyForCurvigram" title="Tab-separated: name, az, ±az, alt, ±alt, latitude: paste it into the Curvigram card's 'Pasted list'">Copy the lines for the Curvigram card</button>
+            @if (_copyMessage != null) { <span class="note-dim">@_copyMessage</span> }
+        </div>
+    }
+
+    <div class="card-title sub">Heliacal risings and Eddy's dating</div>
+    <p class="note-dim">Eddy (1974, pp. 1040–1041) argued that Aldebaran, rising over the F–A line, signalled the solstice when it first appeared in the
+        dawn: he took a star of the first magnitude to be seen when the Sun is 11° below its horizon ("following Lockyer"), found that separation at
+        the solstice about A.D. 1700 and, with ±1° ≈ ±200 years, dated the line to A.D. 1500–1900. Here: the first morning the Sun is at least the
+        arcus visionis below the horizon line in the star's direction when the star reaches it (published altitude of its line, or the skyline),
+        and that separation at the solstice itself.</p>
+    <div class="row">
+        <label class="field-label">Arcus visionis <input class="astro-input" style="flex:0 0 4.5em;width:4.5em" type="number" step="0.5" min="5" max="20" value="@_av.ToString("0.#", Inv)" @onchange="SetAv" /> °</label>
+        <button class="btn-astro primary" @onclick="ComputeHeliacal" disabled="@_busy">@(_busy && _job == "hel" ? "Computing…" : $"Compute for {AstroCalendar.YearText(_year)}")</button>
+    </div>
+    @if (_heliacal != null)
+    {
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Star</th><th>Horizon</th><th>Heliacal rising (LMT date)</th><th>From solstice</th><th>Rises at az</th><th>Separation at solstice</th></tr></thead>
+                <tbody>
+                    @foreach (var h in _heliacal)
+                    {
+                        <tr>
+                            <td>@h.Target.Name</td>
+                            <td>@Signed2(h.HorizonAltDeg)°</td>
+                            <td>@(h.Rising is { } r ? LocalDate(r) : "none in the year")</td>
+                            <td>@(h.DaysAfterSolstice is { } d ? Signed0(d) + " d" : "")</td>
+                            <td>@(h.RisingAzimuthDeg is { } a ? a.ToString("0.0", Inv) + "°" : "")</td>
+                            <td>@h.SolsticeSeparationDeg.ToString("0.0", Inv)°</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">Solstice @LocalDate(_heliacal[0].Solstice) (local mean time). A negative separation: the star rises after the Sun at the
+            solstice. The arcus visionis method ignores extinction and sky brightness; Tools › Heliacal rising has Schaefer's physical model.</p>
+    }
+
+    <div class="card-title sub">How the match changes with epoch</div>
+    <div class="row">
+        <span class="field-label">From</span>
+        <input class="astro-input" type="number" style="flex:0 0 6em" value="@_from" @onchange="e => _from = Astro(Int(e), false, true)" aria-label="First year (astronomical; negative = BCE)" />
+        <span class="field-label">to</span>
+        <input class="astro-input" type="number" style="flex:0 0 6em" value="@_to" @onchange="e => _to = Astro(Int(e), false, true)" aria-label="Last year (astronomical)" />
+        <span class="field-label">every</span>
+        <input class="astro-input" type="number" min="1" style="flex:0 0 5em" value="@_step" @onchange="e => _step = Math.Max(1, Int(e))" aria-label="Step in years" />
+        <span class="field-label">years</span>
+        <button class="btn-astro" @onclick="RunScan" disabled="@_busy">@(_busy && _job == "scan" ? $"Scanning… {_progress * 100:0} %" : "Scan")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="() => _cts?.Cancel()">Cancel</button> }
+    </div>
+    <p class="note-dim">Years are astronomical (0 = 1 BCE, −999 = 1000 BCE). Each epoch takes about a quarter of a second per star.</p>
+    @if (_message != null) { <div class="note">@_message</div> }
+    @if (_scan is { Count: > 0 })
+    {
+        var claimed = _scan[0].Lines.Where(l => l.Line.ClaimTarget != null).ToList();
+        var (y11, y10, y12) = MedicineWheels.DateBySeparation(_scan, "hip:21421", 11, 1);
+        <div class="sheet-row"><span class="k">Aldebaran 11° below… (Eddy: about A.D. 1700, 1500–1900)</span><span class="v">@(y11 is { } y ? "about " + AstroCalendar.YearText((int)Math.Round(y)) : "not within the scan") @(y10 != null || y12 != null ? $"(10°–12°: {YearOrEdge(y10)} – {YearOrEdge(y12)})" : "")</span></div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Epoch</th><th>ε</th>
+                        @foreach (var l in claimed) { <th title="@l.Line.Claim">Δδ @l.Line.From@l.Line.To</th> }
+                        @foreach (var h in _scan[0].Heliacal) { <th>@h.Target.Name: days, sep.</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in _scan)
+                    {
+                        <tr>
+                            <td>@AstroCalendar.YearText(row.Year)</td>
+                            <td>@row.ObliquityDeg.ToString("0.00", Inv)</td>
+                            @foreach (var l in row.Lines.Where(l => l.Line.ClaimTarget != null))
+                            {
+                                var m = Claimed(l);
+                                <td class="@(m is { Within: true } ? "" : "dim")">@(m != null ? Signed2(m.OffsetDeg) : "")</td>
+                            }
+                            @foreach (var h in row.Heliacal)
+                            {
+                                <td>@(h.DaysAfterSolstice is { } d ? Signed0(d) : "–"), @h.SolsticeSeparationDeg.ToString("0.0", Inv)°</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">Δδ: target minus line (Sun: centre). Days: heliacal rising after (+) or before (−) the June solstice; sep.: the Sun's depression
+            below the star's horizon line when it rises at the solstice. Our separation for Aldebaran is about 2° smaller than Eddy's ("about 9°" in
+            1972; 6.9° here), so 11° falls near A.D. 1200 rather than 1700; the rate of change agrees with his (0.5°–0.6° a century). The
+            reason is not known: see docs/research/medicine-wheels.md (an open question).</p>
+    }
+
+    <div class="card-title sub">Pole stars and zenith stars over the precession cycle</div>
+    <p class="note-dim">Dr. Ivy Merriot (Merriot 2014, MSU dissertation) interprets the wheel as an Indigenous place-based teaching instrument: in her reading
+        stones correspond to the north pole stars across the precession cycle, the 28 segments to stellar grids based on asterisms, and Capella is the
+        zenith star; she makes no claim about the builders' purpose. Eddy (p. 1041) wondered whether cairn D (D→O at 348.5°) was a crude
+        attempt to mark the pole. The tables give the engine's side of these comparisons; her own measurements are not yet in the data.</p>
+    <div class="row">
+        <span class="field-label">From</span>
+        <input class="astro-input" type="number" style="flex:0 0 6em" value="@_pFrom" @onchange="e => { _pFrom = Astro(Int(e), false, true); RecomputePole(); }" aria-label="First year (astronomical)" />
+        <span class="field-label">to</span>
+        <input class="astro-input" type="number" style="flex:0 0 6em" value="@_pTo" @onchange="e => { _pTo = Astro(Int(e), false, true); RecomputePole(); }" aria-label="Last year (astronomical)" />
+        <span class="field-label">every</span>
+        <input class="astro-input" type="number" min="50" style="flex:0 0 5em" value="@_pStep" @onchange="e => { _pStep = Math.Max(50, Int(e)); RecomputePole(); }" aria-label="Step in years" />
+    </div>
+    @if (_pole != null && _zenith != null)
+    {
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Epoch</th><th>Nearest pole stars (V ≤ 3.5): distance from the pole, swing in azimuth</th><th>Bright stars (V ≤ 1.5) within 5° of the zenith</th><th>Capella from the zenith</th></tr></thead>
+                <tbody>
+                    @foreach (var y in _poleYears)
+                    {
+                        <tr>
+                            <td>@AstroCalendar.YearText(y)</td>
+                            <td style="text-align:left">@string.Join("; ", _pole.Where(p => p.Year == y).Take(3).Select(p => $"{p.Star.DisplayName} {p.PolarDistanceDeg.ToString("0.0", Inv)}°" + (p.WestElongationAzDeg is { } w ? $" ({w.ToString("0.0", Inv)}°–{p.EastElongationAzDeg!.Value.ToString("0.0", Inv)}°)" : "")))</td>
+                            <td style="text-align:left">@string.Join("; ", _zenith.Where(z => z.Year == y).Select(z => $"{z.Star.DisplayName} {Signed2(z.ZenithDistanceDeg)}°"))</td>
+                            <td>@(_capella.TryGetValue(y, out var c) ? Signed2(c) + "°" : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">Swing: the azimuths of greatest western and eastern elongation at the wheel's latitude (the star circles the pole between them).
+            Zenith distance at upper culmination: + = south of the zenith. Stars within 10° of the pole are listed.</p>
+    }
+
+    <div class="card-title sub">How much do the alignments mean?</div>
+    <p class="note-dim">Eddy put the chance of two solstice lines by accident at under 1 in 4000 (p. 1038), but with six cairns there are 15 cairn pairs
+        (30 directions), and about twenty bright stars each rise somewhere every year, so several star "matches" within 1°–2° are expected by chance;
+        critics make this point (Schaefer 1986, as summarised by secondary sources, found no statistical evidence for the stellar alignments once
+        atmospheric extinction is allowed for; see also Haack 1987 and Vogt 1993, not read here). Extinction also hides stars low on the horizon:
+        by Thom's rule of thumb a star of magnitude m is first seen about m degrees up in clear air, which Eddy (p. 1039) estimated moves
+        Aldebaran's rising point about 0.5° south.
+        To test the lines as a group, copy them to the Curvigram card and run its random-orientation test (note that the cairn pairs share cairns, so
+        they are not independent).</p>
+
+    <details>
+        <summary class="note-dim" style="cursor:pointer">Sources (@_site.SourceKeys.Count)</summary>
+        @foreach (var k in _site.SourceKeys)
+        {
+            if (MedicineWheelData.Source(k) is { } s) { <p class="note-dim">@s.Citation <i>@s.Status</i></p> }
+        }
+        <p class="note-dim">Not used, listed as references: Stellarium's Lakota sky culture (after Goodman, Lakota Star Knowledge, Sinte Gleska University)
+            was withdrawn by the Stellarium project in October 2022 with its Dakota/Nakota and Ojibwe sky cultures over copyright; no licence lets this app
+            use it.</p>
+    </details>
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private MedicineWheelSite _site = MedicineWheelData.Bighorn;
+    private WheelHorizonMode _mode = WheelHorizonMode.Published;
+    private int _year = 1700, _from = 1000, _to = 1900, _step = 50, _pFrom = -9000, _pTo = 2000, _pStep = 1000;
+    private double _tol = 1.0, _av = 11.0;
+    private List<WheelLineResult>? _lines;
+    private List<string> _otherStars = new();
+    private List<WheelHeliacal>? _heliacal;
+    private List<WheelEpochRow>? _scan;
+    private List<PoleStarRow>? _pole;
+    private List<ZenithStarRow>? _zenith;
+    private List<int> _poleYears = new();
+    private Dictionary<int, double> _capella = new();
+    private HorizonProfile? _terrain;
+    private bool _useSiteSkyline, _busy, _terrainBusy;
+    private string _job = "";
+    private double _progress;
+    private long _lastTick;
+    private string? _message, _terrainMessage, _copyMessage, _terrainText;
+    private int _tiles, _cached;
+    private CancellationTokenSource? _cts, _terrainCts;
+
+    private TerrainHorizonOptions SkylineOptions => new() { GroundElevationM = _site.ElevationM, MaxDistanceM = 100_000 };
+
+    /// <summary>The app's current site is the wheel (within about 1 km) and has a saved skyline.</summary>
+    private bool SiteSkylineHere => Astronomy.Horizon != null && Math.Abs(Astronomy.Location.Latitude - _site.LatitudeDeg) < 0.01
+        && Math.Abs(Astronomy.Location.Longitude - _site.LongitudeDeg) < 0.014;
+
+    private HorizonProfile? Profile => _useSiteSkyline && SiteSkylineHere ? Astronomy.Horizon : _terrain;
+
+    protected override void OnInitialized()
+    {
+        try { (_tiles, _cached) = Terrain.Estimate(_site.LatitudeDeg, _site.LongitudeDeg, SkylineOptions); } catch (Exception ex) { AppLog.Error("Tools.MedicineWheels.Estimate", ex); }
+        Recompute();
+        RecomputePole();
+    }
+
+    public void Dispose() { _cts?.Cancel(); _terrainCts?.Cancel(); }
+
+    private void PickSite(ChangeEventArgs e)
+    {
+        _site = MedicineWheelData.Sites.FirstOrDefault(s => s.Id == e.Value?.ToString()) ?? MedicineWheelData.Bighorn;
+        (_terrain, _heliacal, _scan) = (null, null, null);
+        if (_mode == WheelHorizonMode.Profile) _mode = WheelHorizonMode.Published;
+        Recompute(); RecomputePole();
+    }
+
+    private void SetMode(WheelHorizonMode m) { _mode = m; _heliacal = null; _scan = null; Recompute(); }
+    private void SetYear(int y) { _year = y; _heliacal = null; Recompute(); }
+    private void SetTol(ChangeEventArgs e) { if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _tol = Math.Clamp(v, 0, 5); Recompute(); } }
+    private void SetAv(ChangeEventArgs e) { if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _av = Math.Clamp(v, 5, 20); _heliacal = null; _scan = null; } }
+
+    private WheelHorizonMode EffectiveMode => _mode == WheelHorizonMode.Profile && Profile == null ? WheelHorizonMode.Published : _mode;
+
+    private void Recompute()
+    {
+        try
+        {
+            var t = MedicineWheels.JuneSolstice(_year);
+            _lines = MedicineWheels.Reduce(_site, t, EffectiveMode, Profile, toleranceDeg: _tol);
+            // Other bright stars inside some line's range: the look-elsewhere effect made visible.
+            var claimed = _site.Alignments.Select(a => a.ClaimTarget).ToHashSet();
+            _otherStars = new();
+            foreach (var s in SkyCatalog.Stars.Where(s => s.VMag <= 1.5 && !claimed.Contains(s.Id)))
+            {
+                double d = MedicineWheels.StarDeclination(s, t);
+                var hit = _lines.FirstOrDefault(l => d >= l.MinDeg && d <= l.MaxDeg);
+                if (hit != null) _otherStars.Add($"{s.DisplayName} ({hit.Line.From}→{hit.Line.To}, {Signed2(d - hit.DeclinationDeg)}°)");
+            }
+            _message = null;
+        }
+        catch (Exception ex) { _lines = null; _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.MedicineWheels", ex); }
+    }
+
+    private void RecomputePole()
+    {
+        int from = Math.Min(_pFrom, _pTo), to = Math.Max(_pFrom, _pTo);
+        _poleYears = new();
+        for (int y = from; y <= to && _poleYears.Count < 200; y += _pStep) _poleYears.Add(y);
+        try
+        {
+            _pole = MedicineWheels.PoleStars(_site.LatitudeDeg, _poleYears, 3.5, 10);
+            _zenith = MedicineWheels.ZenithStars(_site.LatitudeDeg, _poleYears, 1.5, 5);
+            _capella = new();
+            if (SkyCatalog.Star("hip:24608") is { } cap)
+                foreach (var y in _poleYears)
+                    _capella[y] = _site.LatitudeDeg - MedicineWheels.StarDeclination(cap, MedicineWheels.YearStart(y).AddDays(182));
+        }
+        catch (Exception ex) { _pole = null; _zenith = null; AppLog.Error("Tools.MedicineWheels.Pole", ex); }
+    }
+
+    private static WheelTargetMatch? Claimed(WheelLineResult r)
+    {
+        var id = r.Line.ClaimTarget;
+        if (id == null) return null;
+        if (id.StartsWith("sun", StringComparison.Ordinal)) return r.Targets.FirstOrDefault(t => t.Target.IsSun);
+        return r.Targets.FirstOrDefault(t => t.Target.Id == id);
+    }
+
+    private async Task ComputeHeliacal()
+    {
+        if (_busy) return;
+        (_busy, _job, _message) = (true, "hel", null);
+        var (site, year, mode, prof, av) = (_site, _year, EffectiveMode, Profile, _av);
+        try
+        {
+            _heliacal = await Task.Run(() => MedicineWheels.ClaimedStars(site)
+                .Select(s => MedicineWheels.HeliacalAt(site, s, year, mode, prof, av)).ToList());
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.MedicineWheels.Heliacal", ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task RunScan()
+    {
+        if (_busy) return;
+        int n = (Math.Abs(_to - _from)) / Math.Max(1, _step) + 1;
+        if (n > 400) { _message = $"{n} epochs is too many: choose a larger step (400 at most)."; return; }
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _job, _progress, _message) = (true, "scan", 0, null);
+        var (site, from, to, step, mode, prof, av) = (_site, _from, _to, _step, EffectiveMode, Profile, _av);
+        try
+        {
+            _scan = await Task.Run(() => MedicineWheels.Scan(site, from, to, step, mode, prof, av, null, new SyncProgress(Report), cts.Token), cts.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _message = "Scan cancelled.";
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.MedicineWheels.Scan", ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task ComputeSkyline()
+    {
+        if (_terrainBusy) return;
+        var cts = _terrainCts = new CancellationTokenSource();
+        (_terrainBusy, _terrainMessage, _terrainText) = (true, null, "");
+        var site = _site;
+        try
+        {
+            var progress = new Progress<TerrainHorizonProgress>(p => { _terrainText = $"{p.Stage} {p.Done}/{p.Total}"; _ = InvokeAsync(StateHasChanged); });
+            var r = await TerrainHorizon.ComputeAsync(site.LatitudeDeg, site.LongitudeDeg, SkylineOptions, Terrain.Source, progress, cts.Token);
+            if (site != _site) return;
+            _terrain = r.Profile;
+            _mode = WheelHorizonMode.Profile;
+            _terrainMessage = $"Skyline computed: DEM ground {r.DemGroundElevationM:0} m (site {site.ElevationM:0} m); {r.MissingTiles} tiles missing; {r.RaysAtLimit} rays reach 100 km. " +
+                $"Along the lines: {string.Join(", ", site.Alignments.Select(a => $"{a.From}{a.To} {Signed2(r.Profile.AltitudeAt(a.AzimuthDeg))}°" + (a.HorizonAltDeg is { } h ? $" (Eddy {Signed2(h)}°)" : "")))}.";
+            _heliacal = null; _scan = null;
+            Recompute();
+            try { (_tiles, _cached) = Terrain.Estimate(site.LatitudeDeg, site.LongitudeDeg, SkylineOptions); } catch { }
+        }
+        catch (OperationCanceledException) { _terrainMessage = "Cancelled."; }
+        catch (HttpRequestException ex) { _terrainMessage = "Could not download elevation tiles (" + ex.Message + "); tiles already cached are kept."; }
+        catch (Exception ex) { _terrainMessage = "Could not compute the skyline: " + ex.Message; AppLog.Error("Tools.MedicineWheels.Skyline", ex); }
+        finally { _terrainBusy = false; }
+    }
+
+    private async Task CopyForCurvigram()
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(MedicineWheels.CurvigramText(_site, EffectiveMode, Profile));
+            _copyMessage = $"Copied {_site.Alignments.Count} lines: paste them into the Curvigram card's 'Pasted list'.";
+        }
+        catch (Exception ex) { _copyMessage = "Could not copy: " + ex.Message; }
+    }
+
+    private sealed class SyncProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+
+    private void Report(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>Plan of the wheel from the published cairn positions, north up, with the lines drawn.</summary>
+    private string Plan()
+    {
+        const int S = 260; const double R = 15.5; // metres to the edge
+        double K = (S / 2.0 - 16) / R;
+        (double X, double Y) P(string id)
+        {
+            var (e, n) = id == "O" ? (0.0, 0.0) : MedicineWheels.CairnXY(_site.Cairns.First(c => c.Id == id));
+            return (S / 2.0 + e * K, S / 2.0 - n * K);
+        }
+        var sb = new StringBuilder();
+        sb.Append(Inv, $"<svg style=\"max-width:100%;width:{S}px\" viewBox=\"0 0 {S} {S}\" role=\"img\" aria-label=\"Plan of the cairns and the published lines\">");
+        double rim = 12.4 * K;
+        sb.Append(Inv, $"<circle cx=\"{S / 2.0}\" cy=\"{S / 2.0}\" r=\"{rim:0.#}\" fill=\"none\" stroke=\"currentColor\" stroke-opacity=\"0.25\"/>");
+        foreach (var l in _site.Alignments)
+        {
+            var (a, b) = (P(l.From), P(l.To));
+            string colour = l.ClaimTarget == null ? "#888" : l.ClaimTarget.StartsWith("sun", StringComparison.Ordinal) ? "#e0a030" : "#6aa0ff";
+            sb.Append(Inv, $"<line x1=\"{a.X:0.#}\" y1=\"{a.Y:0.#}\" x2=\"{b.X:0.#}\" y2=\"{b.Y:0.#}\" stroke=\"{colour}\" stroke-width=\"1.5\"{(l.Derived ? " stroke-dasharray=\"4 3\"" : "")}/>");
+        }
+        foreach (var id in _site.Cairns.Select(c => c.Id).Prepend("O"))
+        {
+            var (x, y) = P(id);
+            sb.Append(Inv, $"<circle cx=\"{x:0.#}\" cy=\"{y:0.#}\" r=\"{(id == "O" ? 6 : 4)}\" fill=\"currentColor\" fill-opacity=\"0.7\"/>");
+            sb.Append(Inv, $"<text x=\"{x + 7:0.#}\" y=\"{y - 5:0.#}\" font-size=\"12\" fill=\"currentColor\">{id}</text>");
+        }
+        sb.Append(Inv, $"<text x=\"{S / 2.0 - 4}\" y=\"12\" font-size=\"11\" fill=\"currentColor\">N</text>");
+        sb.Append("</svg>");
+        sb.Append("<div class=\"note-dim\">Cairns from Eddy 1974 (Table 2 azimuths from O, Table 1 distances); orange: solstice lines, blue: star lines, grey: no target proposed, dashed: Robinson's F–D (azimuth derived here).</div>");
+        return sb.ToString();
+    }
+
+    private string LocalDate(SkyTime t)
+    {
+        var d = AstroCalendar.FromUtDays(t.Ut + _site.LongitudeDeg / 360);
+        return $"{d.Day} {System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(d.Month)} {AstroCalendar.YearText(d.Year)}";
+    }
+
+    private static string YearOrEdge(double? y) => y is { } v ? AstroCalendar.YearText((int)Math.Round(v)) : "beyond the scan";
+    private static string Dec(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.00", Inv) + "°";
+    private static string Signed2(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.00", Inv);
+    private static string Signed1(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.0", Inv);
+    private static string Signed0(double v) => Math.Round(v) == 0 ? "0" : (v < 0 ? "−" : "+") + Math.Abs(Math.Round(v)).ToString("0", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int value, bool bce, bool astronomical = false) => astronomical
+        ? Math.Clamp(value, DateReliability.FirstYear, DateReliability.LastYear)
+        : Math.Clamp(bce ? 1 - Math.Max(1, value) : Math.Max(1, value), DateReliability.FirstYear, DateReliability.LastYear);
+}
