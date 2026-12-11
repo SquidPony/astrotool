@@ -730,3 +730,12 @@ since 1.15.0. Next: a 1.16.0 APK; deferred tests after the Fri 2026-12-11 reset.
 (A) Zenith/nadir passages, Šprajc horizon-calendar dates, gnomon/shadow tool (new card). (B) MUL.APIN star layer
 (Hunger & Pingree / Hunger & Steele identifications), MUL.APIN heliacal-rising and ziqpu schemes vs computed
 (Schaefer 2007), Egyptian decans only if published identifications. Next: merge both, compile checks, push.
+
+## MUL.APIN and decans (Opus round 12)
+Branch worktree-agent-adbd9102546b4cad0 (from feat/make-functional b135ef1). No tests or launches (rule until 2026-12-11).
+Plan: (1) sky layer "MUL.APIN stars" from wwwroot/data/mulapin.json (built by scripts/skycultures/build_mulapin.py
+from a spec of H&P 1989 / H&S 2018 identifications, as cited in the IAU All Skies Encyclopaedia's Planetarium
+Babylonicum, CC BY 4.0); (2) Tools card: the star list, the dated heliacal risings (I 1 … XII 15) and ziqpu pairs
+vs computed at an epoch and latitude, best-fit scan (Schaefer 2007, de Jong 2007); (3) decans only if published.
+- Done: research (sources in DECISIONS.md when written).
+- Next: data file + build script, then sky.js layer and the Layers checkbox.
