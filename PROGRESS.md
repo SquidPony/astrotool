@@ -947,8 +947,10 @@ citations. Or ask the owner for a copy.
 Branch worktree-agent-a36e8c6c2f635dccb (ff from feat/make-functional 0700078). Source: Dr. Merriot's dissertation PDF
 (owner download; session scratchpad `merriot/MerriotI0514.pdf`, text `merriot_txt/`, renders `merriot_png*/`). Printed page =
 PDF page − 11. Not copied into the repo: facts with page cites only.
-- In progress: read in full (ch. 1–2, 4–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Next: engine + data
-  (`Sky/Merriot2014.cs`), card source selector, tests `MerriotDataTests.cs`, research-note section, DECISIONS.
+- Done so far: read in full (ch. 1–2, 4–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Core
+  `Sky/Merriot2014.cs` (her data with pages + engine comparisons), `MedicineWheelData.BighornMerriot` (Robinson's targets
+  on Eddy's lines, her latitude), 15 tests `MerriotDataTests.cs` pass (+ the 8 Eddy tests).
+- Next: card source selector + Merriot section (`MedicineWheelMerriot.razor`), research-note section, DECISIONS, questions.
 
 
 ## Tier 1 tests: eclipses, ΔT, time (2026-12-11)

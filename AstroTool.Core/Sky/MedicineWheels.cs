@@ -66,13 +66,17 @@ public static class MedicineWheels
     private const double Deg = Math.PI / 180;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    /// <summary>The targets of the published studies (Eddy 1974; Robinson 1980), and Capella and Betelgeuse, which Eddy also plotted.</summary>
+    /// <summary>
+    /// The targets of the published studies (Eddy 1974; Robinson 1980; Robinson 1986's Pleiades and Spica as reproduced
+    /// by Merriot 2014), and Capella and Betelgeuse, which Eddy also plotted.
+    /// </summary>
     public static IReadOnlyList<WheelTarget> DefaultTargets => _targets.Value;
     private static readonly Lazy<List<WheelTarget>> _targets = new(() =>
     {
         var list = new List<WheelTarget> { new("sun", "June solstice Sun", null) };
         foreach (var (id, name) in new[] { ("hip:21421", "Aldebaran"), ("hip:24436", "Rigel"), ("hip:32349", "Sirius"),
-                     ("hip:113368", "Fomalhaut"), ("hip:27989", "Betelgeuse"), ("hip:24608", "Capella") })
+                     ("hip:113368", "Fomalhaut"), ("hip:27989", "Betelgeuse"), ("hip:24608", "Capella"),
+                     ("hip:17702", "Pleiades (Alcyone)"), ("hip:65474", "Spica") })
             if (SkyCatalog.Star(id) is { } s) list.Add(new WheelTarget(id, name, s));
         return list;
     });
