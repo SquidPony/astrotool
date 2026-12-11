@@ -477,7 +477,7 @@ list after the reset and delete lines as they are done.
 
 ## Eclipse record statements (Opus round 8)
 - `LocalTimeZones`: `FixedId(3)` = "UTC+03:00", `FixedId(-5.5)` = "UTC-05:30", `ParseFixed` inverts it, rejects "UTC+3", "UTC+15:00", null; `KindOf("LMT")`/`("LAT")`/fixed/`"Europe/Rome"`/null give MeanSolar/ApparentSolar/FixedOffset/Zone/Zone.
-- `ObserverClock` with `LocalClock.ApparentSolar` at 44.42° E: offset − LMT offset = equation of time (−4.9 min on 2026-01-04, +0.2 min mid-April); label "LAT"; `FromLocal(Local(t))` returns t within 1 s; FixedOffset uses the offset at −135 and 2026 alike.
+- `ObserverClock` with `LocalClock.ApparentSolar` at 44.42° E: offset − LMT offset = equation of time (−4.9 min on 2026-01-04, −0.2 min on 2026-04-14); label "LAT"; `FromLocal(Local(t))` returns t within 1 s; FixedOffset uses the offset at −135 and 2026 alike.
 - `AstronomyService.Zone` for "LMT", "LAT", "UTC+03:00" returns the stand-in zone; Settings shows "LMT (LMT)" etc. for a visited typed place and saving there keeps the id.
 - Card: Other place, Clock = Standard time UTC+3, search, open an eclipse: an extra "UTC+3" column in the contacts table = UT + 3 h; "Sky ›": the time bar shows UTC+3 at a 136 BCE date and at a 2017 date; with Sundial it shows LAT; with Local mean time LMT; the device zone never appears for the typed place.
 - `Constrain`, Babylon, flat horizon, ± 1 min (SMH 2016 table S4): −620 Apr 22 U1 at 11 seasonal night hours → 17,795–17,915; −382 Dec 23 U1 at 11.5 → 17,681–17,801; −381 Dec 12 U1 at 3.5 → 16,019–16,139; −381 Jun 18 U1 at 0.5 → 16,390–16,510; −490 Apr 25 maximum at 5.5 → 13,830–13,950 (all ± 5 s).
