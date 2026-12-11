@@ -199,6 +199,12 @@ name AstroTool.apk and mark it latest. 1.6.0 is installed on the owner's phone.
 12. (Opus round 8) Mira variables are drawn at their GCVS maximum, the brightest recorded (Mira 2.0, R Leo 4.4),
     not a typical maximum (about 1 mag fainter) or Hipparcos's mean (2-5 mag fainter). The sheet says so. Keep it,
     or use the Bright Star Catalogue's value? (DECISIONS.md "Mira variables drawn at their maximum".)
+13. (Opus round 9) Chinese eclipse records: Song-dynasty sources count zǐ from 0:00 (Sôma et al. 2004), so the card
+    ticks "Song count" by itself for eclipses of 960–1279. Keep the automatic tick, or leave it to the user?
+14. (Opus round 9) Crescent rule "F": the app uses Fotheringham's own rough formula on ARCV at the best time; his
+    tabulated curve on the Moon's altitude at sunset is up to ~1–2° stricter. Keep (display only), or switch to the table?
+15. (Opus round 9) Planet stations are in ecliptic longitude (the Babylonian sense); almanacs give them in right
+    ascension (Venus 2025: 2 days apart). Offer an RA option for comparison with almanacs? Default: no, note only.
 
 7. Keep Bootstrap (overridden) rather than removing it; RA/Dec-of-date grid: added 2026-12-10 (observing aids).
 
@@ -616,3 +622,21 @@ compile checks pass; nothing run in the app. Numbers and sources: DECISIONS.md, 
 - Owner questions (defaults applied): zodiac origin Britton 2010 (Huber/Gray–Steele 0.12° less); no System A/B switch
   (sources read give one zodiac, A/B differ in equinox norm); Goal-Year date shift "as the texts" with the first value
   where texts differ (Saturn −6 not −5, Mars 47 y +12 not +4).
+
+
+## Source check 2 (Opus round 9, branch worktree-agent-a7cbee92e72d2f8da)
+From feat/make-functional 92c6fd6. Second look-up of values written from memory; table in DECISIONS.md "Source check 2
+(Opus round 9)". Downloads in the session scratchpad `src9/dl`. No tests or launches (rule until 2026-12-11).
+Done:
+- Chinese time units against Suishu ch. 19, Stephenson 2007 (JAHH 10, 211) and Sôma, Kawabata & Tanikawa 2004 (PASJ
+  56, 887): kè counts by period, dusk/dawn 2.5 kè, watches confirmed; "n kè" now the middle of the n-th kè (was its
+  start: 7.2 min); Song sources count zǐ from 0:00 (new "Song count", set from the eclipse's year: 1 h).
+- Lag ≥ 48 min "Babylonian rule" (Fatoohi 1998: Bruin's misattribution), Fotheringham's formula (his own rough
+  form), dip 1.76′ √h (Bowditch), Babylon's coordinates (SMH 2016), the 2.2° cubit (Fatoohi & Stephenson 1998),
+  P&D's Schoch rule, binary masses, Vondrák coefficients (ERFA), Phaseis 12°/15°: sourced; text and comments only.
+- 2024–25 almanac check: oppositions within 3 min of NAOJ; stations are in longitude, almanacs give RA (3.5 h to
+  2.6 d apart). Finding and exact correction for the Babylonian agent in DECISIONS (PlanetPhenomena not touched).
+- Both compile checks pass.
+Left: still unverified (no copy reachable): Schaefer & Liller 1990, the 2025/2015 standstill values, VAT 4956 (m)
+values, Meeus eq. 49.1 constants (counting only). Deferred checks: TESTS-DEFERRED "Source check 2 (Opus round 9)".
+Owner questions 13–15.

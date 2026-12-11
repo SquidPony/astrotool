@@ -16,7 +16,11 @@ public enum CrescentCriterion
     OdehWithB,
     /// <summary>The app's Schaefer model with the crescent's whole light as one source (margin ≥ 0).</summary>
     Schaefer,
-    /// <summary>Moonset at least 48 minutes (12 UŠ) after sunset: the "Babylonian rule" of the modern literature.</summary>
+    /// <summary>
+    /// Moonset at least 48 minutes (12 UŠ) after sunset: called the Babylonian rule since Bruin 1977 (p. 333, no source
+    /// given); Fatoohi 1998 (Durham PhD, pp. 54, 117–119) traces it to Indian and Arab astronomers and finds 16 Babylonian
+    /// sightings with a shorter lag.
+    /// </summary>
     Lag48,
     /// <summary>Moonset at least 40 minutes (10 UŠ) after sunset: the limit named in the Babylonian text TU 11.</summary>
     Lag40,
@@ -68,7 +72,12 @@ public sealed record CrescentSighting(bool Evening, SkyTime SunEvent, SkyTime? M
             return ArcvDeg > 12.4023 - 9.4878 * w + 3.9512 * w * w - 0.5632 * w * w * w;
         }
     }
-    /// <summary>Fotheringham 1910: ARCV &gt; 12.0 − 0.008 DAZ² (the usual quadratic form; quoted from memory, see DECISIONS.md).</summary>
+    /// <summary>
+    /// Fotheringham 1910 (MNRAS 70, 527): his own rough approximation, minimum altitude 12.0° − 0.008 DAZ², as quoted by
+    /// Fatoohi 1998 (Durham PhD, p. 102, eq. 7.1; his curve itself, table 7.2, lies up to 1.2° higher near DAZ 15–20°).
+    /// Fotheringham's altitude is the Moon's true geocentric altitude at sunset; like Yallop's readings of Maunder and
+    /// the Indian table it is applied here to ARCV at the best time.
+    /// </summary>
     public bool Fotheringham => ArcvDeg > 12.0 - 0.008 * DazDeg * DazDeg;
 
     public bool Meets(CrescentCriterion c) => c switch
@@ -737,7 +746,8 @@ public static class LunarCrescent
 
     /// <summary>
     /// Dip of the sea-level (plain) horizon for an eye <paramref name="heightM"/> metres up, degrees: 1.76′ √h, the
-    /// navigators' rule with the usual allowance for terrestrial refraction (geometric dip 1.93′ √h). 10 m: 5.6′;
+    /// navigators' rule with the usual allowance for terrestrial refraction (Bowditch, NGA Pub. 9, 2019, vol. 1,
+    /// appendix B; geometric dip √(2h/R) = 1.93′ √h for R = 6371 km). 10 m: 5.6′;
     /// 30 m: 9.6′. Heights are clamped to 0–3000 m.
     /// </summary>
     public static double DipDeg(double heightM) => heightM > 0 ? 1.76 * Math.Sqrt(Math.Min(heightM, 3000)) / 60 : 0;

@@ -327,7 +327,7 @@
                                 <select class="astro-input" style="flex:0 0 7em" @bind="_shiBranch" aria-label="Double hour">
                                     @for (int b = 0; b < 12; b++)
                                     {
-                                        <option value="@b">@TimeSystems.Shichen[b].Han @TimeSystems.Shichen[b].Pinyin (@Hm(ChineseTime.ShiStart(b))–@Hm(ChineseTime.ShiStart(b) + 2))</option>
+                                        <option value="@b">@TimeSystems.Shichen[b].Han @TimeSystems.Shichen[b].Pinyin (@Hm(ChineseTime.ShiStart(b, false, _shiSong))–@Hm(ChineseTime.ShiStart(b, false, _shiSong) + 2))</option>
                                     }
                                 </select>
                                 <select class="astro-input" style="flex:0 0 6.5em" @bind="_shiHalf" aria-label="Half">
@@ -335,13 +335,14 @@
                                     <option value="@ShiHalf.Chu">初 chū (first half)</option>
                                     <option value="@ShiHalf.Zheng">正 zhèng (second half)</option>
                                 </select>
-                                <label class="check" title="Kè counted from the start of the double hour or of its half; leave empty if the record gives none">kè <input class="astro-input" type="number" step="1" min="0" style="width:4em" @bind="_shiKe" /></label>
-                                <label class="check" title="Allowance either way, in kè">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
+                                <label class="check" title="Kè counted from the start of the double hour or of its half, which begins at 0 kè: n kè is the interval from n to n + 1 kè elapsed (Stephenson 2007). Leave empty if the record gives none">kè <input class="astro-input" type="number" step="1" min="0" style="width:4em" @bind="_shiKe" /></label>
+                                <label class="check" title="Further allowance either way, in kè, beyond the kè itself">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
+                                <label class="check" title="Song-dynasty sources (960–1279) start zǐ at 0:00, an hour later than other periods (Sôma, Kawabata &amp; Tanikawa 2004). Set from the eclipse's year when it is opened"><input type="checkbox" @bind="_shiSong" /> Song count</label>
                                 break;
                             case "Ke":
                                 <input class="astro-input" type="number" step="1" min="0" style="flex:0 0 5em" @bind="_recTime" aria-label="Kè after midnight" />
                                 <span class="note-dim">kè after midnight</span>
-                                <label class="check" title="Allowance either way, in kè">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
+                                <label class="check" title="Further allowance either way, in kè, beyond the kè itself (n kè: from n to n + 1 kè elapsed)">± <input class="astro-input" type="number" step="0.5" min="0" style="width:4em" @bind="_recTol" /> kè</label>
                                 break;
                             case "Geng":
                                 <select class="astro-input" style="flex:0 0 5.5em" @bind="_geng" aria-label="Watch">
@@ -463,11 +464,13 @@
                 }
                 <p class="note-dim"><b>Equal hours</b> are 1/24 of a day; <b>seasonal hours</b> divide the day from sunrise to sunset, and the night from
                     sunset to sunrise, into twelve each, at this place and date (Greek and Babylonian records as Ptolemy gives them: "the 11th hour of
-                    the night" is hour no. 11, "half an hour before sunrise" is 11.5 hours passed). <b>Chinese</b>: kè of 1/100 day (Han to Ming;
-                    96 under the Qing), double hours shí of two sundial hours with zǐ centred on midnight, halves chū and zhèng with kè counted from
-                    the start of the half, and five night watches gēng from dusk to dawn, dusk and dawn 2.5 kè from sunset and sunrise (periods and
-                    rules from memory, not yet checked against a source). <b>Altitudes</b> are apparent, above the horizon chosen; the Babylonian cubit is
-                    chosen as on the Normal Stars card (2.3° by default; 2° or 2½° the ancient norms). Magnitude in <b>fingers or digits</b>: twelfths of the diameter.</p>
+                    the night" is hour no. 11, "half an hour before sunrise" is 11.5 hours passed). <b>Chinese</b>: kè of 1/100 day (to 1628, with short
+                    spells of 120, 96 and 108; 96 after), double hours shí of two sundial hours with zǐ centred on midnight (from 0:00 in Song
+                    sources), halves chū and zhèng (from the end of the Tang), kè counted from 0 at the start of the double hour or half and
+                    "n kè" read as the middle of the n-th kè, and five night watches gēng of five points from dusk to dawn, dusk and dawn 2.5 kè
+                    from sunset and sunrise (Suishu ch. 19; Stephenson 2007; Sôma, Kawabata and Tanikawa 2004). <b>Altitudes</b> are apparent, above the horizon chosen; the Babylonian cubit is
+                    chosen as on the Normal Stars card (2.3° by default; 2° or 2½° the ancient norms). Magnitude in <b>fingers or digits</b>: twelfths of the diameter
+                    (12 Babylonian fingers = totality: Huber and De Meis 2004); <b>fēn</b>: tenths or fifteenths, both found in Chinese records.</p>
             }
         }
         @if (shown.Count > _limit)
@@ -613,6 +616,8 @@
         _recMessage = null;
         _path = null;
         if (_open == null) return;
+        int year = LocalDate(e.Greatest).Year;
+        _shiSong = year >= ChineseTime.SongFirstYear && year <= ChineseTime.SongLastYear;
         if (!e.IsSolar && _recKind is not ("RoseEclipsed" or "SetEclipsed" or "MagnitudeAtRise" or "MagnitudeAtSet" or "Timed")) _recKind = "RoseEclipsed";
         // Clocks offered for one kind only (moonrise, night watches, the Sun's or Moon's altitude) fall back to a common one.
         bool fits = e.IsSolar ? _recClock is not ("AfterMoonrise" or "BeforeMoonset" or "Geng" or "MoonAltitude")
@@ -726,7 +731,7 @@
     private ShiHalf _shiHalf = ShiHalf.Whole;
     private double? _shiKe;
     private double _kePerDay = 100, _duskKe = ChineseTime.DuskKe;
-    private bool _keMean;
+    private bool _keMean, _shiSong;
     private string _hzMode = "flat";             // flat, skyline, eye
     private double _hzSkyline = 0.5, _hzEye = 12.5;
     private Limb _limb = Limb.Upper;
@@ -745,8 +750,8 @@
         (double Time, double Tol) d = _recClock switch
         {
             "SeasonalDay" or "SeasonalNight" => (_seasonalHow == "nth" ? 3 : 2.5, 0),
-            "Ke" => (50, 1),
-            "Shi" => (_recTime, 1),
+            "Ke" => (50, 0.5),
+            "Shi" => (_recTime, 0.5),
             "Geng" => (_recTime, 0),
             "SunAltitude" or "MoonAltitude" => (10, 1),
             "Sundial" or "MeanTime" => (12, 0.25),
@@ -767,14 +772,15 @@
         switch (_recClock)
         {
             case "Ke":
-                if (!double.IsFinite(_recTime) || _recTime < 0 || _recTime > _kePerDay) { error = $"Kè after midnight: 0 to {Num(_kePerDay)}."; return null; }
-                return new EclipseRecord(RecordKind.Timed, site, ChineseTime.KeHours(_recTime, _kePerDay), ChineseTime.KeHours(_recTol, _kePerDay), c,
+                if (!double.IsFinite(_recTime) || _recTime < 0 || _recTime >= _kePerDay) { error = $"Kè after midnight: 0 to {Num(_kePerDay - 1)} (counted from 0)."; return null; }
+                var (keMid, keHw) = ChineseTime.KeInterval(_recTime);
+                return new EclipseRecord(RecordKind.Timed, site, ChineseTime.KeHours(keMid, _kePerDay), ChineseTime.KeHours(keHw + _recTol, _kePerDay), c,
                     _keMean ? TimeReference.MeanTime : TimeReference.Sundial) { Wording = $"{Num(_recTime)} kè after midnight ({Num(_kePerDay)}-kè day)" };
             case "Shi":
                 if (_shiKe is { } k && !(k >= 0 && k <= 20)) { error = "Kè within a double hour: 0 to 20, or empty."; return null; }
-                var (h, hw) = ChineseTime.Shi(_shiBranch, _shiHalf, _shiKe, _kePerDay);
+                var (h, hw) = ChineseTime.Shi(_shiBranch, _shiHalf, _shiKe, _kePerDay, _shiSong);
                 return new EclipseRecord(RecordKind.Timed, site, h, hw + ChineseTime.KeHours(_recTol, _kePerDay), c,
-                    _keMean ? TimeReference.MeanTime : TimeReference.Sundial) { Wording = ChineseTime.ShiText(_shiBranch, _shiHalf, _shiKe) };
+                    _keMean ? TimeReference.MeanTime : TimeReference.Sundial) { Wording = ChineseTime.ShiText(_shiBranch, _shiHalf, _shiKe, _shiSong) };
             case "Geng":
                 if (!double.IsFinite(_duskKe) || _duskKe < 0 || _duskKe > 10) { error = "Dusk: 0 to 10 kè after sunset."; return null; }
                 var (w, ww) = ChineseTime.Watch(_geng, _gengPoint > 0 ? _gengPoint : null);

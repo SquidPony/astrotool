@@ -484,7 +484,7 @@ list after the reset and delete lines as they are done.
 - Same: −719 Mar 8 maximum at sundial 0 → 18,952–19,071; −522 Jul 16 maximum at sundial 23 → 19,232–19,352, as mean time 23 → 19,258–19,378; −720 Mar 19 U1 1.5 h after moonrise → 21,617–21,733.
 - Horizon: −382 Dec 23 Moon set eclipsed, flat → from 15,698; eye 12.5 m (dip 0.104°) lower limb → from 15,847. S13 with eye 12.5 m lower limb: −701 Mar 20 set eclipsed from 18,460; −694 May 1 up to 20,057; −79 Apr 11 up to 11,851; −189 Aug 23 rose eclipsed up to 13,088.
 - Flat horizon + upper limb gives exactly the round-6 numbers (TESTS-DEFERRED "ΔT refit and eclipse extras"), i.e. `HorizonRule.Engine` path unchanged.
-- `HorizonDipDeg(12.5)` = 0.1037°; `ChineseTime.Shi(8, Zheng, 2)` = (16.48, 0), with 96 kè (16.5, 0); `Shi(0, Whole)` = (0, 1); `Watch(2, 3)` = (1.5, 0.1); `Watch(3)` = (2.5, 0.5).
+- `HorizonDipDeg(12.5)` = 0.1037°; `ChineseTime.Shi(8, Zheng, 2)` = (16.60, 0.12), with 96 kè (16.625, 0.125) (changed in Source check 2: n kè is the middle of the n-th kè); `Shi(0, Whole)` = (0, 1); `Watch(2, 3)` = (1.5, 0.1); `Watch(3)` = (2.5, 0.5).
 - 136 BCE Babylon solar: first contact at 1.2 seasonal day hours ± 0.05 → 13,507–13,880; Sun 15° ± 1° rising → 13,532–14,086, setting → none; magnitude at sunrise → none (Sun already up).
 - Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT.
 - Card, What a record says: kinds list has "rose/set eclipsed by…" with magnitude, unit (fraction, fingers/digits, fēn 10, fēn 15) and ±; Timed shows contact and a grouped "Counted" list (moonrise, gēng and Moon altitude only for lunar; Sun altitude only for solar); each clock shows its own inputs (shí: branch with hours, half, kè, ±; gēng: watch, point, dusk kè; seasonal: "in hour no." / "hours passed"; altitude: unit, cubit size, side) and kè-day select for the Chinese ones.
@@ -539,3 +539,12 @@ list after the reset and delete lines as they are done.
 - Planet card: switching Years ↔ Goal-Year keeps each mode's inputs; Run in one mode clears the other's results; the DateNotice follows the goal year (SE − 311).
 - Normal Stars card: "Babylonian zodiac" (on by default) adds a column on rows, a Zodiac column in the Normal Stars list (e.g. Regulus in A, Spica near 29° ABSIN around −100), and a detail line for mover and star.
 - Android target compiles (only Windows and the tests project were compiled).
+
+## Source check 2 (Opus round 9)
+- `ChineseTime.Shi(8, Zheng, 2)` = (16.60, 0.12); with `song: true` (17.60, 0.12); `Shi(0, Whole, song: true)` = (1, 1); `ShiStart(0)` = 23, `ShiStart(0, song: true)` = 0; `KeInterval(5)` = (5.5, 0.5).
+- Card: open a Song-dynasty eclipse (e.g. 1059 or 1221): "Song count" is ticked and the shí list reads zǐ 00:00–02:00; open a Tang or Ming eclipse: unticked, zǐ 23:00–01:00.
+- Card: "kè after midnight" 25 with ± 0.5 at Chang'an gives the same ΔT range as a sundial time of 6.12 h ± 0.24 h (6:07 ± 14 min); 100 is rejected ("0 to 99").
+- Card: the kè select reads "100 kè (to 1628)", "96 kè (Liang 507–544; from 1628, Qing)", "108 kè (Liang 544 – Chen c. 560)", "120 kè (5 BCE; Wang Mang)"; the note under the statements cites Suishu, Stephenson 2007, Sôma et al. 2004 and Huber and De Meis 2004.
+- Stephenson 2007 (JAHH 10, 211) table 2 reproduced with the shí clock, Daxing 34.27° N 108.90° E: 585 Jul 31 maximum "wei 5 kè" → sundial 14.32 h; 586 Dec 16 last contact "chen after 2 kè" → 7.72 h (as a range 7.60 ± 0.12 h the card's interval). ΔT near his 10,400 and 3,700/6,900 s (his Moon differs; expect ± 100 s or so).
+- Lunar crescent card: the rules legend names Bruin 1977 and Fatoohi 1998 for L12 and "his rough formula" for F; no verdict changes against the round-7 numbers.
+- Eclipse card: the eye-height dip for 12.5 m still reads 0.10° (formula unchanged, comment only).
