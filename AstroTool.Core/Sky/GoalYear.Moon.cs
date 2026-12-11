@@ -209,10 +209,12 @@ public static partial class GoalYear
         var crescent = new CrescentOptions { Physical = cal.Criterion == CrescentCriterion.Schaefer, DeltaTVariants = false };
         var six = LunarCrescent.LunarSix(where, new SkyTime(start + 14), cal.Criterion, options, crescent).Nominal;
 
-        GoalYearSixValue? V(LunarSixValue? v) => v == null ? null : new GoalYearSixValue(v.Us, 1 + (int)Math.Floor(v.SunEvent.Ut - start + 0.02), v.SunEvent);
+        GoalYearSixValue? V(LunarSixValue? v) => v == null || !double.IsFinite(v.Us) ? null
+            : new GoalYearSixValue(v.Us, 1 + (int)Math.Floor(v.SunEvent.Ut - start + 0.02), v.SunEvent);
         var nan = V(six.NewCrescent);
+        // No moonset found on the calendar's evening (only at extreme latitudes): NAN is missing, not NaN.
         if (nan?.Day != 1)
-            nan = new GoalYearSixValue(ms.Sighting.LagMinutes / 4, 1, ms.Sighting.SunEvent);
+            nan = double.IsFinite(ms.Sighting.LagMinutes) ? new GoalYearSixValue(ms.Sighting.LagMinutes / 4, 1, ms.Sighting.SunEvent) : null;
         return new GoalYearMonthSix(k, prev, nan, V(six.Su), V(six.Na), V(six.Me), V(six.Ge6), V(six.Kur), new SkyTime(start));
     }
 
