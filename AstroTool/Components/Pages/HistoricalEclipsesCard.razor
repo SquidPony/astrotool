@@ -364,11 +364,20 @@
                                 break;
                             case "SunAltitude" or "MoonAltitude":
                                 <input class="astro-input" type="number" step="0.5" style="flex:0 0 5em" @bind="_recTime" aria-label="Altitude" />
-                                <select class="astro-input" style="flex:0 0 8em" @bind="_altUnit" aria-label="Altitude unit" title="Babylonian cubit (KÙŠ) taken as 2°, finger (ŠU.SI) as 5′">
+                                <select class="astro-input" style="flex:0 0 8em" @bind="_altUnit" aria-label="Altitude unit" title="Babylonian cubit (KÙŠ) and finger (ŠU.SI); the size of the cubit is chosen next to it">
                                     <option value="deg">degrees</option>
-                                    <option value="cubit">cubits (2°)</option>
-                                    <option value="finger">fingers (5′)</option>
+                                    <option value="cubit">cubits</option>
+                                    <option value="finger">fingers</option>
                                 </select>
+                                @if (_altUnit != "deg")
+                                {
+                                    <select class="astro-input" style="flex:0 0 9em" @bind="_cubitKey" aria-label="Size of the cubit" title="@Cubit.Source">
+                                        @foreach (var m in CubitMeasure.Presets)
+                                        {
+                                            <option value="@m.Key">@m.Name</option>
+                                        }
+                                    </select>
+                                }
                                 <select class="astro-input" style="flex:0 0 7em" @bind="_side" aria-label="Rising or setting">
                                     <option value="0">either side</option>
                                     <option value="1">rising (east)</option>
@@ -457,8 +466,8 @@
                     the night" is hour no. 11, "half an hour before sunrise" is 11.5 hours passed). <b>Chinese</b>: kè of 1/100 day (Han to Ming;
                     96 under the Qing), double hours shí of two sundial hours with zǐ centred on midnight, halves chū and zhèng with kè counted from
                     the start of the half, and five night watches gēng from dusk to dawn, dusk and dawn 2.5 kè from sunset and sunrise (periods and
-                    rules from memory, not yet checked against a source). <b>Altitudes</b> are apparent, above the horizon chosen; a Babylonian cubit is
-                    taken as 2° and a finger as 5′. Magnitude in <b>fingers or digits</b>: twelfths of the diameter.</p>
+                    rules from memory, not yet checked against a source). <b>Altitudes</b> are apparent, above the horizon chosen; the Babylonian cubit is
+                    chosen as on the Normal Stars card (2.3° by default; 2° or 2½° the ancient norms). Magnitude in <b>fingers or digits</b>: twelfths of the diameter.</p>
             }
         }
         @if (shown.Count > _limit)
@@ -711,6 +720,8 @@
     private double _recMag = 0.9, _recMagTol = 0.05, _recTime = 1, _recTol = 0.25, _recLat, _recLon;
     private string _magUnit = "1";               // divisor: 1 (fraction), 12 (fingers, digits), 10 or 15 (fēn)
     private string _seasonalHow = "nth", _altUnit = "deg";
+    private string _cubitKey = CubitMeasure.Empirical.Key;   // the Normal Stars card's presets (default 2.3°, 24 fingers)
+    private CubitMeasure Cubit => CubitMeasure.Presets.FirstOrDefault(m => m.Key == _cubitKey) ?? CubitMeasure.Empirical;
     private int _shiBranch = 6, _geng = 3, _gengPoint, _side;
     private ShiHalf _shiHalf = ShiHalf.Whole;
     private double? _shiKe;
@@ -776,10 +787,10 @@
                 return new EclipseRecord(RecordKind.Timed, site, nth ? _recTime - 0.5 : _recTime, (nth ? 0.5 : 0) + _recTol, c, Enum.Parse<TimeReference>(_recClock))
                     { Wording = nth ? $"in the {Ordinal((int)Math.Round(_recTime))} seasonal hour of the {part}" : null };
             case "SunAltitude" or "MoonAltitude":
-                double f = _altUnit switch { "cubit" => RecordUnits.CubitDeg, "finger" => RecordUnits.FingerDeg, _ => 1 };
+                double f = _altUnit switch { "cubit" => Cubit.DegreesPerCubit, "finger" => Cubit.DegreesPerFinger, _ => 1 };
                 if (!double.IsFinite(_recTime) || Math.Abs(_recTime * f) > 90) { error = "The altitude must be within ±90°."; return null; }
                 return new EclipseRecord(RecordKind.Timed, site, _recTime * f, _recTol * f, c, Enum.Parse<TimeReference>(_recClock))
-                    { Side = _side, Wording = _altUnit == "deg" ? null : $"{Num(_recTime)} {(_altUnit == "cubit" ? "cubits" : "fingers")} high ± {Num(_recTol)}" };
+                    { Side = _side, Wording = _altUnit == "deg" ? null : $"{Num(_recTime)} {(_altUnit == "cubit" ? "cubits" : "fingers")} high ± {Num(_recTol)} ({Cubit.Name} cubit)" };
             default:
                 double unit = _recUnit switch { "min" => 1 / 60.0, "us" => 4 / 60.0, _ => 1 };
                 if (!double.IsFinite(_recTime) || Math.Abs(_recTime * unit) > 24) { error = "The time must be a number within 24 hours."; return null; }

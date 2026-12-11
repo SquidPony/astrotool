@@ -59,18 +59,6 @@ public static class ChineseTime
     public static string WatchText(int geng, int? point) => point is { } p ? $"{geng} gēng {p} diǎn" : $"{geng} gēng";
 }
 
-/// <summary>
-/// Units of ancient eclipse records other than time (DECISIONS.md, "Eclipse record statements"; from memory, not
-/// checked against a source): magnitudes in twelfths of the diameter (Babylonian fingers and Greek digits) or in fēn
-/// 分 (tenths, or fifteenths in some Chinese systems); altitudes in Babylonian cubits of 2° and fingers of 5′
-/// (24 to the cubit; some authors take the cubit as 2.5°).
-/// </summary>
-public static class RecordUnits
-{
-    public const double CubitDeg = 2.0;
-    public const double FingerDeg = CubitDeg / 24;
-}
-
 public static partial class HistoricalEclipses
 {
     /// <summary>
