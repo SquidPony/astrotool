@@ -860,72 +860,6 @@
             prev = true; px = P.x; py = P.y;
         }
     }
-    // A grid line is a list of unit vectors that all lie on one circle of the sphere: v . line.cn = sin(line.ca)
-    // (a parallel: its pole and its latitude; a meridian: the normal of its plane and 0).
-    function gridLine(pts, cn, ca) { pts.cn = cn; pts.ca = ca; pts.hor = null; pts.stamp = -1; return pts; }
-    // Add to the current path the part of a grid line that can be on screen. `hs`: the line's points as horizon
-    // vectors (refracted, if refraction is on); (nx, ny, nz), ca: its circle in the horizon frame; `slack`: how far
-    // (radians) refraction may have moved the points off that circle. Drawn: the points within the view's cone
-    // (cam.f, CONE.horCos) and their neighbours, so a segment that enters the view is drawn whole. The segments
-    // left out lie outside the cone, which holds the screen with room to spare, so the picture is the same as
-    // tracing every point. True if anything was added.
-    function traceGridLine(ctx, hs, nx, ny, nz, ca, slack) {
-        const f = cam.f, kx = f[0], ky = f[1], kz = f[2], kcos = CONE.horCos;
-        if (kcos > -1) {
-            // The whole circle is farther from the view's centre than the cone reaches.
-            const d = Math.abs(Math.asin(Math.max(-1, Math.min(1, kx * nx + ky * ny + kz * nz))) - ca) - slack;
-            if (d > 0 && Math.cos(Math.min(Math.PI, d)) < kcos) return false;
-        }
-        const n = hs.length, maxJump = Math.max(S.w, S.h) * 0.75;
-        let px = 0, py = 0, prev = false, any = false, v = hs[0];
-        let inPrev = false, inCur = kx * v[0] + ky * v[1] + kz * v[2] >= kcos, inNext = false;
-        for (let i = 0; i < n; i++, inPrev = inCur, inCur = inNext) {
-            if (i + 1 < n) { v = hs[i + 1]; inNext = kx * v[0] + ky * v[1] + kz * v[2] >= kcos; } else inNext = false;
-            if (!(inPrev || inCur || inNext)) { prev = false; continue; }
-            v = hs[i];
-            if (!projHor(v[0], v[1], v[2])) { prev = false; continue; }
-            if (prev && Math.hypot(P.x - px, P.y - py) < maxJump) ctx.lineTo(P.x, P.y);
-            else ctx.moveTo(P.x, P.y);
-            prev = true; any = true; px = P.x; py = P.y;
-        }
-        return any;
-    }
-    // The equatorial grid in the horizon frame. Turning or zooming the view does not move the sky, so each line's
-    // horizon vectors (the first half of projEq: matrix, then refraction) are kept until the matrix or the
-    // refraction option changes; a frame then costs only the projection of the points in view.
-    const GRIDHOR = { m: [0, 0, 0, 0, 0, 0, 0, 0, 0], refraction: null, stamp: 0 };
-    function traceEqGridLine(ctx, line) {
-        const cn = line.cn;
-        let nx = M[0] * cn[0] + M[1] * cn[1] + M[2] * cn[2], ny = M[3] * cn[0] + M[4] * cn[1] + M[5] * cn[2], nz = M[6] * cn[0] + M[7] * cn[1] + M[8] * cn[2];
-        const nn = Math.hypot(nx, ny, nz) || 1;
-        nx /= nn; ny /= nn; nz /= nn;
-        if (line.stamp !== GRIDHOR.stamp) {
-            // Not asked for until the line can be in view: is it, by its circle alone? (1.5 degrees for refraction)
-            const f = cam.f, d = Math.abs(Math.asin(Math.max(-1, Math.min(1, f[0] * nx + f[1] * ny + f[2] * nz))) - line.ca) - 1.5 * DEG;
-            if (CONE.horCos > -1 && d > 0 && Math.cos(Math.min(Math.PI, d)) < CONE.horCos) return false;
-            const refr = S.opts.refraction, hs = line.hor || (line.hor = line.map(() => [0, 0, 0]));
-            for (let i = 0; i < line.length; i++) {
-                const v = line[i], h = hs[i];
-                let x = M[0] * v[0] + M[1] * v[1] + M[2] * v[2];
-                let y = M[3] * v[0] + M[4] * v[1] + M[5] * v[2];
-                let z = M[6] * v[0] + M[7] * v[1] + M[8] * v[2];
-                const n = Math.hypot(x, y, z) || 1;
-                x /= n; y /= n; z /= n;
-                if (refr) {
-                    const horiz = Math.hypot(x, y);
-                    if (horiz >= 1e-9) {
-                        const alt = Math.atan2(z, horiz) * RAD;
-                        const a2 = (alt + refraction(alt)) * DEG;
-                        const k = Math.cos(a2) / horiz;
-                        x *= k; y *= k; z = Math.sin(a2);
-                    }
-                }
-                h[0] = x; h[1] = y; h[2] = z;
-            }
-            line.stamp = GRIDHOR.stamp;
-        }
-        return traceGridLine(ctx, line.hor, nx, ny, nz, line.ca, 1.5 * DEG);
-    }
     // A line with a faint dark casing so it stays readable over a bright sky as well as a dark one.
     function strokeCased(ctx, hs, color, width, dash, sky) {
         if (sky.day > 0.15) {
@@ -1228,14 +1162,171 @@
     }
     const AIDED_INK = 'rgba(150,192,255,0.8)';
 
+    // ---------- coordinate grids ----------
+    // A grid line: n points on one circle of the sphere, p_i = C + U cos t_i + V sin t_i with t_i = t0 + i dt
+    // (radians), stored flat in `src` in the grid's own frame (horizon for alt/az, J2000 for RA/Dec) exactly as they
+    // were built; the circle itself only serves to find, without visiting every point, which points can be on
+    // screen. RA/Dec lines also keep `hor`, each point as a (refracted) horizon vector, made when the point is first
+    // needed after the matrix changed, and `hst`, the GRIDHOR stamp it was made at.
+    function gridLine(pts, C, U, V, t0, dt) {
+        const n = pts.length, src = new Float64Array(3 * n);
+        for (let i = 0; i < n; i++) { src[3 * i] = pts[i][0]; src[3 * i + 1] = pts[i][1]; src[3 * i + 2] = pts[i][2]; }
+        const cir = new Float64Array([C[0], C[1], C[2], U[0], U[1], U[2], V[0], V[1], V[2]]);
+        return { n, src, cir, t0, dt, per: 2 * Math.PI / dt, hor: null, hst: null, vst: -1, vlo: 0, vhi: -1 };
+    }
+    const GRID_STEP = 3 * DEG;  // no two neighbouring points of a grid line are farther apart
+    const GRID_REFR = 1.5 * DEG; // more than refraction moves a point (at most about 1 degree, at the horizon)
+    const GRID_MARGIN = 6;      // px past the screen: more than the width of a join of these thin lines
+    // The matrix and refraction setting the RA/Dec lines' horizon vectors were made with (stamp: which of them), and
+    // how far that matrix is from a rotation (e: a fast clock interpolates between two samples; |M v| is then within
+    // sqrt(1 -+ 3e) of 1).
+    const GRIDHOR = { m: [0, 0, 0, 0, 0, 0, 0, 0, 0], refraction: null, stamp: 0, e: 0 };
+    // The screen, GRID_MARGIN px wider, as four half-spaces h . N <= c of horizon directions h (N of unit length):
+    // the stereographic and gnomonic projections take circles of the sphere to circles and lines, so each edge of the
+    // screen is the image of a circle. GPH: in the horizon frame; GPL: widened by an angle and in a line's own frame.
+    const GPH = new Float64Array(16), GPL = new Float64Array(16);
+    function gridPlanes() {
+        const r = cam.r, u = cam.u, cR = cam.cosR, sR = cam.sinR;
+        // Screen x and y from the centre, after roll: k (h . A) and -k (h . B), k = 2 scale / (1 + cz) or scale / cz.
+        const A0 = cR * r[0] - sR * u[0], A1 = cR * r[1] - sR * u[1], A2 = -sR * u[2];
+        const B0 = sR * r[0] + cR * u[0], B1 = sR * r[1] + cR * u[1], B2 = cR * u[2];
+        const ax = S.w / 2 + GRID_MARGIN, ay = S.h / 2 + GRID_MARGIN;
+        gridPlane(0, 1, A0, A1, A2, ax); gridPlane(4, -1, A0, A1, A2, ax);
+        gridPlane(8, 1, B0, B1, B2, ay); gridPlane(12, -1, B0, B1, B2, ay);
+    }
+    // s (h . P) k <= a:  s 2 scale (h . P) <= a (1 + h . f) (stereographic), s scale (h . P) <= a (h . f) (gnomonic, cz > 0).
+    function gridPlane(o, s, P0, P1, P2, a) {
+        const f = cam.f, k = s * (cam.gn ? 1 : 2) * cam.scale;
+        const nx = k * P0 - a * f[0], ny = k * P1 - a * f[1], nz = k * P2 - a * f[2], nn = Math.hypot(nx, ny, nz) || 1;
+        GPH[o] = nx / nn; GPH[o + 1] = ny / nn; GPH[o + 2] = nz / nn; GPH[o + 3] = (cam.gn ? 0 : a) / nn;
+    }
+    // GPL = GPH widened by `delta` radians (every direction within delta of the region), then taken into the J2000
+    // frame through M when `eq` (N -> M-transposed N, with room for |M v| not being 1). c = Infinity: no bound.
+    function gridWiden(delta, eq) {
+        const e = eq ? GRIDHOR.e : 0, lo = Math.sqrt(Math.max(0, 1 - 3 * e)), hi = Math.sqrt(1 + 3 * e);
+        for (let o = 0; o < 16; o += 4) {
+            const th = Math.acos(Math.max(-1, Math.min(1, GPH[o + 3])));
+            let c = th > delta ? Math.cos(th - delta) : Infinity;
+            let nx = GPH[o], ny = GPH[o + 1], nz = GPH[o + 2];
+            if (eq) {
+                const x = M[0] * nx + M[3] * ny + M[6] * nz, y = M[1] * nx + M[4] * ny + M[7] * nz, z = M[2] * nx + M[5] * ny + M[8] * nz;
+                nx = x; ny = y; nz = z;
+                if (e >= 0.3) c = Infinity; else c *= c >= 0 ? hi : lo;
+            }
+            GPL[o] = nx; GPL[o + 1] = ny; GPL[o + 2] = nz; GPL[o + 3] = c;
+        }
+    }
+    // The runs of a line's points that can be on screen: indices outside none of the four half-spaces GPL. Into GRUN
+    // as [first, last] pairs; returns how many. Points left out are farther from the screen (with its margin) than
+    // GRID_STEP (plus GRID_REFR for RA/Dec), so no segment that reaches the screen loses an end.
+    const GOUT = new Float64Array(48), GRUN = new Int32Array(64);
+    function gridRuns(line) {
+        const n = line.n, q = line.cir, dt = line.dt, per = line.per;
+        const C0 = q[0], C1 = q[1], C2 = q[2], U0 = q[3], U1 = q[4], U2 = q[5], V0 = q[6], V1 = q[7], V2 = q[8];
+        let no = 0;
+        for (let k = 0; k < 16; k += 4) {
+            const nx = GPL[k], ny = GPL[k + 1], nz = GPL[k + 2];
+            const nu = nx * U0 + ny * U1 + nz * U2, nv = nx * V0 + ny * V1 + nz * V2, A2 = nu * nu + nv * nv;
+            // Outside where A cos(t - phi) > d, A = |(nu, nv)|.
+            const d = GPL[k + 3] - (nx * C0 + ny * C1 + nz * C2);
+            if (d >= 0 && d * d >= A2) continue;  // the whole circle is inside
+            if (d < 0 && d * d > A2) return 0;    // the whole circle is outside
+            // Outside: t within w of the direction phi (in index units: within hw of mid, every `per` indices).
+            const hw = Math.acos(d / Math.sqrt(A2)) / dt, mid = (Math.atan2(nv, nu) - line.t0) / dt;
+            for (let j = Math.ceil(-(mid + hw) / per), j1 = Math.floor((n - 1 - mid + hw) / per); j <= j1 && no < 48; j++) {
+                const lo = Math.max(0, Math.ceil(mid - hw + j * per + 1e-7)), hi = Math.min(n - 1, Math.floor(mid + hw + j * per - 1e-7));
+                if (lo > hi) continue;
+                let p = no; // insertion by start
+                while (p > 0 && GOUT[p - 2] > lo) { GOUT[p] = GOUT[p - 2]; GOUT[p + 1] = GOUT[p - 1]; p -= 2; }
+                GOUT[p] = lo; GOUT[p + 1] = hi; no += 2;
+            }
+        }
+        let runs = 0, pos = 0;
+        for (let p = 0; p < no; p += 2) {
+            if (GOUT[p] > pos + 1 && runs < 64) { GRUN[runs++] = pos; GRUN[runs++] = GOUT[p] - 1; }
+            if (GOUT[p + 1] + 1 > pos) pos = GOUT[p + 1] + 1;
+        }
+        if (pos < n - 1 && runs < 64) { GRUN[runs++] = pos; GRUN[runs++] = n - 1; }
+        return runs >> 1;
+    }
+    // Point i of `src` (J2000) as its horizon vector: M, then refraction (the first half of projEq), into hor; hst[i]
+    // gets the stamp.
+    function gridHor(src, hor, hst, i) {
+        const v0 = src[3 * i], v1 = src[3 * i + 1], v2 = src[3 * i + 2];
+        let x = M[0] * v0 + M[1] * v1 + M[2] * v2;
+        let y = M[3] * v0 + M[4] * v1 + M[5] * v2;
+        let z = M[6] * v0 + M[7] * v1 + M[8] * v2;
+        const n = Math.hypot(x, y, z) || 1;
+        x /= n; y /= n; z /= n;
+        if (GRIDHOR.refraction) {
+            const horiz = Math.hypot(x, y);
+            if (horiz >= 1e-9) {
+                const alt = Math.atan2(z, horiz) * RAD;
+                const a2 = (alt + refraction(alt)) * DEG;
+                const k = Math.cos(a2) / horiz;
+                x *= k; y *= k; z = Math.sin(a2);
+            }
+        }
+        hor[3 * i] = x; hor[3 * i + 1] = y; hor[3 * i + 2] = z;
+        hst[i] = GRIDHOR.stamp;
+    }
+    // Add a grid line's runs (gridRuns, with GPL set) to the current path; true if anything was added. Within a run
+    // each point is projected with the arithmetic of projHor, and neighbours are joined unless one is behind the
+    // viewer or they jump across the screen, so every segment that reaches the screen is the one tracing every
+    // point would draw. RA/Dec points get their horizon vectors first (vst, vlo..vhi: a stretch known to be made
+    // for this stamp, so a view that only turns skips even the check).
+    function traceGrid(ctx, line, eq) {
+        const runs = gridRuns(line);
+        if (!runs) return false;
+        let src = line.src;
+        if (eq) {
+            if (!line.hor) { line.hor = new Float64Array(3 * line.n); line.hst = new Int32Array(line.n).fill(-1); }
+            src = line.hor;
+            const hst = line.hst, stamp = GRIDHOR.stamp;
+            for (let q = 0; q < 2 * runs; q += 2) {
+                const a = GRUN[q], b = GRUN[q + 1];
+                if (line.vst === stamp && a >= line.vlo && b <= line.vhi) continue;
+                for (let i = a; i <= b; i++) if (hst[i] !== stamp) gridHor(line.src, src, hst, i);
+                if (line.vst !== stamp) { line.vst = stamp; line.vlo = a; line.vhi = b; }
+                else if (a <= line.vhi + 1 && b >= line.vlo - 1) { line.vlo = Math.min(a, line.vlo); line.vhi = Math.max(b, line.vhi); }
+            }
+        }
+        const f = cam.f, r = cam.r, u = cam.u, f0 = f[0], f1 = f[1], f2 = f[2], r0 = r[0], r1 = r[1], u0 = u[0], u1 = u[1], u2 = u[2];
+        const gn = cam.gn, sc = cam.scale, cR = cam.cosR, sR = cam.sinR, ccx = cam.cx, ccy = cam.cy, czMin = gn ? GN_MIN : -0.9;
+        const maxJump = Math.max(S.w, S.h) * 0.75, mj2 = maxJump * maxJump;
+        let any = false;
+        for (let q = 0; q < 2 * runs; q += 2) {
+            let prev = false, pen = false, px = 0, py = 0;
+            for (let i = GRUN[q], last = GRUN[q + 1]; i <= last; i++) {
+                const j = 3 * i, x = src[j], y = src[j + 1], z = src[j + 2];
+                const cz = x * f0 + y * f1 + z * f2;
+                if (cz < czMin) { prev = false; continue; }
+                const cx = x * r0 + y * r1, cy = x * u0 + y * u1 + z * u2;
+                const k = gn ? sc / cz : 2 / (1 + cz) * sc;
+                const X = k * cx, Y = k * cy;
+                const sx = ccx + X * cR - Y * sR, sy = ccy - (X * sR + Y * cR);
+                if (prev) {
+                    const dx = sx - px, dy = sy - py;
+                    if (dx * dx + dy * dy < mj2) {
+                        if (!pen) ctx.moveTo(px, py);
+                        ctx.lineTo(sx, sy); pen = true; any = true;
+                    } else pen = false;
+                }
+                prev = true; px = sx; py = sy;
+            }
+        }
+        return any;
+    }
+
     function drawGrid(ctx) {
         const g = S.opts.grid;
         if (g === 'altaz') {
             ctx.strokeStyle = 'rgba(90,200,140,0.28)'; ctx.lineWidth = 0.8;
+            gridPlanes(); gridWiden(GRID_STEP, false);
             // One stroke per line, as before: where two lines cross, the two strokes add up.
             for (const line of altAzGrid()) {
                 ctx.beginPath();
-                if (traceGridLine(ctx, line, line.cn[0], line.cn[1], line.cn[2], line.ca, 0)) ctx.stroke();
+                if (traceGrid(ctx, line, false)) ctx.stroke();
             }
         } else if (g === 'eq' || g === 'eqdate') {
             const grid = equatorialGrid(g === 'eqdate');
@@ -1243,9 +1334,17 @@
             const gm = GRIDHOR.m;
             let same = GRIDHOR.refraction === !!S.opts.refraction;
             for (let i = 0; i < 9 && same; i++) same = gm[i] === M[i];
-            if (!same) { for (let i = 0; i < 9; i++) gm[i] = M[i]; GRIDHOR.refraction = !!S.opts.refraction; GRIDHOR.stamp++; }
+            if (!same) {
+                for (let i = 0; i < 9; i++) gm[i] = M[i];
+                GRIDHOR.refraction = !!S.opts.refraction; GRIDHOR.stamp++;
+                let e = 0;
+                for (let i = 0; i < 3; i++) for (let j = i; j < 3; j++)
+                    e = Math.max(e, Math.abs(M[i] * M[j] + M[3 + i] * M[3 + j] + M[6 + i] * M[6 + j] - (i === j ? 1 : 0)));
+                GRIDHOR.e = e;
+            }
+            gridPlanes(); gridWiden(GRID_STEP + (GRIDHOR.refraction ? GRID_REFR : 0), true);
             ctx.beginPath();
-            for (const line of grid.lines) traceEqGridLine(ctx, line);
+            for (const line of grid.lines) traceGrid(ctx, line, true);
             ctx.stroke();
             if (S.opts.labels) labelEquatorialGrid(grid);
         }
@@ -1257,11 +1356,12 @@
         ALTAZ = [];
         for (let alt = -60; alt <= 80; alt += 10) {
             const pts = []; for (let az = 0; az <= 360; az += 3) pts.push(horVec(az, alt));
-            ALTAZ.push(gridLine(pts, [0, 0, 1], alt * DEG));
+            const c = Math.cos(alt * DEG);
+            ALTAZ.push(gridLine(pts, [0, 0, Math.sin(alt * DEG)], [c, 0, 0], [0, c, 0], 0, 3 * DEG));
         }
         for (let az = 0; az < 360; az += 15) {
             const pts = []; for (let alt = -88; alt <= 88; alt += 2) pts.push(horVec(az, alt));
-            ALTAZ.push(gridLine(pts, horVec(az + 90, 0), 0));
+            ALTAZ.push(gridLine(pts, [0, 0, 0], horVec(az, 0), [0, 0, 1], -88 * DEG, 2 * DEG));
         }
         return ALTAZ;
     }
@@ -1270,8 +1370,12 @@
     // coordinates): the true ones (Vondrak et al. 2011 precession times the engine's nutation, the rotation the stars
     // are drawn with) when the frame says trueOfDate, else the mean ones (precession only, as older builds sent).
     // Rebuilt when the date has moved a twentieth of a year (2.5 arcseconds of precession, under 1 of nutation).
-    // Until a frame brings the matrix, and for 'eq', the J2000 grid.
-    const GRID = { key: NaN, ofDate: false, trueEq: false, lines: null, m: null, epoch: 2000 };
+    // Until a frame brings the matrix, and for 'eq', the J2000 grid. `lab`: the label places (every 15 degrees of RA
+    // and 10 of declination), `labText`: the labels' words.
+    const GRID = { key: NaN, ofDate: false, trueEq: false, lines: null, m: null, epoch: 2000, at: null, lab: null, labHor: null, labSt: null, tag: '', tagText: null };
+    const GRID_DEC_TEXT = [], GRID_HOUR_TEXT = [];
+    for (let dec = -80; dec <= 80; dec += 10) GRID_DEC_TEXT.push((dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec) + '°');
+    for (let h = 0; h < 24; h++) GRID_HOUR_TEXT.push(h + 'h');
     function equatorialGrid(ofDate) {
         const f = S.frame, m = ofDate && f && f.precession && f.precession.length === 9 ? f.precession : null;
         const epoch = m ? f.epochYear : 2000, trueEq = !!(m && f.trueOfDate);
@@ -1280,44 +1384,57 @@
             const v = vec(ra, dec);
             return m ? [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]] : v;
         };
+        // The date's axes in J2000: at(ra, dec) = cos dec (cos ra X + sin ra Y) + sin dec Z.
+        const X = m ? [m[0], m[1], m[2]] : [1, 0, 0], Y = m ? [m[3], m[4], m[5]] : [0, 1, 0], Z = m ? [m[6], m[7], m[8]] : [0, 0, 1];
+        const mul = (k, v) => [k * v[0], k * v[1], k * v[2]];
         const lines = [];
         for (let dec = -80; dec <= 80; dec += 10) {
             const pts = []; for (let ra = 0; ra <= 360; ra += 3) pts.push(at(ra, dec));
-            lines.push(gridLine(pts, at(0, 90), dec * DEG));
+            const c = Math.cos(dec * DEG);
+            lines.push(gridLine(pts, mul(Math.sin(dec * DEG), Z), mul(c, X), mul(c, Y), 0, 3 * DEG));
         }
         for (let ra = 0; ra < 360; ra += 15) {
             const pts = []; for (let dec = -88; dec <= 88; dec += 2) pts.push(at(ra, dec));
-            lines.push(gridLine(pts, at(ra + 90, 0), 0));
+            const c = Math.cos(ra * DEG), s = Math.sin(ra * DEG);
+            lines.push(gridLine(pts, [0, 0, 0], [c * X[0] + s * Y[0], c * X[1] + s * Y[1], c * X[2] + s * Y[2]], Z, -88 * DEG, 2 * DEG));
         }
-        GRID.key = epoch; GRID.ofDate = !!m; GRID.trueEq = trueEq; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at;
+        const lab = new Float64Array(24 * 17 * 3);
+        for (let h = 0; h < 24; h++) for (let d = 0; d < 17; d++) { const v = at(h * 15, d * 10 - 80); lab.set(v, (h * 17 + d) * 3); }
+        GRID.key = epoch; GRID.ofDate = !!m; GRID.trueEq = trueEq; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at; GRID.lab = lab;
+        GRID.labHor = new Float64Array(lab.length); GRID.labSt = new Int32Array(24 * 17).fill(-1);
+        GRID.tag = m ? (trueEq ? ' · true equinox of date (' : ' · mean equinox of date (') + epochText(epoch) + ')' : ' · J2000';
+        GRID.tagText = GRID_DEC_TEXT.map(t => t + GRID.tag);
         return GRID;
     }
     // Hours along the grid's equator and degrees down the hour circle nearest the middle of the view; the degree
     // label nearest the middle also says which equinox the grid belongs to, so the two grids cannot be confused.
     function labelEquatorialGrid(grid) {
-        const color = grid.ofDate ? 'rgba(214,184,255,0.8)' : 'rgba(150,196,255,0.8)', font = '10px ' + FONT;
+        const color = grid.ofDate ? 'rgba(214,184,255,0.8)' : 'rgba(150,196,255,0.8)', font = GRID_FONT;
         const m = grid.m, f = cam.f, wide = S.view.fov > 100;
         // The view's centre in the grid's own frame: horizon -> J2000 (M transposed), then J2000 -> date.
         let cx = M[0] * f[0] + M[3] * f[1] + M[6] * f[2], cy = M[1] * f[0] + M[4] * f[1] + M[7] * f[2], cz = M[2] * f[0] + M[5] * f[1] + M[8] * f[2];
-        if (m) [cx, cy, cz] = [m[0] * cx + m[1] * cy + m[2] * cz, m[3] * cx + m[4] * cy + m[5] * cz, m[6] * cx + m[7] * cy + m[8] * cz];
+        if (m) { const x = m[0] * cx + m[1] * cy + m[2] * cz, y = m[3] * cx + m[4] * cy + m[5] * cz, z = m[6] * cx + m[7] * cy + m[8] * cz; cx = x; cy = y; cz = z; }
         const ra0 = ((Math.round(Math.atan2(cy, cx) * RAD / 15) * 15) + 360) % 360;
         const dec0 = Math.asin(Math.max(-1, Math.min(1, cz / (Math.hypot(cx, cy, cz) || 1)))) * RAD;
-        const tag = grid.ofDate ? (grid.trueEq ? ' · true equinox of date (' : ' · mean equinox of date (') + epochText(grid.epoch) + ')' : ' · J2000';
         const step = wide ? 20 : 10;
         let tagged = Math.round(dec0 / step) * step;
         tagged = Math.max(-80, Math.min(80, tagged));
-        const put = (ra, dec, text, pri) => {
-            const v = grid.at(ra, dec);
-            if (CONE.on && v[0] * CONE.x + v[1] * CONE.y + v[2] * CONE.z < CONE.cos) return;
-            if (!projEq(v[0], v[1], v[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) return;
-            queueLabel(pri, text, P.x, P.y, 1, color, font, 10, 0);
-        };
         for (let dec = -80; dec <= 80; dec += step) {
             if (dec === 0 && tagged !== 0) continue; // the hour label sits there
-            const text = (dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec) + '°';
-            put(ra0, dec, dec === tagged ? text + tag : text, dec === tagged ? PRI.track : PRI.hour);
+            const d = (dec + 80) / 10;
+            gridLabel(grid, ra0 / 15, dec, dec === tagged ? grid.tagText[d] : GRID_DEC_TEXT[d], dec === tagged ? PRI.track : PRI.hour, color, font);
         }
-        for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) put(h * 15, 0, h + 'h', PRI.hour);
+        for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) gridLabel(grid, h, 0, GRID_HOUR_TEXT[h], PRI.hour, color, font);
+    }
+    const GRID_FONT = '10px ' + FONT;
+    // One label at a table place (hour h, declination dec): as projEq would place it, its horizon vector kept like
+    // the lines' points.
+    function gridLabel(grid, h, dec, text, pri, color, font) {
+        const i = h * 17 + (dec + 80) / 10, o = 3 * i, lab = grid.lab, hor = grid.labHor;
+        if (CONE.on && lab[o] * CONE.x + lab[o + 1] * CONE.y + lab[o + 2] * CONE.z < CONE.cos) return;
+        if (grid.labSt[i] !== GRIDHOR.stamp) gridHor(lab, hor, grid.labSt, i);
+        if (!projHor(hor[o], hor[o + 1], hor[o + 2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) return;
+        queueLabel(pri, text, P.x, P.y, 1, color, font, 10, 0);
     }
     // A Julian epoch as a year with one decimal, minus sign for years before 1 BCE (astronomical year numbering).
     function epochText(y) { return (y < 0 ? '−' : '') + Math.abs(y).toFixed(1); }

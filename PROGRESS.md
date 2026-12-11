@@ -1157,3 +1157,18 @@ TESTS-DEFERRED now holds 107 lines (T0 6, T1 17, T2 45, T3 25, T4 14), each anno
 sky, portrait phone, airplane mode, clipboard, 3-hour run), an older build side by side, VizieR (down), terrain-tile
 downloads into the owner's cache, or a book. Grid frame-cost fix running. Next: merge it, 1.18.1 APK, re-measure the grid
 on the phone, then the GitHub release (all runnable checks passed).
+
+## Grid frame cost (2026-12-11)
+Branch worktree-agent-a4c0aec30f6d61f88 (on feat/make-functional cff9677). Only sky.js changes. Goal: RA/Dec grid on
+costs ≤ 0.3 ms more of the phone's `lines` phase while panning at 110° (was +1.7 ms); PC bench ≤ ~0.06 ms.
+Benches (outside the repo, session scratchpad `grid15/`): `gridbench.js` (round 5's Node bench, + live-sky case,
+W/H env for landscape), `prof.js` (Node, lines phase), `geocheck.js` (old vs new paths within a tolerance, 624
+views), `bench.html` + `server.js` (real Chromium canvas: old sky.js against another build, pixel comparison of 160
+views at dpr 1 or 3.5, interleaved lines-phase sweeps; serve with `node server.js 9417 <wwwroot> . <stars.csv>`).
+- 13d8c98: runs of each line from the screen's four bounding circles; only those points refracted and projected.
+- 591c476, 8eaa71a: label places cached; lighter loops; circles packed; tag texts built once.
+- Result (DECISIONS "Grid frame cost"): same on-screen segments (144 Node views) and pixels (160 views, dpr 1);
+  Chromium lines phase at 110° landscape +0.28–0.34 → +0.11–0.13 ms, live clock +2.5 → +0.75. Target NOT met:
+  ~50 µs of what is left is Chromium's own lineTo + stroke for ~1400 vertices. Tolerance-based thinning tried
+  (within 0.1 px, verified) and dropped: no net gain.
+- Left: phone re-measure (TESTS-DEFERRED Tier 3 grid line annotated). Owner question: allow ~0.3 px thinning?

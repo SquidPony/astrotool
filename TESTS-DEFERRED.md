@@ -347,7 +347,7 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Perf log on the phone: new phase `fov` appears only with an outline on; `sky`, `milkyway`, `stars`, `faint` with a full Moon up are within 0.3 ms of the same view with Moonlight off; panning stays at the display's rate. [not reached 2026-12-11]
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
-- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms). [FAILED 2026-12-11: RA/Dec J2000 grid at 110°, panning: lines 2.97–3.04 ms against 1.30 ms off (+1.7 ms); p50 4.4 against 3.1 ms. Better than before, not yet within 0.3 ms]
+- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms). [FAILED 2026-12-11: RA/Dec J2000 grid at 110°, panning: lines 2.97–3.04 ms against 1.30 ms off (+1.7 ms); p50 4.4 against 3.1 ms. Better than before, not yet within 0.3 ms] [Re-measure after "Grid frame cost (2026-12-11)": PC, Chromium canvas, 110° landscape panning: lines +0.28–0.34 → +0.11–0.13 ms (60°: +0.17 → +0.08); Node bench +0.29 → +0.12; expect the phone near +0.5–0.7 ms, so likely still over 0.3]
 
 ### DE441 fit extended (Fable round 6)
 - Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE. [not reached 2026-12-11]
