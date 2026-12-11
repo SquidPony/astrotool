@@ -2,6 +2,43 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
+- **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
+  Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.
+- **Passages:** every upper and lower transit of the Sun is found with Astronomy Engine's hour-angle search (topocentric
+  apparent place of date). Zenith passage = where δ − φ changes sign between noons; the passage day is the noon with the
+  smaller |δ − φ|; the moment δ = φ is found by bisection. Nadir = the same with −φ at lower transits. Geodetic latitude
+  is the zenith (deflection of the vertical ignored). The table shows ±4 days: noon altitude (geometric), how far the
+  centre misses the zenith, a 1 m gnomon's noon shadow, and "disc over the zenith" while |δ − φ| < semi-diameter.
+  Outside the tropics: the closest noon and its miss. ΔT does not move the date (transits are fixed by the Sun).
+- **Intervals:** whole local-mean-solar days between passage days, with the next year's first passage; marked when a
+  multiple of 13, 20 or 260. Malmström's 260/105 split appears at 14.7–14.8° N.
+- **Horizon calendar (Šprajc's approach):** sunrise and sunset azimuths every day on the site's skyline (or a level
+  horizon at a chosen altitude), for the Sun's centre, upper or lower limb (`Archaeo.RiseAzimuth`, Bennett refraction at
+  1010 hPa/10 °C, δ interpolated to the event and iterated 3×). For each passage day: other dates within half a year
+  with the same rise (set) azimuth, and dates when the Sun sets (rises) at the opposite azimuth, with day counts and
+  13/20 multiples. Matches are interpolated between days; the hover gives the miss and daily step.
+- **Gnomon:** shadow of the tip = ray from the Sun through the tip meeting the plane through the foot (vector form;
+  any slope and facing, gnomon plumb or square to the surface). Three shadows: Sun's centre (middle of the penumbra,
+  what sundial tables use), upper limb (end of the full shadow, the edge one sees) and lower limb (end of the penumbra).
+  Apparent Sun (Bennett refraction at the site's pressure). Noon shadows at the solstices/equinoxes of the year; on a
+  horizontal plane also φ and ε as a gnomon observer would infer them from the solstice shadows, centre vs edge
+  (edge reading: φ low by the semi-diameter outside the tropics; inside them ε low instead). SVG: day curves for the
+  year's solstice declinations, the equinox, the chosen day; hour lines of apparent solar time; the current shadow.
+- **Validation (console, scratchpad zp12):** Teotihuacan 19.69° N: 18 May and 24 Jul (2024–2026; 25 Jul in 2023),
+  interval 67/68 days, as the commonly cited 18 May / 25 Jul (Aveni, Skywatchers, from memory, unverified). 14.70° N:
+  29 Apr and 12–13 Aug, 260 days Aug→Apr every year 2023–2026 (Malmström 1997: about 30 Apr–1 May and 12–13 Aug in
+  the band 14°42′–15° N; from web summaries, book not seen). Copán 14.84°: 29 Apr / 12 Aug, 105 d. Chichén Itzá: 23 May /
+  19 Jul. Syene (24.09° N) in −239: the Sun's centre 22′ south of the zenith at the solstice (ε 23.72°), its disc
+  6′ short. Gnomon: equinox tip at y = h tan φ, x = h tan H / cos φ to 1e-5; noon shadow = h cot(alt) exactly. Year scan
+  0.3–0.5 s on a PC (Release), run off the UI thread with progress and Cancel.
+- **Sources:** Šprajc 2001 (Orientaciones astronómicas en la arquitectura prehispánica del centro de México, INAH);
+  Šprajc 2018, J. Archaeol. Research 26, 197–251; Aveni 2001, Skywatchers (UT Press); Malmström 1997, Cycles of the
+  Sun, Mysteries of the Moon (UT Press); Savoie 2009, Sundials: Design, Construction, and Measurement (Springer); Rohr
+  1970 (Sundials: History, Theory, and Practice). Titles and the chapter use from memory; contents not re-read.
+- **Not done:** the deflection of the vertical; refraction other than standard on the horizon (±0.15°, ≈ half a day
+  in date); declination-based (not azimuth) matching for alignments that miss the skyline; Šprajc's error bars.
+
 ## 2026-12-10 Curvigrams: declination statistics for a set of orientations (Opus round 11)
 - **What:** Tools › "Curvigram of declinations" (`CurvigramCard.razor`, Core `Curvigram.cs`). Input: chosen saved
   sightlines plus a pasted list (tab/comma/semicolon; name, az, ± az, alt, ± alt [, lat], or name, dec [, ± dec], or

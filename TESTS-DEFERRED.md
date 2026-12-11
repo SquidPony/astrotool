@@ -616,3 +616,20 @@ list after the reset and delete lines as they are done.
 - Windows app, Tools › Planet phenomena › Goal-Year text: "Compare with a text" with the LBAT 1285 lines; bad lines in amber with the reason; the cubit select changes passage fingers.
 - Phone: typing in the compare box (keyboard, the ; of sexagesimal values) and the time for 85 lines.
 - Android target compiles.
+
+## Zenith passages and gnomon (Opus round 12)
+- Unit: `ZenithPassages.Find` at 19.692° N, −98.844°, 2025: zenith days 18 May and 24 Jul (LMT), nadir 22 Jan and 19 Nov; interval 67 d.
+- Unit: at 14.70° N, years 2023–2026: zenith 29 Apr and 12/13 Aug; Aug→Apr interval 260 d each year.
+- Unit: Syene 24.09° N, year −239: no zenith passage; closest noon offset −0.369° (±0.002).
+- Unit: Lima −12.046°: zenith days 16 Feb and 24 Oct 2025; offsets carry the right sign (north = positive).
+- Unit: horizon calendar at Teotihuacan 2025, level 0°, centre: the "same azimuth" date of the May sunrise is the July passage ±1 d; opposite-azimuth dates lie near the nadir passages.
+- Unit: `Gnomon.Tip`: alt 45° az 180° horizontal → (0, +1); south wall square to it → (0, −1); plumb on a wall → null; equinox points at y = tan φ, x = tan H / cos φ.
+- Unit: `Gnomon.Seasons` lengths equal h·cot(apparent altitude); upper limb shorter, lower limb longer.
+- Unit: `ZenithPassages.Calendrical`: 260 → "260 (tzolk'in), 13 × 20, 20 × 13"; 65 → "5 × 13"; 67 → "".
+- Windows app, Tools › Zenith passages: default year and site, Compute shows the progress text, Cancel says "Cancelled."; a site at 40° N gives the outside-the-tropics note.
+- Same card: passage tables (±4 days, the passage row highlighted, "disc over the zenith" on 2–3 days); interval rows with 13/20 marks; BCE year (e.g. 500 BCE) gives Julian dates and the DateNotice.
+- Same card: horizon calendar with a saved skyline vs level horizon; the limb select changes azimuths by about 0.3°; nadir checkbox adds rows; hover titles show miss and step.
+- Gnomon: height, slope, facing, square-to-surface tick update the numbers and plot at once; a vertical wall with a plumb gnomon shows the message; "Sky's time" copies the sky's instant.
+- Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
+- Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s).
+- Android target compiles.

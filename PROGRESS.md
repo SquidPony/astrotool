@@ -730,3 +730,17 @@ since 1.15.0. Next: a 1.16.0 APK; deferred tests after the Fri 2026-12-11 reset.
 (A) Zenith/nadir passages, Šprajc horizon-calendar dates, gnomon/shadow tool (new card). (B) MUL.APIN star layer
 (Hunger & Pingree / Hunger & Steele identifications), MUL.APIN heliacal-rising and ziqpu schemes vs computed
 (Schaefer 2007), Egyptian decans only if published identifications. Next: merge both, compile checks, push.
+
+## Zenith passages and gnomon (Opus round 12)
+Branch worktree-agent-a04ce54d4d89e12a1 (from feat/make-functional b135ef1). No tests or launches (rule until 2026-12-11);
+console harness in the session scratchpad `zp12/harness`. Both compile checks pass; not merged. Method and numbers:
+DECISIONS.md, top entry. Checks: TESTS-DEFERRED.md, same heading.
+- Done: Core `Sky/ZenithPassage.cs` (zenith and nadir passages from every transit, moment δ = ±φ, ±4 days of noon
+  altitudes, intervals with 13/20/260 marks, horizon calendar: same and opposite azimuth dates on the skyline or a level
+  horizon, centre/upper/lower limb) and `Sky/Gnomon.cs` (tip shadow on any plane, centre/umbra/penumbra, noon shadows at
+  solstices and equinoxes, day curves, hour lines, φ and ε from solstice shadows). Card `ZenithGnomonCard.razor`, one line
+  on the Tools page; year scan off the UI thread with progress and Cancel; SVG plot of the shadow-tip curves.
+- Checked (console): Teotihuacan 18 May / 24 Jul; 14.7° N 260 days Aug→Apr; Syene −239 misses by 22′.
+- Left: deferred in-app checks; Android compile; merge. Owner questions (defaults applied): (a) horizon calendar default
+  limb = Sun's centre (Šprajc often quotes the upper limb at first gleam); (b) day counts in local mean solar days
+  (a zone clock can differ by one for events near midnight); (c) the gnomon defaults to 1 unit plumb on a horizontal plane.
