@@ -2,6 +2,56 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Curvigrams: declination statistics for a set of orientations (Opus round 11)
+- **What:** Tools › "Curvigram of declinations" (`CurvigramCard.razor`, Core `Curvigram.cs`). Input: chosen saved
+  sightlines plus a pasted list (tab/comma/semicolon; name, az, ± az, alt, ± alt [, lat], or name, dec [, ± dec], or
+  named columns, so the field log's CSV pastes back). Output: SVG plot (curvigram with envelope; z-score panel), p-values,
+  peaks, and a copyable tab-separated table (δ ± σ, nearest target, distance in σ). No files are read or written.
+- **Curvigram:** the sum of one normal density per structure, each with its own σ, as skyscapeR 0.2.2 `curvigram()`
+  (Silva 2017, JSA 3(1) 93–111) when σ differs per structure; unnormalised (area = number of structures), 0.1° grid,
+  kernels cut at 5σ. Ruggles 1999 (Astronomy in Prehistoric Britain and Ireland) is the classic use; his exact kernel
+  convention is from memory and unverified (book not seen).
+- **σ of a sightline:** azimuth and apparent-altitude errors (independent, normal) carried through the app's own
+  reduction (Bennett refraction at the sightline's pressure and temperature, then sin δ = …) by 5 × 5-point
+  Gauss–Hermite quadrature; the kernel is centred on the sightline's own δ (the Sightline panel's and field log's value).
+  Checked against a 200,000-draw Monte Carlo of the reduction: σ agrees to 0.2 % (e.g. az 135° ± 1, alt 1° ± 0.3, 57° N:
+  0.5177° vs 0.5182°; near due south az 179° ± 1: 0.2435° vs 0.2440°). Near due north/south the true distribution is
+  skewed and the normal kernel is an approximation (skyscapeR 2.0 transforms the whole density instead).
+- **The ± of saved sightlines is taken as one standard deviation** (the Sightline panel calls it "±"; its range box
+  uses it as a half-width). Owner question, default 1σ.
+- **Test (random orientation):** each simulated data set gives every structure a uniform random azimuth and keeps its
+  latitude, horizon and measurement errors (σ re-propagated at the new azimuth), as skyscapeR 2.0.0 `randomTest()` with
+  individual transformation ("simulations preserve measurement shape"; Silva 2020, JAS 118, 105138). Declination rows
+  keep their σ and draw azimuths on a level horizon at a chosen altitude (default 0° apparent), as skyscapeR 0.2.2's
+  `nh.Uniform()` + `sigTest()`. Horizon for random azimuths: each structure's own measured altitude all round
+  (default: saved sightlines carry no skyline), this site's skyline (structures at this site), or level 0°. skyscapeR
+  uses the site's horizon profile; owner question whether the default should be the skyline when one is set.
+- **Scoring as skyscapeR 2.0.0:** observed and simulated curves pooled at each declination; 95 % pointwise envelope
+  (R type-7 quantiles, 2.5/97.5 % two-tailed or 95 % one-tailed); departures beyond it divided by the pooled SD and
+  summed; global p = (b + 1)/(B + 1), ties counted (North, Curtis & Sham 2002); clusters of ≥ 2 points and ≥ 0.5°,
+  each with a p adjusted by the largest cluster of every run (Maris & Oostenveld 2007). **z-score panel as 0.2.2:**
+  (observed − mean of the simulations)/their SD, envelope in the same units; peaks = local maxima of z inside the data
+  range where the curve is at least 2 % of its top (0.2.2 used spline roots, no 2 % rule).
+- **Reproducible:** SplitMix64 with one stream per simulation from (seed, run number), so results do not depend on
+  threads; seed shown, default 1. Runs off the UI thread with progress and Cancel (Parallel.For).
+- **Validation (console, scratchpad):** skyscapeR 0.2.2 vignette, RugglesRSC (37 recumbent stone circle declinations
+  from Ruggles 1999, read from the package's data file), σ 2°, latitude 57°, level horizon 0°, 2000 runs: skyscapeR
+  p = 0, z-peaks −30.11° (10.34σ) and −17.00° (1.09σ); ours seed 1: p = 1/2001, −30.03° (10.68σ), −17.01° (1.11σ);
+  seed 2: −30.02° (10.36σ), −17.06° (1.10σ). Size under the null: 400 random-azimuth sets of 20 sightlines at 52° N,
+  199 runs: rejected at p ≤ 0.05 in 5.5 % (global) and 5.2 % (any cluster), cf. skyscapeR 2.0's S01 4.25–5.85 %.
+  Speed (PC): 37 structures × 2000 runs 0.1–0.2 s; 50 sightlines × 5000 runs 0.12 s.
+- **Target lines at the epoch:** solstices ±ε (Vondrák mean obliquity), astronomical equinox, both mid-points in time
+  between the solstices (`Archaeo.TimeMidpoints`), the four mean standstill limits ε ± i geocentric (dotted) and/or as
+  seen here (mean parallax 57.0′), Sun and Moon with centre/upper/lower limb, and typed bright stars (declination of
+  date by space motion, precession, nutation). Each is converted to the declination of the horizon point where it is
+  seen (the inverse of the Sightline panel's limb declinations; round trip exact to 1e-4°). The plot's lines use the
+  set's median latitude and horizon altitude; each table row uses its own.
+- **Differences from skyscapeR kept on purpose:** normal kernels, not transformed densities; continuous uniform
+  azimuths (2.0 samples a 0.01° grid); z-scores kept (2.0 removed them) because the owner asked for the z plot.
+- **Sources:** CRAN skyscapeR 2.0.0 (published 2026-12-01, GPL ≥ 2; `R/statistics.R`, `R/model-simulation.R` read,
+  not copied) and the archived 0.2.2 (`curvigram`, `sigTest`, `nh.Uniform`, vignette output, RugglesRSC data).
+- **Save file unchanged:** `Measurement` and `measurements.v1` are untouched; the card only reads them.
+
 ## 2026-12-10 Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
 - **The RA/Dec grid of date is the true equator and equinox** (was the mean ones). The frame's 3 × 3 matrix is now
   the engine's `Rotation_EQJ_EQD`: Vondrák 2011 precession times Astronomy Engine's nutation, the same rotation the

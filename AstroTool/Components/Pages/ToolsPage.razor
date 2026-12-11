@@ -202,6 +202,8 @@
         @if (_logMessage != null) { <div class="note">@_logMessage</div> }
     </section>
 
+    <CurvigramCard />
+
     <section class="card">
         <div class="card-title">Epoch</div>
         <div class="sheet-row"><span class="k">Obliquity of the ecliptic <small>(mean, Vondrák et al. 2011)</small></span><span class="v">@Archaeo.MeanObliquity(_now).ToString("F4")°</span></div>

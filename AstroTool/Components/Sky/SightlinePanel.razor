@@ -90,7 +90,7 @@
             : $"refraction for {(Pressure ?? Archaeo.StandardPressureHPa):F0} hPa, {(Temperature ?? Archaeo.StandardTemperatureC):F0} C";
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), "manual", note, Pressure, Temperature);
         Log.Add(m);
-        _saved = $"Saved: az {Az:F2}°, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log, see Tools).";
+        _saved = $"Saved: az {Az:F2}°, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log; Tools has the field log and a curvigram of them all).";
     }
 
     protected override void OnInitialized() { Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute(); }

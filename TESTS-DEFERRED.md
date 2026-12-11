@@ -580,3 +580,20 @@ list after the reset and delete lines as they are done.
 - Planet card: switching to Years mode and running clears the Moon tables; running Goal-Year with Moon off shows the "(not chosen)" note.
 - Planet card on the phone: the Lunar Six table (8 columns of stacked cells) scrolls sideways inside its frame; Moon run time on the phone.
 - Android target compiles.
+
+## Curvigrams (Opus round 11)
+- Tools › Curvigram: with saved sightlines, the list (inside "Choose sightlines") shows each with its altitude, ± values and δ; All/None and single ticks change the curve at once; deleting a field-log row updates the card.
+- Paste the 37 RugglesRSC declinations (skyscapeR 0.2.2 `data/RugglesRSC.rda`) as "name, dec" with ± δ 2 and latitude 57, horizon for δ rows 0, untick all saved rows, 2,000 runs, seed 1: p 0.0005, z-peaks about −30.0° (10.7σ) and −17.0° (1.1σ), as the console check.
+- Paste the field log's own CSV (Copy as CSV) into the box: same rows and δ as the saved ones (rows read by header).
+- Paste with semicolons and decimal commas ("A;112,5;0,5;1,2;0,2") and with tabs from a spreadsheet; a bad row gives "Line n: …" and the rest still load.
+- "Paste from clipboard" on Windows and on the phone (Android clipboard permission prompt, if any).
+- Run the test: button shows "Testing… n %", Cancel stops it with "Test cancelled."; same seed twice gives the same p and peaks; another seed differs slightly.
+- Changing the epoch, limb, lunar lines or stars keeps a finished test; changing the structures or the horizon option drops it.
+- Plot: white curve, orange ticks, grey 95 % band and dashed mean after a test, z panel below with peak labels; yellow/blue/pink target lines with rotated labels not overlapping the curve badly; hover (Windows) or long-press (phone) on a line shows its title.
+- Plot range "all targets" widens to every line; "the data" keeps at least 20°; the SVG fits the phone's width and the text stays readable.
+- Target lines at 2026 and 2500 BCE (lat 57, horizon 0, centre): June solstice +23.44 / +23.97, mid-points +0.74 / +0.38, major standstill N geocentric +28.58 / +29.12 and seen +27.68 / +28.21 (console values).
+- Stars box: "Sirius, Capella, xyz" draws two pink lines and says "Not found: xyz".
+- Horizon option "this site's skyline" appears only when a skyline is set, and the test then runs on it (compare p with "own altitude").
+- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ.
+- Speed on the phone: 50 sightlines × 5,000 runs (PC 0.12 s).
+- Sightline panel: "Save to log" message mentions the curvigram.
