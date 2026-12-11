@@ -149,7 +149,12 @@ public static class ObjectDescriber
             PositionSection(r.AltDeg, r.AltAirlessDeg, r.AzDeg, r.RaHours, r.DecDeg, raNow / 15, decNow, r.Constellation, utc, where),
             FixedObjectVisibility(raNow / 15, decNow, s.ParallaxMas > 0 ? 3261.563777 / s.ParallaxMas : 1000, utc, where, zone),
         };
-        var star = new List<InfoRow> { new("Magnitude", Mag(s.VMag)) };
+        var star = new List<InfoRow>
+        {
+            new("Magnitude", Mag(s.VMag) + (s.HipparcosVMag is { } mean
+                ? $" at its brightest, as drawn (GCVS maximum; Hipparcos measured {mean.ToString("0.00", Inv)} on average)" : "")),
+        };
+        if (s.VariabilityText is { } variable) star.Add(new("Variable star", variable));
         if (s.SpectralType.Length > 0) star.Add(new("Spectral type", s.SpectralType));
         if (s.BV is { } bv) star.Add(new("Colour index B−V", bv.ToString("0.00", Inv)));
         if (s.ParallaxMas > 0)

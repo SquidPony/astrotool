@@ -61,6 +61,80 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - Rejected: a time-zone database for typed places (download, and no zone exists for ancient dates anyway); making
   the walls the default (worse for the solar records).
 
+## 2026-12-10 Mira variables drawn at their maximum; a variable-star column (Opus round 8)
+- **The gap.** stars.csv takes V from Hipparcos (I/239), which for a Mira is the average of three years of
+  measurements, 2 to 5 magnitudes below the star at maximum. So seven Miras that the Bright Star Catalogue lists as
+  naked-eye stars were not in the list at all (R Leo 10.35, U Ori 10.62, R Cas 9.97, R Ser 9.70, R Aqr 8.69, T UMa
+  8.83, R Aur 9.96: only in tycho2.bin, at that V), and the rest sat at the faint end: Mira 6.47, χ Cyg 7.91,
+  R Hya 6.40, R Car 7.43.
+- **Rule** (`star_fallbacks.py`, kind 4; `build_sky_data.py` and `extend_stars.py` apply it before their magnitude
+  cuts): a Hipparcos star that the General Catalogue of Variable Stars (GCVS 5.1, VizieR B/gcvs) lists as type M,
+  with a V maximum brighter than 8 and at least 1 mag brighter than Hipparcos's V, gets the GCVS maximum as its V.
+  Matching: the nearest list star within 15″ whose Hipparcos V lies inside the GCVS range (±0.6 mag). 128 stars.
+- **Which magnitude: the GCVS maximum**, i.e. the brightest the catalogue gives. Reasons: it is defined the same way
+  for every star (the Bright Star Catalogue's values are a mix: Mira 3.04, R Leo 6.02, T UMa 5.5 where the GCVS
+  maximum is 6.6); and the deep-time question is whether the star could be seen, which is at maximum. Cost: a typical
+  maximum is about a magnitude fainter (Mira 2.0 here, usually 3 to 3.5), and for most of its cycle the star is
+  not visible at all. The sheet says so ("at its brightest, as drawn ... Hipparcos measured X on average") and shows
+  the range and period. Rejected: Hipparcos's mean (the stars vanish), the midpoint in magnitudes (same), the
+  Bright Star Catalogue's value (no common definition). Owner question 12.
+- **Only Miras.** Other variables keep Hipparcos's V: their ranges are small or their mean is the useful value.
+  T CrB (recurrent nova: 2.0 in 1866 and 1946, near 10 otherwise) stays at Hipparcos's 10.08 in tycho2.bin;
+  η Car keeps the Bright Star Catalogue's 6.21.
+- **Effect.** stars.csv 41,095 → 41,205 rows (110 Miras come in from below V 8; 54 of them leave tycho2.bin, which
+  goes 314,300 → 314,246 stars; the rest were fainter than its V 10 limit). Brighter than 6.6: 9,862 → 9,904.
+  Every Mira of the Bright Star Catalogue now has a row; of the eight objects that round 3 found missing only T CrB
+  is left out, on purpose. Examples: ο Cet 2.0, χ Cyg 3.3, R Hya 3.5, R Car 3.9, R Leo 4.4, R Cas 4.4, S Car 4.5,
+  R Hor 4.7, U Ori 4.8 … 44 brighter than 6.6.
+  X Oph, now 5.9, passed under apply_binary_motions.py's V 6.5 line and got the Hipparcos–Gaia 25-year proper motion
+  (it is a 0.3″ visual binary; 2.3′ at 3000 BCE). No constellation figure changed.
+- **The var column** (last, after rv_kms; written by the new last step `scripts/data/add_variable_stars.py`):
+  `designation;type;max;min;band;period;hipparcos_v` for each list star that the GCVS lists (3,422 of 41,205;
+  entries of type CST, "found constant", are skipped; in bands other than V only entries within 2″). The last field
+  is set only for the 128 Miras drawn at maximum. `CatalogStar.Variability`, `VariabilityText`, `HipparcosVMag`,
+  `VariableName`; the sheet gets a "Variable star" row; `DisplayName` falls back to the GCVS name before "HIP …"
+  (R Leo, U Ori, χ Cyg had no name); search finds "R Leo". `add_radial_velocities.py` and
+  `apply_binary_motions.py` keep the column (rv_kms is looked up by name now). Pipeline, in order: build_sky_data,
+  extend_stars, build_tycho, add_radial_velocities, apply_binary_motions, add_variable_stars. Rerun on the same
+  downloads: the last three are idempotent (checked byte for byte), and the whole chain reproduced the old files
+  exactly before this change.
+- **Licence.** GCVS: a CDS/VizieR catalogue (rights page cds.unistra.fr/vizier-org/licences_vizier.html answered 404
+  again); measurements, credited in Settings, the same position as the other CDS catalogues (owner question 9).
+
+## 2026-12-10 Castor and Porrima on their centre of mass (Opus round 8)
+- **What:** `scripts/data/apply_binary_motions.py` now also rewrites the proper motion of Castor (α Gem, HIP 36850)
+  and Porrima (γ Vir, HIP 61941), both Babylonian Normal Stars. Round 5 had left both out (neither pair is in Gaia
+  DR3 as two stars; Porrima was taken off the Hipparcos–Gaia rule by hand).
+- **Method:** a published visual orbit (Sixth Orbit Catalog, downloaded from GSU 2026-12-10) and a mass ratio give
+  the centre of mass's offset from either star at any date. The proper motion then joins two places of the centre of
+  mass decades apart, from catalogues that measured a star whose offset the orbit knows. Same idea as FK6's "μ0"
+  (Wielen et al. 1999) and as round 5's Sirius.
+  - Castor: orbit and masses Torres et al. 2022, ApJ 941, 8 (ORB6 CIA2022d: P 459.1 yr, a 6.722″, e 0.338). Mass
+    ratio f = M_B/(M_A+M_B) = 0.441 from the a³/P² of the two inner spectroscopic-interferometric orbits (the
+    parallax cancels; their sum matches the AB orbit to 0.01 %). Places: FK5 (I/149A, FK 287) at its central epochs
+    1940.4 (RA) and 1918.5 (Dec), and Hipparcos's component A at 1991.25 plus f × the orbit's A–B offset.
+    FK5's place is the centre of mass: at J2000 it lies 0.448 of the way from A to B, 7 mas off the line.
+    Hipparcos's own proper motion is not used: its 9-parameter solution gives both stars one motion (relative motion
+    not fitted), and I/239 and I/311 differ by 15 mas/yr.
+  - Porrima: orbit Scardia et al. 2007, AN 328, 146 (ORB6 Sca2007c: P 169.1 yr, e 0.88, periastron 2005.5). f = 0.497
+    (V 3.48 and 3.53, mass ∝ L^¼). Places: Hipparcos's A at 1991.25 (its component solution has the relative motion)
+    and Gaia DR3 3683687763520080384 at 2016.0, which is B: its proper motion (−605.2, +85.7) is what the orbit
+    predicts for B (−607.3, +85.3), not for A (−534, −62). The orbit's relative motion at 1991.25 (92.6, −100.1 mas/yr)
+    matches Hipparcos's measured B−A (92.8, −99.7).
+- **Values** (mas/yr; Hipparcos I/311 → new; place shift in the J2000 frame):
+
+  | Star | Hipparcos | New | 3000 BCE | 10,000 BCE | Checks |
+  |---|---|---|---|---|---|
+  | Castor | −191.45, −145.19 | −172.93, −98.17 | 4.2′ | 10.2′ | FK5's own pm −171.6, −98.7; Hipparcos A + f × orbital velocity −178.8, −105.2 (I/239) and −163.9, −102.2 (I/311) |
+  | Porrima | −614.76, +61.34 | −568.48, +10.17 | 5.7′ | 13.5′ | Hipparcos A, B pm weighted by mass −570.6, +11.1; Gaia B less its orbital velocity −568.4, +11.5; f fitted from those two 0.499 |
+
+  Spread of the checks: about 7 mas/yr for Castor (35″ at 3000 BCE), 2 mas/yr for Porrima (10″).
+- **Places kept:** the J2000 place of each row stays Hipparcos's star A, so the row runs parallel to the centre of
+  mass, 1.7″ (Castor) and 0.7″ (Porrima) off it. Parallax and radial velocity unchanged.
+- **Not re-read today:** the two orbit papers themselves (the elements are ORB6's); the Castor masses are derived
+  from ORB6's elements, not quoted. Licence: ORB6 is a USNO/GSU compilation, credited in Settings; FK5 and Gaia DR3
+  were already credited (owner question 9).
+
 ## 2026-12-10 Close approaches (Normal Stars): list, cubit, method and what it agrees with (Fable round 7)
 - **What it is.** Tools page card "Close approaches (Normal Stars)" (`Components/Pages/NormalStarsCard.razor`), engine
   `AstroTool.Core/Sky/CloseApproaches.cs`, table and units `AstroTool.Core/Sky/NormalStars.cs`. Passages of the Moon,

@@ -7,12 +7,14 @@ Usage: python -I scripts/data/build_sky_data.py <download-dir>
   hip2.tsv      VizieR I/311/hip2      (_RAJ2000, _DEJ2000, HIP, Plx, pmRA, pmDE, Hpmag, B-V), epoch J2000 positions
                 ?-source=I/311/hip2&-out.add=_RAJ2000,_DEJ2000&-oc.form=d&-out=HIP,Plx,pmRA,pmDE,Hpmag,B-V&-out.max=unlimited
   hip_noastro.tsv, tyc2_vt.tsv, suppl_1.tsv, bsc.tsv   for the bright stars that join cannot give: star_fallbacks.py
+  gcvs.tsv      Mira variables are listed at their GCVS maximum, not Hipparcos's mean: star_fallbacks.py (kind 4)
   starnames.json, constellations.json, constellations.lines.json, constellations.bounds.json, messier.json
                 from github.com/ofrohn/d3-celestial (BSD-3-Clause)
 
 Writes:
   AstroTool.Core/Data/stars.csv        one row per star (embedded resource; C# is the single source of truth);
-                                       then run extend_stars.py and, last, add_radial_velocities.py (adds rv_kms)
+                                       then run extend_stars.py, build_tycho.py, add_radial_velocities.py (adds
+                                       rv_kms), apply_binary_motions.py and, last, add_variable_stars.py (adds var)
   AstroTool.Core/Data/messier.csv      Messier objects
   AstroTool.Core/Data/deepsky.csv      OpenNGC objects to magnitude 12.5 plus all Messier/named ones (CC BY-SA 4.0)
   AstroTool/wwwroot/data/constellations.json   lines, boundaries and label points (render-only data)
@@ -63,8 +65,13 @@ FALLBACK_NOTE = (
 
 def main(src):
     all_rows = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hipmain.tsv")) if r["Vmag"]}
-    main_rows = {hip: r for hip, r in all_rows.items() if float(r["Vmag"]) < LIMIT}
     astro = {int(r["HIP"]): r for r in read_tsv(os.path.join(src, "hip2.tsv"))}
+    # Mira variables at their GCVS maximum, not Hipparcos's mean (star_fallbacks.py, kind 4).
+    maxima = star_fallbacks.mira_maxima(src, all_rows, astro)
+    for hip, g in sorted(maxima.items(), key=lambda x: x[1]["max"]):
+        print(f"  Mira at maximum: HIP {hip:6d} {g['name']:<10} V {g['max']:5.2f} (Hipparcos {all_rows[hip]['Vmag']})")
+    all_rows = star_fallbacks.at_maximum(all_rows, maxima)
+    main_rows = {hip: r for hip, r in all_rows.items() if float(r["Vmag"]) < LIMIT}
     names = json.load(open(os.path.join(src, "starnames.json"), encoding="utf-8"))
 
     out = []

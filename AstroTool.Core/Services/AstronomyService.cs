@@ -324,6 +324,8 @@ public class AstronomyService
         {
             if (s.ProperName.Length > 0) Consider(s.ProperName, s.Id, $"Star · mag {s.VMag:F1}", 10);
             if (s.Designation is { } d) Consider(d, s.Id, s.ProperName.Length > 0 ? s.ProperName : $"Star · mag {s.VMag:F1}");
+            // Variable stars by their GCVS name ("R Leo", "Mira" is the proper name of ο Cet), unless that is the Bayer one.
+            if (s.VariableName is { } v && v != s.Designation) Consider(v, s.Id, $"Variable star · mag {s.VMag:F1}");
             if (s.HasHip && query.StartsWith("HIP", StringComparison.OrdinalIgnoreCase)) Consider($"HIP {s.Hip}", s.Id, s.DisplayName);
             // The few bright stars that are not in Hipparcos are known by their HD number (or Tycho-2 name, below).
             if (!s.HasHip && s.Hd > 0 && query.StartsWith("HD", StringComparison.OrdinalIgnoreCase)) Consider($"HD {s.Hd}", s.Id, $"Star · mag {s.VMag:F1}");

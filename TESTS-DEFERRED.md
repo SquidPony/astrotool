@@ -492,3 +492,14 @@ list after the reset and delete lines as they are done.
 - Card: switching an open solar eclipse's "Counted" to gēng and then opening a solar eclipse falls back to "after sunrise"; invalid entries (kè over the day, hour 13, altitude 100°, skyline 20°) show a message and add nothing.
 - Phone: time for a seasonal-hour and a night-watch statement (PC 130–530 ms) with progress and Cancel.
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Castor, γ Vir, Miras (Opus round 8)
+- Castor (HIP 36850) pm −172.93, −98.17 and Porrima (HIP 61941) −568.48, +10.17 mas/yr in `SkyCatalog.Star`; `PositionAt(−5000 y)` moves 4.2′ / 5.7′ from the Hipparcos-pm place (scripts/data/binary_motions.csv).
+- Normal Stars and close-approach tests that pin α Gem or γ Vir places or passages (ancient dates) still pass, or are re-pinned by up to the shift above.
+- `CatalogStar` parses the var column: ο Cet `VMag` 2.0, `HipparcosVMag` 6.47, `VariableName` "ο Cet", `VariabilityText` "ο Cet: Mira type (GCVS M), V 2.0 to 10.1, period 332 days".
+- A row with a quoted cell (χ Cyg, sptype "S7,1e:") parses var through `SplitCsv`; rows without a var cell (older files) give "".
+- `DisplayName` of HIP 48036 is "R Leo"; search "R Leo" finds it; search "Mira" still finds ο Cet first.
+- Star sheet of Mira: Magnitude row says "at its brightest, as drawn (GCVS maximum; Hipparcos measured 6.47 on average)"; "Variable star" row present; Algol shows "β Per: Algol-type eclipsing binary (GCVS EA/SD), V 2.12 to 3.39, period 2.867 days".
+- stars.csv: 41,205 rows; bright list (V < 6.6) 9,904; no star both in stars.csv and tycho2.bin (R Leo, R Cas, U Ori now only in stars.csv).
+- Sky view at default limit: Mira, R Leo, R Hya, χ Cyg drawn; nothing new at R Leo's place in the faint layer (no double dot).
+- Start-up time on the phone with the larger stars.csv (+146 kB): bright-list load not slower than before (perf.log).
