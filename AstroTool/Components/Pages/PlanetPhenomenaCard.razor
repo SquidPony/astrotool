@@ -304,6 +304,10 @@
             </table>
         </div>
     }
+    @if (_goalMode)
+    {
+        <GoalYearTextCompare Site="Site" SiteLabel="@SiteLabel(Site)" Options="Options()" />
+    }
 </section>
 
 @code {

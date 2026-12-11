@@ -1,0 +1,126 @@
+@using System.Globalization
+@implements IDisposable
+
+@* "Compare with a text" on the Goal-Year mode of the planet phenomena card (AstroTool.Core/Sky/GoalYear.Compare.cs). *@
+<div class="card-title sub">Compare with a text</div>
+<p class="note-dim">Type or paste a text's own values, one per line, and each is set beside what is computed for the same month or day at
+    @SiteLabel, with text − computed. Lines (case and accents optional; a line starting with # is a note):</p>
+<pre class="note-dim" style="white-space:pre-wrap;margin:0 0 6px 0">XII2 175 NAN 11                 Lunar Six: month, SE year, NAN ŠÚ na ME GE₆ KUR, [day], UŠ
+I 176 ŠÚ 14 4;10                4;10 = 4⅙ UŠ; 1,20 = 80; 4.17 as a decimal
+VII 175 ŠÚ+na 15                the sums ŠÚ+na and ME+GE₆
+VIII 123 12 Jupiter Γ           a phenomenon on a day: Γ Φ Θ Ψ Ω, Ξ Σ for Venus and Mercury
+IV 120 14 Venus below β Gem 2 fingers     a passage: above/below, the star (β Gem, η Tauri, #12), [1 cubit 4 fingers]
+XII2 175 15 lunar eclipse 8 fingers 64 before sunrise   [fingers], [onset: UŠ after/before sunset/sunrise]</pre>
+<textarea class="astro-input" rows="7" style="width:100%;font-family:monospace;box-sizing:border-box" @bind="_text"
+    placeholder="XII2 175 NAN 11" aria-label="The text's values, one per line"></textarea>
+<div class="row">
+    <span class="field-label" title="For passage distances in cubits and fingers">Cubit</span>
+    <select class="astro-input" style="flex:1 1 12em" @bind="_cubitKey" aria-label="Cubit">
+        @foreach (var c in CubitMeasure.Presets) { <option value="@c.Key">@c.Name</option> }
+    </select>
+    <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Comparing… {_progress * 100:F0} %" : "Compare")</button>
+    @if (_busy)
+    {
+        <button class="btn-astro" @onclick="Cancel">Cancel</button>
+    }
+</div>
+@if (_message != null) { <div class="note">@_message</div> }
+@if (_rows != null)
+{
+    <p class="note-dim">Computed: Lunar Six with upper limbs, a level horizon and no dip, days counted from the calendar's day 1 (Schoch's
+        rule); phenomena with the card's visibility rule; passages in ecliptic longitude, distance = difference in latitude; eclipses at
+        nominal ΔT, onset = first contact. Day Δ = text − computed day (a day 1 a day apart moves every day of that month).
+        @foreach (var s in _stats)
+        {
+            <span>@s.Kind: @(s.Count > 0 ? $"n {s.Count}, mean {Signed(s.Mean)}, rms {s.Rms.ToString("F2", Inv)} {s.Unit}" + (s.DayCount > 0 ? $" (same day {s.SameDay}/{s.DayCount}, rms over those {s.SameDayRms.ToString("F2", Inv)})" : "") : $"same day {s.SameDay}/{s.DayCount}"). </span>
+        }</p>
+    <div class="data-wrap">
+        <table class="data-table">
+            <thead><tr><th>Line</th><th style="text-align:left">What</th><th>Text</th><th style="text-align:left">Computed</th><th>Δ</th><th>Day Δ</th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows)
+                {
+                    <tr style="@(r.Kind == "?" ? "color:#ffb35c" : "")">
+                        <td>@r.Line</td>
+                        @if (r.Kind == "?")
+                        {
+                            <td style="text-align:left" colspan="5">@r.Input — @r.Note</td>
+                        }
+                        else
+                        {
+                            <td style="text-align:left">@r.What</td>
+                            <td>@r.TextValue</td>
+                            <td style="text-align:left">@r.Computed@if (r.Note != null) { <br /><span class="note-dim">@r.Note</span> }</td>
+                            <td>@(r.Delta is { } d ? Signed(d) + " " + r.Unit : "")</td>
+                            <td>@(r.DayDelta is { } dd ? (dd == 0 ? "0" : dd.ToString("+0;−0", Inv)) : "")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>Where the values are computed (the card's place).</summary>
+    [Parameter] public GeoLocation Site { get; set; } = BabylonianCalendar.Babylon;
+    [Parameter] public string SiteLabel { get; set; } = "Babylon";
+    /// <summary>The card's visibility rule for phenomena.</summary>
+    [Parameter] public PlanetPhenomenaOptions? Options { get; set; }
+
+    private string _text = "";
+    private string _cubitKey = CubitMeasure.Empirical.Key;
+    private bool _busy;
+    private double _progress;
+    private string? _message;
+    private List<TextCompareRow>? _rows;
+    private List<TextCompareStat> _stats = new();
+    private CancellationTokenSource? _cts;
+    private long _lastProgressTick;
+
+    public void Dispose() => _cts?.Cancel();
+
+    private static string Signed(double v) => (v >= 0 ? "+" : "−") + Math.Abs(v).ToString("F2", Inv);
+
+    private async Task Run()
+    {
+        if (_busy) return;
+        _message = null;
+        if (string.IsNullOrWhiteSpace(_text)) { _message = "Type or paste the text's values first, one per line."; return; }
+        if (_text.Length > 20000) { _message = "At most 20,000 characters at a time."; return; }
+        string text = _text;
+        var site = Site;
+        var options = Options ?? new PlanetPhenomenaOptions();
+        var cubit = CubitMeasure.Presets.FirstOrDefault(c => c.Key == _cubitKey) ?? CubitMeasure.Empirical;
+        var model = DeltaT.Current;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound: a Lunar Six month or a phenomenon search per line, tenths of a second each on a PC.
+            var rows = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return GoalYear.CompareText(text, site, new BabylonianCalendar(), options, cubit, Progress, cts.Token);
+            }, cts.Token);
+            (_rows, _stats) = (rows, GoalYear.CompareStats(rows));
+        }
+        catch (OperationCanceledException) { _message = "Cancelled."; }
+        catch (Exception ex) { _message = "Could not compare: " + ex.Message; AppLog.Error("Tools.PlanetPhenomena.Compare", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+}
