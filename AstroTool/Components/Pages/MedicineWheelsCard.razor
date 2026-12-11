@@ -129,7 +129,7 @@
                             <td>@(h.Rising is { } r ? LocalDate(r) : "none in the year")</td>
                             <td>@(h.DaysAfterSolstice is { } d ? Signed0(d) + " d" : "")</td>
                             <td>@(h.RisingAzimuthDeg is { } a ? a.ToString("0.0", Inv) + "°" : "")</td>
-                            <td>@h.SolsticeSeparationDeg.ToString("0.0", Inv)°</td>
+                            <td>@h.SolsticeSeparationDeg.ToString("0.0", Inv).Replace("-", "−")°</td>
                         </tr>
                     }
                 </tbody>
@@ -179,7 +179,7 @@
                             }
                             @foreach (var h in row.Heliacal)
                             {
-                                <td>@(h.DaysAfterSolstice is { } d ? Signed0(d) : "–"), @h.SolsticeSeparationDeg.ToString("0.0", Inv)°</td>
+                                <td>@(h.DaysAfterSolstice is { } d ? Signed0(d) : "–"), @h.SolsticeSeparationDeg.ToString("0.0", Inv).Replace("-", "−")°</td>
                             }
                         </tr>
                     }
@@ -209,7 +209,7 @@
     {
         <div class="data-wrap">
             <table class="data-table">
-                <thead><tr><th>Epoch</th><th>Nearest pole stars (V ≤ 3.5): distance from the pole, swing in azimuth</th><th>Bright stars (V ≤ 1.5) within 5° of the zenith</th><th>Capella from the zenith</th></tr></thead>
+                <thead><tr><th>Epoch</th><th>Nearest pole stars (V ≤ 4): distance from the pole, swing in azimuth</th><th>Bright stars (V ≤ 1.5) within 5° of the zenith</th><th>Capella from the zenith</th></tr></thead>
                 <tbody>
                     @foreach (var y in _poleYears)
                     {
@@ -331,7 +331,7 @@
         for (int y = from; y <= to && _poleYears.Count < 200; y += _pStep) _poleYears.Add(y);
         try
         {
-            _pole = MedicineWheels.PoleStars(_site.LatitudeDeg, _poleYears, 3.5, 10);
+            _pole = MedicineWheels.PoleStars(_site.LatitudeDeg, _poleYears, 4.0, 10);   // 4, not 3.5: Thuban is V 3.65
             _zenith = MedicineWheels.ZenithStars(_site.LatitudeDeg, _poleYears, 1.5, 5);
             _capella = new();
             if (SkyCatalog.Star("hip:24608") is { } cap)
