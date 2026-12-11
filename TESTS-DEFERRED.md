@@ -474,3 +474,21 @@ list after the reset and delete lines as they are done.
 - DateNotice under the button follows the typed year (caution before about 1130 BCE).
 - Speed on the phone: Moon × 32 stars for 1 year and 20 years; Saturn × 32 stars for 500 years (PC: 0.1 s, 2 s, 3 s).
 - Android build compiles (only the Windows target and the tests project were compiled).
+
+## Eclipse record statements (Opus round 8)
+- `LocalTimeZones`: `FixedId(3)` = "UTC+03:00", `FixedId(-5.5)` = "UTC-05:30", `ParseFixed` inverts it, rejects "UTC+3", "UTC+15:00", null; `KindOf("LMT")`/`("LAT")`/fixed/`"Europe/Rome"`/null give MeanSolar/ApparentSolar/FixedOffset/Zone/Zone.
+- `ObserverClock` with `LocalClock.ApparentSolar` at 44.42° E: offset − LMT offset = equation of time (−4.9 min on 2026-01-04, +0.2 min mid-April); label "LAT"; `FromLocal(Local(t))` returns t within 1 s; FixedOffset uses the offset at −135 and 2026 alike.
+- `AstronomyService.Zone` for "LMT", "LAT", "UTC+03:00" returns the stand-in zone; Settings shows "LMT (LMT)" etc. for a visited typed place and saving there keeps the id.
+- Card: Other place, Clock = Standard time UTC+3, search, open an eclipse: an extra "UTC+3" column in the contacts table = UT + 3 h; "Sky ›": the time bar shows UTC+3 at a 136 BCE date and at a 2017 date; with Sundial it shows LAT; with Local mean time LMT; the device zone never appears for the typed place.
+- `Constrain`, Babylon, flat horizon, ± 1 min (SMH 2016 table S4): −620 Apr 22 U1 at 11 seasonal night hours → 17,795–17,915; −382 Dec 23 U1 at 11.5 → 17,681–17,801; −381 Dec 12 U1 at 3.5 → 16,019–16,139; −381 Jun 18 U1 at 0.5 → 16,390–16,510; −490 Apr 25 maximum at 5.5 → 13,830–13,950 (all ± 5 s).
+- Same: −719 Mar 8 maximum at sundial 0 → 18,952–19,071; −522 Jul 16 maximum at sundial 23 → 19,232–19,352, as mean time 23 → 19,258–19,378; −720 Mar 19 U1 1.5 h after moonrise → 21,617–21,733.
+- Horizon: −382 Dec 23 Moon set eclipsed, flat → from 15,698; eye 12.5 m (dip 0.104°) lower limb → from 15,847. S13 with eye 12.5 m lower limb: −701 Mar 20 set eclipsed from 18,460; −694 May 1 up to 20,057; −79 Apr 11 up to 11,851; −189 Aug 23 rose eclipsed up to 13,088.
+- Flat horizon + upper limb gives exactly the round-6 numbers (TESTS-DEFERRED "ΔT refit and eclipse extras"), i.e. `HorizonRule.Engine` path unchanged.
+- `HorizonDipDeg(12.5)` = 0.1037°; `ChineseTime.Shi(8, Zheng, 2)` = (16.48, 0), with 96 kè (16.5, 0); `Shi(0, Whole)` = (0, 1); `Watch(2, 3)` = (1.5, 0.1); `Watch(3)` = (2.5, 0.5).
+- 136 BCE Babylon solar: first contact at 1.2 seasonal day hours ± 0.05 → 13,507–13,880; Sun 15° ± 1° rising → 13,532–14,086, setting → none; magnitude at sunrise → none (Sun already up).
+- Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT.
+- Card, What a record says: kinds list has "rose/set eclipsed by…" with magnitude, unit (fraction, fingers/digits, fēn 10, fēn 15) and ±; Timed shows contact and a grouped "Counted" list (moonrise, gēng and Moon altitude only for lunar; Sun altitude only for solar); each clock shows its own inputs (shí: branch with hours, half, kè, ±; gēng: watch, point, dusk kè; seasonal: "in hour no." / "hours passed"; altitude: unit, cubit size, side) and kè-day select for the Chinese ones.
+- Card: the Horizon row (Flat / Skyline ° / Eye height m with the dip shown, limb select) appears for horizon statements and not for sundial, mean time, kè and shí; the added row's text ends "horizon −0.10°, lower limb" when not flat.
+- Card: switching an open solar eclipse's "Counted" to gēng and then opening a solar eclipse falls back to "after sunrise"; invalid entries (kè over the day, hour 13, altitude 100°, skyline 20°) show a message and add nothing.
+- Phone: time for a seasonal-hour and a night-watch statement (PC 130–530 ms) with progress and Cancel.
+- Android build compiles (only the Windows target and the tests project were compiled).
