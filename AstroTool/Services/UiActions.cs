@@ -57,6 +57,8 @@ public sealed class UiActions
                 "setTime" => Do(() => { _astro.StopRange(); _astro.SetSimulatedTime(Core.Sky.SkyTime.Parse(Str(a, "utc")!)); }),
                 "setRate" => Do(() => _astro.SetRate(Num(a, "rate") ?? 1)),
                 "setLocation" => SetLocation(a),
+                "visit" => Do(() => _places.VisitAsGuest(Place(a))),
+                "returnHome" => Do(_places.ReturnHome),
                 "setCalendar" => Do(() => { _astro.Calendar = Enum.Parse<Core.Sky.CalendarKind>(Str(a, "kind") ?? "Auto", true); _astro.SetSimulatedTime(_astro.Now); }),
                 "setLocalTime" => SetLocalTime(a),
                 "nextEvent" => NextEvent(Str(a, "body"), Str(a, "kind")!, Num(a, "days") ?? 2, Num(a, "offsetMinutes") ?? 0),
@@ -101,23 +103,28 @@ public sealed class UiActions
     /// <summary>A place by preset name ("place": start or part of a name in Places.Presets) or by coordinates.</summary>
     private object SetLocation(JsonElement a)
     {
-        ObserverLocation loc;
+        var loc = Place(a);
+        if (Transient) _places.Visit(loc); else _places.Set(loc);
+        return loc.Name ?? "";
+    }
+
+    /// <summary>
+    /// The place an action names: a preset ("place") or coordinates. "visit" shows it as a guest place with the way
+    /// back, as the historical-eclipse tool's "Sky ›" does (nothing saved).
+    /// </summary>
+    private static ObserverLocation Place(JsonElement a)
+    {
         if (Str(a, "place") is { } place)
         {
-            loc = Core.Models.Places.Presets.FirstOrDefault(p => p.Name.StartsWith(place, StringComparison.OrdinalIgnoreCase))
+            return Core.Models.Places.Presets.FirstOrDefault(p => p.Name.StartsWith(place, StringComparison.OrdinalIgnoreCase))
                 ?? Core.Models.Places.Presets.FirstOrDefault(p => p.Name.Contains(place, StringComparison.OrdinalIgnoreCase))
                 ?? throw new ArgumentException("Unknown place " + place);
         }
-        else
+        return new ObserverLocation
         {
-            loc = new ObserverLocation
-            {
-                Latitude = Num(a, "lat") ?? 0, Longitude = Num(a, "lon") ?? 0, AltitudeMeters = Num(a, "height") ?? 0,
-                Name = Str(a, "name") ?? "Custom", TimeZoneId = Str(a, "tz"),
-            };
-        }
-        if (Transient) _places.Visit(loc); else _places.Set(loc);
-        return loc.Name ?? "";
+            Latitude = Num(a, "lat") ?? 0, Longitude = Num(a, "lon") ?? 0, AltitudeMeters = Num(a, "height") ?? 0,
+            Name = Str(a, "name") ?? "Custom", TimeZoneId = Str(a, "tz"),
+        };
     }
 
     /// <summary>
@@ -188,7 +195,7 @@ public sealed class UiActions
 
     private async Task<object> Layer(string name, JsonElement value)
     {
-        var prop = typeof(SkyOptions).GetProperties().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
+        var prop = typeof(SkyOptions).GetProperties().FirstOrDefault(p => p.CanWrite && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException("Unknown layer " + name);
         object v = prop.PropertyType == typeof(bool) ? value.GetBoolean()
             : prop.PropertyType == typeof(double) ? value.GetDouble()
