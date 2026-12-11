@@ -537,3 +537,11 @@ planetary Greek-letter phenomena card; (B) eclipse record statements: local sola
 hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
 centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
 Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
+
+## Babylonian calendar and planetary phenomena (Opus round 8)
+Branch worktree-agent-a65c144b3b4ea3771 (from feat/make-functional 58ea404). No tests or launches (rule until
+2026-12-11); checks go to TESTS-DEFERRED.md; console harness in the session scratchpad `bab/`.
+- Source: P&D's month table as encoded in R. H. van Gent's converter (babycal_dat.js, fetched to scratchpad
+  `bab/dl1`): intercalations, kings, every day 1 from 626 BCE to 76 CE (used only to check, not copied in).
+- Done: (in progress) Heliacal.cs: one-twilight entry for planets.
+- Left: BabylonianCalendar core; dates on Normal Stars / Lunar Six; horizon dip; planetary phenomena card.

@@ -184,20 +184,8 @@ public static class HeliacalPhysical
             for (int day = -30; day < 366 + 30; day++)
             {
                 var t0 = yearStart.AddDays(day).Astro;
-                var sr = AE.SearchRiseSet(Body.Sun, obs, Direction.Rise, t0, 1);
-                var ss = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, t0, 1);
-                if (sr != null)
-                {
-                    var dawn = AE.SearchAltitude(Body.Sun, obs, Direction.Rise, sr.AddDays(-0.25), 0.25, -18);
-                    var start = dawn != null && sr.ut - dawn.ut < 4 / 24.0 ? dawn : sr.AddDays(-3 / 24.0);
-                    mornings.Add(Twilight(target, body, obs, cond, start, sr, SkyTime.FromAstro(sr), true, ref kUsed));
-                }
-                if (ss != null)
-                {
-                    var dusk = AE.SearchAltitude(Body.Sun, obs, Direction.Set, ss, 0.25, -18);
-                    var end = dusk != null && dusk.ut - ss.ut < 4 / 24.0 ? dusk : ss.AddDays(3 / 24.0);
-                    evenings.Add(Twilight(target, body, obs, cond, ss, end, SkyTime.FromAstro(ss), false, ref kUsed));
-                }
+                if (OneTwilight(target, body, obs, cond, t0, true, ref kUsed) is { } m) mornings.Add(m);
+                if (OneTwilight(target, body, obs, cond, t0, false, ref kUsed) is { } e) evenings.Add(e);
             }
 
             var events = new List<HeliacalEvent>();
@@ -234,6 +222,39 @@ public static class HeliacalPhysical
                             + (cond.Horizon != null ? ", measured horizon" : ", flat horizon");
             return new PhysicalHeliacalResult(target.Id, target.Name, kUsed, derived, events, mornings, evenings, method);
         }
+    }
+
+    /// <summary>
+    /// The first sunrise (or sunset) after <paramref name="t0"/> and the twilight before it (after it): the same
+    /// verdict <see cref="Find"/> gives for that day; null when the Sun does not rise (set) within a day.
+    /// </summary>
+    private static HeliacalDay? OneTwilight(HeliacalTarget target, Body body, Observer obs, VisibilityConditions cond,
+        AstroTime t0, bool morning, ref double kUsed)
+    {
+        if (morning)
+        {
+            var sr = AE.SearchRiseSet(Body.Sun, obs, Direction.Rise, t0, 1);
+            if (sr == null) return null;
+            var dawn = AE.SearchAltitude(Body.Sun, obs, Direction.Rise, sr.AddDays(-0.25), 0.25, -18);
+            var start = dawn != null && sr.ut - dawn.ut < 4 / 24.0 ? dawn : sr.AddDays(-3 / 24.0);
+            return Twilight(target, body, obs, cond, start, sr, SkyTime.FromAstro(sr), true, ref kUsed);
+        }
+        var ss = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, t0, 1);
+        if (ss == null) return null;
+        var dusk = AE.SearchAltitude(Body.Sun, obs, Direction.Set, ss, 0.25, -18);
+        var end = dusk != null && dusk.ut - ss.ut < 4 / 24.0 ? dusk : ss.AddDays(3 / 24.0);
+        return Twilight(target, body, obs, cond, ss, end, SkyTime.FromAstro(ss), false, ref kUsed);
+    }
+
+    /// <summary>
+    /// One morning (evening) twilight of a planet by the physical model: the first sunrise (sunset) after
+    /// <paramref name="from"/>, judged exactly as <see cref="Find"/> judges each day. For the planetary phenomena
+    /// (<see cref="PlanetPhenomena"/>), which step day by day outward from a conjunction.
+    /// </summary>
+    public static HeliacalDay? PlanetTwilight(Body planet, Observer obs, VisibilityConditions cond, SkyTime from, bool morning)
+    {
+        double k = 0;
+        return OneTwilight(HeliacalTarget.Of(planet), planet, obs, cond, from.Astro, morning, ref k);
     }
 
     private static HeliacalEvent Event(HeliacalEventKind kind, HeliacalDay d, Body body, Observer obs)
