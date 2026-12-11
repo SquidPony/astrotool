@@ -300,7 +300,7 @@ public class DeepTimeDiagnostics
     }
 
     /// <summary>The checkout this test assembly was built from: the nearest folder above it holding ".git", which is a folder in a main checkout and a file in a git worktree.</summary>
-    private static string FindRepo()
+    internal static string FindRepo()
     {
         string? given = Environment.GetEnvironmentVariable("ASTROTOOL_REPO"); // when run from outside the checkout
         if (!string.IsNullOrEmpty(given)) return given;

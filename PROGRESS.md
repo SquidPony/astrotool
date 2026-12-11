@@ -864,3 +864,25 @@ app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub 
 Owner request (2026-12-11, 01:10 PT): North American medicine wheels, Sheep Eater (Tukudeka) people and ancestors.
 Opus agent started: research note + "Medicine wheels" card (published cairn alignments, real horizon, solstice and
 Eddy's heliacal stars by epoch, critiques), published sources and tribal-authored sources only, no invented lore.
+
+## Tier 0 checks (2026-12-11)
+No app window opened. Inputs downloaded to the session scratchpad (t0/dl), console harness in t0/harness (compiles the
+app's real SkySettings.cs and LocationService.cs against an in-memory Preferences stub; perf.log writer copied).
+Done and passed:
+- Data pipeline on fresh downloads, all byte-identical (git diff empty): `build_tycho.py` (tycho2.bin);
+  `add_radial_velocities.py` twice (identical to each other; alone it moves its note and Sirius/61 Cyg rv, which
+  `apply_binary_motions.py` then restores); `apply_binary_motions.py` twice (stars.csv and binary_motions.csv);
+  `add_variable_stars.py` twice; `build_mulapin.py`; all 371 HIP numbers in mulapin.json are in stars.csv.
+- Save files: field log CSV header/1010/10 (MeasurementSaveCompatTests), instruments without fieldStopMm, stand-in
+  zones LMT/LAT/UTC+03:00 and their saved id (InstrumentSaveCompatTests), WriteCoefficients writes the worktree it
+  runs in (DeepTimeRepoTests). Harness, 54 checks: SkyOptions saved by 1.6-era, 1.10.1, 1.14.0 (seeded and own
+  instruments) and 1.17.0 load with every old value, new keys at defaults, no writes on load, round trip; read-only
+  fov* keys ignored; emptied instrument list stays empty; unreadable JSON falls back without overwriting;
+  LocationService guest visit (same object back, horizon back, no preference writes, Set ends it, second visit keeps
+  home, restart restores the saved site); perf.log append-only, one launch header per launch, stops just past 5 MB.
+- Credits: every Tier 0 credit present and checked against the scripts (CreditsTests).
+Failed and fixed: ff7344d Settings said 127 Hipparcos-Gaia stars, binary_motions.csv has 128 (since the Mira change);
+Gaia acknowledgement given in ESA's full wording. Test ties the count to the CSV (DECISIONS 2026-12-11).
+Not run: `build_sky_data.py` + `extend_stars.py` rebuild (and extend_stars keeping rv_kms): VizieR's query service
+(CfA "database not reachable", CDS "Page unavailable") down for hip2/hip_noastro/bsc all session. Retry later.
+Needs app: the remaining Tier 0 lines (UI, network log, phone perf.log, survey photo cache), each marked in TESTS-DEFERRED.
