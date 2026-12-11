@@ -412,7 +412,9 @@
         double Py(double y) => PB - y / ymax * (PB - PT);
 
         var sb = new StringBuilder();
-        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:100%\" viewBox=\"0 0 {W} {h}\" role=\"img\" aria-label=\"Curvigram of declinations with target lines\">");
+        // At least 600 px wide, so its 9–10 px labels stay readable on a phone: there the plot scrolls sideways in its frame.
+        sb.Append("<div class=\"data-wrap\">");
+        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:none;min-width:600px\" viewBox=\"0 0 {W} {h}\" role=\"img\" aria-label=\"Curvigram of declinations with target lines\">");
         // Frame and x ticks.
         double span = x1 - x0, tick = span > 60 ? 10 : span > 24 ? 5 : 2;
         foreach (var (top, bottom) in tested ? new[] { (PT, PB), (ZT, ZB) } : new[] { (PT, PB) })
@@ -462,7 +464,7 @@
             for (double z = Math.Ceiling(zmin / zt) * zt; z <= zmax; z += zt)
             {
                 sb.Append(Inv, $"<line x1=\"{XL - 4}\" y1=\"{F(Zy(z))}\" x2=\"{XL}\" y2=\"{F(Zy(z))}\" stroke=\"#8fa6c6\"/>");
-                Text(sb, XL - 6, Zy(z) + 3, "#8fa6c6", 9, z.ToString("0", Inv), "end");
+                Text(sb, XL - 6, Zy(z) + 3, "#8fa6c6", 9, (Math.Abs(z) < 1e-9 ? 0 : z).ToString("0;−0", Inv), "end");
             }
             sb.Append("<path fill=\"rgba(160,180,210,0.22)\" stroke=\"none\" d=\"");
             Band(sb, c.X, c.ZUpper!, c.ZLower, In, Px, Zy, zmin);
@@ -476,10 +478,12 @@
             {
                 if (!In(p.DeclinationDeg)) continue;
                 sb.Append(Inv, $"<circle cx=\"{F(Px(p.DeclinationDeg))}\" cy=\"{F(Zy(p.Z))}\" r=\"2.5\" fill=\"#ffb35c\"/>");
-                Text(sb, Px(p.DeclinationDeg) + 4, Zy(p.Z) - 4, "#ffb35c", 10, $"{Dec(p.DeclinationDeg)}° {p.Z.ToString("F1", Inv)}σ", "start");
+                // Near the right edge the label goes to the left of the peak, or it would run off the plot.
+                bool left = Px(p.DeclinationDeg) > XR - 90;
+                Text(sb, Px(p.DeclinationDeg) + (left ? -4 : 4), Zy(p.Z) - 4, "#ffb35c", 10, $"{Dec(p.DeclinationDeg)}° {p.Z.ToString("F1", Inv)}σ", left ? "end" : "start");
             }
         }
-        sb.Append("</svg>");
+        sb.Append("</svg></div>");
         return new MarkupString(sb.ToString());
     }
 

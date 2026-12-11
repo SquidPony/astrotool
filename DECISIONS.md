@@ -19,6 +19,12 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Amber rows were not amber**, for the same reason: "Compare with a text" (lines it cannot read) and the Saros scheme
   (eclipses the scheme does not list) set `color` on the `<tr>`. Both now use the class `is-amber`
   (`.data-table tr.is-amber td`).
+- **Curvigram plot on a phone was unreadable:** the 640-unit SVG shrank to the card (about 300 px), so its 9–10 px
+  labels came out at 4–5 px. It now keeps at least 600 px and scrolls sideways in a `data-wrap` frame (the line asked
+  for "fits the phone's width and stays readable"; both cannot hold, readable won). Also: the z axis printed "-0", and
+  a peak near the right edge had its label cut off (now drawn to the left of the peak).
+- Small text fixes: "Field log · 1 sightline" (was "1 sightlines"); the Sightline panel's refraction note writes a
+  negative temperature with a minus sign.
 - **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
   as the Early scheme, but its columns are one lower (16/38 for Early's 17/38): a typed phase has no column numbering of
   its own, so cycles count from the typed one as 0 (`SarosSchemePhase.Column` null). Feb 31 is taken as 3 Mar (the

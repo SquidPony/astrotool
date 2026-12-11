@@ -43,7 +43,7 @@
             <div class="big">δ = @Signed(_result.DeclinationDeg)°</div>
             <div class="note-dim">Declination of the horizon point itself (a star there). Range @Signed(_result.MinDeg)° to @Signed(_result.MaxDeg)° ·
                 true altitude @_result.TrueAltitudeDeg.ToString("F2")° after @((_result.RefractionDeg * 60).ToString("F1"))′ of refraction
-                (Bennett, @_result.PressureHPa.ToString("F0") hPa, @_result.TemperatureC.ToString("F0") °C) ·
+                (Bennett, @_result.PressureHPa.ToString("F0") hPa, @_result.TemperatureC.ToString("F0").Replace("-", "−") °C) ·
                 latitude @Astronomy.Location.Latitude.ToString("F3")° · epoch @AstroCalendar.YearText(AstroCalendar.FromUtDays(Astronomy.Now.Ut).Year) (mean obliquity @Archaeo.MeanObliquity(Astronomy.Now).ToString("F3")°)</div>
             <div class="sheet-row" title="Declination of the Sun's centre when its upper limb (first or last gleam), its centre, or its lower limb (whole disc standing on the horizon) is on this point. Semi-diameter 16.0′, parallax 8.8″.">
                 <span class="k">Sun here <small>(upper limb · centre · lower limb)</small></span>
