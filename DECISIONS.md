@@ -2,6 +2,17 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 0 checks: what they found
+- **Credit count drifted.** Settings › Data and accuracy said "127 more from the Hipparcos–Gaia Catalog of
+  Accelerations"; `scripts/data/binary_motions.csv` (rebuilt byte-identical from fresh downloads) has 128 since the
+  Mira change (21bc24b): HIP 91389, drawn at its GCVS maximum V 5.90, came under the V < 6.5 rule. The text now says
+  128 and `CreditsTests` ties the number to the CSV. The 127 in the 2026-12-10 binary-motions entry below is history.
+- **Gaia acknowledgement** in Settings now has ESA's full requested wording (the two cosmos.esa.int addresses and the
+  DPAC funding sentence), not the shortened form.
+- **Pipeline note.** `add_radial_velocities.py` and `apply_binary_motions.py` each remove their own `#` note and
+  append it last, so run on their own over the finished stars.csv they reorder the note block; the full order
+  (radial velocities, binary motions, variable stars) puts it back byte for byte. Not a bug; run the whole tail.
+
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
   Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.
