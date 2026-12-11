@@ -2,6 +2,65 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Eclipse record statements: typed-place clock, seasonal hours, Chinese units, altitudes, magnitude at rising/setting, skyline (Opus round 8)
+- **Typed place clock.** A typed latitude/longitude has no time zone and no zone database is downloaded. The card's
+  "Other place" now picks the clock: local mean time (default), sundial (local apparent time) or a standard-time
+  offset the user types. Stored in `ObserverLocation.TimeZoneId` as "LMT", "LAT" or "UTC+03:00"
+  (`LocalTimeZones`, `LocalClock` in `SkyTime.cs`); `ObserverClock` keeps that clock at every date (LAT = LMT + the
+  equation of time). The "Sky ›" visit carries it, so the sky view's clock is no longer the device's zone for modern
+  dates at a typed place. The tables show sundial and mean time as before, plus a column for a typed offset.
+  `AstronomyService.Zone` returns a stand-in `TimeZoneInfo` for these ids so Settings can list them.
+- **New statements** (`HistoricalEclipses.Records.cs`, `HistoricalEclipses.Units.cs`). Same method as round 6
+  (sweep ΔT as a turn of the site, bisect the ends to 0.5 s):
+  - Clocks: local mean time (sundial minus the equation of time, which depends on TT only and so stays exact for
+    the turned site), hours after moonrise / before moonset.
+  - Seasonal hours: day = sunrise to sunset in 12, night = sunset to sunrise in 12, from the actual rise and set at
+    the place and date. Both the period starting before the contact and the one after are tried, so "half an hour
+    before sunrise" (11.5 night hours) and values just before sunset both work. The card takes "in hour no. N"
+    (N − 0.5 ± 0.5) or hours passed.
+  - Chinese: kè from midnight, double hours shí (whole, chū, zhèng, with or without kè counted from the start of the
+    half), night watches gēng (five from dusk to dawn, points diǎn). Kè and shí become sundial times (option: mean
+    time, for a clepsydra read as mean time); gēng is its own reference. Day of 100 kè by default, also 96, 108, 120.
+    **From memory, unverified:** which dynasty used which kè count (100 Han–Ming; 120 in 5 BCE and under Wang Mang;
+    96/108 Liang 507/544; 96 Qing from 1645), chū/zhèng with kè counted from the start of the half (Tang onward),
+    dusk/dawn 2.5 kè from sunset/sunrise. Stephenson 1997 (Historical Eclipses and Earth's Rotation, ch. 9) should
+    settle these; not seen this round. The kè-in-a-half reading "N kè" is taken as N kè elapsed; the default
+    allowance of 1 kè covers the ordinal reading too.
+  - Altitude-timed: the Sun's (solar) or Moon's (lunar) apparent centre altitude above the record's horizon at the
+    contact, rising or setting side by hour angle. Cubits and fingers use the Normal Stars card's `CubitMeasure`
+    presets (default 2.3°, 24 fingers; round 7 entry has the sources).
+  - Magnitude at rising/setting (SMH table S14 type): Sun, the phase at the sunrise/sunset that falls in the eclipse;
+    Moon, the umbral magnitude at moonrise/moonset (Earth's shadow as the rest of the tool). Units: fraction,
+    twelfths (Babylonian fingers, Greek digits; **from memory**), fēn of 10 or 15 (**from memory**).
+- **Horizon and limb per statement** (`EclipseRecord.HorizonAltDeg`, `Limb`). Flat / measured skyline (apparent
+  altitude, degrees) / eye height above a flat horizon (dip 1.76′ √h); limb upper (first/last glimpse), centre or
+  lower (whole disc clear). Rising = the disc centre's airless altitude reaching horizon − limb offset, with Astronomy
+  Engine's refraction at that altitude, semidiameters at greatest eclipse, via `SearchAltitude`. Flat + upper limb is
+  exactly the old behaviour (engine `SearchRiseSet`). It applies to rising/setting statements, hours counted from
+  them, seasonal hours, watches, the largest phase seen and the zero of altitudes. SMH 2016 (supplement, −694 note):
+  observers on the walls of Babylon, 10–15 m, whole Moon visible, centre at true altitude −0.4°; with eye 12.5 m and
+  lower limb this tool gives the same.
+- **Checks against SMH 2016** (supplement tables S4, S12, S13; Babylon 32.55° N 44.42° E; harness outside the repo,
+  scratchpad `ecl8/h`). S4, Almagest timings, flat horizon, ± 1 min → ΔT range (SMH's single value):
+  −620 Apr 22 began 11 seasonal h after sunset 17,795–17,915 (17,800); −382 Dec 23 began ½ seasonal h before
+  sunrise 17,681–17,801 (17,800), and set eclipsed from 15,698 (lower limit 15,700); −381 Dec 12 began 2½ seasonal h
+  before midnight 16,019–16,139 (16,050); −381 Jun 18 began ½ seasonal h after sunset 16,390–16,510 (16,400);
+  −490 Apr 25 maximum ½ seasonal h before midnight 13,830–13,950 (13,850); −719 Mar 8 maximum at midnight
+  18,952–19,071 (19,050); −522 Jul 16 maximum 1 equal h before midnight 19,232–19,352 (19,250). Midpoints −59 to
+  +55 s, RMS 46 s, the size expected from the different Moon (round 4 entry). −720 Mar 19 began 1½ equal h after
+  moonrise 21,617–21,733 against 21,900 (−225 s). The fractions in S4 are broken in the PDF text; the readings of
+  −381 Jun, −490 and −720 are mine, and the first two are confirmed by the match.
+  S13, Moon rose/set eclipsed, walls (12.5 m, lower limb) / flat: −701 18,460 / 18,344 (SMH 18,450); −694 20,057 /
+  19,920 (19,950); −79 11,851 / 11,726 (11,850); −189 13,088 / 13,230 (13,050): RMS 57 s with SMH's convention, 122 s
+  flat. S12, Sun rose/set eclipsed: flat +1, +29, −46 s; walls and lower limb +133, −77, +104; walls and upper limb
+  −54, +73, −109. So the default stays flat and upper limb; the walls are a choice on the card.
+  S14 gives only SMH's ΔT, not the records' magnitudes, so nothing to compare; at SMH's ΔT the tool gives e.g. −536
+  Apr 23 umbral 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (to 0.05).
+- **Speed (PC):** seasonal hours and watches 130–530 ms per statement (several rise/set searches per ΔT step),
+  altitudes 5–25 ms, sundial/mean/kè/shí 2–20 ms. Phone not measured.
+- Rejected: a time-zone database for typed places (download, and no zone exists for ancient dates anyway); making
+  the walls the default (worse for the solar records).
+
 ## 2026-12-10 Close approaches (Normal Stars): list, cubit, method and what it agrees with (Fable round 7)
 - **What it is.** Tools page card "Close approaches (Normal Stars)" (`Components/Pages/NormalStarsCard.razor`), engine
   `AstroTool.Core/Sky/CloseApproaches.cs`, table and units `AstroTool.Core/Sky/NormalStars.cs`. Passages of the Moon,

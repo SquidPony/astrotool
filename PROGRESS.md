@@ -537,3 +537,18 @@ planetary Greek-letter phenomena card; (B) eclipse record statements: local sola
 hours, Chinese ke/shi/geng, altitude-timed, lunar magnitude at rising/setting, skyline/height; (C) Castor and γ Vir
 centre-of-mass motions, Mira-type variables missing vs BSC, nutation in the grid of date.
 Next: merge each (--no-ff), compile checks, push; checks go to TESTS-DEFERRED.
+
+## Eclipse record statements (Opus round 8, branch worktree-agent-ace873dab6a4229aa)
+Based on feat/make-functional 58ea404. Compiled (Windows target + tests project); nothing run in the app, no tests
+written or run. Checks: TESTS-DEFERRED.md, same heading. Method, sources and numbers: DECISIONS.md, top entry.
+- **Done.** Typed place clock (local mean / sundial / typed UTC offset; ids LMT, LAT, UTC+hh:mm in
+  `ObserverLocation.TimeZoneId`, kept by the Sky › visit). Record statements: mean time, after moonrise / before
+  moonset, seasonal day and night hours, Chinese kè / shí (chū, zhèng) / gēng, Sun or Moon altitude (degrees, cubits,
+  fingers), magnitude at rising/setting for Sun and Moon (fraction, fingers/digits, fēn). Horizon per statement:
+  flat, skyline altitude or eye height (dip), and limb. Card UI for all of it.
+- **Checks (console, scratchpad `ecl8/h`):** SMH 2016 S4 Almagest timings reproduced to −59…+55 s (RMS 46 s, 7
+  records); S13 with SMH's walls convention RMS 57 s (flat 122 s); S12 solar best flat.
+- **Left:** Chinese definitions (kè counts by dynasty, chū/zhèng kè, dusk 2.5 kè) and the twelfth/fēn magnitude
+  units are from memory: check Stephenson 1997 ch. 9 or similar. S14 records' own magnitudes are not in the
+  supplement, so magnitude at rising/setting is unchecked against published values. Star-altitude or
+  star-culmination timings (S2) not offered. −720 Mar 19 (−225 s) unexplained. Phone speed of seasonal statements.

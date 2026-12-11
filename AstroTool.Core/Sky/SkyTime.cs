@@ -83,22 +83,35 @@ public readonly record struct SkyTime(double Ut) : IComparable<SkyTime>
 
 /// <summary>
 /// The observer's wall clock: the place's time zone where zone rules exist (1900–2200), otherwise local mean
-/// time (UT + longitude/15 h), the natural clock for historical dates.
+/// time (UT + longitude/15 h), the natural clock for historical dates. A place with no zone of its own (a typed
+/// latitude and longitude) can instead keep local mean time or local apparent (sundial) time at every date, or a
+/// fixed offset from UT typed by the user (<see cref="LocalTimeZones"/>).
 /// </summary>
 public sealed class ObserverClock
 {
     public TimeZoneInfo? Zone { get; }
     public double LongitudeDeg { get; }
     public CalendarKind Calendar { get; }
+    public LocalClock Kind { get; }
 
-    public ObserverClock(TimeZoneInfo? zone, double longitudeDeg, CalendarKind calendar = CalendarKind.Auto)
+    public ObserverClock(TimeZoneInfo? zone, double longitudeDeg, CalendarKind calendar = CalendarKind.Auto,
+        LocalClock kind = LocalClock.Zone)
     {
-        Zone = zone; LongitudeDeg = longitudeDeg; Calendar = calendar;
+        Zone = zone; LongitudeDeg = longitudeDeg; Calendar = calendar; Kind = kind;
     }
 
-    /// <summary>Offset from UT in hours at this instant, and its label ("UTC−5", "LMT").</summary>
+    /// <summary>Offset from UT in hours at this instant, and its label ("UTC−5", "LMT", "LAT").</summary>
     public (double Hours, string Label) Offset(SkyTime t)
     {
+        switch (Kind)
+        {
+            case LocalClock.MeanSolar:
+                return (LongitudeDeg / 15.0, "LMT");
+            case LocalClock.ApparentSolar:
+                return (LongitudeDeg / 15.0 + TimeSystems.EquationOfTimeMinutes(t, new GeoLocation(0, LongitudeDeg)) / 60.0, "LAT");
+            case LocalClock.FixedOffset when Zone != null:
+                return (Zone.BaseUtcOffset.TotalHours, TimeText.OffsetLabel(Zone.BaseUtcOffset));
+        }
         if (Zone != null && t.Year is >= 1900 and <= 2200 && t.Utc is { } utc)
         {
             var off = Zone.GetUtcOffset(utc);
@@ -112,9 +125,73 @@ public sealed class ObserverClock
     /// <summary>Instant for a wall-clock date on this clock.</summary>
     public SkyTime FromLocal(CalendarDate local)
     {
-        // Iterate once: the offset may depend on the instant (DST).
+        // Iterate once: the offset may depend on the instant (DST, or the equation of time for sundial time).
         var guess = new SkyTime(AstroCalendar.UtDays(local));
         var first = guess.AddHours(-Offset(guess).Hours);
         return guess.AddHours(-Offset(first).Hours);
+    }
+}
+
+/// <summary>What an <see cref="ObserverClock"/> shows.</summary>
+public enum LocalClock
+{
+    /// <summary>The zone's civil time from 1900 to 2200, local mean time outside it (the default).</summary>
+    Zone,
+    /// <summary>Local mean time (UT + longitude/15) at every date.</summary>
+    MeanSolar,
+    /// <summary>Local apparent solar (sundial) time at every date: mean time + the equation of time.</summary>
+    ApparentSolar,
+    /// <summary>A fixed offset from UT (the zone's base offset, no daylight saving) at every date.</summary>
+    FixedOffset,
+}
+
+/// <summary>
+/// Time zone ids for places without a zone of their own, kept in <c>ObserverLocation.TimeZoneId</c>: "LMT" (local
+/// mean time), "LAT" (local apparent time) or "UTC+03:00" (a fixed offset). No zone database is involved.
+/// </summary>
+public static class LocalTimeZones
+{
+    public const string MeanId = "LMT", ApparentId = "LAT";
+
+    /// <summary>"UTC+03:00", "UTC-05:30": the id of a fixed offset of <paramref name="hours"/> (rounded to the minute, within ± 14 h).</summary>
+    public static string FixedId(double hours)
+    {
+        int minutes = (int)Math.Round(Math.Clamp(hours, -14, 14) * 60);
+        int a = Math.Abs(minutes);
+        return string.Create(CultureInfo.InvariantCulture, $"UTC{(minutes < 0 ? "-" : "+")}{a / 60:00}:{a % 60:00}");
+    }
+
+    /// <summary>The offset in hours of an id made by <see cref="FixedId"/>, or null.</summary>
+    public static double? ParseFixed(string? id)
+    {
+        if (id == null || id.Length != 9 || !id.StartsWith("UTC", StringComparison.Ordinal) || id[3] is not ('+' or '-') || id[6] != ':') return null;
+        if (!int.TryParse(id.AsSpan(4, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int h)
+            || !int.TryParse(id.AsSpan(7, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int m) || h > 14 || m > 59) return null;
+        return (id[3] == '-' ? -1 : 1) * (h + m / 60.0);
+    }
+
+    /// <summary>The clock kind an id asks for: <see cref="LocalClock.Zone"/> for an ordinary zone id or none.</summary>
+    public static LocalClock KindOf(string? id) => id switch
+    {
+        MeanId => LocalClock.MeanSolar,
+        ApparentId => LocalClock.ApparentSolar,
+        _ => ParseFixed(id) != null ? LocalClock.FixedOffset : LocalClock.Zone,
+    };
+
+    /// <summary>A stand-in <see cref="TimeZoneInfo"/> for one of these ids (so lists of zones can show it), or null for any other id.</summary>
+    public static TimeZoneInfo? Create(string? id)
+    {
+        switch (KindOf(id))
+        {
+            case LocalClock.MeanSolar:
+                return TimeZoneInfo.CreateCustomTimeZone(MeanId, TimeSpan.Zero, "Local mean time (UT + longitude/15)", "LMT");
+            case LocalClock.ApparentSolar:
+                return TimeZoneInfo.CreateCustomTimeZone(ApparentId, TimeSpan.Zero, "Local apparent (sundial) time", "LAT");
+            case LocalClock.FixedOffset:
+                var off = TimeSpan.FromMinutes(Math.Round(ParseFixed(id)!.Value * 60));
+                return TimeZoneInfo.CreateCustomTimeZone(id!, off, $"Fixed offset {TimeText.OffsetLabel(off)} (typed, no daylight saving)", TimeText.OffsetLabel(off));
+            default:
+                return null;
+        }
     }
 }
