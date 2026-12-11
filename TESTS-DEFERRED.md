@@ -552,3 +552,8 @@ list after the reset and delete lines as they are done.
 ## Round 9 follow-ups (main session)
 - Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.
 - Planet phenomena card: the note under the results says almanacs list stations in right ascension.
+
+## Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+- `SkyScene.TrueOfDate(t)` equals `Precession.Matrix(EpochYear(t))` times the engine's nutation: for 2026.9 the pole row differs from the precession-only row by 6–10″ (≤ 17.2″ in the equinox), and applying it to a J2000 star gives the same RA/Dec as `AE.Equator(..., EquatorEpoch.OfDate, ...)` to 0.1″ (aberration off).
+- Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field; the degree label reads "true equinox of date (2026.9)".
+- Grid of date at −2999 and −9499: label "true equinox of date (−2999.x)", lines shifted from the mean-of-date ones by under 20″ (not visible above a 1° field); still rebuilt only when the date moves 0.05 yr.

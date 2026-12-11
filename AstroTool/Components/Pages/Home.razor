@@ -117,7 +117,7 @@
                     <option value="none">None</option>
                     <option value="altaz">Altitude / azimuth</option>
                     <option value="eq">RA / Dec (J2000)</option>
-                    <option value="eqdate">RA / Dec (equinox of date, @EpochText)</option>
+                    <option value="eqdate" title="The true equator and equinox of the displayed date: precession and nutation, the frame the stars are drawn in">RA / Dec (true equinox of date, @EpochText)</option>
                 </select>
             </div>
             <div class="row" title="The true field of binoculars, an eyepiece or a camera, drawn to scale at the centre of the view. The instruments are listed in Settings › Instruments.">
@@ -643,7 +643,7 @@
 
     private void Toggle(Panel p) => _panel = _panel == p ? Panel.None : p;
 
-    /// <summary>The displayed date as a Julian epoch ("2026.9", "−1499.3"): the equinox of the RA/Dec grid of date.</summary>
+    /// <summary>The displayed date as a Julian epoch ("2026.9", "−1499.3"): the true equinox of the RA/Dec grid of date.</summary>
     private string EpochText
     {
         get

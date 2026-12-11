@@ -2,6 +2,23 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-10 Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+- **The RA/Dec grid of date is the true equator and equinox** (was the mean ones). The frame's 3 × 3 matrix is now
+  the engine's `Rotation_EQJ_EQD`: Vondrák 2011 precession times Astronomy Engine's nutation, the same rotation the
+  stars and planets are drawn with, so the grid and the stars agree to the arcsecond. Still one matrix per frame;
+  `SceneFrame.TrueOfDate` tells sky.js which it got (an older frame without it is labelled "mean").
+- **Nutation model**: the engine's `iau2000b`, adapted from NOVAS C 3.1 and truncated to the five largest lunisolar
+  terms (18.6 yr, half year, 13.7 d, 9.3 yr, 1 yr) with arguments linear in time. Near J2000 the omitted terms are
+  about 0.1–0.2″ (the largest left out, in the Moon's anomaly, is 0.07″ in longitude: from memory of the IAU tables).
+- **Far from J2000.** The series is periodic, so it cannot run away; what goes wrong is the phase. Against the same
+  five terms with Simon et al. 1994's polynomial arguments (IERS Conventions 2003 eq. 5.43, coefficients from memory;
+  scratchpad `sky10/nutdrift.js`), the node's phase lags 4.8° at 3000 BCE, 9° at 5000 BCE, 21° at 9500 BCE: the pole
+  is off by 0.8″, 1.5″, 3.5″ and the equinox (Δψ) by 1.5″, 2.7″, 6″. Leaving nutation out costs up to 17″ (9.9″ in
+  the pole) at every date, and the true grid stays the better one until the phase is 60° wrong, which no date the
+  app accepts reaches. So the app draws the true grid at every date, labelled "true equinox of date"; the mean grid
+  is not offered (it would need a second matrix per frame). The secular terms of the amplitudes are extrapolated
+  too (2″ at 9500 BCE in the 17″ term).
+
 ## 2026-12-10 Babylonian zodiac, Goal-Year texts, ΔT ± σ for planet phenomena (Opus round 9)
 Code: `AstroTool.Core/Sky/BabylonianZodiac.cs`, `Sky/GoalYear.cs`, `PlanetPhenomena.DeltaTDayShifts`,
 `BabylonianCalendar.MonthLunation` / public `NisannuLunation` / `BabylonianDate.Lunation`. Cards: `PlanetPhenomenaCard`

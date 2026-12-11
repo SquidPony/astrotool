@@ -8,7 +8,7 @@ public sealed class SkyOptions
     public bool Constellations { get; set; }  // off by default (owner, 2026-12-07), like names and daylight
     public bool Bounds { get; set; }
     public bool ConNames { get; set; }
-    public string Grid { get; set; } = "none"; // none | altaz | eq (J2000) | eqdate (equinox of date)
+    public string Grid { get; set; } = "none"; // none | altaz | eq (J2000) | eqdate (true equator and equinox of date)
     public bool Ecliptic { get; set; } = true;
     public bool Equator { get; set; }
     public bool Paths { get; set; } = true;   // Sun and Moon daily paths (on by default per the brief)

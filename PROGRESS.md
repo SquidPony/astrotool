@@ -646,3 +646,9 @@ Owner questions 13–15.
 Both compile checks pass; pushed. Android target last compiled with 1.14.0 (before round 9).
 Opus round 10 next: (A) Goal-Year Moon sections; (B) sky view: nutation in the grid of date, one-tap instrument
 cycling, field stop.
+
+## Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+Branch worktree-agent-ae9407df9d5ef2e99. Compiled only; checks in TESTS-DEFERRED.md, reasons in DECISIONS.md.
+Done:
+- Grid of date on the true equator and equinox (engine nutation, IAU 2000B 5 terms), at every date.
+Left: instrument cycling button; field stop.
