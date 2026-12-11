@@ -674,3 +674,8 @@ Branch worktree-agent-a89982526193e6527 (from feat/make-functional 46fe9e0). No 
   a text's own values into the card; the deferred checks; Android compile; merge.
 - Owner questions (defaults applied): KUR threshold 10 UŠ (12 fits our months as well); Moon computed at the card's
   place (Babylon by default) with upper limbs and no dip, as the Lunar crescent card.
+
+## Round 10 merged (2026-12-10)
+fd59edb sky view (true-of-date grid, ◎ instrument cycling, field stop); Goal-Year Moon sections merged after it.
+Both compile checks pass; pushed. Android target not compiled since 1.14.0. Next: 1.15.0 APK (carries the
+Validation pin) and install; deferred tests after the Fri 2026-12-11 reset.
