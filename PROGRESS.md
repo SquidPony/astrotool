@@ -1071,3 +1071,23 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   Jupiter minutes not 1 s. All in DECISIONS "Tier 1 tests, Babylonian group".
 - Lines left in my sections: two MUL.APIN card checks marked [Tier 2] (scan display and "Use"; ziqpu tooltips).
 - Final: both compile checks pass; the 7 classes (116 tests) and HeliacalVisibilityTests (7) pass, 45 s in Debug.
+
+## Tier 2 app checks: sky view (2026-12-11)
+Done (branch worktree-agent-af9ffa4718138fbae, Windows app on a hidden desktop, CDP on port 9361; phone widths by
+emulation at 360/411 px). Owner's preferences.dat backed up first and **restored at the end: SHA-256
+6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e matches the original**. The app also left its own
+`Cache/survey` folder (about 0.5 MB of photos I opened); terrarium untouched.
+- Passed: 98 lines deleted outright; 38 more rewritten to the part still open (most partly passed), across Tier 0
+  [needs app] and the Tier 2 sky-view sections in scope. Included three
+  cold starts (no tycho2.bin / mulapin.json fetched with default layers; old option shapes load; catalogue marks
+  catalogBuild(9901) then catalogRestBuild(31304), 41,205 stars), frame-diff updates (logpoint on setFrame), moonlight
+  against a hand K&S calculation, missing/broken mulapin.json (CDP Fetch), deep links, deep-time views to ±9999.
+- Fixed (DECISIONS "2026-12-11 Tier 2 app checks, sky view"): survey photo of bright stars (field widened by
+  magnitude; Core, tested); search by spelled-out Greek letter ("xi UMa"; Core, tested); guided tour Back / Go to /
+  Close threw on read-only SkyOptions and never restored layers (TourService). Added UiActions `visit`/`returnHome`.
+- Left (annotated in TESTS-DEFERRED): comparisons with previous builds (limit-8 picture, 1.6.0 stars, grid look,
+  deep-sky marks, star colours); Terms link (would open the owner's browser); drawn-star counts (sky.js gives an
+  index, not a count); quarter-Moon Milky Way; 0.5° grid-pixel and 20″ of-date checks; camera instrument turned 90°;
+  minimised-window start; leave-before-faint-part; a ΔT-model question (BCE flag identical in both models by the
+  cautious σ); live sky, camera mode and alerts moved to [Tier 3].
+- Tools-card sections were not touched (next agent). End state: both compile checks pass; dotnet test 671/671.

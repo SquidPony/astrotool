@@ -30,49 +30,35 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 2026-12-11: every check that could run without the app is done (PROGRESS.md "Tier 0 checks (2026-12-11)"); what is left needs the app, the phone or VizieR.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Layers > Milky Way off/on works at once and is remembered after restart. [needs app: the redraw and a restart; options saved before the layer load with it on and round-trip (console harness)]
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped. [needs app: sheet UI and network log]
-- Tap: "Downloading…" then the image, "N′ across · north up, east left · DSS2 colour", and the credit line under it. [needs app: sheet UI]
-- Second tap on the same object (after reopening the sheet): button says "saved on this device" and the image shows with no network traffic. [needs app: sheet UI and network log]
-- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline]
-- Pick another object while downloading: the old image never appears on the new object's sheet. [needs app: timing in the real sheet]
-- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view]
-- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects; terrain cache (`terrarium`) untouched. [needs app: the app's own cache directory after real use]
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline] [Tier 3]
+- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view; 2026-12-11 not clicked: the QA app ran unattended on a hidden desktop and a click would open the owner's browser. There is no UrlLoading handler, so MAUI's default (another host → system browser) applies]
+- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects. [needs app: the app's own cache directory after real use; 2026-12-11 Windows: 9 photos, about 0.5 MB, only survey-<hex>.jpg files, terrarium's 252 files untouched; the 50 MB cap itself is unit-tested]
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
-- Sliders: moving redraws without saving; letting go saves. [needs app: slider events; options saved by 1.6.0 load with both opacities at 100 % (console harness)]
 
 ### Record performance switch (1.7.1, 2026-12-09)
-- perf.log survives a closed app; adb can `cat` it on a release build. [needs app: Android release build on the phone; append-only, never truncated, stops just past 5 MB and one "==== launch" header per launch passed on a copy of AppendToFile (console harness)]
+- perf.log survives a closed app; adb can `cat` it on a release build. [needs app: Android release build on the phone; append-only, never truncated, stops just past 5 MB and one "==== launch" header per launch passed on a copy of AppendToFile (console harness)] [Tier 3]
 
 ### Telescope targets: showpieces list (2026-12-09)
-- Settings: "Telescope targets list" on shows the chip in Search, off hides it; kept across restarts. [needs app: Search UI; off for options saved by 1.7.x and kept on save (console harness)]
 
 ### Tycho-2 faint stars (Fable round 3)
-- Default settings from a cold start: `tycho2.bin` is never requested (network log), `faintState` stays 0, first frame and `catalogBuild/Send` times as before; same with Match my sky at 6.0 and no reach. [needs app: network log and timings]
-- Settings: slider reaches 10.0 and its hint reads right; Layers > Match my sky reach text says "to magnitude …" up to 10 and "stars listed to 10.0 only" beyond. [needs app: UI text; the Tycho-2 credit paragraph is in SettingsPage (CreditsTests)]
 
 ### Missing bright stars restored
 - Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V. [not run: VizieR's query service was down on 2026-12-11 (CfA mirror "database is not currently reachable", CDS "Page unavailable") for hip2.tsv, hip_noastro.tsv and bsc.tsv; `build_tycho.py` gave a byte-identical `tycho2.bin`]
-- Settings > Data and accuracy: the Stars line wraps cleanly on the phone. [needs app: phone width; licence, changes and fallback sources are named (CreditsTests)]
 
 ### Radial velocities and space motion (Fable round 4)
 - `extend_stars.py` after `add_radial_velocities.py` keeps the column. [not run: needs hip2.tsv, VizieR down on 2026-12-11; the rerun of add_radial_velocities.py itself passed]
 
 ### ΔT refit and eclipse extras (Fable round 6)
-- While visiting: Tools heading, Events and the Time systems card name the visited place; Settings still shows and saves the own site correctly after "↩"; starting and closing a guided tour during a visit comes back to the visit. [needs app: pages and tours]
 
 ### Eclipse record statements (Opus round 8)
-- Settings shows "LMT (LMT)" etc. for a visited typed place and saving there keeps the id. [needs app: Settings zone list; `AstronomyService.Zone` stand-ins and the saved id pass (InstrumentSaveCompatTests)]
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
-- Save-file: confirm in the app with a real saved profile that settings saved by 1.14.x load with the same instruments and no field stop. [needs app: a real saved profile; old JSON, labels, round trip and the 52.02° apparent field pass (InstrumentSaveCompatTests, console harness)]
 
 ### MUL.APIN and decans (Opus round 12)
-- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes]
-- Sky view, Layers › MUL.APIN stars: on draws the figures in warm orange (firm solid, probable fainter, uncertain dashed with "?" after the name); off draws nothing and fetches nothing (network list shows no data/mulapin.json until switched on). [needs app: drawing and network log]
+- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes; the Windows app started on such a file 2026-12-11 with the layer off] [Tier 3]
 
 ---
 
@@ -189,62 +175,30 @@ UI behaviour per card and page. Build and start the Windows app, then work throu
 Sky-view checks assume the default site unless a line names another.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Dark site, Daylight off: a soft band under the stars, brighter towards Sagittarius; no grey wash away from it; stars and lines on top.
-- Features sit on the stars: Great Rift from Deneb through Aquila; Coalsack beside alpha/beta Crucis; Pipe/dark horse east of Antares; Scutum cloud by M11; LMC and SMC where the labels are.
-- Every camera: all-sky dome, horizon view, pinch zoom 5-180 degrees, window (hold up), flat chart on a table (mirrored) and overhead, camera mode: the band stays glued to the stars while panning and rolling.
-- Southern site (Cusco) and northern (52 N), and a date around 3000 BCE: band still passes through the same stars.
-- Horizon: fades in the last ~10 degrees, nothing over the ground or a measured skyline; Ground off without Match: whole sphere shown.
-- Daylight on: gone by day, absent in civil/nautical twilight, returning between Sun -12 and -18 degrees; no band over the twilight arch.
-- Match my sky: NELM 6.6+ full; 6.0 patchy Cygnus, clear Sagittarius; 5.5 only the brightest clouds; 5.0 traces; 4.5 nothing.
-- Night vision: the band is red like everything else.
-- Time running at speed and live sky: the band turns with the stars with no lag or stepping.
+- Camera mode: the band stays glued to the stars while panning and rolling. [Tier 3] (2026-12-11 Windows: dome, horizon, 5° zoom, window mode rolled 35°, table chart mirrored and overhead all pass; camera mode needs the camera)
+- Live sky: the band turns with the stars with no lag or stepping. [Tier 3] (2026-12-11: time at 1 h/s passes on Windows)
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Planets, Sun, Moon, Galilean moons: no survey photo button.
-- Orientation: M31's photo shows M110 upper right and M32 below the core (north up, east left); M42 shows the Trapezium.
-- Field size: M57 is 10′ across, M31 3° across, a star 12′ across; the object is centred.
-- Night-vision mode: the photo is tinted like the rest of the UI (no bright white flash).
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
-- Sky view, match on: number of stars above the horizon at limit 3, 5, 6.5 and 8 against the catalogue's own count.
-- Sky view, match on: a star at 5 deg altitude disappears before the same star overhead as the limit slider falls.
-- Sky view, match on, reach 2: stars between the eye limit and limit + 2 are rings, can be tapped, and open their info.
-- Sky view, match on: Uranus hidden at limit 5, a ring with reach 1, and kept when it is the selected object.
-- Sky view, match on: deep-sky markers hide and dim by the same limit (M31 stays at 5, M33 goes).
-- Sky view, match off: the same stars as 1.6.0 at fields of 110 and 30 degrees with the chart limit at 6.5.
-- Names-and-lines slider at 0, 50 and 100 %: labels, constellation lines, grid, ecliptic, paths, deep-sky markers and the azimuth scale fade; stars, planets, Sun, Moon and the selection mark do not.
-- Skyline slider: only the skyline (and the camera-mode outline) fades; the ground still hides what is below it.
+- Sky view, match on: number of stars above the horizon at limit 3, 5, 6.5 and 8 against the catalogue's own count. [2026-12-11 not run: sky.js reports the faintest drawn index (starsDrawn), not a count of drawn stars]
+- Sky view, match off: the same stars as 1.6.0 at fields of 110 and 30 degrees with the chart limit at 6.5. [2026-12-11 not run: needs 1.6.0 side by side]
 
 ### Record performance switch (1.7.1, 2026-12-09)
-- Windows: the same lines land in %TEMP%\AstroTool.log with the PERF prefix.
 
 ### Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
-- First update after opening the sky page carries everything (no `same`); later ones list unchanged parts in `same`.
-- Skyline, Sun/Moon paths, track, solstice lines and extinction still draw after many updates (kept from before).
-- Changing site, skyline profile, selected planet (track), archaeo switch, or crossing midnight sends the new part.
-- A failed setFrame call (page reloading) makes the next update send everything.
-- Real time: one update every 5 s, no visible jump of the Moon or planets, sky colour follows the Sun at dusk.
-- Fast time (x60 and more), reverse time and paused: update rates as before (1 s / 0.1 s / on change, 30 s).
-- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north, steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view.
-- Live sky off: the view stops following at once (no leftover easing).
+- Real time: no visible jump of the Moon or planets at each update, sky colour follows the Sun at dusk (watch it; the 5 s cadence passed 2026-12-11).
+- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north, steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view. [Tier 3]
+- Live sky off: the view stops following at once (no leftover easing). [Tier 3]
 
 ### Catalogue start-up (subagent, 2026-12-09)
-- Cold start, default settings: first frame shows the same stars as before; start line reads `catalogBuild(9827 stars)` and `catalogSend` before `firstFrame`, then `catalogRestBuild(31230 stars)` and `catalogRestSend`; `catalogStars` reaches 41057.
-- Cold start with Match my sky at a binocular limit (or Settings limit above 6.6): faint stars and deep-sky markers appear a moment after the first frame, bright stars do not jump; tap and search of a V > 6.6 star (by HIP number) select and centre it.
-- `/sky?select=M31` and `/sky?select=hip:<a V 7 star>` from a cold start centre the object (rest is sent before selecting).
-- Leave the sky page and come back: nothing re-sent when complete; if left before the fainter part arrived, it arrives then.
-- Time travel 2026 -> 3000 BCE and animating at 100 yr/s with faint stars shown: bright stars and figures follow the epoch as before, faint stars follow within one update and never vanish; paused, faint positions equal a fresh start at that date (Barnard's Star, 61 Cyg, Groombridge 1830 and a V 7.5 fast mover).
-- A star exactly at the display limit (V 6.50, limit 6.5) is drawn as before; star colours match a screenshot of the last build.
-- Deep-sky layer, figures and star names unchanged once the fainter part is in; a window minimised at start still gets the whole catalogue (500 ms fallback in `afterNextPaint`).
+- Leave the sky page before the fainter part arrived and come back: it arrives then. (Nothing re-sent when complete: passed 2026-12-11.)
+- Paused after animating: Barnard's Star and a V 7.5 fast mover (faint file) sit where a fresh start at that date puts them. (61 Cyg and Groombridge 1830 matched to 1e-6, and faint stars stayed drawn at 100 yr/s, 2026-12-11.)
+- A star exactly at the display limit (V 6.50, limit 6.5) is drawn as before; star colours match a screenshot of the last build. [2026-12-11 not run: needs the last build side by side]
+- A window minimised at start still gets the whole catalogue (500 ms fallback in `afterNextPaint`). (Layers unchanged once the fainter part is in: passed 2026-12-11.)
 
 ### Telescope targets: showpieces list (2026-12-09)
-- `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°.
-- Details sheet: M13, Albireo, the LMC (ESO056-115) and NGC 2239 show an "Observing" section (equipment, note); IC 10 and Sirius do not.
-- Panel: the dark-window line and any fallback note; equipment (exact match) and kind filters combine; "Show the N that stay below 10°" lists the rest, dimmed; an empty filter says so.
-- Panel: tapping a row selects and centres the object (stars and NGC/ESO/Mel/C/Cl ids too) and closes the panel; reopening keeps the filters.
-- Panel: changing the place or jumping the time recomputes; the clock running at 1 h/s recomputes at most every 2 s; the list does not flicker.
-- Panel at phone size: fits left of the button column, rows wrap without overflow; at desktop width matches the Search and Layers panels.
-- deepsky.csv: the 8 added rows (NGC 281, 1851, 2359, 2362, 2808, 3201, 6541, 6723, no magnitude) draw in the deep-sky layer like other magnitude-less rows (Hyades, NGC 4755) and are found by Search.
+- `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°. [2026-12-11: the panel shows whole degrees, which agreed with the sheet for the three rows tried; 0.01° needs a Core test]
 
 ### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
 - Sightline panel: pressure and temperature boxes (blank = 1010 hPa, 10 °C) change the refraction line and δ; "Pressure for site height" appears only above 150 m and fills the box; rows "Sun here" and "Moon here" show three values each; lunar matches read e.g. +28.58°.
@@ -255,73 +209,39 @@ Sky-view checks assume the default site unless a line names another.
 - Tools › Heliacal, arcus visionis: Sirius at Memphis 2000 BCE with AV 10° reads 18 July; the note states the definition; the tour action `toolsHeliacal` still works.
 
 ### Earlier, still not seen on screen
-- Tools › "Time here, several ways" card: layout on the phone and that it ticks each second.
 
 ### Vondrák precession in the engine (and the refit to 9501 BCE)
-- In the app at 4500 BCE: Jupiter and Saturn sit on the ecliptic among the right constellations, the Moon's phase matches its elongation, and stepping time across 3000 BCE shows no jump in any planet.
 
 ### Refraction below −1° (engine + sky.js, 1.9.0)
-- A declination line over a skyline at −1.5° apparent meets the horizon where the Sightline panel's reading says.
 
 ### Date-range warning (Fable round 3)
 - SUPERSEDED (σ at 3000 BCE is 2.5 h, not 2.3 h; no 'outside checked range' at 9600 BCE after 'DE441 fit extended'). As first written: App, sky view at 3000 BCE: time bar third line reads "<rate> · ΔT ± 2.3 h" in the dim colour; at 9600 BCE "⚠ outside checked range" in red; at today's date nothing added.
-- App, phone width (360 and 411 px): the time bar line with the flag fits or ends in "…" without pushing the buttons; the flag stays readable at each rate label (Live, Paused, −10 min/s, 1 yr/s).
 - SUPERSEDED (flag now appears across about 1130 BCE; 9501 BCE no longer a boundary). As first written: App: animating by years across 1300 BCE and across 9501 BCE, the flag appears and changes without a visible stall.
-- App: tapping the time bar opens the Time panel with the DateNotice line under the date fields; "Why" opens the paragraphs in place and the panel scrolls; closing works by a second tap.
 - SUPERSEDED (9600 BCE is no longer Outside ('DE441 fit extended')). As first written: App: typing 9600 BCE into the date fields shows the Outside notice before Go; a range 2000 BCE to 1990 BCE shows a caution under the range fields.
 - SUPERSEDED (3000 BCE σ is now 2.5 h). As first written: App: the Time panel's ΔT line and the Tools "Epoch" ΔT row show the same ± as the notice (2.3 h at 3000 BCE), in both ΔT models.
-- App: Tools and Events pages at 3000 BCE show the notice under the heading; at today's date there is no gap or empty box.
-- App: solar-system view shows the same time-bar flag and Time panel notice.
-- App: changing the ΔT model in Settings changes the flag's figure on return to the sky.
+- App: changing the ΔT model in Settings changes the flag's figure on return to the sky. (2026-12-11: it does after 2019, e.g. 3500 CE ± 61 min vs ± 1.8 h, 2600 CE none vs ± 17 min; before −720 both models show the same figure because the flag uses the cautious σ, the larger of the model's and Huber's, so 3000 BCE reads ± 2.5 h in both. Decide whether that is wanted.)
 
 ### Pluto deep-time correction (Fable round 3)
 - SUPERSEDED (series edges moved: now step across 9501 BCE, 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE ('DE441 fit extended')). As first written: Pluto's drawn orbit in the solar-system view at 3000 BCE and 8000 BCE closes on itself and Pluto sits on it; no jump when time is stepped across 9551 BCE, year 0 (old table edge), 4000 CE and 4050 CE.
 
 ### Tycho-2 faint stars (Fable round 3)
-- Every tile's box holds its stars, including tiles that cross RA 0h and the two polar regions; a star just inside each edge of the screen is drawn (no tile dropped early) at fields of 1°, 12°, 60° and 150°, looking at the zenith, the horizon and both poles.
-- Raising Settings > Faintest stars to 10 and zooming to a 10° field: faint stars appear a moment after the limit passes 6.6 (one fetch only), bright stars do not move, and the count grows smoothly from 27° to 12°.
-- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot.
-- Cone test with time running fast (1 day/s and 100 yr/s) and during a slew: no star or tile missing at the screen's edge; very wide fields (150° to 200°) and camera mode draw everything they did.
-- Match my sky 6.0 with reach 4 at a 110° field: rings stay near 6,000, the limit steps down in 0.1 mag, no flicker of single stars while panning; at a 12° field every star to V 10 has a ring; nothing is drawn under the ground or skyline; with the ground off stars below the horizon show.
-- Extinction: a V 9.9 star near the horizon drops out before one overhead in Match my sky (limit 10).
-- Tap a faint star: sheet shows "TYC R-N-C", V, B−V, RA/Dec of date and J2000, rise/set/highest, proper motion, source line; the selection mark sits on the star and follows it as the sky turns; tapping where a Hipparcos star and a Tycho companion coincide picks the brighter.
-- Search "TYC 4745-785-1" (also "tyc 4745 785 1"): one result; choosing it from a cold start (file not loaded) centres and describes the star; a well-formed name that is not in the file selects nothing and shows no error; "TYC 0-1-1" and "TYC 1-1-9" give no result.
-- `FaintStars.TryParse` accepts ids and typed names and rejects out-of-range numbers; `Remember` rejects a record with a non-finite value, a wrong id or fewer than six numbers; `ObjectDescriber.Describe("tyc:…")` is null before `Remember` and a full sheet after; B−V 99 gives no colour row.
-- Survey photo on a faint star's sheet asks for its J2000 position at the star field size.
-- Time travel to 3000 BCE with a 5° field and limit 10: faint stars shift by their proper motion (a fast one, about 1″/yr, lands within 5 % of the rigorous position), re-done only when the date moves 20 years; animating at 100 yr/s stays smooth.
-- Leave the sky page and come back: the file is not fetched again; live sky and camera mode draw faint stars in place over the picture.
+- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot. [2026-12-11 not run: needs a build from before the Tycho-2 merge side by side]
+- Time travel to 3000 BCE: a fast faint star (about 1″/yr) lands within 5 % of the rigorous position. (2026-12-11: faint stars drawn at 3000 BCE and while animating at 100 yr/s, no errors; a full Moon there hides them all, which first looked like a bug.)
+- Live sky and camera mode draw faint stars in place over the picture. [Tier 3] (Leaving the sky page and coming back fetches nothing again: passed 2026-12-11.)
 
 ### Missing bright stars restored
-- Sky view at default settings (limit 6.5), no faint file loaded: ξ UMa closes the Great Bear's hind foot (figure line ends on the star), ξ Sco, γ¹ Vel beside γ², the star 90″ south-west of Acrux, η Car in the nebula, Mizar B beside Mizar at a 1° field; first frame time as before.
-- Tap γ¹ Vel: sheet shows magnitude 4.27, type B1IV, Catalogue "TYC 8140-6534-1 · HD 68243", the Source row, no distance rows, rise/set; the selection mark follows the star; survey photo opens at its position.
-- Tap ξ UMa: sheet shows HIP 55203 · HD 98230, no distance (no parallax), proper motion 0.745″ per year; at 3000 BCE the star has moved about 1° and the figure line follows it.
-- Search: "xi UMa"/"ξ UMa" and "Alula" find ξ UMa; "HD 68243" finds γ¹ Vel; "TYC 8140-6534-1" returns the main-list star (id hip:1533489176), "TYC 4745-785-1" still returns the faint-file star; "HIP 1533489176" finds nothing.
-- Tools page star picker and Showpieces still resolve every "hip:" id (none of the old ids changed).
-- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star.
-- Deep-sky marks: Atlas with Settings > Faintest stars at 10, 10° field in Virgo: galaxies to magnitude 12 only (none of 12.1 to 14), Messier objects all present; default settings at 110°, 60° and 10° fields, and limit 8 at 27°: the same marks as the previous build; Match my sky unchanged.
+- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star. [2026-12-11 not run: needs the previous build side by side]
+- Deep-sky marks at default settings (110°, 60°, 10°) and limit 8 at 27°: the same marks as the previous build. [2026-12-11 not run: needs the previous build; the limit-10 rule (galaxies to 12, every Messier kept) read in drawDeepSky]
 
 ### Radial velocities and space motion (Fable round 4)
-- `StarProjector.Project(CatalogStar)` equals `Project(ra, dec, pm, pm, plx, rv)`, and its RA/Dec of date agrees with `PositionAt` precessed (the details sheet's two routes agree).
-- `StarProjector.Altitude(..., rv)` equals `Project(...).AltDeg` for α Cen at 3000 BCE (telescope targets list and details sheet agree).
 - SUPERSEDED (Sirius RV now -7.7 km/s). As first written: Details sheet in the app: Sirius shows "Radial velocity −5.5 km/s (approaching)"; a star without one has no such row; α Cen A and B show the same proper motion (3.686″) and distance (4.37 light-years).
-- Sky view at 3000 BCE and 10,000 BCE: α Cen A and B drawn as one close pair (not two stars half a degree apart); constellation figures unbroken; no star jumps when the date crosses a 0.1-year step.
+- Sky view: no star jumps when the date crosses a catalogue re-send step. [2026-12-11: the catalogue epoch stayed at −4998.5 through a whole year at 3000 BCE, so no step was crossed; α Cen A and B as one 8″ pair and unbroken figures at 3000 BCE and 10,000 BCE passed]
 
 ### Sky view observing aids (Fable round 4)
-- Settings › Instruments: add one of each kind (the form's fields change with the kind), bad numbers show the error line and add nothing, Remove works, removing the shown instrument turns the outline off and removing an earlier one keeps the outline on the same instrument.
-- Layers › Field of view: Off / each instrument; the circle at the view centre has the right size against two stars of known separation (10×50 on the Pointers of the Plough: Dubhe to Merak 5.4° fits inside 6.5°) at fields of 110°, 20° and 3°, in the all-sky view, in live sky and in camera mode.
-- "Field of view on the selected object": the outline sits on the tapped object and follows it as the sky turns; with nothing selected it is at the centre; off-centre near the edge of a wide view the circle is still a circle of the right size.
-- Camera frame: long side level with the horizon near the horizon and at 60° altitude; a turn of 90° stands it upright; looking at the zenith it follows the screen; the text beside the outline stays on screen and off the header and button column.
-- Moonlight, full Moon 40° up, Match my sky at 6.5: stars thin towards the Moon and towards the horizon, to about magnitude 4.3 at 90° from it; the Milky Way is gone; the sky has a blue tint, strongest round the Moon; Layers › Moonlight off restores the dark-sky view exactly.
-- Moonlight by phase: nothing visible from a 2-day crescent low in twilight; quarter Moon loses about 0.7 mag at 90°; `AstroTool.sky.moonlightState()` matches a hand calculation of Krisciunas & Schaefer's formula for one direction (Moon altitude 50°, phase angle 0, k 0.25, ρ 90°, altitude 45°: about 3.6 mag/arcsec² brighter).
-- Moonrise and moonset with time running at 1 min/s: no jump in the star count or the sky colour as the Moon crosses the horizon; with a terrain skyline the same.
-- Atlas mode (Match off): quarter Moon at a 110° field leaves the stars as they were; full Moon thins them; at a 12° field with the limit at 10 the faint (Tycho-2) stars thin too; deep-sky marks and planets do not change in the atlas, and do in Match my sky.
-- Moonlight with Daylight on: no change by day; in twilight the Moon adds little; under Match my sky at 4.0 (city) the full Moon costs well under a magnitude.
-- Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker.
-- Grid › RA / Dec (equinox of date): today it lies on the J2000 grid to within 0.4°; at 1500 BCE its pole is about 19° from the J2000 pole and sits on the point the sky turns about (the Celestial equator layer coincides with the grid's 0° circle); 0h on the grid's equator is on the ecliptic.
-- Grid of date against a catalogue: for a tapped bright star at −128 (Hipparchus) and +137 (Ptolemy) the RA/Dec read off the grid agree with the sheet's "RA/Dec of date" to the grid's reading accuracy; Spica at −128 is about 6° west of the autumnal equinox.
-- Grid labels: hours along the equator, degrees down the hour circle nearest the centre, the tag "· J2000" or "· equinox of date (−1499.3)" on the degree label nearest the centre; the option text in Layers shows the same epoch; labels hide with Labels off and never sit under the header or buttons; the J2000 grid's lines are where they were.
-- Idle redraw responsiveness: after a minute idle at a wide field the first touch, pinch, wheel, button zoom, search-and-centre and live-sky start all draw on the next display frame; the header's azimuth read-out, the clock and the selected object's sheet keep updating.
-- Idle redraw with time at 10×, 60× and 1 h/s: motion as smooth as before (rates above 30× unchanged); paused: no redraws at all until something changes.
+- Layers › Field of view in live sky and camera mode: the circle has the right size. [Tier 3] (Off / each instrument, Dubhe–Merak inside the 6.5° circle at 110°, 20°, 3° and in the all-sky view: passed 2026-12-11.)
+- Camera frame: an instrument turned 90° stands upright; looking at the zenith it follows the screen. (Level near the horizon and at 60°, label on screen: passed 2026-12-11; not run: needs a camera instrument with a turn.)
+- Atlas mode: deep-sky marks and planets do not change with the Moon, and do in Match my sky. (Quarter Moon leaves the atlas stars, full Moon thins them and the faint stars: passed 2026-12-11.)
+- Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker. [2026-12-11 not judged: needs a date with the quarter Moon up beside Sagittarius]
 
 ### Historical eclipse tool (Fable round 4)
 - Tools page: the card shows after the heliacal card; default years are the clock's year ± 25; BCE/CE selects work (1 BCE = astronomical 0); swapping from and to still searches the right span.
@@ -342,17 +262,11 @@ Sky-view checks assume the default site unless a line names another.
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
 - SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (12,001 s in 11,256–12,179; Qufu 20,259 s; 97 s)). As first written: Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
 - SUPERSEDED (97 s, not 122 s; description sentence per 'ΔT refit and eclipse extras'). As first written: Settings › ΔT model: description ends with the sentence about the term before 755 CE; Time systems card at 763 BCE shows ΔT 122 s larger than 1.11.0.
-- Sky view, grid alt/az, RA/Dec (J2000) and RA/Dec of date at fields 185°, 110°, 60°, 20°, 5°, 1°, rolled and at the zenith and horizon: lines and labels look as in 1.11.0, no missing segment at a screen edge, no gap where a line crosses the horizon.
-- Grid with refraction switched off and on, and with the clock running fast: lines follow the sky (no stale grid after a time jump or a site change).
-- All-sky view (fov 185) and camera/live mode with a grid: complete.
+- Grid lines and labels look as in 1.11.0 (side by side). (No missing segment at an edge or the horizon at 185°–1°, rolled, zenith and horizon: passed 2026-12-11.)
+- Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.)
 
 ### DE441 fit extended (Fable round 6)
-- Time bar and Time panel at 9600 BCE (Göbekli Tepe) and at 9999 BCE: no "outside checked range" flag; the ΔT caution shows ± 1.1 to 1.2 days and the "half a day or more" wording.
-- Time panel at 3500 CE and 9999 CE: no "outside checked range"; ΔT caution only.
-- Sky view at 9600 BCE and 9999 BCE: Moon, planets and Pluto drawn, no stall when stepping the date (Pluto needs no crawl anywhere the date fields reach).
-- Solar-system view at 9999 BCE and 9999 CE: all planets and Pluto on their orbits, no jump when animating across 9501 BCE, 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE.
-- Tools › Historical eclipses: year fields accept 9999 BCE and 9999 CE; a search over 9620–9580 BCE runs and lists eclipses.
-- Settings › Data and accuracy: the long-term accuracy paragraph shows the new span and figures.
+- Solar-system view: no jump when animating across 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE. (All planets and Pluto on their orbits at 9999 BCE and 9999 CE, and animating across 9501 BCE, passed 2026-12-11.)
 
 ### ΔT refit and eclipse extras (Fable round 6)
 - Supersedes under "Binary motions, ΔT lunar correction, grid culling (Fable round 5)": `DeltaT.LunarEphemerisCorrection` is 33.3 s at −135, 89.9 s at −708, 96.7 s at −762, 164.2 s at −1222, 591.9 s at −2999 (0 at 755 and after, 0 for NaN, zero slope at 755).
@@ -367,9 +281,6 @@ Sky-view checks assume the default site unless a line names another.
 - Path sketch at 3000 BCE (σ over 2 h): the view widens (up to ± 70° of longitude) and the three bands stay inside it; at latitude 65° the scale stays true (band not stretched).
 
 ### Sightline warning while visiting a place (main session, 2026-12-10)
-- Open a place from the eclipse tool's "Sky ›" at a typed site, open Sightline: amber line names the visited place and says results/saved measurements are for it.
-- Its "↩ my site" button returns home; the line disappears and latitude in the result changes back. Also logged as (Review fixes, eclipses/curvigram/zenith/sky): Sightline panel while visiting a place from the eclipse tool: tap "↩ My site" in the panel; δ, the Sun/Moon rows and the matches change to the home latitude shown in the line below them.
-- At the own site (no visit) the line is absent; the panel layout is unchanged on a 411 px wide phone.
 
 ### Lunar crescent and Lunar Six (Fable round 7)
 - Card: Tools shows "Lunar crescent and Lunar Six" between the lunar extremes and heliacal cards; default From is the current month and year, 13 months; "Find crescents" lists 13–14 months with the month in progress first.
@@ -401,8 +312,6 @@ Sky-view checks assume the default site unless a line names another.
 - Card: switching an open solar eclipse's "Counted" to gēng and then opening a solar eclipse falls back to "after sunrise"; invalid entries (kè over the day, hour 13, altitude 100°, skyline 20°) show a message and add nothing.
 
 ### Castor, γ Vir, Miras (Opus round 8)
-- Star sheet of Mira: Magnitude row says "at its brightest, as drawn (GCVS maximum; Hipparcos measured 6.47 on average)"; "Variable star" row present; Algol shows "β Per: Algol-type eclipsing binary (GCVS EA/SD), V 2.12 to 3.39, period 2.867 days".
-- Sky view at default limit: Mira, R Leo, R Hya, χ Cyg drawn; nothing new at R Leo's place in the faint layer (no double dot).
 
 ### Babylonian calendar and planetary phenomena (Opus round 8)
 - Planetary phenomena card: on the Tools page after Close approaches; planet chips toggle; Babylon is the default place; Arcus visionis is the default rule; AV box blank = Ptolemy; physical rule shows k, humidity, skyline.
@@ -430,11 +339,10 @@ Sky-view checks assume the default site unless a line names another.
 - Planet phenomena card: the note under the results says almanacs list stations in right ascension.
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
-- Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field; the degree label reads "true equinox of date (2026.9)".
-- Grid of date at −2999 and −9499: label "true equinox of date (−2999.x)", lines shifted from the mean-of-date ones by under 20″ (not visible above a 1° field); still rebuilt only when the date moves 0.05 yr.
-- Sky view, phone: with the two seeded instruments a ◎ button sits under ☰ (44 px, same as the others); taps go off → binoculars (button reads "6.5°", highlighted) → telescope (its field, e.g. "49′") → off; the choice survives a restart and Layers › Field of view shows the same pick.
-- Instrument cycling skips an instrument whose numbers give no field; with no instruments the button is absent; star and grid labels never sit under the taller button column (live sky with record/calibrate buttons too).
-- Settings › Instruments › Add: Telescope, "Field from" = Field stop, 600 mm, 25 mm eyepiece, stop 22.7 mm → listed as "… · 24× · 2.2° (field stop 22.7 mm)"; the sky view's circle is 2.17° (22.7 / 600 × 57.2958°); switching "Field from" back shows the apparent-field box again.
+- Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field. (Label "true equinox of date (2026.x)" passed 2026-12-11.)
+- Grid of date at −2999 and −9499: lines shifted from the mean-of-date ones by under 20″; still rebuilt only when the date moves 0.05 yr. (Label passed 2026-12-11: "−2998.7" on 20 April of −2999, a decimal year.)
+- Sky view at phone size: the ◎ button sits under ☰ in the column. (44 px, off → 6.5° → 2.2° → off cycling, the pick surviving a restart and matching Layers: passed 2026-12-11 on Windows.)
+- Instrument cycling skips an instrument whose numbers give no field (the form refuses such numbers, so it needs a hand-edited save); labels never sit under the taller button column in live sky with record/calibrate buttons. (No instruments → no button: passed 2026-12-11.)
 
 ### Goal-Year Moon sections (Opus round 10)
 - Planet card, Goal-Year mode: a "Moon" chip appears (on by default); with no planet and Moon on, Compare runs; with neither, "Choose at least one planet or the Moon."
@@ -468,26 +376,20 @@ Sky-view checks assume the default site unless a line names another.
 - Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
 
 ### MUL.APIN and decans (Opus round 12)
-- Labels read "APIN Plough", "MUL.MUL Bristle", "KAK.SI.SA₂ Arrow" etc. (subscript digits render on Windows and the phone); they give way to star and constellation names, not to deep-sky labels.
-- Figures sit on the right stars at 1000 BCE and today: Plough on α, β Tri + γ And; Field on the Square; Bow ε–σ–δ–ω CMa with κ Pup ringed; Pleiades ringed; region-only names (Ewe, Dog, Stag, Zababa, Eridu, Harrow) are labels without lines.
-- Layer works with the time travel (precession moves the figures with the stars), mirror/table chart, camera mode, and after the fainter catalogue part arrives (18 And ringed).
+- MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.)
 - Tools › MUL.APIN: the star list table fills (65 rows) on Windows and the phone; columns scroll sideways on the phone.
 - Changing epoch, latitude, place, AV offset and "count uncertain" recomputes at once; AV offset clears an old scan.
 
 ### Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
-- Gnomon: set slope 90, facing 90 (east wall), then slope back to 0: the plot keeps north at the top (June noon shadow points north at 50 N), "On the surface" up = north, and the solstice φ/ε line gives the site latitude and about 23.4°.
 
 ### Review follow-ups (main session, round 13)
-- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either.
-- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place.
-- Settings while visiting a place: an amber note says it is a visited place; "↩ My site" returns home and refreshes the Observer card and the prefilled coordinates.
-- Sky view with data/mulapin.json missing or broken: one console error, no fetch per frame; the rest of the sky draws normally.
+- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either. [Tier 3] (Windows schedules no alerts: AlertService.Reschedule is Android-only; the code reads LocationService.Saved)
+- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place. [Tier 3] (Android-only scheduling path)
 
 ---
 
 ### Review-doubt fixes (Opus round 14)
 - App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
-- App: open the Sightline panel at a guest place, tap the top-bar guest label: δ and matches change to the own site.
 
 ### Medicine wheels (2026-12-11; Core tests MedicineWheelTests.cs pass; the card was compiled, never opened)
 - Tools › Medicine wheels: the card renders below Zenith passages; "About these sites" opens and reads correctly; the plan shows O and

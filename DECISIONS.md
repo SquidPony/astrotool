@@ -2,6 +2,27 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 2 app checks, sky view: what they found
+- **Survey photo of a bright star was useless.** A 12′ DSS2 cutout of Vega, Arcturus, Sirius or Altair showed flat
+  colour or noise: on the plates a bright star is a saturated disc wider than 12′ (Altair's fills it, Sirius's is
+  about 27′). `SurveyImageSource.FovForStar`: 12′ for V 3.5 and fainter, 12′ × 10^(0.2 (3.5 − V)) above, at most 3°
+  (Vega 1°, Sirius about 2°); the field text follows. Tested in `SurveyImageTests`.
+- **Search by spelled-out Greek letter.** "ξ UMa" found Alula Australis but "xi UMa" found nothing. A leading Greek
+  letter name or IAU three-letter form, with an optional digit ("gamma1 Vel", "alf CMa"), is now also tried as the
+  Greek letter (`AstronomyService.WithGreekLetter`; `SkyCatalogTests`).
+- **Guided tours: Back / Go to step / Close threw** "Property set method not found": `TourService.RestoreState` copied
+  every `SkyOptions` property back, including the read-only `FovW/FovH/FovRot/FovName` added with the field-of-view
+  outline (round 4), so the tour's layers (archaeo lines, crosshair) were never restored. Only settable properties are
+  copied now; checked in the app (tour started during a visit: back, jump, close → layers and the visited place back).
+- **QA hook:** `AstroTool.actions.run('visit', {lat, lon, name, tz})` / `'returnHome'` show a guest place the way the
+  tools' "Sky ›" does, so the visiting-a-place checks need no tool card.
+- **Seen, left as is:** two frame pushes can race (going live, changing site): the second sees `_sent == null` and
+  sends everything again, a few ms after the first. Correct, only redundant. Night vision turns the brightest parts of
+  a survey photo (and white text) yellow rather than red: that is the app-wide CSS filter, not the photo.
+- **Not bugs, noted so nobody chases them again:** faint (Tycho-2) stars "missing" at 3000 BCE and 1900 on 15 Jan
+  22:00 were a full Moon high in the sky (Moonlight on); in Match my sky nothing is drawn below the horizon even
+  with the ground off (sky.js: the eye's sky has a real horizon; the atlas without ground shows the whole sphere).
+
 ## 2026-12-11 Tier 0 checks: what they found
 - **Credit count drifted.** Settings › Data and accuracy said "127 more from the Hipparcos–Gaia Catalog of
   Accelerations"; `scripts/data/binary_motions.csv` (rebuilt byte-identical from fresh downloads) has 128 since the

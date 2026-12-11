@@ -189,7 +189,8 @@ public sealed class TourService
         if (b.Live) _astro.GoLive();
         else { _astro.SetSimulatedTime(b.Time); _astro.SetRate(b.Rate); }
         var saved = JsonSerializer.Deserialize<SkyOptions>(b.Options, Json)!;
-        foreach (var p in typeof(SkyOptions).GetProperties()) p.SetValue(_settings.Options, p.GetValue(saved));
+        // Only settable properties: FovW, FovH, FovRot and FovName are worked out from the picked instrument.
+        foreach (var p in typeof(SkyOptions).GetProperties().Where(p => p.CanWrite)) p.SetValue(_settings.Options, p.GetValue(saved));
     }
 
     private async Task Run(JsonElement action)

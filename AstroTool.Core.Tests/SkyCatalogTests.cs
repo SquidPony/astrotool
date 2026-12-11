@@ -267,6 +267,23 @@ public class SkyCatalogTests
     }
 
     [Fact]
+    public void Search_takes_spelled_out_Greek_letters()
+    {
+        // Tier 2 check 2026-12-11: "xi UMa" found nothing, only "ξ UMa" did.
+        var svc = new AstronomyService();
+        Assert.Equal("hip:55203", svc.Search("xi UMa")[0].Id);
+        Assert.Equal("hip:55203", svc.Search("XI uma")[0].Id);
+        Assert.Equal("hip:32349", svc.Search("alpha CMa")[0].Id);
+        Assert.Equal("hip:32349", svc.Search("alf CMa")[0].Id);
+        Assert.Equal(Hip(CatalogStar.PackTycho(8140, 6534, 1)).Id, svc.Search("gamma1 Vel")[0].Id);
+        Assert.Equal("ξ UMa", AstronomyService.WithGreekLetter("xi UMa"));
+        Assert.Equal("γ2 Vel", AstronomyService.WithGreekLetter("gamma2 Vel"));
+        Assert.Null(AstronomyService.WithGreekLetter("Xihe"));
+        Assert.Null(AstronomyService.WithGreekLetter("Mira"));
+        Assert.Equal("mars", svc.Search("mars")[0].Id); // ordinary names unchanged
+    }
+
+    [Fact]
     public void No_star_is_listed_twice_and_close_pairs_keep_their_separation()
     {
         var stars = SkyCatalog.Stars;
