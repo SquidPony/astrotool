@@ -943,6 +943,14 @@ https://scholarworks.montana.edu/server/api/core/bitstreams/506070f3-ea3d-4c10-a
 citations. Or ask the owner for a copy.
 
 
+## Merriot 2014 in the medicine-wheel card (2026-12-11)
+Branch worktree-agent-a36e8c6c2f635dccb (ff from feat/make-functional 0700078). Source: Dr. Merriot's dissertation PDF
+(owner download; session scratchpad `merriot/MerriotI0514.pdf`, text `merriot_txt/`, renders `merriot_png*/`). Printed page =
+PDF page − 11. Not copied into the repo: facts with page cites only.
+- In progress: read in full (ch. 1–2, 4–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Next: engine + data
+  (`Sky/Merriot2014.cs`), card source selector, tests `MerriotDataTests.cs`, research-note section, DECISIONS.
+
+
 ## Tier 1 tests: eclipses, ΔT, time (2026-12-11)
 Agent branch worktree-agent-a315ab93bb35cb11d (from feat/make-functional 8272ddc). Files: DeltaTTests.cs, new
 DateReliabilityTests.cs, new HistoricalEclipsesTests.cs, new EclipseRecordTests.cs, TimeSystemsTests.cs.
