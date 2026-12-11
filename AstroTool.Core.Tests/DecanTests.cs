@@ -145,6 +145,28 @@ public class DecanTests
     }
 
     [Fact]
+    public void Schemes_against_the_sky_1830_BCE_Thebes()
+    {
+        // Computed − scheme, days after Sirius. The Book of Nut's seven boat decans (Lull's stars) follow the same-hour
+        // culmination (mean +3.2, RMS 4.6 d) far better than the heliacal rising (mean −15.4, RMS 15.8 d); Lull chose
+        // those stars by right ascension from the same dates, so this agreement is partly built in.
+        var res = Decans.ComputeAll(-1829, 25.70, 0);
+        var got = new Dictionary<Decans.Scheme, Decans.Comparison>();
+        foreach (var s in new[] { Decans.Scheme.TList, Decans.Scheme.KList, Decans.Scheme.BookOfNut })
+        {
+            var c = got[s] = Decans.Compare(res, s)!;
+            _out.WriteLine($"{s}: n {c.N} rise mean {c.MeanRise:F2} rms {c.RmsRise:F2}; culm mean {c.MeanTransit:F2} rms {c.RmsTransit:F2}");
+        }
+        Assert.Equal((17, -1.2, 15.2, 6.4, 14.3), Round(got[Decans.Scheme.TList]));
+        Assert.Equal((16, -14.4, 18.1, -4.7, 8.8), Round(got[Decans.Scheme.KList]));
+        Assert.Equal((7, -15.4, 15.8, 3.2, 4.6), Round(got[Decans.Scheme.BookOfNut]));
+        Assert.Null(Decans.Compare(Array.Empty<DecanResult>(), Decans.Scheme.TList));
+    }
+
+    private static (int, double, double, double, double) Round(Decans.Comparison c) =>
+        (c.N, Math.Round(c.MeanRise, 1), Math.Round(c.RmsRise, 1), Math.Round(c.MeanTransit, 1), Math.Round(c.RmsTransit, 1));
+
+    [Fact]
     public void First_rising_agrees_with_Heliacal_Find_at_Thebes()
     {
         // The card's fast model against the app's heliacal search (same classical arcus visionis) for stars of the

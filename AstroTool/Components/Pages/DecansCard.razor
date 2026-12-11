@@ -72,7 +72,8 @@
             star culminates at the same hour of the night as Sirius did on its rising day (its right ascension east of Sirius as a fraction of
             the year). Days are counted from Sirius's computed rising. T and K: 10 days a step along each list from spdt (T29, K36), modulo
             360. Book of Nut: its civil-calendar dates of the decans' "birth" as tabulated by Lull 2018 (Table 3), counted from Sirius's
-            IV prt 16 with the five epagomenal days; Lull dates them to about 1830 BCE (Senusret III).</p>
+            IV prt 16 with the five epagomenal days; Lull dates them to about 1830 BCE (Senusret III). He placed the boat decans' stars by
+            their spacing in right ascension from these same dates, so their agreement with "Culm." is partly built in.</p>
         <div class="data-wrap">
             <table class="data-table">
                 <thead><tr><th>T</th><th>K</th><th>Decan</th><th>Identification</th><th>First star</th><th>Date</th><th>Rising</th><th>Culm.</th><th>T</th><th>K</th><th>Nut</th><th>Δ T</th><th>Δ Nut</th></tr></thead>
@@ -132,14 +133,12 @@
         { ("Elephantine", 24.09), ("Thebes", 25.70), ("Abydos", 26.18), ("Asyut", 27.18), ("Memphis", 29.85), ("Heliopolis", 30.13) };
     private static readonly string[] Months = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedMonthNames;
 
-    private sealed record Fit(int N, double MeanRise, double RmsRise, double MeanTransit, double RmsTransit);
-
     private int _year = -1829;     // about 1830 BCE: Lull 2018's date for the Book of Nut's decan dates
     private double _lat = 25.70, _avOffset;
     private bool _all;
     private IReadOnlyList<DecanResult>? _results;
     private IReadOnlyList<(DecanResult From, DecanResult To, int Steps, double Computed)>? _steps;
-    private Fit? _fitT, _fitNut;
+    private Decans.Comparison? _fitT, _fitNut;
     private string? _message;
 
     protected override void OnInitialized() => Recompute();
@@ -151,24 +150,10 @@
             _message = null;
             _results = Decans.ComputeAll(_year, _lat, _avOffset);
             _steps = Decans.Spacing(_results, false);
-            // One row per group (decans that share stars count once).
-            var perGroup = _results.Where(r => r.AfterSirius != null && r.Decan.Group != Decans.SiriusGroup)
-                .GroupBy(r => r.Group!.Id).Select(g => g.First()).ToList();
-            _fitT = FitOf(perGroup.Where(r => r.IdealT != null).Select(r => (r, (double)r.IdealT!.Value)));
-            _fitNut = FitOf(_results.Where(r => r.AfterSirius != null && r.BookOfNut != null && r.Decan.Group != Decans.SiriusGroup)
-                .Select(r => (r, (double)r.BookOfNut!.Value)));
+            _fitT = Decans.Compare(_results, Decans.Scheme.TList);
+            _fitNut = Decans.Compare(_results, Decans.Scheme.BookOfNut);
         }
         catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Decans.Compute", ex); }
-    }
-
-    private static Fit? FitOf(IEnumerable<(DecanResult R, double Scheme)> rows)
-    {
-        var list = rows.ToList();
-        if (list.Count == 0) return null;
-        var rise = list.Select(x => MulApin.Wrap(x.R.AfterSirius!.Value - x.Scheme)).ToList();
-        var culm = list.Where(x => x.R.TransitAfterSirius != null).Select(x => MulApin.Wrap(x.R.TransitAfterSirius!.Value - x.Scheme)).ToList();
-        static double Rms(List<double> v) => v.Count == 0 ? double.NaN : Math.Sqrt(v.Average(d => d * d));
-        return new Fit(list.Count, rise.Average(), Rms(rise), culm.Count > 0 ? culm.Average() : double.NaN, Rms(culm));
     }
 
     private static string Title(DecanResult r)

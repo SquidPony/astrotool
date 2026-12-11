@@ -172,4 +172,27 @@ public static partial class Decans
         }
         return outl;
     }
+
+    /// <summary>Which scheme to compare the computed days after Sirius with.</summary>
+    public enum Scheme { TList, KList, BookOfNut }
+
+    /// <summary>Computed − scheme (days after Sirius, wrapped), for the rising and for the same-hour culmination.</summary>
+    public sealed record Comparison(int N, double MeanRise, double RmsRise, double MeanTransit, double RmsTransit);
+
+    /// <summary>
+    /// Mean and RMS of computed − scheme over the identified decans other than Sirius. For the lists one row per group
+    /// (decans that share stars count once); the Book of Nut names each of its decans once.
+    /// </summary>
+    public static Comparison? Compare(IReadOnlyList<DecanResult> results, Scheme scheme)
+    {
+        int? Of(DecanResult r) => scheme switch { Scheme.TList => r.IdealT, Scheme.KList => r.IdealK, _ => r.BookOfNut };
+        var rows = results.Where(r => r.AfterSirius != null && r.Decan.Group != SiriusGroup && Of(r) != null);
+        if (scheme != Scheme.BookOfNut) rows = rows.GroupBy(r => r.Group!.Id).Select(g => g.First());
+        var list = rows.ToList();
+        if (list.Count == 0) return null;
+        var rise = list.Select(r => MulApin.Wrap(r.AfterSirius!.Value - Of(r)!.Value)).ToList();
+        var culm = list.Where(r => r.TransitAfterSirius != null).Select(r => MulApin.Wrap(r.TransitAfterSirius!.Value - Of(r)!.Value)).ToList();
+        static double Rms(List<double> v) => v.Count == 0 ? double.NaN : Math.Sqrt(v.Average(d => d * d));
+        return new Comparison(list.Count, rise.Average(), Rms(rise), culm.Count > 0 ? culm.Average() : double.NaN, Rms(culm));
+    }
 }
