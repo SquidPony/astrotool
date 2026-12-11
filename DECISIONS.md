@@ -63,6 +63,20 @@ babylonian (P&D's day 1 per month via van Gent; LBAT 1285 as Brack-Bernsen 1999 
 - **31-day months without the 29-or-30-day rule are rare at Babylon.** The check said Odeh A gives them; none by Odeh A
   in 568–556 BCE or 1990–2019, one by the 48-minute lag in 1990–2019 (no rule gives a 28-day month there). The test
   uses that one: with the rule it becomes 30 days and the next start is marked Forced.
+- **Bug fixed: planet passages lost near a station** (`CloseApproaches.Find`, commit "Fix: planet passages lost when
+  the coarse scan crosses …"). The coarse scan leaves out the star's annual aberration (~20″). With a planet turning
+  within that of a star's longitude, the coarse difference could change sign in one daily interval while the real
+  crossing and recrossing lay in the next; the root search found nothing there and the turning-point search was not
+  tried, so both passages were dropped. Such a bracket now falls back to the turning-point search over both
+  neighbouring intervals. Test: a synthetic star 1″ inside each of Mars's two stations of 2024–25 (the first needed the fix).
+- **Close-approach checks corrected.** (1) Sachs & Hunger's star places are printed to 0.1°: δ Sco at 0 comes out
+  214.76 against 214.7 (0.061°; β Sco beside it 0.03°), so the tolerance is 0.07° (rounding 0.05 + models 0.02), not
+  0.06. (2) "Moon × 32 stars, 133–135 passages each" holds with no offset limit; the default 15° limit drops some
+  passages of α Gem, ε Leo and θ Leo (~10° north of the ecliptic: 94, 111, 109 in −300…−290). (3) ΔT ± σ moves the
+  Antares occultation of −79 by 120 s for σ = 98 s, not σ ± 20 s: seen from Babylon the Earth's extra turn also
+  changes the Moon's parallax (~22 s here); geocentric the shift is σ to 1 s. (4) Topocentric Jupiter: the latitude
+  offset moves under 0.001° as stated, but the instant by up to 7.4 min (−300…−288), not under 1 s: a 2″ parallax over
+  Jupiter's slow motion, longest near stations.
 
 ## 2026-12-11 MUL.APIN: star layer, risings and ziqpu against the sky; decans not done (Opus round 12)
 - **What.** Layers › "MUL.APIN stars (Babylonian)" (off by default; `SkyOptions.MulApin`, old saved options load with

@@ -880,7 +880,14 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   southern latitudes, cancel and progress).
   MulApinTests (5: ideal days and Wrap; 1000 BCE table RMS 21.8/20.8/6.6 n 31; scan best free 625 BCE 31.5° 6.5 d,
   fixed at the edge, progress and cancel; ziqpu hour angles; RisingDay vs Heliacal.Find within 1 d, worst 0.96).
-- Failures found and fixed: LunarCrescent.Evaluate stopped before every rule had passed (Lag48 had no first evening
-  2007 Sep 13 at Babylon): fixed in its own commit. Checks corrected: PredictMonth na 8;40 → 6;40 (arithmetic slip);
-  Mars phenomena mode ±1 under sampling; 31-day months by Lag48 not Odeh. All in DECISIONS "Tier 1 tests, Babylonian group".
-- Next: CloseApproachesTests.
+  CloseApproachesTests (29 incl. theories: list, cubit, S&H star places, Jones's Mars–Spica, all twelve Gonzalez
+  cases with contact times ± 3 min and the −123 Saturn miss, Regulus night views, ΔT variants, cancel/progress,
+  Moon × 32 stars, Mars loops 1-or-3, turning points ×2, topocentric, modes, degenerate requests and polar sites).
+- Failures found and fixed (own "Fix:" commits): (1) LunarCrescent.Evaluate stopped before every rule had passed
+  (Lag48 had no first evening 2007 Sep 13 at Babylon). (2) CloseApproaches.Find dropped both passages of a planet
+  turning within ~20″ of a star when the coarse scan crossed but the full function did not near that bracket.
+  Checks corrected (code right): PredictMonth na 8;40 → 6;40; Mars phenomena mode ±1 under sampling; 31-day months by
+  Lag48 not Odeh; S&H places 0.07°; Moon passages with no offset limit; ΔT variant +22 s parallax; topocentric
+  Jupiter minutes not 1 s. All in DECISIONS "Tier 1 tests, Babylonian group".
+- Lines left in my sections: two MUL.APIN card checks marked [Tier 2] (scan display and "Use"; ziqpu tooltips).
+- Next: final compile checks and the full run of my classes; then this section can go when merged.

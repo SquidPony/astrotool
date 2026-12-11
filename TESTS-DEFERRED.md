@@ -234,21 +234,6 @@ Test file: new MulApinTests.cs
 ### NormalStars, CubitMeasure and CloseApproaches
 Test file: new CloseApproachesTests.cs
 
-- [Normal Stars and close approaches] `NormalStars.All` has 37 rows, `SachsHunger` 32, `Core` 28; every row's `Star` is found in stars.csv; numbers unique and rising in longitude at −300 (except within the Cancer and Scorpius groups).
-- [Normal Stars and close approaches] `CubitMeasure.Format`: 2.3° → "1 cubit" (2.3°/24), "1 cubit 4 fingers" (2°/24), "28 fingers" (2½°/30); 5° at 2½°/30 = "2 cubits"; 0.25° at 2.3° = "2½ fingers"; 3.45° at 2.3° = "1½ cubits"; 0.02° = "less than ¼ finger"; a negative input gives the same text as its absolute value.
-- [Normal Stars and close approaches] `CloseApproaches.EclipticOfDate` at −300 and 0 for η, γ, δ Cnc, β, δ Sco within 0.06° of Sachs & Hunger's values (DECISIONS table source: Gray 2009 tables 3.1a, 3.2a).
-- [Normal Stars and close approaches] Mars and Spica at −270 Oct 22 00:00 LMT Babylon, geocentric (`At`): Mars 172.065° / +1.099°, dLon −0.262°, dLat 3.006° ± 0.005 (Jones via Bremner table 2: −0.264°, 3.005°).
-- [Normal Stars and close approaches] `Find` Moon × α Sco at Babylon over −79 Sep 22–25: one passage, `Occultation.Occulted`, disappearance 18:24 LMT ± 3 min, reappearance 19:24.
-- [Normal Stars and close approaches] Same for the other eleven Gonzalez 2017 cases in DECISIONS (dates, in/out times, the −123 Saturn near miss of 0.8′ ± 0.3′).
-- [Normal Stars and close approaches] −132 Oct 28 Regulus: `NightViews` has a dawn row with the Moon behind (DLon > 0) by 0.3–0.4°; evening rows before the passage have DLon < 0.
-- [Normal Stars and close approaches] `DeltaTVariants` at −79 Sep 23: + σ variant is earlier by σ within 20 s, − σ later; both still occulted; with σ = 0 the list is empty.
-- [Normal Stars and close approaches] `Find` is cancellable (token cancelled mid-run throws OperationCanceledException) and reports progress rising 0 → 1.
-- [Normal Stars and close approaches] No duplicate passages: Moon × 32 stars over 10 years gives each star 133–135 passages; no two rows of one star within 20 days.
-- [Normal Stars and close approaches] Planet turning points: Mars × 32 stars over 100 years in longitude mode: every star with a retrograde loop over it shows 3 passages, never 2 within a loop; least-separation mode ≥ longitude mode in count.
-- [Normal Stars and close approaches] Turning point with a double crossing between two daily samples (a planet stationary within ~0.1° of a star's longitude): both passages found, a day or less apart, opposite `Eastward`; a station that stops just short gives none (fixed 2026-12-10: was a search on |difference|).
-- [Normal Stars and close approaches] Topocentric off for the Moon moves a passage by up to about 2 h and the latitude offset by up to 1°; for Jupiter by under 1 s / 0.001°.
-- [Normal Stars and close approaches] Right-ascension mode: at each row DRaDeg ≈ 0 (|x| < 1e-4°); longitude mode: DLonDeg ≈ 0; least separation: SeparationDeg ≤ separation 5 min either side.
-- [Normal Stars and close approaches] `Find` with the mover among the targets, an empty target list, or to ≤ from returns an empty list; southern and polar sites do not throw (NightViews may be empty).
 
 ### Pluto deep-time series
 Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; SystemSceneTests.cs for the two scene checks)
