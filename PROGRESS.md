@@ -1189,3 +1189,11 @@ section's list (defaults applied). Retry Dr. Merriot's dissertation fetch (MSU S
 Tier 0 star rebuild byte-identical (ad5efae). Two Opus agents: (A) field data export (KML/GeoJSON/CSV via share sheet,
 merge-only import, edit instruments in place; data-safety tests); (B) Egyptian decans, only from published identification
 lists (else a research note and stop). Retry MSU ScholarWorks for Dr. Merriot's dissertation later.
+
+## Egyptian decans (2026-12-11)
+Branch worktree-agent-adb4400b27662a589 (ff from feat/make-functional 475ef0e). Research done: published lists read
+(Lull 2018 Aula Orientalis 36/2, Table 4 p. 264; IAU All Skies Encyclopaedia Egyptian pages CC BY 4.0, which quote
+Leitz 1995 with pages and report Belmonte & Lull 2023; Stellarium "egyptian" GPL-2.0 after Belmonte; McMaster AEA decan
+table for names/order). Building: data/decans.json + scripts/skycultures/build_decans.py, Core Sky/Decans.cs,
+DecansCard.razor, sky layer "Egyptian decans" (SkyOptions.EgyptDecans, off), tests DecanTests.cs.
+Next: builder -> Core -> layer -> card -> tests -> DECISIONS/TESTS-DEFERRED.
