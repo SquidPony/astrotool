@@ -1232,9 +1232,26 @@ SkyEngineJplTests redefining the shared Body.Star1 slot without StarSlot.Gate; t
 838/838 tests pass three runs in a row.
 
 ## Tier 2: decans and field data (2026-12-11)
-Branch worktree-agent-ab7a2206a2de44085 (ff from feat/make-functional 577283b), Windows app on a hidden desktop, CDP port
-9411; phone widths by emulation (360/411 px). Owner's preferences.dat (holds the field log too: measurements.v1) backed
-up to the session scratchpad t2c/prefs-backup, SHA-256 6eccdd6f…16007e. **In progress; restore not yet done.**
-- Decans: all five Tier 2 lines passed (layer at Thebes 1830-era views: Crux, False Cross, boat decans, Cetus head, Hyades,
-  Sirius, dotted Leitz/Belmonte views, glyphs render; cost at Sgr 60°: lines phase 0.39 → 0.46 ms, p50 1.9 → 2.0 ms;
-  card defaults match DECISIONS exactly; 53 rows; Place/AV/epoch recompute; 411/360 px scroll sideways; Settings credit).
+Done (branch worktree-agent-ab7a2206a2de44085, ff from feat/make-functional 577283b; Windows app on a hidden desktop, CDP
+port 9411; phone widths by emulation at 360/411 px). Owner's preferences.dat (it holds the field log too:
+measurements.v1) backed up first and **restored at the end: SHA-256
+6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e matches the original** (the run had added two QA
+sightlines by import, edited the binoculars 6.5° → 7° → 6.5°, and switched the decan layer on).
+- Passed, decans (all five Tier 2 lines deleted): layer off with the owner's 1.18-era settings and decans.json not
+  fetched; on, at Thebes: Crux, False Cross, boat decans in Sco/Sgr, Cetus head, Hyades, Orion, Sirius; solid/fainter/
+  dashed by certainty, Leitz and Belmonte views dotted with "(Leitz) ?"/"(Belmonte) ?"; ꜣ ꜥ ḫ ẖ ṯ ḳ ỉ render. Cost near
+  Sgr at 60°: lines phase 0.39 → 0.46 ms, p50 1.9 → 2.0 ms. Card at the defaults matches DECISIONS to the digit (Sirius
+  13 Jul 1830 BCE; ṯms n ḫntt 116.5/136.5/130/140/130; T n 17, Nut n 7); 53 rows with unidentified; tooltips; Place,
+  AV offset and epoch recompute; 411/360 px tables scroll inside the card; Settings credit present.
+- Passed, field data (no Tier 2 lines existed; checked as asked and noted on the Tier 3 lines): each format and all
+  three saved (only the astrotool-export-field-data.* names, valid KML/GeoJSON/CSV); line length 500 m / 5 km / 50 km
+  give 2 / 11 / 101 points ending at that distance; "Show in folder" appears after a save and the message names
+  ...\com.squidpony.astrotool\Cache (not clicked: would open Explorer); pasted GeoJSON preview (new / already /
+  foreign feature), Cancel adds nothing, Add merges, re-import adds 0 (Add disabled), empty collection refused;
+  instrument Edit / Cancel (nothing saved) / Save (same place, saved) / invalid refused (stays editing); 360 px layout.
+- Fixed (DECISIONS "Tier 2 app checks, decans and field data"): import preview showed hyphens for minus signs (titles
+  and the file's site), and "1 already there were skipped".
+- Left: "Copy as text" not pressed (clipboard held the owner's content); the three export files stay in the app's
+  Cache folder (nothing deleted there by rule; the app overwrites them on the next export). Tier 3 lines annotated.
+- Owner question (default kept): ꜥbwt "Rigel, or β Eri" rises with Cursa (whichever rises first); use the first-named?
+- End state: both compile checks pass; dotnet test 838/838.

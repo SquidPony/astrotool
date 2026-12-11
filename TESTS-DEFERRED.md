@@ -372,9 +372,9 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 
 ### Field data export and import (2026-12-11; Core tests FieldDataTests, ExportFilesTests, FieldDataSaveCompatTests pass; Windows app checked: export of each format, import preview/merge/duplicates, instrument edit)
 - Phone: Tools › Field log › Export field data with "KML, GeoJSON and CSV" opens the Android share sheet with three files; sending the KML to Google Earth (or Drive, then Earth) shows the site pin and each sightline's line along its azimuth, the description with δ and the note. [needs owner: the share sheet and receiving apps are hers]
-- Phone: each single format shares one file; "Copy as text" pastes the KML/GeoJSON/CSV text into another app. [needs owner: clipboard]
+- Phone: each single format shares one file; "Copy as text" pastes the KML/GeoJSON/CSV text into another app. [needs owner: clipboard] (Windows 2026-12-11: each single format saved exactly its one file, "Copy as text" disabled with a hint for "all" and enabled for one format; the button not pressed, the clipboard held the owner's content.)
 - Phone: Import › Choose file… opens the Android file picker; a GeoJSON exported on the phone (e.g. from Downloads or Drive) previews as "0 new ones, N already in the log"; a file from another phone adds its sightlines after "Add". [needs owner: her files]
-- Phone: the export/import controls and the instrument editor at 360–411 px portrait (two-column grid, buttons wrap). [needs owner: portrait phone]
+- Phone: the export/import controls and the instrument editor at 360–411 px portrait (two-column grid, buttons wrap). [needs owner: portrait phone] (Windows at 360 px emulation: two-column grid, buttons wrap, no page overflow; passed 2026-12-11.)
 
 ---
 

@@ -2,6 +2,17 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 2 app checks, decans and field data: what they found
+- **Field-data import preview:** its sightline titles ("δ -23.90°") and the file's site coordinates used the ASCII
+  hyphen, while the field log right above shows "δ −23.90°". The preview now uses the minus sign; the exported KML/
+  GeoJSON names keep ASCII (`FieldData.Title`), since other software reads them as data. "1 already there were
+  skipped" now says "was" for one.
+- **Decans card, "First star" of an either/or identification:** ꜥbwt is "Rigel (β Ori), or β Eri"; the group rule
+  (rises with the first of its listed stars) picks Cursa (β Eri, 20 Jun) over Rigel. The card's note states the rule,
+  so left as is; owner question whether alternatives should rise with the first-named star instead.
+- **Decan layer cost on the PC** (Thebes, near Sagittarius at 60°, 5 × 200 draws each, interleaved): lines phase
+  0.39 → 0.46 ms, frame p50 1.9 → 2.0 ms, p95 unchanged within noise. Off: decans.json is not fetched.
+
 ## 2026-12-11 Field data export and import, instrument editing
 Item 17 of docs/research/archaeoastronomy-needs.md ("shareable site files: lat/lon, measurements, notes; KML export").
 - **Home: Tools › Field log** (`FieldLogTransfer.razor`), where the log and its old "Copy as CSV"/"Share CSV file"
