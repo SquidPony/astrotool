@@ -258,4 +258,29 @@ public class StarMotionTests
             Assert.Equal(p.Project(ra, dec, pmRa, pmDec, plx, rv).AltDeg, p.Altitude(ra, dec, pmRa, pmDec, plx, rv), 1e-9);
         }
     }
+    [Fact]
+    public void Catalogue_star_projection_equals_the_field_by_field_one_and_PositionAt_precessed()
+    {
+        // Tier 2 "Radial velocities and space motion": the details sheet and the telescope-targets list take two
+        // routes (Project(CatalogStar) / Altitude(...)); both must agree, and RA/Dec of date must be PositionAt
+        // precessed (to within annual aberration, about 20").
+        var where = new GeoLocation(-13.1631, -72.545, 2430);
+        var aCen = Hip(71683);
+        foreach (var when in new[] { SkyTime.FromCalendar(new CalendarDate(2026, 12, 11, 22, 0, 0)), SkyTime.FromCalendar(new CalendarDate(-2999, 6, 21, 22, 0, 0)) })
+        {
+            var p = new SkyEngine.StarProjector(when, where);
+            var a = p.Project(aCen);
+            var b = p.Project(aCen.RaDeg / 15, aCen.DecDeg, aCen.PmRaMas, aCen.PmDecMas, aCen.ParallaxMas, aCen.RadialVelocityKms ?? 0);
+            Assert.Equal(b, a);
+            Assert.Equal(a.AltDeg, p.Altitude(aCen.RaDeg / 15, aCen.DecDeg, aCen.PmRaMas, aCen.PmDecMas, aCen.ParallaxMas, aCen.RadialVelocityKms ?? 0), 1e-9);
+
+            var (ra, dec) = aCen.PositionAt(when.Astro.tt / 365.25);
+            double r = ra * Math.PI / 180, d = dec * Math.PI / 180;
+            var v = CosineKitty.Astronomy.RotateVector(CosineKitty.Astronomy.Rotation_EQJ_EQD(when.Astro),
+                new CosineKitty.AstroVector(Math.Cos(d) * Math.Cos(r), Math.Cos(d) * Math.Sin(r), Math.Sin(d), when.Astro));
+            var eq = CosineKitty.Astronomy.EquatorFromVector(v);
+            double dra = (eq.ra - a.RaHours) * 15 * Math.Cos(d), ddec = eq.dec - a.DecDeg;
+            Assert.True(Math.Sqrt(dra * dra + ddec * ddec) * 3600 < 25, $"{dra * 3600:F1}\" {ddec * 3600:F1}\"");
+        }
+    }
 }

@@ -33,16 +33,11 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 - Layers > Milky Way off/on works at once and is remembered after restart. [needs app: the redraw and a restart; options saved before the layer load with it on and round-trip (console harness)]
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped. [needs app: sheet UI and network log]
-- Tap: "Downloading…" then the image, "N′ across · north up, east left · DSS2 colour", and the credit line under it. [needs app: sheet UI]
-- Second tap on the same object (after reopening the sheet): button says "saved on this device" and the image shows with no network traffic. [needs app: sheet UI and network log]
-- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline]
-- Pick another object while downloading: the old image never appears on the new object's sheet. [needs app: timing in the real sheet]
-- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view]
-- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects; terrain cache (`terrarium`) untouched. [needs app: the app's own cache directory after real use]
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline] [Tier 3]
+- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view; 2026-12-11 not clicked: the QA app ran unattended on a hidden desktop and a click would open the owner's browser. There is no UrlLoading handler, so MAUI's default (another host → system browser) applies]
+- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects. [needs app: the app's own cache directory after real use; 2026-12-11 Windows: 9 photos, about 0.5 MB, only survey-<hex>.jpg files, terrarium's 252 files untouched; the 50 MB cap itself is unit-tested]
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
-- Sliders: moving redraws without saving; letting go saves. [needs app: slider events; options saved by 1.6.0 load with both opacities at 100 % (console harness)]
 
 ### Record performance switch (1.7.1, 2026-12-09)
 - perf.log survives a closed app; adb can `cat` it on a release build. [needs app: Android release build on the phone; append-only, never truncated, stops just past 5 MB and one "==== launch" header per launch passed on a copy of AppendToFile (console harness)]
@@ -52,7 +47,6 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 
 ### Tycho-2 faint stars (Fable round 3)
 - Default settings from a cold start: `tycho2.bin` is never requested (network log), `faintState` stays 0, first frame and `catalogBuild/Send` times as before; same with Match my sky at 6.0 and no reach. [needs app: network log and timings]
-- Settings: slider reaches 10.0 and its hint reads right; Layers > Match my sky reach text says "to magnitude …" up to 10 and "stars listed to 10.0 only" beyond. [needs app: UI text; the Tycho-2 credit paragraph is in SettingsPage (CreditsTests)]
 
 ### Missing bright stars restored
 - Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V. [not run: VizieR's query service was down on 2026-12-11 (CfA mirror "database is not currently reachable", CDS "Page unavailable") for hip2.tsv, hip_noastro.tsv and bsc.tsv; `build_tycho.py` gave a byte-identical `tycho2.bin`]
@@ -274,20 +268,11 @@ UI behaviour per card and page. Build and start the Windows app, then work throu
 Sky-view checks assume the default site unless a line names another.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Dark site, Daylight off: a soft band under the stars, brighter towards Sagittarius; no grey wash away from it; stars and lines on top.
-- Features sit on the stars: Great Rift from Deneb through Aquila; Coalsack beside alpha/beta Crucis; Pipe/dark horse east of Antares; Scutum cloud by M11; LMC and SMC where the labels are.
-- Every camera: all-sky dome, horizon view, pinch zoom 5-180 degrees, window (hold up), flat chart on a table (mirrored) and overhead, camera mode: the band stays glued to the stars while panning and rolling.
-- Southern site (Cusco) and northern (52 N), and a date around 3000 BCE: band still passes through the same stars.
-- Horizon: fades in the last ~10 degrees, nothing over the ground or a measured skyline; Ground off without Match: whole sphere shown.
-- Daylight on: gone by day, absent in civil/nautical twilight, returning between Sun -12 and -18 degrees; no band over the twilight arch.
-- Match my sky: NELM 6.6+ full; 6.0 patchy Cygnus, clear Sagittarius; 5.5 only the brightest clouds; 5.0 traces; 4.5 nothing.
-- Night vision: the band is red like everything else.
-- Time running at speed and live sky: the band turns with the stars with no lag or stepping.
+- Camera mode: the band stays glued to the stars while panning and rolling. [Tier 3] (2026-12-11 Windows: dome, horizon, 5° zoom, window mode rolled 35°, table chart mirrored and overhead all pass; camera mode needs the camera)
+- Live sky: the band turns with the stars with no lag or stepping. [Tier 3] (2026-12-11: time at 1 h/s passes on Windows)
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Planets, Sun, Moon, Galilean moons: no survey photo button.
-- Orientation: M31's photo shows M110 upper right and M32 below the core (north up, east left); M42 shows the Trapezium.
-- Field size: M57 is 10′ across, M31 3° across, a star 12′ across; the object is centred.
+- Field size after the bright-star fix (DECISIONS 2026-12-11 Tier 2 sky view): Vega's photo 1° across, Sirius about 2°, a star fainter than V 3.5 still 12′; the star is centred and the picture shows stars around the plate's disc. (M57 10′, M31 3°, a V 9.5 star 12′ passed 2026-12-11.)
 - Night-vision mode: the photo is tinted like the rest of the UI (no bright white flash).
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
@@ -363,33 +348,19 @@ Sky-view checks assume the default site unless a line names another.
 - SUPERSEDED (series edges moved: now step across 9501 BCE, 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE ('DE441 fit extended')). As first written: Pluto's drawn orbit in the solar-system view at 3000 BCE and 8000 BCE closes on itself and Pluto sits on it; no jump when time is stepped across 9551 BCE, year 0 (old table edge), 4000 CE and 4050 CE.
 
 ### Tycho-2 faint stars (Fable round 3)
-- Every tile's box holds its stars, including tiles that cross RA 0h and the two polar regions; a star just inside each edge of the screen is drawn (no tile dropped early) at fields of 1°, 12°, 60° and 150°, looking at the zenith, the horizon and both poles.
-- Raising Settings > Faintest stars to 10 and zooming to a 10° field: faint stars appear a moment after the limit passes 6.6 (one fetch only), bright stars do not move, and the count grows smoothly from 27° to 12°.
-- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot.
-- Cone test with time running fast (1 day/s and 100 yr/s) and during a slew: no star or tile missing at the screen's edge; very wide fields (150° to 200°) and camera mode draw everything they did.
-- Match my sky 6.0 with reach 4 at a 110° field: rings stay near 6,000, the limit steps down in 0.1 mag, no flicker of single stars while panning; at a 12° field every star to V 10 has a ring; nothing is drawn under the ground or skyline; with the ground off stars below the horizon show.
-- Extinction: a V 9.9 star near the horizon drops out before one overhead in Match my sky (limit 10).
-- Tap a faint star: sheet shows "TYC R-N-C", V, B−V, RA/Dec of date and J2000, rise/set/highest, proper motion, source line; the selection mark sits on the star and follows it as the sky turns; tapping where a Hipparcos star and a Tycho companion coincide picks the brighter.
-- Search "TYC 4745-785-1" (also "tyc 4745 785 1"): one result; choosing it from a cold start (file not loaded) centres and describes the star; a well-formed name that is not in the file selects nothing and shows no error; "TYC 0-1-1" and "TYC 1-1-9" give no result.
-- `FaintStars.TryParse` accepts ids and typed names and rejects out-of-range numbers; `Remember` rejects a record with a non-finite value, a wrong id or fewer than six numbers; `ObjectDescriber.Describe("tyc:…")` is null before `Remember` and a full sheet after; B−V 99 gives no colour row.
-- Survey photo on a faint star's sheet asks for its J2000 position at the star field size.
-- Time travel to 3000 BCE with a 5° field and limit 10: faint stars shift by their proper motion (a fast one, about 1″/yr, lands within 5 % of the rigorous position), re-done only when the date moves 20 years; animating at 100 yr/s stays smooth.
-- Leave the sky page and come back: the file is not fetched again; live sky and camera mode draw faint stars in place over the picture.
+- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot. [2026-12-11 not run: needs a build from before the Tycho-2 merge side by side]
+- Search "TYC 4745-785-1" from a cold start (file not loaded): choosing it centres and describes the star. (Both spellings, a well-formed name not in the file and the two invalid names passed 2026-12-11 with the file loaded.)
+- Time travel to 3000 BCE: a fast faint star (about 1″/yr) lands within 5 % of the rigorous position. (2026-12-11: faint stars drawn at 3000 BCE and while animating at 100 yr/s, no errors; a full Moon there hides them all, which first looked like a bug.)
+- Live sky and camera mode draw faint stars in place over the picture. [Tier 3] (Leaving the sky page and coming back fetches nothing again: passed 2026-12-11.)
 
 ### Missing bright stars restored
-- Sky view at default settings (limit 6.5), no faint file loaded: ξ UMa closes the Great Bear's hind foot (figure line ends on the star), ξ Sco, γ¹ Vel beside γ², the star 90″ south-west of Acrux, η Car in the nebula, Mizar B beside Mizar at a 1° field; first frame time as before.
-- Tap γ¹ Vel: sheet shows magnitude 4.27, type B1IV, Catalogue "TYC 8140-6534-1 · HD 68243", the Source row, no distance rows, rise/set; the selection mark follows the star; survey photo opens at its position.
-- Tap ξ UMa: sheet shows HIP 55203 · HD 98230, no distance (no parallax), proper motion 0.745″ per year; at 3000 BCE the star has moved about 1° and the figure line follows it.
-- Search: "xi UMa"/"ξ UMa" and "Alula" find ξ UMa; "HD 68243" finds γ¹ Vel; "TYC 8140-6534-1" returns the main-list star (id hip:1533489176), "TYC 4745-785-1" still returns the faint-file star; "HIP 1533489176" finds nothing.
-- Tools page star picker and Showpieces still resolve every "hip:" id (none of the old ids changed).
-- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star.
-- Deep-sky marks: Atlas with Settings > Faintest stars at 10, 10° field in Virgo: galaxies to magnitude 12 only (none of 12.1 to 14), Messier objects all present; default settings at 110°, 60° and 10° fields, and limit 8 at 27°: the same marks as the previous build; Match my sky unchanged.
+- Search "xi UMa" in the app after the fix (DECISIONS 2026-12-11 Tier 2 sky view; unit-tested). The rest of this line passed 2026-12-11.
+- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star. [2026-12-11 not run: needs the previous build side by side]
+- Deep-sky marks at default settings (110°, 60°, 10°) and limit 8 at 27°: the same marks as the previous build. [2026-12-11 not run: needs the previous build; the limit-10 rule (galaxies to 12, every Messier kept) read in drawDeepSky]
 
 ### Radial velocities and space motion (Fable round 4)
-- `StarProjector.Project(CatalogStar)` equals `Project(ra, dec, pm, pm, plx, rv)`, and its RA/Dec of date agrees with `PositionAt` precessed (the details sheet's two routes agree).
-- `StarProjector.Altitude(..., rv)` equals `Project(...).AltDeg` for α Cen at 3000 BCE (telescope targets list and details sheet agree).
 - SUPERSEDED (Sirius RV now -7.7 km/s). As first written: Details sheet in the app: Sirius shows "Radial velocity −5.5 km/s (approaching)"; a star without one has no such row; α Cen A and B show the same proper motion (3.686″) and distance (4.37 light-years).
-- Sky view at 3000 BCE and 10,000 BCE: α Cen A and B drawn as one close pair (not two stars half a degree apart); constellation figures unbroken; no star jumps when the date crosses a 0.1-year step.
+- Sky view: no star jumps when the date crosses a catalogue re-send step. [2026-12-11: the catalogue epoch stayed at −4998.5 through a whole year at 3000 BCE, so no step was crossed; α Cen A and B as one 8″ pair and unbroken figures at 3000 BCE and 10,000 BCE passed]
 
 ### Sky view observing aids (Fable round 4)
 - Settings › Instruments: add one of each kind (the form's fields change with the kind), bad numbers show the error line and add nothing, Remove works, removing the shown instrument turns the outline off and removing an earlier one keeps the outline on the same instrument.
