@@ -88,7 +88,8 @@ public static partial class HistoricalEclipses
 {
     /// <summary>
     /// Dip of a flat (sea or plain) horizon seen from <paramref name="eyeHeightM"/> metres above it, degrees, with
-    /// standard terrestrial refraction: 1.76′ √h (the navigators' formula). 10–15 m on the walls of Babylon: 0.09–0.11°.
+    /// standard terrestrial refraction: 1.76′ √h (the navigators' formula, Bowditch, NGA Pub. 9, 2019, vol. 1,
+    /// appendix B). 10–15 m on the walls of Babylon: 0.09–0.11°.
     /// </summary>
     public static double HorizonDipDeg(double eyeHeightM) => 1.76 / 60 * Math.Sqrt(Math.Max(0, eyeHeightM));
 }
