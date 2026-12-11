@@ -2,6 +2,16 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 Tier 2 app checks, Tools cards: what they found
+- **Historical eclipses, lunar contacts table:** the Sun column printed an ASCII hyphen ("-27°") where every other
+  altitude uses the minus sign (−). Fixed in the card.
+- **ObserverClock** (sundial LAT = LMT + equation of time, −4.9 min on 2026-01-04 and −0.2 min on 2026-04-14 at
+  44.42° E; a fixed UTC+3 the same at −135 and 2026; local ↔ UT round trip within 1 s) is now a Core test
+  (`EclipseRecordTests`), not an app check.
+- **Line overtaken by later work, not a bug:** "With Other place the note under the list says the sky is drawn for the
+  app's site" dates from round 4; since round 6 "Sky ›" visits the typed place (amber label), and the note says so.
+  The record-statement kinds grew from 9/3 (round 6) to 11/5 (round 8 added "rose/set eclipsed by…").
+
 ## 2026-12-11 Tier 2 app checks, sky view: what they found
 - **Survey photo of a bright star was useless.** A 12′ DSS2 cutout of Vega, Arcturus, Sirius or Altair showed flat
   colour or noise: on the plates a bright star is a saturated disc wider than 12′ (Altair's fills it, Sirius's is

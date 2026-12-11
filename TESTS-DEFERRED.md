@@ -244,20 +244,8 @@ Sky-view checks assume the default site unless a line names another.
 - Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker. [2026-12-11 not judged: needs a date with the quarter Moon up beside Sagittarius]
 
 ### Historical eclipse tool (Fable round 4)
-- Tools page: the card shows after the heliacal card; default years are the clock's year ± 25; BCE/CE selects work (1 BCE = astronomical 0); swapping from and to still searches the right span.
-- "Other place" shows lat/lon/height fields prefilled with the site; a latitude of 95 gives the message and no search.
-- A span over 500 years is cut to 500 with the message naming the years searched.
-- Find eclipses: the button shows "Searching… n %", the page stays responsive (scrolls) meanwhile, Cancel stops it with "Search cancelled", leaving the page mid-search does not throw.
-- Results: count line "n of m eclipses · place"; "Seen here only" and "Penumbral" filter without a new search; more than 200 rows shows "Show more".
-- Tap a solar row: greatest eclipse, kind, ΔT, window rows with percentages, the five-row ΔT table (tap a row: contacts table follows it), totality duration; text wraps and the tables scroll sideways on the phone.
-- Tap a lunar row: contacts table with five altitude columns and the Sun column; P/U notes readable on the phone.
-- "Sky ›" on a solar row opens the sky view paused at the local maximum with the Sun selected, and the Sun is visibly eclipsed for a place inside the path; on a lunar row the Moon is selected at greatest eclipse.
-- With "Other place" the note under the list says the sky is drawn for the app's site.
-- SUPERSEDED (threshold now about 1130 BCE). As first written: DateNotice under the buttons warns for a span centred before about 1300 BCE and is silent for modern years.
-- Changing the ΔT model in Settings and searching again changes the nominal ΔT and σ on the card (model name shown).
 
 ### Source check of from-memory values
-- App: the caution flag now appears when animating across about 1130 BCE (not 1300 BCE); DateNotice warns for a span centred before about 1130 BCE.
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
 - SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (12,001 s in 11,256–12,179; Qufu 20,259 s; 97 s)). As first written: Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
@@ -269,16 +257,6 @@ Sky-view checks assume the default site unless a line names another.
 - Solar-system view: no jump when animating across 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE. (All planets and Pluto on their orbits at 9999 BCE and 9999 CE, and animating across 9501 BCE, passed 2026-12-11.)
 
 ### ΔT refit and eclipse extras (Fable round 6)
-- Supersedes under "Binary motions, ΔT lunar correction, grid culling (Fable round 5)": `DeltaT.LunarEphemerisCorrection` is 33.3 s at −135, 89.9 s at −708, 96.7 s at −762, 164.2 s at −1222, 591.9 s at −2999 (0 at 755 and after, 0 for NaN, zero slope at 755).
-- Supersedes there: card values are now 136 BCE Babylon nominal 12,001 s inside 11,256–12,179; 181 BCE Chang'an 12,556 s inside 11,828–12,751; 709 BCE Qufu (35.53° N 117.02° E) nominal 20,259 s, 7 s below the window 20,266–21,200; Time systems card at 763 BCE shows ΔT 97 s (not 122 s) above the published value.
-- Settings › ΔT model: both descriptions end "0.42 s × centuries before 755, squared: 97 s at 763 BCE".
-- Card: search with "Other place" (Babylon 32.55, 44.42; 140–130 BCE; Solar), tap "Sky ›" on 15 Apr 136 BCE: the sky view shows the Sun totally eclipsed about 35° up in the east-south-east, the place label is the amber button "Viewing from 32.55° N, 44.42° E · ↩ <site>"; tapping it returns to the own site and the label is plain again.
-- Sky labels keep clear of the amber button (sky.js measures `.sky-loc`); on the phone it sits under the heading line and does not cover the buttons at the right.
-- Card, open a solar eclipse: "What a record says" row; kinds list for the Sun has nine entries, for the Moon three; choosing "A timed contact…" shows contact, value, unit, reference and ± fields on one wrapping row; "At another place" shows lat/lon.
-- Card: add "Total here", then "A timed contact" (first contact, 24 ° (UŠ), after sunrise, ± 2): two rows with ΔT ranges, an "All 2 together" row, and the sentence saying whether the nominal ΔT agrees or how many seconds and σ it is off; ✕ removes a row; opening another eclipse clears the list.
-- Card: a statement that cannot hold says "no ΔT within … of nominal"; invalid latitude or time shows the message and adds nothing; "Working… n %" and Cancel appear on the phone for a sweep at 3000 BCE.
-- Card, path sketch: amber band through or beside the white dot as the window table says (inside the band exactly when the nominal row says total/annular); blue dashes west and pink dashes east by the stated degrees; grid labels readable; for a modern eclipse (σ under a second) only the band and the note "less than the line's width"; for a partial eclipse no sketch.
-- Path sketch at 3000 BCE (σ over 2 h): the view widens (up to ± 70° of longitude) and the three bands stay inside it; at latitude 65° the scale stays true (band not stretched).
 
 ### Sightline warning while visiting a place (main session, 2026-12-10)
 
@@ -305,11 +283,6 @@ Sky-view checks assume the default site unless a line names another.
 - DateNotice under the button follows the typed year (caution before about 1130 BCE).
 
 ### Eclipse record statements (Opus round 8)
-- `ObserverClock` with `LocalClock.ApparentSolar` at 44.42° E: offset − LMT offset = equation of time (−4.9 min on 2026-01-04, −0.2 min on 2026-04-14); label "LAT"; `FromLocal(Local(t))` returns t within 1 s; FixedOffset uses the offset at −135 and 2026 alike.
-- Card: Other place, Clock = Standard time UTC+3, search, open an eclipse: an extra "UTC+3" column in the contacts table = UT + 3 h; "Sky ›": the time bar shows UTC+3 at a 136 BCE date and at a 2017 date; with Sundial it shows LAT; with Local mean time LMT; the device zone never appears for the typed place.
-- Card, What a record says: kinds list has "rose/set eclipsed by…" with magnitude, unit (fraction, fingers/digits, fēn 10, fēn 15) and ±; Timed shows contact and a grouped "Counted" list (moonrise, gēng and Moon altitude only for lunar; Sun altitude only for solar); each clock shows its own inputs (shí: branch with hours, half, kè, ±; gēng: watch, point, dusk kè; seasonal: "in hour no." / "hours passed"; altitude: unit, cubit size, side) and kè-day select for the Chinese ones.
-- Card: the Horizon row (Flat / Skyline ° / Eye height m with the dip shown, limb select) appears for horizon statements and not for sundial, mean time, kè and shí; the added row's text ends "horizon −0.10°, lower limb" when not flat.
-- Card: switching an open solar eclipse's "Counted" to gēng and then opening a solar eclipse falls back to "after sunrise"; invalid entries (kè over the day, hour 13, altitude 100°, skyline 20°) show a message and add nothing.
 
 ### Castor, γ Vir, Miras (Opus round 8)
 
@@ -328,11 +301,7 @@ Sky-view checks assume the default site unless a line names another.
 - Normal Stars card: "Babylonian zodiac" (on by default) adds a column on rows, a Zodiac column in the Normal Stars list (e.g. Regulus in A, Spica near 29° ABSIN around −100), and a detail line for mover and star.
 
 ### Source check 2 (Opus round 9)
-- Card: open a Song-dynasty eclipse (e.g. 1059 or 1221): "Song count" is ticked and the shí list reads zǐ 00:00–02:00; open a Tang or Ming eclipse: unticked, zǐ 23:00–01:00.
-- Card: "kè after midnight" 25 with ± 0.5 at Chang'an gives the same ΔT range as a sundial time of 6.12 h ± 0.24 h (6:07 ± 14 min); 100 is rejected ("0 to 99").
-- Card: the kè select reads "100 kè (to 1628)", "96 kè (Liang 507–544; from 1628, Qing)", "108 kè (Liang 544 – Chen c. 560)", "120 kè (5 BCE; Wang Mang)"; the note under the statements cites Suishu, Stephenson 2007, Sôma et al. 2004 and Huber and De Meis 2004.
 - Lunar crescent card: the rules legend names Bruin 1977 and Fatoohi 1998 for L12 and "his rough formula" for F; no verdict changes against the round-7 numbers.
-- Eclipse card: the eye-height dip for 12.5 m still reads 0.10° (formula unchanged, comment only).
 
 ### Round 9 follow-ups (main session)
 - Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.

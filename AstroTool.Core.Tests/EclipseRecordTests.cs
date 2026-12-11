@@ -391,4 +391,33 @@ public class EclipseRecordTests(ITestOutputHelper output)
         Assert.Equal(TimeSpan.FromMinutes(-330), LocalTimeZones.Create("UTC-05:30")!.BaseUtcOffset);
         Assert.Null(LocalTimeZones.Create("Europe/Rome"));
     }
+
+    [Theory]
+    [InlineData("2026-01-04T09:00:00Z", -4.9)]
+    [InlineData("2026-04-14T09:00:00Z", -0.2)]
+    public void Sundial_clock_is_mean_time_plus_the_equation_of_time(string utc, double eotMinutes)
+    {
+        // TESTS-DEFERRED Tier 2 "Eclipse record statements": at Babylon's 44.42° E the sundial clock (LAT) differs from
+        // local mean time by the equation of time, and converting there and back returns the instant.
+        var lat = new ObserverClock(null, Babylon.LongitudeDeg, kind: LocalClock.ApparentSolar);
+        var lmt = new ObserverClock(null, Babylon.LongitudeDeg, kind: LocalClock.MeanSolar);
+        var t = SkyTime.Parse(utc);
+        var (hours, label) = lat.Offset(t);
+        Assert.Equal("LAT", label);
+        Assert.Equal("LMT", lmt.Offset(t).Label);
+        Assert.Equal(eotMinutes, (hours - lmt.Offset(t).Hours) * 60, 0.1);
+        Assert.Equal(t.Ut, lat.FromLocal(lat.Local(t)).Ut, 1.0 / 86400);
+    }
+
+    [Fact]
+    public void Fixed_offset_clock_is_the_same_at_every_date()
+    {
+        var clock = new ObserverClock(LocalTimeZones.Create("UTC+03:00"), Babylon.LongitudeDeg, kind: LocalClock.FixedOffset);
+        foreach (var utc in new[] { "-0135-04-15T05:27:00Z", "2026-07-01T12:00:00Z" })
+        {
+            var t = SkyTime.Parse(utc);
+            Assert.Equal(3.0, clock.Offset(t).Hours, 9);
+            Assert.Equal(t.Ut, clock.FromLocal(clock.Local(t)).Ut, 1.0 / 86400);
+        }
+    }
 }

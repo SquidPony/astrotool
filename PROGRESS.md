@@ -1091,3 +1091,11 @@ emulation at 360/411 px). Owner's preferences.dat backed up first and **restored
   minimised-window start; leave-before-faint-part; a ΔT-model question (BCE flag identical in both models by the
   cautious σ); live sky, camera mode and alerts moved to [Tier 3].
 - Tools-card sections were not touched (next agent). End state: both compile checks pass; dotnet test 671/671.
+
+## Tier 2 app checks: Tools cards (2026-12-11)
+In progress (branch worktree-agent-a8c8c8b07b52548a3, Windows app on a hidden desktop, CDP 9371; phone widths by
+emulation). Owner's preferences.dat backed up to the session scratchpad (t2b/prefs-backup), SHA-256
+6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e; **restore it at the end** (the app instance of
+this run changes it: ΔT model switched and back, etc.).
+- Done: Historical eclipses (tool, ΔT refit extras, record statements, Source check 2 eclipse lines).
+- Next: crescent, Normal Stars, planet phenomena / Goal-Year, curvigram, MUL.APIN, zenith, medicine wheels, archaeo audit.
