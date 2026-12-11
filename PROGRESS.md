@@ -1035,3 +1035,11 @@ Tier 1 merged 2026-12-11 (archaeo c6f5142, eclipses/ΔT 218374d, sky/deep time a
 Babylonian test group still running. Tier 2 split in two sequential halves because every Windows instance shares the
 owner's preferences.dat (%LOCALAPPDATA%\User Name\com.squidpony.astrotool\Settings): each QA agent backs it up first and
 restores it (hash-checked) at the end. Half A (sky view, layers, settings) running; half B (Tools cards) after it.
+## Tier 2 app checks: sky view (2026-12-11)
+IN PROGRESS (branch worktree-agent-af9ffa4718138fbae). **The owner's preferences.dat is being changed by the QA app:**
+backup at `C:\Users\rogue\AppData\Local\Temp\claude\s\987335224141\scratchpad\t2a\prefs-backup\preferences.dat`,
+SHA-256 6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e. If this session stops: stop the QA app
+(pid in artifacts/qa/app.pid), copy the backup over `%LOCALAPPDATA%\User Name\com.squidpony.astrotool\Settings\preferences.dat`
+and check the hash.
+- Done: Milky Way, survey photo, Tycho-2, missing bright stars, radial velocities (and their Tier 0 lines).
+- Fixed: survey field for bright stars; search by "xi UMa".
