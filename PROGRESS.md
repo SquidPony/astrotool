@@ -1255,3 +1255,7 @@ sightlines by import, edited the binoculars 6.5° → 7° → 6.5°, and switche
   Cache folder (nothing deleted there by rule; the app overwrites them on the next export). Tier 3 lines annotated.
 - Owner question (default kept): ꜥbwt "Rigel, or β Eri" rises with Cursa (whichever rises first); use the first-named?
 - End state: both compile checks pass; dotnet test 838/838.
+
+## 2026-12-11 09:00 PT: PC rebooted on its own
+Checked after the reboot: feat/make-functional clean and equal to origin (0ef920b, version 1.19.0); no uncommitted work in
+any agent worktree. Only the 1.19.0 APK build was killed (MSB4166); rebuilding. Next: install 1.19.0, cold start, release.
