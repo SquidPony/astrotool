@@ -23,6 +23,14 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   button is highlighted and shows the true field ("6.5°", "49′"), so the phone user knows which without a label
   that may be hidden. In the column, not a new place, so the labels' keep-clear boxes cover it already. No toast:
   toasts here stay until tapped.
+- **Field stop.** A telescope instrument may give the eyepiece's field stop diameter instead of its apparent field:
+  true field = field stop / telescope focal length × 57.2958° (the stop is the ring at the focal plane that bounds
+  the view, so this is exact whatever the eyepiece's distortion; apparent field ÷ magnification can be a few per cent
+  out for wide-field designs). Formula as in Tele Vue's eyepiece specifications and Harrington's "Star Ware", both
+  from memory, not re-read. Stored as a new `FieldStopMm` (0 = not given): settings saved before load unchanged.
+  The editor also saves the apparent field that gives the same circle (stop / eyepiece focal × 57.2958°), so a build
+  from before field stops shows the same field; when both are present the field stop wins. Existing instruments
+  cannot be edited (as before: remove and add).
 
 ## 2026-12-10 Babylonian zodiac, Goal-Year texts, ΔT ± σ for planet phenomena (Opus round 9)
 Code: `AstroTool.Core/Sky/BabylonianZodiac.cs`, `Sky/GoalYear.cs`, `PlanetPhenomena.DeltaTDayShifts`,

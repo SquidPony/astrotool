@@ -126,13 +126,14 @@
         <div class="card-title">Instruments: field of view</div>
         <div class="note-dim" style="margin-top:0">The sky view draws the true field of one of these, to scale, at the centre of the view or on the selected object:
             choose it under Layers › Field of view. Binoculars: the field printed on them. Telescope: eyepiece apparent field ÷ magnification, where
-            magnification = telescope focal length ÷ eyepiece focal length. Camera: a frame from the sensor's size and the focal length, level with the horizon unless turned.</div>
+            magnification = telescope focal length ÷ eyepiece focal length; or, exact for any eyepiece, its field stop diameter ÷ telescope focal length × 57.3°
+            (makers such as Tele Vue list the field stop). Camera: a frame from the sensor's size and the focal length, level with the horizon unless turned.</div>
         @for (int i = 0; i < Sky.Options.Instruments.Count; i++)
         {
             int k = i;
             var ins = Sky.Options.Instruments[k];
             <div class="row">
-                <span class="grow">@ins.Label()@(Sky.Options.Fov && Sky.Options.FovPick == k ? " (shown)" : "")</span>
+                <span class="grow">@ins.Label()@(ins.UsesFieldStop ? $" (field stop {ins.FieldStopMm:0.#} mm)" : "")@(Sky.Options.Fov && Sky.Options.FovPick == k ? " (shown)" : "")</span>
                 <button class="btn-astro" title="Remove @ins.Name" @onclick="() => RemoveInstrument(k)">Remove</button>
             </div>
         }
@@ -155,7 +156,20 @@
                 {
                     <label>Telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
                     <label>Eyepiece focal length (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iEyepiece" /></label>
-                    <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
+                    <label>Field from
+                        <select class="astro-input" @bind="_iFieldBy" aria-label="Eyepiece field given by">
+                            <option value="apparent">Apparent field (approximate)</option>
+                            <option value="stop">Field stop diameter (exact)</option>
+                        </select>
+                    </label>
+                    @if (_iByStop)
+                    {
+                        <label title="The diameter of the ring inside the eyepiece barrel that bounds the view">Eyepiece field stop (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iStop" /></label>
+                    }
+                    else
+                    {
+                        <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
+                    }
                 }
                 else
                 {
@@ -306,7 +320,9 @@
 
     // New instrument form (Instruments card).
     private string _iKind = Instrument.Binoculars, _iName = "";
-    private double _iField = 6.5, _iFocal = 600, _iEyepiece = 25, _iApparent = 52, _iSensorW = 23.5, _iSensorH = 15.6, _iRot;
+    private double _iField = 6.5, _iFocal = 600, _iEyepiece = 25, _iApparent = 52, _iSensorW = 23.5, _iSensorH = 15.6, _iRot, _iStop = 22.7;
+    private string _iFieldBy = "apparent";
+    private bool _iByStop => _iFieldBy == "stop";
     private string? _iMessage;
     private bool _iError;
 
@@ -318,7 +334,10 @@
             TrueFieldDeg = _iKind == Instrument.Binoculars ? _iField : 0,
             FocalLengthMm = _iKind == Instrument.Binoculars ? 0 : _iFocal,
             EyepieceMm = _iKind == Instrument.Telescope ? _iEyepiece : 0,
-            ApparentFieldDeg = _iKind == Instrument.Telescope ? _iApparent : 0,
+            // With a field stop, the apparent field saved beside it is the one giving the same true field, so a build from
+            // before field stops (which reads only ApparentFieldDeg) draws the same circle.
+            ApparentFieldDeg = _iKind != Instrument.Telescope ? 0 : _iByStop ? Instrument.ApparentFieldFromStop(_iStop, _iEyepiece) : _iApparent,
+            FieldStopMm = _iKind == Instrument.Telescope && _iByStop ? _iStop : 0,
             SensorWidthMm = _iKind == Instrument.Camera ? _iSensorW : 0,
             SensorHeightMm = _iKind == Instrument.Camera ? _iSensorH : 0,
             RotationDeg = _iKind == Instrument.Camera ? _iRot : 0,

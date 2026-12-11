@@ -652,4 +652,7 @@ Branch worktree-agent-ae9407df9d5ef2e99. Compiled only; checks in TESTS-DEFERRED
 Done:
 - Grid of date on the true equator and equinox (engine nutation, IAU 2000B 5 terms), at every date.
 - ◎ button in the sky view's button column cycles off → instruments → off (Home.razor `NextInstrument`).
-Left: field stop.
+- Field stop for eyepieces (`Instrument.FieldStopMm`, Settings › Instruments "Field from"); old settings load
+  unchanged (console check of the JSON only).
+Left: nothing of the three. Not done: a mean-of-date grid beside the true one (would be a second matrix per frame);
+editing a saved instrument in place.
