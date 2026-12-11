@@ -1227,3 +1227,6 @@ checks pass; `dotnet test AstroTool.Core.Tests` 800 + new decan tests pass. App 
   AE.DefineStar(Body.Star1, …) without lock (StarSlot.Gate), racing the locked Heliacal.Find users in parallel tests.
 - Left: merge; in-app checks; Android compile. Owner questions in DECISIONS (Lull vs Leitz default, Stellarium figures
   as defaults, the unsourced Pleiades note, 1830 BCE/Thebes default, CC BY 4.0 for decans.json).
+Round 16 merged (fe7fe5b field data export, 6e6c73e Egyptian decans). Flaky MedicineWheel heliacal test traced to
+SkyEngineJplTests redefining the shared Body.Star1 slot without StarSlot.Gate; the test now uses its own Star7 slot.
+838/838 tests pass three runs in a row.

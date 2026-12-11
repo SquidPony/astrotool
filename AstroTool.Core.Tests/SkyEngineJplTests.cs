@@ -93,10 +93,10 @@ public class SkyEngineJplTests
         double years = new AstroTime(When).tt / 365.25;
         double decNow = dec + pmDec * years / 3.6e6;
         double raNow = ra + pmRa * years / 3.6e6 / Math.Cos(dec * Math.PI / 180) / 15.0;
-        AE.DefineStar(Body.Star1, raNow, decNow, 1000);
+        AE.DefineStar(Body.Star7, raNow, decNow, 1000);   // own slot: Star1 belongs to the app code under StarSlot.Gate
         var time = new AstroTime(When);
         var obs = new Observer(Nyc.LatitudeDeg, Nyc.LongitudeDeg, Nyc.HeightM);
-        var eq = AE.Equator(Body.Star1, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
+        var eq = AE.Equator(Body.Star7, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
         var hor = AE.Horizon(time, obs, eq.ra, eq.dec, Refraction.None);
 
         AssertAngle(hor.altitude, mine.AltAirlessDeg, OneArcminDeg, $"{name} altitude");
