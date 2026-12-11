@@ -787,3 +787,27 @@ for a decision or a test:
   place, i.e. the visited one while a guest place is shown.
 - HistoricalEclipses.Records.cs:287 NearestRiseSet is the first event after x − 0.52 d, not the nearest: a count "after
   sunrise" of more than ~12.5 h is measured from the next sunrise (negative). Unlikely in records.
+
+## Review of Babylonian tools (Opus round 13)
+Read BabylonianCalendar, BabylonianZodiac, PlanetPhenomena, GoalYear (+ .Moon, .Compare), LunarCrescent, NormalStars,
+CloseApproaches, MulApin, HistoricalEclipses.Saros and their six cards. Checked numerically in a scratch console
+(rv13a): calendar labels and MonthLunation against all 8,670 P&D months (0 wrong); label sequence −2500 to 2500
+(61,843 lunations, no gaps or wrong intercalations); DateOf one second either side of each day's sunset (0
+problems, 700 instants, 1500 BCE to 1300 CE); 6-month block months against one continuous 29-or-30-day chain over
+all of P&D (0 differences with Schoch's rule); Saros early phase (Ptolemy's −720/−719 eclipses on rows 18, 20, 21);
+Goal-Year SE 194 (planets and Moon plausible: ŠÚ/na/ME/GE₆ rms 0.5–1 UŠ); the text-compare parser on sample lines.
+One fix (TESTS-DEFERRED). Open doubts, not changed:
+- GoalYear.Compare.cs:244 (`SixName`): "case optional" folds "NA" to na (sunrise → moonset). Sachs & Hunger write NA
+  for the first-crescent interval and na for the one after full moon, and LunarCrescentCard labels the first one
+  "NA", so a scholar typing "XII2 175 NA 11" is silently compared with na (in the sample, Δ 8.8 UŠ instead of
+  −17.5). Owner question: treat an all-capital "NA" as NAN (and say so in the help), or keep NAN only.
+- GoalYear.Compare.cs:270 (`ParseSexagesimal`): "4,17" is 4×60+17 = 257 UŠ by the texts' convention, which a user
+  with a decimal-comma keyboard may mean as 4.17. Documented, so not changed; a warning for Lunar Six values ≥ 60 UŠ
+  would catch it.
+- BabylonianCalendar.cs:243: each 6-month block takes one lunation of lead-in for the 29-or-30-day rule. Exact for
+  the calendar's rule (Schoch; no difference found), but a run of forced months longer than one could start a block
+  differently from the chain for other criteria; no card builds the calendar with another rule today.
+- GoalYear.Moon.cs:215 (`ComputeMonth`): when the calendar's evening has no moonset in the search window, NAN is
+  LagMinutes / 4 = NaN and would print as garbage; only at extreme latitudes.
+- LunarCrescent.cs:477: the Schaefer pass interpolates topocentric RA/Dec linearly over up to 4 h (diurnal parallax
+  sags a few arcminutes at mid-window); a few hundredths to 0.2 mag at 1–3° altitude. As Heliacal.cs does.

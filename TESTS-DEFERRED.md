@@ -660,3 +660,6 @@ list after the reset and delete lines as they are done.
 - Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place.
 - Settings while visiting a place: an amber note says it is a visited place; "↩ My site" returns home and refreshes the Observer card and the prefilled coordinates.
 - Sky view with data/mulapin.json missing or broken: one console error, no fetch per frame; the rest of the sky draws normally.
+
+## Review fixes, Babylonian tools (Opus round 13)
+- Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.
