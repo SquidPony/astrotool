@@ -86,16 +86,18 @@ def fk5(pmra_s_per_cy, pmdec_arcsec_per_cy, dec_deg):
 
 
 # 61 Cyg: Gaia DR3 1872046609345556480 (A), 1872046574983497216 (B); masses 0.690 and 0.605 Msun (Kervella et al.
-# 2008, A&A 488, 667). Radial velocity: the Pulkovo values of A and B (-65.9, -64.3 km/s) weighted the same way.
+# 2008, A&A 488, 667, table 3; checked 2026-12-10, arXiv:0806.4049). Radial velocity: the Pulkovo values of A and B (-65.9, -64.3 km/s) weighted the same way.
 _61CYG = pair((4164.209, 3249.614), (4105.976, 3155.942), 0.605 / (0.690 + 0.605), 286.00, -65.15)
 # 70 Oph: Gaia DR3 4468557611984384512 (A), 4468557611977674496 (B); masses 0.89 and 0.73 Msun (Eggenberger et al.
-# 2008, A&A 482, 631).
+# 2008, A&A 482, 631, table 1, from the orbit; checked 2026-12-10, arXiv:0802.3576).
 _70OPH = pair((206.525, -1107.492), (333.292, -1068.354), 0.73 / (0.89 + 0.73), 195.7, -7.7)
 # eta Cas: Gaia DR3 425040000962559616 (A), 425040000962497792 (B); masses 0.972 Msun (A: Boyajian et al. 2012,
-# ApJ 746, 101) and 0.57 Msun (B, K7 V; +-0.05, which is +-3 mas/yr here).
+# ApJ 746, 101, table 12, isochrone mass 0.972 +- 0.012) and 0.57 Msun (B: Fernandes et al. 1998, A&A 338, 455,
+# table 3, +-0.07, which is +-4 mas/yr here; that table's A is 1.00, which would move the result 0.7 mas/yr).
 _ETACAS = pair((1078.609, -551.133), (1144.693, -469.668), 0.57 / (0.972 + 0.57), 168.8, 8.5)
 # xi Boo: Gaia DR3 1237090738916392704 (A), 1237090738916392832 (B); masses 0.90 and 0.66 Msun (the values usually
-# quoted, after Fernandes et al. 1998, A&A 338, 455; written from memory, not re-read: +-0.03 in f is +-4 mas/yr).
+# quoted: Fernandes et al. 1998, A&A 338, 455, table 3, calibrated masses 0.90 +- 0.04 and 0.66 +- 0.07; checked
+# 2026-12-10: +-0.03 in f is +-4 mas/yr).
 _XIBOO = pair((127.468, -40.569), (133.376, -182.059), 0.66 / (0.90 + 0.66), 148.1, 1.3)
 # 36 Oph A and B: Gaia DR3 4109030160308317312, 4109030160308320128; two K1-K2 dwarfs of equal brightness (G 4.83,
 # 4.83), so equal masses.
