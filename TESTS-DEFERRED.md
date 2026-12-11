@@ -649,3 +649,6 @@ list after the reset and delete lines as they are done.
 - Unit: `MulApinRising.IdealDaysFromEquinox`: I 1 = −14, VI 25 = +160, XII 15 = −30; `MulApin.Wrap` keeps ±182.6.
 - Unit: `scripts/skycultures/build_mulapin.py` rebuilds mulapin.json byte-identical; every HIP in it is in stars.csv.
 - Android target compiles.
+
+## Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
+- Curvigram paste: tab-separated rows with decimal commas ("Temple 1<TAB>112,5<TAB>0,5<TAB>1,2<TAB>0,2", as a spreadsheet copies on a German or French system) give az 112.5, alt 1.2; comma-separated and semicolon lists unchanged.

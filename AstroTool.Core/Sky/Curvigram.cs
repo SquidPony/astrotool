@@ -641,7 +641,9 @@ public static class Curvigram
     private static bool TryNum(string s, char sep, out double v)
     {
         s = s.Trim().Replace('−', '-').Replace("°", "").Replace("+", "");
-        if (sep == ';') s = s.Replace(',', '.');
+        // Where the comma does not separate fields it is a decimal comma: semicolon lists, and the tab-separated text a
+        // spreadsheet copies on a system that writes 112,5.
+        if (sep != ',') s = s.Replace(',', '.');
         return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && double.IsFinite(v);
     }
 
