@@ -74,7 +74,7 @@ public sealed record GoalYearRow(GoalYearPeriod Period, string Letter, string Wh
 /// − 6 days (BM 41004) or − 5 days (BM 34560). Jupiter 71 and Mars 79 years: no correction in days in the texts
 /// (for Jupiter 71 years BM 34560 and the ACT give −5° or −6° in longitude).</para>
 /// </summary>
-public static class GoalYear
+public static partial class GoalYear
 {
     public static readonly IReadOnlyList<GoalYearPeriod> Periods = new GoalYearPeriod[]
     {
