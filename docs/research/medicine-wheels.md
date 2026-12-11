@@ -120,8 +120,8 @@ probably 1700**, in reasonable agreement with the tree-ring date 1760. Eddy's Fi
 ### 1.5 Dr. Ivy Merriot's research (core source; the main user)
 - Merriot, I. T. Fisher-Herriges 2014, PhD dissertation, American Studies, Montana State University, "Exploratory research of
   the Big Horn Medicine Wheel acting as an Indigenous place-based pedagogical instrument for learning sky-earth relationships,
-  skywatching fundamentals, and celestial mechanics" (232 pp.; https://scholarworks.montana.edu/handle/1/9132). **Full text
-  not read**: the repository answered 429 / dropped connections all session (not worked around). Abstract (as reported by the
+  skywatching fundamentals, and celestial mechanics" (232 pp.; https://scholarworks.montana.edu/handle/1/9132). Full text
+  read 2026-12-11 (PDF supplied by the owner): §1.6. Abstract (as reported by the
   repository record): oral histories collected; photographs of the wheel over 100 years compared; stars and Sun tracked through
   summer and fall for five years; findings: stones/cairns correspond to the north pole stars across the precession cycle; the
   28 segments correspond to stellar grid systems based on asterisms; the site's latitude suits detecting small changes in
@@ -136,10 +136,96 @@ probably 1700**, in reasonable agreement with the tree-ring date 1760. Eddy's Fi
 - In the card: her interpretation is quoted beside Eddy's and the critiques; the engine supplies the pole stars over the
   precession cycle with their swing in azimuth at the wheel (Thuban within 1° of the pole about 2800 BCE, Polaris now), the
   bright stars near the zenith by epoch (Capella passes 0.6° south of the zenith in 1000 CE and 1.2° north in 2000), and the
-  heliacal risings of the claimed stars at any epoch. Her measured azimuths (stones, spokes, the distant sighting stone) are
-  **not yet in the data**: they should come from her dissertation's tables with page numbers.
+  heliacal risings of the claimed stars at any epoch. **Full text read 2026-12-11: see §1.6.** She published no azimuth
+  table of her own; her numbers (Table 6.1, Image 6.7, Robinson's targets, epochs) are in the "Merriot 2014" data set.
 
-### 1.6 Oral traditions as published (cited, not reproduced in the app)
+### 1.6 Merriot 2014 (read in full)
+Dr. Ivy T. Fisher-Herriges Merriot, PhD dissertation, American Studies, MSU, April 2014 (the PDF the owner supplied; 232
+printed pages + front matter). **Pages below are printed page numbers** (PDF page = printed + 11). Nothing is quoted at
+length; her figures and tables are cited, not copied. Labels: (stated) = her text; (figure) = read off her figure here;
+(engine) = our computation (`Sky/Merriot2014.cs`, pinned in `MerriotDataTests.cs`).
+
+**Framing and method.** Her question is pedagogical: can the Wheel, in its Place, act as an instrument for learning sky-earth
+relationships (ch. 1–3, 6)? "Exploratory research" in Theisen & Adams's sense: generating hypotheses, not testing them
+(pp. 124–125). Method: Western science and Native Science together; ceremony and an Elder's prayer support before the work
+(pp. 1, 27); oral histories; photographs since about 1905 compared (p. 33); five seasons of night observing 2009–2014 with the
+naked eye, binoculars, a surveyor's transit, GPS, compass, an 8-inch Meade telescope (first instrumental work summer 2011,
+altitude–azimuth of stars) and landscape astrophotography (abstract; pp. 23, 131); her research team (note 177, p. 218)
+included Jack Robinson and R. Bargatze. She reports only the "objective knowledge … testable by anyone" (p. 27).
+What she **does not claim**: no conclusion about the builders' purpose, only the Wheel's possible pedagogical uses (abstract;
+pp. 30, 34, 152); "little ethnographic and no archaeological evidence" that it was built for teaching (p. 171); her role is
+"a role I studied, not 'The Role'" (p. 172). Chapter 4 retells Sheepeater (Aggretta via Allen 1913, with Dominick's and
+Loendorf's critiques, pp. 81–87), Crow, Cheyenne, A'aninin, Shoshone and Blackfeet histories; none tells of the Wheel's
+building (pp. 80, 99). Not reproduced in the app.
+
+**Measurements she reports.**
+- Latitude 44°49′32″ N (p. 135); no longitude. Wheel about 85 ft across (p. 8), rim 40 ft from the centre (p. 31), 28 spokes
+  (27 in Simms 1903 and Ransom's c. 1924 count, pp. 103, 139).
+- The northern horizon seen from the Wheel lies **below 0°** (2011 telescope altitudes, p. 131): Capella does not dip into the
+  gap but reaches its lowest point "right above the center of the dip"; moving the Wheel a little would lose this; details
+  promised to a peer-reviewed paper (p. 131). No numbers printed.
+- One of Grinnell's 1922 outlying stone circles aligns with the middle and easternmost cairns and a sharp ridge edge 180°
+  opposite (measured with M. Fulton, 21 Sep 2009; p. 105, note 144 p. 216); no azimuth printed. Image 5.3 (p. 122;
+  Bargatze 2009) gives six outliers at 71–277 ft (directions in `Merriot2014.Outliers` are read off the drawing, ±5°).
+- **No azimuth table of her own.** Her lines are Eddy's (1974) cairns; Images 6.2 and 6.6 are drawn on Eddy's and the 1958
+  WAS plans (note 197).
+
+**Findings (stated) and the engine's side.**
+1. *Solstice and stars, epoch.* Her field work "supported Robinson, not Eddy's, heliacal star positions", confirmed the
+   solstice sunrise, and dates the last alignment to **A.D. 1100 ± 100** (p. 23; "circa AD 1000", note 204 p. 221).
+   Robinson's figure "1000–1100 A.D." (Image 5.4, p. 123): F–A Pleiades (Eddy's Aldebaran crossed out), E–B Aldebaran,
+   F–B Spica (Rigel crossed out), F–O Sirius, F–D Fomalhaut, E–O / C–O solstice. Fries (1980) corrected Eddy for refraction
+   and got **A.D. 1270** (p. 118). (engine) On Eddy's measured lines at 1100: E–B Aldebaran +0.16°, F–B Spica +0.33°, F–O
+   Sirius 0.00°, F–D Fomalhaut +0.57° (derived azimuth) in declination; **F–A Pleiades (Alcyone) +4.3°**. Without F–A the
+   four star lines fit best at **A.D. 1075** (RMS 0.33°); with it, 850 (RMS 1.69°). With Eddy's 11° arcus visionis,
+   Aldebaran rises heliacally on the solstice morning at 1100 (−0.2 d). This sides with Merriot/Robinson/Fries against
+   Eddy's 1700, and matches our earlier finding that Eddy's 11° falls near A.D. 1190 (§1.3).
+2. *Capella the zenith star* (pp. 115–116, 128–134; Table 6.1 p. 161). Eddy missed Capella by treating it as circumpolar
+   (p. 115); it is the only bright star overhead, rolls through the northern dip and stays within 3° of the zenith A.D.
+   500–4500, closest about A.D. 3800; ecliptic latitude 22.53°, proper motion 0.0752″/0.4268″ a year (p. 133). (engine)
+   Table 6.1's "altitude above N horizon" column = Capella's lower culmination: equal to the engine's true altitude within
+   0.01° where Capella stays below the horizon, and to the sea-level refracted altitude (planetarium-style) within 0.05° where
+   refraction lifts it above (2000, 3000, 3800). Two rows differ: **A.D. 4000 printed +0°52.5′, engine −0°52.6′** (sign);
+   **A.D. 6000 printed −8°03.5′, engine −8°30′**. The "zenith above the Wheel" column is **1.0°–1.8° below** the engine's
+   upper-culmination altitude in every row, so it is a different quantity (perhaps read off the meridian); her conclusions
+   hold: of the table's years Capella culminates nearest the zenith in 3800 (0.05°), and within 2.1° of it from 500 to 4500.
+   Ecliptic latitude (J2000) 22.86° here (0.33° more); proper motion agrees with the catalogue (75.25, −426.89 mas/yr).
+3. *Vega and Capella on the meridian about A.D. 4000* (p. 134; Image 6.1). (engine) Right ascensions 180° apart in 4018; in
+   4000 Vega is at lower culmination 2.9° below the true horizon when Capella culminates 0.5° from the zenith (her figure: 0°).
+4. *The "sweet spot" near 45°* (p. 135): a zenith star stays longest, and rising points move more over precession than at the
+   equator. (engine) True versus the equator (Aldebaran 11.8° vs 8.3° between 1000 BC and A.D. 1000), but the shift keeps
+   growing with latitude (17.4° at 60° N): no optimum at 45° for that quantity.
+5. *Pole stars and the precession circle* (pp. 147–149; Images 6.6, 6.7 p. 160): rim, cairns and the small outlying circle
+   mirror the circle of north pole stars around the ecliptic pole (Polaris, Thuban, τ Her, Vega, Deneb, Alderamin, "Kuhrah"
+   = Kurhah, ξ Cep); Deneb sits in the small circle at its proportional distance; the Wheel is a mirror image of the sky;
+   even the flattened side is needed. (figure + engine) The star markers of Image 6.7 follow the stars' ecliptic longitudes
+   in mirror image within 4° after one rotation (as she says). On Eddy's surveyed cairns, putting Deneb on cairn E: Polaris
+   falls 7° from C, Vega 10° from F; Thuban, τ Her, Kurhah and Alderamin fall 17°–31° from the nearest cairn, on the rim (her
+   figure puts them on the rim). Deneb's ecliptic co-latitude / obliquity = 1.28; cairn E / rim radius ≈ 1.32 by Eddy's
+   description (p. 1035), 1.08 by his Table 1 separations. Nearest approaches in one cycle: Thuban 2798 BCE 0.1°, τ Her 7608
+   BCE 0.5°, Polaris 2102 0.46°, Kurhah 6688 1.2°, Alderamin 7538 1.9°, Deneb 10201 7.5°, Vega 13593 5.7°.
+6. *28 segments* (pp. 138–142; Image 6.2, a Chinese xiu chart with French labels laid on Eddy's plan): large and small
+   sections coincide; she asks for the "angular mathematical details" to be studied. Not testable: no spoke azimuths printed.
+7. *Design elements* (Table 6.2 p. 162; summary pp. 40, 153, 170–171): rim = precessional ecliptic north circle; spokes =
+   segmented star chart; cairns = precessional star positions; outliers = long-baseline watch posts; northern horizon =
+   circumpolar rotation; latitude = sweet spot; Capella's path; flattened side = equation of time. Each marked yes / possible.
+8. *Precession constants*: 24,000-year cycle after Vedic sources (note 46 p. 207), a day of season drift per 66.6 years
+   (pp. 35, 148). (engine) The app's precession (Vondrák et al. 2011) turns once in 25,774 years at J2000: a day per 70.6 years.
+9. *Dating and context*: Majorville (Calder 1977) dated to about 3200 BC as evidence for the design's antiquity (pp. 36, 106;
+   note 48: those dates may need reappraisal); a hearth twenty feet from the rim about 4350 BP (p. 106); the 1958 tree-ring
+   wood came from a cairn wall, not a foundation (pp. 37, 105).
+
+**Relation to Eddy 1974 and the critiques.** She accepts Eddy's solstice line and his survey but criticises his star work:
+Lockyer's extinction angles and Hawkins's Stonehenge chart instead of site knowledge, Capella missed (pp. 115–116); Brumley's
+point that the error margins are too wide (p. 115) she answers with long-baseline sighting from the outliers rather than a
+pole in the hub (pp. 137–138); Fries and Robinson on refraction (p. 115). She sides with Robinson (1986), whose test required
+all cairns to fit bright stars in the same year and season (p. 118), and notes Kelley & Milone's call for explanations of the
+unexplained cairns (p. 119). She does not discuss Schaefer 1986, Haack 1987 or Vogt 1993; the look-elsewhere critique in
+§1.4 applies to Robinson's set as to Eddy's (the app lists other bright stars inside each line's range).
+
+**Questions for her**: PROGRESS.md, "Merriot 2014 in the medicine-wheel card (2026-12-11)".
+
+### 1.7 Oral traditions as published (cited, not reproduced in the app)
 - Eddy 1974 p. 1035: local Indians at discovery knew the wheel but "none interviewed knew its precise location or its
   purpose"; it was there when they came, or made "by people who had no iron"; p. 1036 a Crow name reported as "the Sun's
   Tipi" (Casper Herald Tribune 1941) and a Crow explanation "it was built before the light came" (Sheridan Post 1923),
