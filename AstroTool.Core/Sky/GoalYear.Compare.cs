@@ -241,7 +241,9 @@ public static partial class GoalYear
         return (i + 1, inter);
     }
 
-    private static string? SixName(string s) => Fold(s) switch
+    // "NA" in capitals is the first-crescent interval (as the Lunar Six card and Sachs–Hunger label it); only lower or
+    // mixed case "na" is the full-moon one. Everything else is case-blind.
+    private static string? SixName(string s) => s.Trim() == "NA" ? "NAN" : Fold(s) switch
     {
         "nan" or "na1" => "NAN",
         "su" or "shu" => "ŠÚ",

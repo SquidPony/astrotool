@@ -663,3 +663,4 @@ list after the reset and delete lines as they are done.
 
 ## Review fixes, Babylonian tools (Opus round 13)
 - Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.
+- Compare with a text: "XII2 175 NA 11" is read as NAN (same row as "NAN 11"); "XII2 175 na 11" and "Na" stay the full-moon na.

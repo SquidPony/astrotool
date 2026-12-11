@@ -811,3 +811,9 @@ One fix (TESTS-DEFERRED). Open doubts, not changed:
   LagMinutes / 4 = NaN and would print as garbage; only at extreme latitudes.
 - LunarCrescent.cs:477: the Schaefer pass interpolates topocentric RA/Dec linearly over up to 4 h (diurnal parallax
   sags a few arcminutes at mid-window); a few hundredths to 0.2 mag at 1–3° altitude. As Heliacal.cs does.
+
+## Round 13 (code review) merged (2026-12-11)
+Two Opus reviewers over rounds 8–12: dff890b (curvigram decimal-comma paste, horizontal gnomon facing, sightline after
+"My site"), 5af9e04 (Saros solar row-1 date a day late half the time). Main session: alerts on the saved site, Settings
+note while visiting, MUL.APIN fetch once, "NA" = NAN in the compare box. Open doubts in the two review sections above
+(owner: decimal comma "4,17" in the compare box is read as sexagesimal 4,17 = 257 UŠ).
