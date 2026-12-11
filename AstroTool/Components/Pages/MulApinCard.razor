@@ -175,7 +175,7 @@
     private static readonly (string, double)[] Places = { ("Babylon", 32.54), ("Nippur", 32.13), ("Uruk", 31.32), ("Assur", 35.46), ("Nineveh", 36.36) };
     private const int ScanFrom = -2499, ScanTo = 1; // 2500 BCE – 1 CE, 25-year steps on round historical years
 
-    private sealed class Entry
+    public sealed class Entry
     {
         public int N { get; set; }
         public int Line { get; set; }

@@ -732,10 +732,17 @@ since 1.15.0. Next: a 1.16.0 APK; deferred tests after the Fri 2026-12-11 reset.
 (Schaefer 2007), Egyptian decans only if published identifications. Next: merge both, compile checks, push.
 
 ## MUL.APIN and decans (Opus round 12)
-Branch worktree-agent-adbd9102546b4cad0 (from feat/make-functional b135ef1). No tests or launches (rule until 2026-12-11).
-Plan: (1) sky layer "MUL.APIN stars" from wwwroot/data/mulapin.json (built by scripts/skycultures/build_mulapin.py
-from a spec of H&P 1989 / H&S 2018 identifications, as cited in the IAU All Skies Encyclopaedia's Planetarium
-Babylonicum, CC BY 4.0); (2) Tools card: the star list, the dated heliacal risings (I 1 … XII 15) and ziqpu pairs
-vs computed at an epoch and latitude, best-fit scan (Schaefer 2007, de Jong 2007); (3) decans only if published.
-- Done: research (sources in DECISIONS.md when written).
-- Next: data file + build script, then sky.js layer and the Layers checkbox.
+Branch worktree-agent-adbd9102546b4cad0 (from feat/make-functional b135ef1). No tests or launches (rule until 2026-12-11);
+console harness in the session scratchpad `mul12/harness`. Both compile checks pass; not merged. Details: DECISIONS.md top entry.
+- Done: `wwwroot/data/mulapin.json` (65 names of the star list, H&P 1989 / H&S 2018 identifications with page, certainty,
+  other views; builder `scripts/skycultures/build_mulapin.py`). Sky layer in sky.js (`CULT`, `drawCulture`; off by default,
+  Layers › MUL.APIN stars; `SkyOptions.MulApin`, old saved options load with it off: console-checked).
+- Done: Core `Sky/MulApin.cs` + Tools card `MulApinCard.razor` (one line after the Curvigram card): star list with sources,
+  34 dated heliacal risings and 13 ziqpu pairs vs computed at an epoch/latitude, scan of epoch × latitude (fixed I 15
+  anchor and free anchor). Fast model agrees with Heliacal.Find within 0.96 d. Anchor-free best 625 BCE, 31.5°, RMS 6.5 d
+  (shallow; ~68 %: 1250 BCE – 1 CE); Schaefer 2007 has 1370 ± 100 BCE at 35.1° (not reproduced; star choices and AV differ).
+- Left: decans (no published identification list read; skipped, not guessed); in-app checks (TESTS-DEFERRED.md, same
+  heading); Android compile; merge.
+- Owner questions (defaults applied): (a) which stars stand for each group in the rising scheme (default: the first of the
+  listed bright stars, `MulApin.cs`); (b) Hunger & Pingree's identifications as the drawn default, Hoffmann's (Stellarium) as
+  "other views" only; (c) ideal days scaled to the tropical year (× 365.24/360) rather than taken as real days.
