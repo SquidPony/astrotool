@@ -1171,7 +1171,8 @@
     function gridLine(pts, C, U, V, t0, dt) {
         const n = pts.length, src = new Float64Array(3 * n);
         for (let i = 0; i < n; i++) { src[3 * i] = pts[i][0]; src[3 * i + 1] = pts[i][1]; src[3 * i + 2] = pts[i][2]; }
-        return { n, src, C, U, V, t0, dt, hor: null, hst: null, vst: -1, vlo: 0, vhi: -1 };
+        const cir = new Float64Array([C[0], C[1], C[2], U[0], U[1], U[2], V[0], V[1], V[2]]);
+        return { n, src, cir, t0, dt, per: 2 * Math.PI / dt, hor: null, hst: null, vst: -1, vlo: 0, vhi: -1 };
     }
     const GRID_STEP = 3 * DEG;  // no two neighbouring points of a grid line are farther apart
     const GRID_REFR = 1.5 * DEG; // more than refraction moves a point (at most about 1 degree, at the horizon)
@@ -1220,16 +1221,18 @@
     // GRID_STEP (plus GRID_REFR for RA/Dec), so no segment that reaches the screen loses an end.
     const GOUT = new Float64Array(48), GRUN = new Int32Array(64);
     function gridRuns(line) {
-        const n = line.n, C = line.C, U = line.U, V = line.V, dt = line.dt, per = 2 * Math.PI / dt;
+        const n = line.n, q = line.cir, dt = line.dt, per = line.per;
+        const C0 = q[0], C1 = q[1], C2 = q[2], U0 = q[3], U1 = q[4], U2 = q[5], V0 = q[6], V1 = q[7], V2 = q[8];
         let no = 0;
         for (let k = 0; k < 16; k += 4) {
-            const nx = GPL[k], ny = GPL[k + 1], nz = GPL[k + 2], c = GPL[k + 3];
-            const nc = nx * C[0] + ny * C[1] + nz * C[2], nu = nx * U[0] + ny * U[1] + nz * U[2], nv = nx * V[0] + ny * V[1] + nz * V[2];
-            const A = Math.sqrt(nu * nu + nv * nv);
-            if (nc + A <= c) continue;  // the whole circle is inside
-            if (nc - A > c) return 0;   // the whole circle is outside
+            const nx = GPL[k], ny = GPL[k + 1], nz = GPL[k + 2];
+            const nu = nx * U0 + ny * U1 + nz * U2, nv = nx * V0 + ny * V1 + nz * V2, A2 = nu * nu + nv * nv;
+            // Outside where A cos(t - phi) > d, A = |(nu, nv)|.
+            const d = GPL[k + 3] - (nx * C0 + ny * C1 + nz * C2);
+            if (d >= 0 && d * d >= A2) continue;  // the whole circle is inside
+            if (d < 0 && d * d > A2) return 0;    // the whole circle is outside
             // Outside: t within w of the direction phi (in index units: within hw of mid, every `per` indices).
-            const hw = Math.acos((c - nc) / A) / dt, mid = (Math.atan2(nv, nu) - line.t0) / dt;
+            const hw = Math.acos(d / Math.sqrt(A2)) / dt, mid = (Math.atan2(nv, nu) - line.t0) / dt;
             for (let j = Math.ceil(-(mid + hw) / per), j1 = Math.floor((n - 1 - mid + hw) / per); j <= j1 && no < 48; j++) {
                 const lo = Math.max(0, Math.ceil(mid - hw + j * per + 1e-7)), hi = Math.min(n - 1, Math.floor(mid + hw + j * per - 1e-7));
                 if (lo > hi) continue;
@@ -1369,7 +1372,7 @@
     // Rebuilt when the date has moved a twentieth of a year (2.5 arcseconds of precession, under 1 of nutation).
     // Until a frame brings the matrix, and for 'eq', the J2000 grid. `lab`: the label places (every 15 degrees of RA
     // and 10 of declination), `labText`: the labels' words.
-    const GRID = { key: NaN, ofDate: false, trueEq: false, lines: null, m: null, epoch: 2000, lab: null, tag: '' };
+    const GRID = { key: NaN, ofDate: false, trueEq: false, lines: null, m: null, epoch: 2000, at: null, lab: null, labHor: null, labSt: null, tag: '', tagText: null };
     const GRID_DEC_TEXT = [], GRID_HOUR_TEXT = [];
     for (let dec = -80; dec <= 80; dec += 10) GRID_DEC_TEXT.push((dec > 0 ? '+' : dec < 0 ? '−' : '') + Math.abs(dec) + '°');
     for (let h = 0; h < 24; h++) GRID_HOUR_TEXT.push(h + 'h');
@@ -1400,6 +1403,7 @@
         GRID.key = epoch; GRID.ofDate = !!m; GRID.trueEq = trueEq; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at; GRID.lab = lab;
         GRID.labHor = new Float64Array(lab.length); GRID.labSt = new Int32Array(24 * 17).fill(-1);
         GRID.tag = m ? (trueEq ? ' · true equinox of date (' : ' · mean equinox of date (') + epochText(epoch) + ')' : ' · J2000';
+        GRID.tagText = GRID_DEC_TEXT.map(t => t + GRID.tag);
         return GRID;
     }
     // Hours along the grid's equator and degrees down the hour circle nearest the middle of the view; the degree
@@ -1417,8 +1421,8 @@
         tagged = Math.max(-80, Math.min(80, tagged));
         for (let dec = -80; dec <= 80; dec += step) {
             if (dec === 0 && tagged !== 0) continue; // the hour label sits there
-            const text = GRID_DEC_TEXT[(dec + 80) / 10];
-            gridLabel(grid, ra0 / 15, dec, dec === tagged ? text + grid.tag : text, dec === tagged ? PRI.track : PRI.hour, color, font);
+            const d = (dec + 80) / 10;
+            gridLabel(grid, ra0 / 15, dec, dec === tagged ? grid.tagText[d] : GRID_DEC_TEXT[d], dec === tagged ? PRI.track : PRI.hour, color, font);
         }
         for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) gridLabel(grid, h, 0, GRID_HOUR_TEXT[h], PRI.hour, color, font);
     }
