@@ -201,8 +201,6 @@ Sky-view checks assume the default site unless a line names another.
 - `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°. [2026-12-11: the panel shows whole degrees, which agreed with the sheet for the three rows tried; 0.01° needs a Core test]
 
 ### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
-- Sightline panel: pressure and temperature boxes (blank = 1010 hPa, 10 °C) change the refraction line and δ; "Pressure for site height" appears only above 150 m and fills the box; rows "Sun here" and "Moon here" show three values each; lunar matches read e.g. +28.58°.
-- Sightline panel at phone width: the six inputs and the longer notes fit; tooltips are not needed to read the conventions.
 - Tools › Epoch: each target shows "rises az centre (upper limb)"; at Stonehenge 2026 June solstice 49.7° (49.3°), major standstill N 41.0° (40.5°); "never" where a declination does not rise; Year row reads e.g. "2500 BCE = astronomical year −2499 (Julian calendar)".
 - Tools › Epoch: "The Sun by counting days" rows appear for 2026, 2000 BCE and 3000 BCE without delay or error (the solstice search runs once per page load).
 - Tools › Lunar extremes: intro shows ε ± i for the epoch; "Smallest northern monthly extreme" has a rise azimuth; scan time unchanged (one extra Moon position per extreme).
@@ -286,15 +284,8 @@ Sky-view checks assume the default site unless a line names another.
 - Planet card on the phone: Moon run time on the phone. [Tier 3] (The Lunar Six table scrolling sideways inside its frame at 360 px passed 2026-12-11 by emulation; the run takes 1.3 s on the PC.)
 
 ### Curvigrams (Opus round 11)
-- Tools › Curvigram: with saved sightlines, the list (inside "Choose sightlines") shows each with its altitude, ± values and δ; All/None and single ticks change the curve at once; deleting a field-log row updates the card.
-- Run the test: button shows "Testing… n %", Cancel stops it with "Test cancelled."; same seed twice gives the same p and peaks; another seed differs slightly.
-- Changing the epoch, limb, lunar lines or stars keeps a finished test; changing the structures or the horizon option drops it.
-- Plot: white curve, orange ticks, grey 95 % band and dashed mean after a test, z panel below with peak labels; yellow/blue/pink target lines with rotated labels not overlapping the curve badly; hover (Windows) or long-press (phone) on a line shows its title.
-- Plot range "all targets" widens to every line; "the data" keeps at least 20°; the SVG fits the phone's width and the text stays readable.
-- Stars box: "Sirius, Capella, xyz" draws two pink lines and says "Not found: xyz".
-- Horizon option "this site's skyline" appears only when a skyline is set, and the test then runs on it (compare p with "own altitude").
-- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ.
-- Sightline panel: "Save to log" message mentions the curvigram.
+- Run the test: Cancel stops it with "Test cancelled." [2026-12-11 not seen: with 5 sightlines even 5,000 runs finish in under 0.25 s, before Cancel can be pressed; try with a pasted list of a few hundred rows. Same seed twice gave the same p and peaks, another seed differed slightly: passed.]
+- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ. [2026-12-11 not run: Copy writes the system clipboard, which held the owner's own (HTML) content; run at the PC]
 
 ### Saros scheme and text comparison (Opus round 11)
 
@@ -319,7 +310,6 @@ Sky-view checks assume the default site unless a line names another.
 ---
 
 ### Review-doubt fixes (Opus round 14)
-- App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
 
 ### Medicine wheels (2026-12-11; Core tests MedicineWheelTests.cs pass; the card was compiled, never opened)
 - Tools › Medicine wheels: the card renders below Zenith passages; "About these sites" opens and reads correctly; the plan shows O and

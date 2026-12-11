@@ -1097,5 +1097,5 @@ In progress (branch worktree-agent-a8c8c8b07b52548a3, Windows app on a hidden de
 emulation). Owner's preferences.dat backed up to the session scratchpad (t2b/prefs-backup), SHA-256
 6eccdd6fe1fa81d67dd2bc7b61e9a9447e34bad1ff53ac62f3ff1dc71016007e; **restore it at the end** (the app instance of
 this run changes it: ΔT model switched and back, etc.).
-- Done: Historical eclipses (tool, ΔT refit extras, record statements, Source check 2 eclipse lines); lunar crescent; Normal Stars; planet phenomena with Goal-Year (planets, Moon, text comparison); Saros scheme.
-- Next: curvigram, MUL.APIN, zenith, medicine wheels, archaeo audit.
+- Done: Historical eclipses (tool, ΔT refit extras, record statements, Source check 2 eclipse lines); lunar crescent; Normal Stars; planet phenomena with Goal-Year (planets, Moon, text comparison); Saros scheme; Sightline panel; curvigram.
+- Next: MUL.APIN, zenith, medicine wheels, archaeo audit.
