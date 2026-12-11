@@ -680,3 +680,8 @@ fd59edb sky view (true-of-date grid, ◎ instrument cycling, field stop); Goal-Y
 Both compile checks pass; pushed. Android target not compiled since 1.14.0. Next: 1.15.0 APK (carries the
 Validation pin) and install; deferred tests after the Fri 2026-12-11 reset.
 1.15.0 (27eaff7) built (Android compiles; no NU1903) and installed on the phone 2026-12-10, cold start OK.
+
+## Opus round 11 (2026-12-10)
+(A) Curvigrams: declination statistics for saved / pasted orientations (Ruggles, skyscapeR method, Monte Carlo
+significance, target lines at epoch). (B) Babylonian Saros scheme (Steele 2000 / Britton) with actual eclipses
+marked; "compare with a text" entry on Goal-Year mode. Next: merge both, compile checks, push.
