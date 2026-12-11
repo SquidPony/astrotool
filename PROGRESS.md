@@ -1306,3 +1306,13 @@ any agent worktree. Only the 1.19.0 APK build was killed (MSB4166); rebuilding. 
 1.19.0 installed on the phone 2026-12-11 09:07 (cold start OK; logged in the StudioKit phone log, no messages) and
 published as GitHub release v1.19.0 (latest; download link verified, SHA-256 b3d3749b…94141136). Phone sharing now
 uses C:/code/StudioKit/scripts/dev/phone-log.ps1 (-As "AstroTool"), not messages to other sessions.
+
+## Deep-time accuracy audit (2026-12-11, independent check; branch worktree-agent-a834d629613f2135f)
+Goal: show whether accuracy degrades silently away from J2000, against references the fit never saw.
+Checks: (1) bodies vs fresh Horizons DE441 at ~44 new instants, −9999…+9999, TT; (2) stars vs ERFA (pyerfa
+starpm + ltpb) and Capella's culmination for Merriot Table 6.1; (3) precession matrix vs eraLtpb; (4) ΔT vs the
+authors' SMH 2016/2020 tables; (5) scan for numerical issues growing with |t|.
+Scratch (not in repo): C:\Users\rogue\AppData\Local\Temp\claude\s\987335224141\scratchpad\audit17 (venv, downloads).
+Permanent: AstroTool.Core.Tests/Fixtures/audit/ (reference tables + README) and DeepTimeAuditTests.cs.
+- Done: (in progress)
+- Next: OSV check + venv; Horizons fetch; ERFA tables; ΔT tables; tests; DECISIONS entry.
