@@ -817,3 +817,6 @@ Two Opus reviewers over rounds 8–12: dff890b (curvigram decimal-comma paste, h
 "My site"), 5af9e04 (Saros solar row-1 date a day late half the time). Main session: alerts on the saved site, Settings
 note while visiting, MUL.APIN fetch once, "NA" = NAN in the compare box. Open doubts in the two review sections above
 (owner: decimal comma "4,17" in the compare box is read as sexagesimal 4,17 = 257 UŠ).
+1.17.0 (263dd72) built and installed on the phone 2026-12-11, cold start OK.
+Next: after the Fri 2026-12-11 15:00 PT reset, work through TESTS-DEFERRED.md (start with the save-file and settings
+checks, then the cards by round), then a 1.17.x GitHub release (built without -Measure).
