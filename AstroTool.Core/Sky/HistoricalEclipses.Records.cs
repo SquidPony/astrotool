@@ -25,6 +25,13 @@ public enum RecordKind
     SetEclipsed,
     /// <summary>A contact was timed: <see cref="EclipseRecord.Contact"/> at <see cref="EclipseRecord.Value"/> hours by <see cref="EclipseRecord.Reference"/>, ± <see cref="EclipseRecord.Tolerance"/> hours.</summary>
     Timed,
+    /// <summary>
+    /// The Sun (Moon) rose eclipsed with magnitude <see cref="EclipseRecord.Value"/> ± <see cref="EclipseRecord.Tolerance"/>
+    /// (fraction of the diameter; umbral magnitude for the Moon) at the moment it rose (SMH 2016 table S14).
+    /// </summary>
+    MagnitudeAtRise,
+    /// <summary>The Sun (Moon) set eclipsed with magnitude <see cref="EclipseRecord.Value"/> ± <see cref="EclipseRecord.Tolerance"/> as it set.</summary>
+    MagnitudeAtSet,
 }
 
 /// <summary>
@@ -34,16 +41,66 @@ public enum RecordKind
 /// </summary>
 public enum RecordContact { Begin, CentralBegin, Maximum, CentralEnd, End }
 
-/// <summary>How a timed record counts its hours: from the nearest sunrise or sunset, or as sundial time (local apparent solar time, 12 = noon).</summary>
-public enum TimeReference { AfterSunrise, BeforeSunset, AfterSunset, BeforeSunrise, Sundial }
+/// <summary>
+/// How a timed record counts. The value and its allowance are in the unit of the reference:
+/// <list type="bullet">
+/// <item>equinoctial hours from the nearest sunrise, sunset, moonrise or moonset, or as local apparent solar time
+/// (<see cref="Sundial"/>, 12 = the Sun on the meridian, 0 or 24 = midnight) or local mean time (<see cref="MeanTime"/>,
+/// sundial minus the equation of time, e.g. a clepsydra set by the mean day);</item>
+/// <item>seasonal (temporal, unequal) hours: daylight, sunrise to sunset, in 12 (<see cref="SeasonalDay"/>, counted from
+/// sunrise) and the night, sunset to sunrise, in 12 (<see cref="SeasonalNight"/>, counted from sunset), at the place
+/// and date, with the record's horizon;</item>
+/// <item>Chinese night watches (<see cref="NightWatch"/>, gēng 更): the night from dusk to dawn in five equal watches,
+/// counted from dusk; dusk and dawn <see cref="EclipseRecord.DuskKe"/> ke after sunset and before sunrise;</item>
+/// <item>the altitude of the Sun or Moon's centre above the record's horizon in degrees, apparent (refracted), with
+/// <see cref="EclipseRecord.Side"/> for rising or setting.</item>
+/// </list>
+/// </summary>
+public enum TimeReference
+{
+    AfterSunrise, BeforeSunset, AfterSunset, BeforeSunrise, Sundial,
+    MeanTime, AfterMoonrise, BeforeMoonset, SeasonalDay, SeasonalNight, NightWatch, SunAltitude, MoonAltitude,
+}
+
+/// <summary>Which part of the disc on the horizon marks rising or setting: the first or last glimpse (upper limb), the centre, or the whole disc clear (lower limb).</summary>
+public enum Limb { Upper, Centre, Lower }
 
 /// <summary>
 /// One statement of a historical record about an eclipse, as seen from <see cref="Site"/>. <see cref="Value"/>: the
-/// magnitude (fraction of the Sun's diameter) for the magnitude kinds; equinoctial hours for <see cref="RecordKind.Timed"/>,
-/// with <see cref="Tolerance"/> the allowance either way in hours (at least one minute is always allowed).
+/// magnitude (fraction of the diameter) for the magnitude kinds; for <see cref="RecordKind.Timed"/> a time in the unit
+/// of <see cref="Reference"/> (equinoctial hours, seasonal hours, watches or degrees of altitude), with
+/// <see cref="Tolerance"/> the allowance either way in the same unit (at least one minute of time, or 0.1° of
+/// altitude, is always allowed).
 /// </summary>
 public sealed record EclipseRecord(RecordKind Kind, GeoLocation Site, double Value = 0, double Tolerance = 0,
-    RecordContact Contact = RecordContact.Begin, TimeReference Reference = TimeReference.AfterSunrise);
+    RecordContact Contact = RecordContact.Begin, TimeReference Reference = TimeReference.AfterSunrise)
+{
+    /// <summary>
+    /// Apparent altitude of the visible horizon where the body rises or sets, degrees: positive for walls or hills (a
+    /// measured skyline), negative for the dip of a flat horizon seen from above it (<see cref="HistoricalEclipses.HorizonDipDeg"/>).
+    /// Used for rising and setting, the hours counted from them, seasonal hours, watches, the largest phase seen, and
+    /// as the zero of altitude-timed records. 0 with <see cref="Limb.Upper"/> is the flat horizon of the rest of the tool.
+    /// </summary>
+    public double HorizonAltDeg { get; init; }
+
+    /// <summary>The part of the disc that marks rising and setting on that horizon.</summary>
+    public Limb Limb { get; init; } = Limb.Upper;
+
+    /// <summary>Altitude-timed records: +1 the body was rising (east of the meridian), −1 setting, 0 either.</summary>
+    public int Side { get; init; }
+
+    /// <summary>Night watches: dusk is this many ke after sunset and dawn as many before sunrise.</summary>
+    public double DuskKe { get; init; } = ChineseTime.DuskKe;
+
+    /// <summary>Night watches: ke in a day (100 for most dynasties, see <see cref="ChineseTime"/>).</summary>
+    public double KePerDay { get; init; } = 100;
+
+    /// <summary>The record's own words for the time, shown instead of the converted value ("shēn zhèng 2 ke").</summary>
+    public string? Wording { get; init; }
+
+    /// <summary>The flat horizon and upper limb used everywhere else in the tool (Astronomy Engine's rise and set).</summary>
+    public bool FlatHorizon => HorizonAltDeg == 0 && Limb == Limb.Upper;
+}
 
 /// <summary>A range of ΔT (absolute, seconds). Open ends run past the range that was searched.</summary>
 public sealed record DeltaTRange(double FromSeconds, double ToSeconds, bool OpenLow, bool OpenHigh);
@@ -67,8 +124,9 @@ public static partial class HistoricalEclipses
     /// The ranges of ΔT, within the eclipse's search range about its nominal value, for which <paramref name="record"/>
     /// holds at the record's site (Stephenson's method for one record). Total, annular and "not complete" come from the
     /// edges of the central path (<see cref="DeltaTWindow"/>); magnitudes, rising or setting eclipsed and timed contacts
-    /// from a sweep in steps of 30 s of ΔT with the ends bisected to half a second. Flat horizon, standard refraction,
-    /// upper limb; sunrise and sunset by Astronomy Engine. A kind that does not apply (a total lunar "path") gives no
+    /// from a sweep in steps of 30 s of ΔT with the ends bisected to half a second. Horizon: the record's own
+    /// (<see cref="EclipseRecord.HorizonAltDeg"/>, <see cref="EclipseRecord.Limb"/>); by default flat, upper limb,
+    /// standard refraction, sunrise and sunset by Astronomy Engine. A kind that does not apply (a total lunar "path") gives no
     /// range. Synchronous and CPU-bound: call it off the UI thread, inside the <see cref="DeltaT.Use"/> scope of the
     /// model the eclipse was found with.
     /// </summary>
@@ -76,10 +134,11 @@ public static partial class HistoricalEclipses
         Action<double>? progress = null, CancellationToken cancel = default)
     {
         double dt = eclipse.DeltaTSeconds, range = eclipse.SearchHalfRangeSeconds;
+        var rule = HorizonRule.For(record, eclipse.Greatest.Ut);
         List<DeltaTRange> result;
         if (eclipse is HistoricalSolarEclipse s)
         {
-            var geo = new SolarGeometry(s.Greatest.Astro, record.Site);
+            var geo = new SolarGeometry(s.Greatest.Astro, record.Site, rule.SunDeg);
             if (record.Kind is RecordKind.Total or RecordKind.Annular or RecordKind.Central or RecordKind.NotCentral)
             {
                 var windows = s.GlobalKind == EclipseKind.Partial ? new List<DeltaTWindow>() : geo.CentralWindows(dt, s.SigmaSeconds, range);
@@ -94,12 +153,13 @@ public static partial class HistoricalEclipses
                 result = record.Kind != RecordKind.NotCentral ? central
                     : Subtract(Sweep(shift => geo.Circumstances(shift).Seen != SiteSolarType.None, dt, range, progress, cancel), central);
             }
-            else result = Sweep(shift => geo.Satisfies(record, shift), dt, range, progress, cancel);
+            else result = Sweep(shift => geo.Satisfies(record, shift, rule), dt, range, progress, cancel);
         }
         else if (eclipse is HistoricalLunarEclipse l)
         {
             result = record.Kind is RecordKind.RoseEclipsed or RecordKind.SetEclipsed or RecordKind.Timed
-                ? Sweep(shift => LunarSatisfies(l, record, shift), dt, range, progress, cancel)
+                    or RecordKind.MagnitudeAtRise or RecordKind.MagnitudeAtSet
+                ? Sweep(shift => LunarSatisfies(l, record, shift, rule), dt, range, progress, cancel)
                 : new List<DeltaTRange>();
         }
         else result = new List<DeltaTRange>();
@@ -185,34 +245,129 @@ public static partial class HistoricalEclipses
         }
     }
 
-    /// <summary>Days from <paramref name="ut0"/> to the rise or set of <paramref name="body"/> nearest to ut0 + x (within half a day and a bit), or null.</summary>
-    private static double? NearestRiseSet(Body body, Observer obs, Direction direction, double ut0, double x)
+    /// <summary>
+    /// When the Sun or Moon counts as risen or set for one record: Astronomy Engine's rise and set (upper limb, flat
+    /// horizon, 34′ refraction) for the default, otherwise the airless altitude of the disc's centre at which the
+    /// chosen limb stands on the record's horizon (apparent altitude, refraction from Astronomy Engine's formula at
+    /// that altitude, semidiameters at greatest eclipse).
+    /// </summary>
+    private readonly record struct HorizonRule(bool Engine, double SunDeg, double MoonDeg)
     {
-        var t = AE.SearchRiseSet(body, obs, direction, new AstroTime(ut0 + x - 0.52), 1.04);
+        public static HorizonRule For(EclipseRecord r, double ut0)
+        {
+            if (r.FlatHorizon) return new HorizonRule(true, HorizonAltDeg, HorizonAltDeg);
+            var t = new AstroTime(ut0);
+            double sunSd = Math.Asin(AE.SUN_RADIUS_KM / (AE.GeoVector(Body.Sun, t, Aberration.Corrected).Length() * AE.KM_PER_AU)) * 180 / Math.PI;
+            double moonSd = Math.Asin(AE.MOON_MEAN_RADIUS_KM / (AE.GeoMoon(t).Length() * AE.KM_PER_AU)) * 180 / Math.PI;
+            return new HorizonRule(false, Airless(r.HorizonAltDeg, r.Limb, sunSd), Airless(r.HorizonAltDeg, r.Limb, moonSd));
+        }
+
+        private static double Airless(double horizonDeg, Limb limb, double sdDeg)
+        {
+            double apparent = horizonDeg - limb switch { Limb.Upper => sdDeg, Limb.Lower => -sdDeg, _ => 0 };
+            return apparent + AE.InverseRefractionAngle(Refraction.Normal, apparent);
+        }
+
+        public double Of(Body body) => body == Body.Sun ? SunDeg : MoonDeg;
+    }
+
+    /// <summary>
+    /// Days from <paramref name="ut0"/> to the first rise or set of <paramref name="body"/> after ut0 + from (or the last
+    /// before it, for a negative <paramref name="limitDays"/>) under the record's horizon rule, or null.
+    /// </summary>
+    private static double? RiseSet(Body body, Observer obs, Direction direction, double ut0, double from, double limitDays, in HorizonRule rule)
+    {
+        var start = new AstroTime(ut0 + from);
+        var t = rule.Engine ? AE.SearchRiseSet(body, obs, direction, start, limitDays)
+            : AE.SearchAltitude(body, obs, direction, start, limitDays, rule.Of(body));
         return t == null ? null : t.ut - ut0;
     }
 
-    /// <summary>Does a clock reading of <paramref name="value"/> hours ± tolerance agree with the contact at ut0 + x (shifted-site frame)?</summary>
-    private static bool TimeAgrees(EclipseRecord r, Observer obs, double ut0, double x)
+    /// <summary>Days from <paramref name="ut0"/> to the rise or set of <paramref name="body"/> nearest to ut0 + x (the first after x − 0.52 d), or null.</summary>
+    private static double? NearestRiseSet(Body body, Observer obs, Direction direction, double ut0, double x, in HorizonRule rule) =>
+        RiseSet(body, obs, direction, ut0, x - 0.52, 1.04, rule);
+
+    /// <summary>Local apparent solar (sundial) hours at ut0 + x for the (turned) site.</summary>
+    private static double SundialHours(Observer obs, double ut)
+    {
+        var time = new AstroTime(ut);
+        var sun = AE.Equator(Body.Sun, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
+        return TimeSystems.Wrap24(obs.longitude / 15 + AE.SiderealTime(time) - sun.ra + 12);
+    }
+
+    /// <summary>
+    /// Elapsed parts of the period from a <paramref name="startDir"/> event to the next <paramref name="endDir"/> event
+    /// that best matches the record's value: periods beginning at the last such event before x and at the first after
+    /// it are both tried, so that a value just before the period's start (negative) or near its end both work. Each
+    /// end is moved inward by <paramref name="insetDays"/> (dusk and dawn). True if one period agrees within the
+    /// allowance, which is at least a minute of time.
+    /// </summary>
+    private static bool PeriodAgrees(EclipseRecord r, Observer obs, double ut0, double x, Direction startDir, Direction endDir,
+        int parts, double insetDays, in HorizonRule rule)
+    {
+        foreach (var limit in new[] { -1.04, 1.04 })
+        {
+            if (RiseSet(Body.Sun, obs, startDir, ut0, x, limit, rule) is not { } start) continue;
+            if (RiseSet(Body.Sun, obs, endDir, ut0, start, 1.04, rule) is not { } end) continue;
+            double from = start + insetDays, to = end - insetDays;
+            if (to <= from) continue;
+            double elapsed = parts * (x - from) / (to - from);
+            double tol = Math.Max(r.Tolerance, parts / ((to - from) * 1440));
+            if (Math.Abs(elapsed - r.Value) <= tol) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Does the record's clock reading agree with the contact at ut0 + x (shifted-site frame)?</summary>
+    private static bool TimeAgrees(EclipseRecord r, Observer obs, double ut0, double x, in HorizonRule rule)
     {
         double tol = Math.Max(r.Tolerance, 1.0 / 60);
         double? hours;
         switch (r.Reference)
         {
-            case TimeReference.AfterSunrise: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x)) * 24; break;
-            case TimeReference.BeforeSunrise: hours = (NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x) - x) * 24; break;
-            case TimeReference.AfterSunset: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x)) * 24; break;
-            case TimeReference.BeforeSunset: hours = (NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x) - x) * 24; break;
-            default:
+            case TimeReference.AfterSunrise: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x, rule)) * 24; break;
+            case TimeReference.BeforeSunrise: hours = (NearestRiseSet(Body.Sun, obs, Direction.Rise, ut0, x, rule) - x) * 24; break;
+            case TimeReference.AfterSunset: hours = (x - NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x, rule)) * 24; break;
+            case TimeReference.BeforeSunset: hours = (NearestRiseSet(Body.Sun, obs, Direction.Set, ut0, x, rule) - x) * 24; break;
+            case TimeReference.AfterMoonrise: hours = (x - NearestRiseSet(Body.Moon, obs, Direction.Rise, ut0, x, rule)) * 24; break;
+            case TimeReference.BeforeMoonset: hours = (NearestRiseSet(Body.Moon, obs, Direction.Set, ut0, x, rule) - x) * 24; break;
+            case TimeReference.Sundial:
+            case TimeReference.MeanTime:
+                double clock = SundialHours(obs, ut0 + x);
+                // Mean time = sundial − equation of time. The equation of time depends on TT only, so this stays exact
+                // for the turned site (UT + longitude/15 would not, by 0.27 % of the shift).
+                if (r.Reference == TimeReference.MeanTime)
+                    clock -= TimeSystems.EquationOfTimeMinutes(new SkyTime(ut0 + x), new GeoLocation(0, 0)) / 60;
+                return Math.Abs(TimeSystems.Wrap24(clock - r.Value + 12) - 12) <= tol;
+            case TimeReference.SeasonalDay:
+                return PeriodAgrees(r, obs, ut0, x, Direction.Rise, Direction.Set, 12, 0, rule);
+            case TimeReference.SeasonalNight:
+                return PeriodAgrees(r, obs, ut0, x, Direction.Set, Direction.Rise, 12, 0, rule);
+            case TimeReference.NightWatch:
+                return PeriodAgrees(r, obs, ut0, x, Direction.Set, Direction.Rise, 5, r.DuskKe / Math.Max(1, r.KePerDay), rule);
+            case TimeReference.SunAltitude:
+            case TimeReference.MoonAltitude:
+                var body = r.Reference == TimeReference.SunAltitude ? Body.Sun : Body.Moon;
                 var time = new AstroTime(ut0 + x);
-                var sun = AE.Equator(Body.Sun, time, obs, EquatorEpoch.OfDate, Aberration.Corrected);
-                double sundial = TimeSystems.Wrap24(obs.longitude / 15 + AE.SiderealTime(time) - sun.ra + 12);
-                return Math.Abs(TimeSystems.Wrap24(sundial - r.Value + 12) - 12) <= tol;
+                var eq = AE.Equator(body, time, obs, EquatorEpoch.OfDate, body == Body.Sun ? Aberration.Corrected : Aberration.None);
+                var hor = AE.Horizon(time, obs, eq.ra, eq.dec, Refraction.Normal);
+                double hourAngle = TimeSystems.Wrap24(AE.SiderealTime(time) + obs.longitude / 15 - eq.ra);
+                if (r.Side > 0 && hourAngle < 12 || r.Side < 0 && hourAngle >= 12) return false;
+                return Math.Abs(hor.altitude - r.HorizonAltDeg - r.Value) <= Math.Max(r.Tolerance, 0.1);
+            default:
+                return false;
         }
         return hours is { } h && Math.Abs(h - r.Value) <= tol;
     }
 
-    private static bool LunarSatisfies(HistoricalLunarEclipse l, EclipseRecord r, double shift)
+    /// <summary>Umbral magnitude of a lunar eclipse at ut (nominal frame): (umbra radius + Moon radius − distance) / Moon diameter, as for greatest eclipse.</summary>
+    private static double UmbralMagnitudeAt(double ut)
+    {
+        var s = AE.EarthShadow(new AstroTime(ut));
+        return (s.k + AE.MOON_MEAN_RADIUS_KM - s.r) / (2 * AE.MOON_MEAN_RADIUS_KM);
+    }
+
+    private static bool LunarSatisfies(HistoricalLunarEclipse l, EclipseRecord r, double shift, in HorizonRule rule)
     {
         double ut0 = l.Greatest.Ut;
         var obs = Shifted(r.Site, shift);
@@ -222,9 +377,14 @@ public static partial class HistoricalEclipses
         switch (r.Kind)
         {
             case RecordKind.RoseEclipsed:
-                return NearestRiseSet(Body.Moon, obs, Direction.Rise, ut0, 0) is { } rise && rise > first && rise < last;
+                return NearestRiseSet(Body.Moon, obs, Direction.Rise, ut0, 0, rule) is { } rise && rise > first && rise < last;
             case RecordKind.SetEclipsed:
-                return NearestRiseSet(Body.Moon, obs, Direction.Set, ut0, 0) is { } set && set > first && set < last;
+                return NearestRiseSet(Body.Moon, obs, Direction.Set, ut0, 0, rule) is { } set && set > first && set < last;
+            case RecordKind.MagnitudeAtRise:
+            case RecordKind.MagnitudeAtSet:
+                var dir = r.Kind == RecordKind.MagnitudeAtRise ? Direction.Rise : Direction.Set;
+                return NearestRiseSet(Body.Moon, obs, dir, ut0, 0, rule) is { } at
+                    && Math.Abs(UmbralMagnitudeAt(ut0 + at) - r.Value) <= Math.Max(r.Tolerance, 0.005);
             case RecordKind.Timed:
                 double? x = r.Contact switch
                 {
@@ -234,7 +394,7 @@ public static partial class HistoricalEclipses
                     RecordContact.End => last,
                     _ => 0,
                 };
-                return x is { } at && TimeAgrees(r, obs, ut0, at);
+                return x is { } t && TimeAgrees(r, obs, ut0, t, rule);
             default:
                 return false;
         }
@@ -244,7 +404,7 @@ public static partial class HistoricalEclipses
     public static string Describe(EclipseRecord r, bool solar)
     {
         string body = solar ? "Sun" : "Moon";
-        return r.Kind switch
+        string text = r.Kind switch
         {
             RecordKind.Total => "total",
             RecordKind.Annular => "annular",
@@ -254,9 +414,37 @@ public static partial class HistoricalEclipses
             RecordKind.MagnitudeAtMost => $"magnitude at most {r.Value.ToString("0.###", Inv)}",
             RecordKind.RoseEclipsed => $"{body} rose eclipsed",
             RecordKind.SetEclipsed => $"{body} set eclipsed",
-            _ => $"{ContactName(r.Contact, solar)} {(r.Reference == TimeReference.Sundial ? "at" : "")} {HoursText(r.Value)} {ReferenceName(r.Reference)} ± {HoursText(Math.Max(r.Tolerance, 1.0 / 60))}"
-                .Replace("  ", " "),
+            RecordKind.MagnitudeAtRise or RecordKind.MagnitudeAtSet =>
+                $"{body} {(r.Kind == RecordKind.MagnitudeAtRise ? "rose" : "set")} with magnitude {r.Value.ToString("0.###", Inv)} ± {Math.Max(r.Tolerance, 0.005).ToString("0.###", Inv)}"
+                + (r.Wording != null ? $" ({r.Wording})" : ""),
+            _ => $"{ContactName(r.Contact, solar)} {ClockText(r)}",
         };
+        bool usesHorizon = r.Kind is RecordKind.RoseEclipsed or RecordKind.SetEclipsed or RecordKind.MagnitudeAtRise or RecordKind.MagnitudeAtSet
+            or RecordKind.MagnitudeAtLeast or RecordKind.MagnitudeAtMost or RecordKind.NotCentral
+            || r.Kind == RecordKind.Timed && r.Reference is not (TimeReference.Sundial or TimeReference.MeanTime);
+        if (usesHorizon && !r.FlatHorizon)
+            text += $"; horizon {r.HorizonAltDeg.ToString("+0.00;−0.00;0", Inv)}°, {r.Limb.ToString().ToLowerInvariant()} limb";
+        return text;
+    }
+
+    /// <summary>The time part of a timed statement: "1.6 h after sunrise ± 15 min", "in seasonal hour 11.5 of the night ± 0.5".</summary>
+    private static string ClockText(EclipseRecord r)
+    {
+        string Num(double v) => v.ToString("0.##", Inv);
+        string tolHours = HoursText(Math.Max(r.Tolerance, 1.0 / 60));
+        string text = r.Reference switch
+        {
+            TimeReference.Sundial => $"at {HoursText(r.Value)} sundial time ± {tolHours}",
+            TimeReference.MeanTime => $"at {HoursText(r.Value)} local mean time ± {tolHours}",
+            TimeReference.SeasonalDay => $"{Num(r.Value)} seasonal hours after sunrise ± {Num(r.Tolerance)}",
+            TimeReference.SeasonalNight => $"{Num(r.Value)} seasonal hours after sunset ± {Num(r.Tolerance)}",
+            TimeReference.NightWatch => $"{Num(r.Value)} night watches after dusk ± {Num(r.Tolerance)} (dusk {Num(r.DuskKe)} ke of {Num(r.KePerDay)} after sunset)",
+            TimeReference.SunAltitude or TimeReference.MoonAltitude =>
+                $"with the {(r.Reference == TimeReference.SunAltitude ? "Sun" : "Moon")} {Num(r.Value)}° high ± {Num(Math.Max(r.Tolerance, 0.1))}°"
+                + (r.Side > 0 ? ", rising" : r.Side < 0 ? ", setting" : ""),
+            _ => $"{HoursText(r.Value)} {ReferenceName(r.Reference)} ± {tolHours}",
+        };
+        return r.Wording != null ? $"{r.Wording} ({text})" : text;
     }
 
     public static string ContactName(RecordContact c, bool solar) => c switch
@@ -274,6 +462,14 @@ public static partial class HistoricalEclipses
         TimeReference.BeforeSunset => "before sunset",
         TimeReference.AfterSunset => "after sunset",
         TimeReference.BeforeSunrise => "before sunrise",
+        TimeReference.AfterMoonrise => "after moonrise",
+        TimeReference.BeforeMoonset => "before moonset",
+        TimeReference.MeanTime => "local mean time",
+        TimeReference.SeasonalDay => "seasonal hours of the day",
+        TimeReference.SeasonalNight => "seasonal hours of the night",
+        TimeReference.NightWatch => "night watches (gēng)",
+        TimeReference.SunAltitude => "Sun's altitude",
+        TimeReference.MoonAltitude => "Moon's altitude",
         _ => "sundial time",
     };
 
@@ -307,6 +503,7 @@ public static partial class HistoricalEclipses
             _mx = source._mx; _my = source._my; _mz = source._mz;
             _sx = source._sx; _sy = source._sy; _sz = source._sz;
             _ox = source._ox; _oy = source._oy; _oz = source._oz;
+            _upAirless = source._upAirless;
         }
 
         private double St0
@@ -453,8 +650,11 @@ public static partial class HistoricalEclipses
             return result;
         }
 
-        /// <summary>Does the record hold at this site for ΔT + shift? (Magnitudes, rising or setting eclipsed, timed contacts.)</summary>
-        public bool Satisfies(EclipseRecord r, double shift)
+        /// <summary>
+        /// Does the record hold at this site for ΔT + shift? (Magnitudes, rising or setting eclipsed, timed contacts.)
+        /// The geometry's own horizon (<see cref="_upAirless"/>) must be the record's (<paramref name="rule"/>.SunDeg).
+        /// </summary>
+        public bool Satisfies(EclipseRecord r, double shift, in HorizonRule rule)
         {
             var c = Circumstances(shift);
             if (c.Type == SiteSolarType.None) return false;
@@ -464,6 +664,11 @@ public static partial class HistoricalEclipses
                 case RecordKind.MagnitudeAtMost: return c.Seen != SiteSolarType.None && c.SeenMagnitude <= r.Value;
                 case RecordKind.RoseEclipsed: return c.Seen != SiteSolarType.None && c.Horizon != null && c.Rising;
                 case RecordKind.SetEclipsed: return c.Seen != SiteSolarType.None && c.Horizon != null && !c.Rising;
+                case RecordKind.MagnitudeAtRise:
+                case RecordKind.MagnitudeAtSet:
+                    if (c.Horizon == null || c.Rising != (r.Kind == RecordKind.MagnitudeAtRise)) return false;
+                    double mag = Phase(c.Horizon.Ut.Ut - _ut0 + shift / 86400.0, shift).Magnitude;
+                    return Math.Abs(mag - r.Value) <= Math.Max(r.Tolerance, 0.005);
                 case RecordKind.Timed:
                     var m = r.Contact switch
                     {
@@ -474,7 +679,7 @@ public static partial class HistoricalEclipses
                         _ => c.Max,
                     };
                     // A moment's UT is on the shifted ΔT; x is its time in the frame of the turned site.
-                    return m != null && TimeAgrees(r, Shifted(shift), _ut0, m.Ut.Ut - _ut0 + shift / 86400.0);
+                    return m != null && TimeAgrees(r, Shifted(shift), _ut0, m.Ut.Ut - _ut0 + shift / 86400.0, rule);
                 default: return false;
             }
         }

@@ -278,11 +278,15 @@ public static partial class HistoricalEclipses
         private readonly double[] _mx, _my, _mz, _sx, _sy, _sz;   // geocentric Moon and Sun, EQJ, AU
         private readonly double[,] _rot;                           // equator of date -> EQJ
         private double _ox, _oy, _oz;                              // site at ut0, equator of date, AU
+        private readonly double _upAirless;                        // airless altitude of the Sun's centre above which it counts as up
 
-        public SolarGeometry(AstroTime greatest, GeoLocation site)
+        /// <param name="upAirlessDeg">The Sun counts as up when its centre's airless altitude exceeds this: the flat
+        /// horizon and upper limb by default, a record's own horizon for <see cref="Satisfies"/>.</param>
+        public SolarGeometry(AstroTime greatest, GeoLocation site, double upAirlessDeg = HorizonAltDeg)
         {
             _ut0 = greatest.ut;
             _site = site;
+            _upAirless = upAirlessDeg;
             int n = 2 * Half + 3;   // one extra point at each end for the cubic
             _mx = new double[n]; _my = new double[n]; _mz = new double[n];
             _sx = new double[n]; _sy = new double[n]; _sz = new double[n];
@@ -473,7 +477,7 @@ public static partial class HistoricalEclipses
             var hor = AE.Horizon(time, obs, eq.ra, eq.dec, Refraction.None);
             double ut = _ut0 + x - shift / 86400.0;
             return new EclipseMoment(new SkyTime(ut), hor.altitude + AE.RefractionAngle(Refraction.Normal, hor.altitude), hor.azimuth,
-                hor.altitude > HorizonAltDeg,
+                hor.altitude > _upAirless,
                 TimeSystems.Wrap24(obs.longitude / 15 + AE.SiderealTime(time) - eq.ra + 12),
                 TimeSystems.MeanSolarHours(new SkyTime(ut), _site.LongitudeDeg));
         }
@@ -506,7 +510,7 @@ public static partial class HistoricalEclipses
             double seenMag = mag, seenObsc = obsc;
             EclipseMoment? horizon = null;
             bool rising = false;
-            double Up(double t) => SunAltitude(t, shift) - HorizonAltDeg;
+            double Up(double t) => SunAltitude(t, shift) - _upAirless;
             if (max.Up)
             {
                 if (!begin.Up) { horizon = Moment(Bisect(Up, xm, xb), shift); rising = true; }
@@ -575,7 +579,7 @@ public static partial class HistoricalEclipses
             {
                 double from = from0, to = to0;
                 // The Sun must be up at mid-eclipse. Larger ΔT = earlier on the local clock.
-                double UpAt(double shift) { Peak(shift, true, out double x, out _); return SunAltitude(x, shift) - HorizonAltDeg; }
+                double UpAt(double shift) { Peak(shift, true, out double x, out _); return SunAltitude(x, shift) - _upAirless; }
                 string? Which(double shift) { Peak(shift, true, out double x, out _); return Moment(x, shift).AzimuthDeg < 180 ? "sunrise" : "sunset"; }
                 bool lowUp = UpAt(from + 0.01) > 0, highUp = UpAt(to - 0.01) > 0;
                 string? horizonLow = null, horizonHigh = null;
