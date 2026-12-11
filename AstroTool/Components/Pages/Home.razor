@@ -49,6 +49,21 @@
     <div class="sky-fabs">
         <button class="fab" title="Search" @onclick="() => Toggle(Panel.Search)">⌕</button>
         <button class="fab" title="Layers" @onclick="() => Toggle(Panel.Layers)">☰</button>
+        @if (O.Instruments.Count > 0)
+        {
+            @* One tap to the next instrument's field of view (Settings › Instruments), then off. Inside the button column,
+               so the sky's labels already keep clear of it (refreshUiRects). Shows the field while one is on. *@
+            <button class="fab @(FovOn ? "on" : "")" title="@FovFabTitle" aria-label="@FovFabTitle" @onclick="NextInstrument">
+                @if (FovOn && O.FovW > 0)
+                {
+                    <small style="font-size: 11px; font-weight: 600; letter-spacing: -0.2px;">@Instrument.Angle(O.FovW)</small>
+                }
+                else
+                {
+                    <span>◎</span>
+                }
+            </button>
+        }
         <button class="fab" title="Sightline: azimuth and horizon altitude to declination" @onclick="() => Toggle(Panel.Sightline)">∡</button>
         @if (!_ar)
         {
@@ -658,6 +673,21 @@
     {
         int i = int.TryParse(e.Value?.ToString(), out int v) ? v : -1;
         O.Fov = i >= 0 && i < O.Instruments.Count;
+        if (O.Fov) O.FovPick = i;
+    });
+
+    private bool FovOn => O.Fov && O.FovPick >= 0 && O.FovPick < O.Instruments.Count;
+
+    private string FovFabTitle => FovOn
+        ? $"Field of view: {O.Instruments[O.FovPick].Label()}. Tap for the next instrument."
+        : "Field of view: off. Tap to draw your first instrument's field (Settings › Instruments).";
+
+    /// <summary>The ◎ button: off → each instrument with a field, in the Settings order → off.</summary>
+    private Task NextInstrument() => Set(() =>
+    {
+        int n = O.Instruments.Count, i = FovOn ? O.FovPick + 1 : 0;
+        while (i < n && O.Instruments[i].Field() == null) i++; // nothing to draw: skip it
+        O.Fov = i < n;
         if (O.Fov) O.FovPick = i;
     });
 

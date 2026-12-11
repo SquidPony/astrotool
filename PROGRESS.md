@@ -651,4 +651,5 @@ cycling, field stop.
 Branch worktree-agent-ae9407df9d5ef2e99. Compiled only; checks in TESTS-DEFERRED.md, reasons in DECISIONS.md.
 Done:
 - Grid of date on the true equator and equinox (engine nutation, IAU 2000B 5 terms), at every date.
-Left: instrument cycling button; field stop.
+- ◎ button in the sky view's button column cycles off → instruments → off (Home.razor `NextInstrument`).
+Left: field stop.

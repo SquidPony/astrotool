@@ -18,6 +18,11 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   app accepts reaches. So the app draws the true grid at every date, labelled "true equinox of date"; the mean grid
   is not offered (it would need a second matrix per frame). The secular terms of the amplitudes are extrapolated
   too (2″ at 9500 BCE in the 17″ term).
+- **Instrument cycling: one ◎ button in the right-hand column**, under Layers, only when the list has instruments.
+  Off → each instrument in Settings order → off; ones whose numbers give no field are skipped. While one is on the
+  button is highlighted and shows the true field ("6.5°", "49′"), so the phone user knows which without a label
+  that may be hidden. In the column, not a new place, so the labels' keep-clear boxes cover it already. No toast:
+  toasts here stay until tapped.
 
 ## 2026-12-10 Babylonian zodiac, Goal-Year texts, ΔT ± σ for planet phenomena (Opus round 9)
 Code: `AstroTool.Core/Sky/BabylonianZodiac.cs`, `Sky/GoalYear.cs`, `PlanetPhenomena.DeltaTDayShifts`,
