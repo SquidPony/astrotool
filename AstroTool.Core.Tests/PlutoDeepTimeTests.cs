@@ -65,6 +65,20 @@ public class PlutoDeepTimeTests
         Astronomy.WarmPluto(tt);
         Assert.True(Astronomy.PlutoReadyAt(tt));
         Assert.True(Astronomy.PlutoReadyAt(tt + 10_000));       // nearer the series: covered by the same crawl
+
+        // Now that this crawl exists, the hand-over at the series' start can be checked too (see
+        // State_predicts_the_next_day_across_the_series_end_and_its_inner_edges): one day predicted from the state
+        // inside the series lands within 1e-6 AU of the integrator's first day.
+        const double start = -4_382_159.925;
+        var inside = Astronomy.HelioState(Body.Pluto, AstroTime.FromTerrestrialTime(start + 0.5));
+        var outside = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(start - 0.5));
+        double r = Math.Sqrt(inside.x * inside.x + inside.y * inside.y + inside.z * inside.z);
+        double k2 = -0.5 * 2.959122082855911e-4 / (r * r * r);
+        double dx = inside.x - inside.vx + k2 * inside.x - outside.x, dy = inside.y - inside.vy + k2 * inside.y - outside.y,
+            dz = inside.z - inside.vz + k2 * inside.z - outside.z;
+        double miss = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        _out.WriteLine($"series start: miss {miss:E2} AU");
+        Assert.True(miss < 1e-6, $"{miss:E2} AU");
     }
 
     [Fact]
@@ -94,8 +108,8 @@ public class PlutoDeepTimeTests
     {
         // End: the series hands over to the integrator, which starts from the series' own end state (measured 1e-7 AU).
         // Inner edges: independent fits meeting to 1e-5 AU (measured 3e-6 to 1e-5). The far side of the series' start
-        // would set off the crawl that ReadyCheckReportsTheCrawlWithoutDoingIt must find undone: the same hand-over is
-        // checked at the end instead.
+        // would set off the crawl that ReadyCheckReportsTheCrawlWithoutDoingIt must find undone, so that test checks the
+        // start once it has done the crawl itself.
         var edges = new List<(double Tt, double Limit)> { (SeriesEnd, 1e-6) };
         for (int k = 1; k < 200; k += 13) edges.Add((SeriesStart + k * Piece, 5e-5));
         foreach (var (edge, limit) in edges)
