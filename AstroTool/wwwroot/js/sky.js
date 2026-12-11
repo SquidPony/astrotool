@@ -646,7 +646,10 @@
         if (start === 0) cat.epoch = c.epoch; // the epoch .NET watches is that of the bright part
         if (c.last) cat.restEpoch = c.epoch;
         S.cat = cat;
-        if (count > 0) resolveConstellations();
+        if (count > 0) {
+            resolveConstellations();
+            for (const key in CULT) if (CULT[key].raw) resolveCulture(CULT[key]);
+        }
         S.dirty = true;
         // catalogMs: the part the first frame waited for; later parts are in catalogStars only.
         if (start === 0 && count > 0) PERF.catalogMs = performance.now() - t0;
@@ -689,6 +692,81 @@
             bounds: c.bounds.map(l => l.map(p => vec(p[0], p[1]))),
         }));
         S.dirty = true;
+    }
+    // ---------- cultural star lists (optional layers, off by default) ----------
+    // A list of named star groups with published identifications (data/<name>.json, entries with HIP chains `lines`,
+    // marked stars `points`, a label star `label`, the source's certainty `cert`). Nothing is fetched, resolved or
+    // drawn until its layer is switched on; with it off the draw loop only tests one option.
+    const CULT = {
+        mulApin: { url: 'data/mulapin.json', raw: null, loading: false, items: null, rgb: '236,170,112' },
+    };
+    async function loadCulture(C) {
+        C.loading = true;
+        try {
+            const res = await fetch(C.url);
+            C.raw = (await res.json()).entries;
+            resolveCulture(C);
+        } catch (e) { console.error('culture layer', C.url, e); }
+        C.loading = false;
+    }
+    function resolveCulture(C) {
+        if (!C.raw || !S.cat) return;
+        const cat = S.cat;
+        const v = h => {
+            const i = cat.hipIndex.get(h);
+            return i === undefined ? null : [cat.xyz[i * 3], cat.xyz[i * 3 + 1], cat.xyz[i * 3 + 2]];
+        };
+        C.items = C.raw.map(e => {
+            const lines = (e.lines || []).map(l => l.map(v).filter(Boolean)).filter(l => l.length > 1);
+            const points = (e.points || []).map(v).filter(Boolean);
+            let label = e.label ? v(e.label) : null;
+            if (!label) {
+                // Mean direction of the figure's stars.
+                let x = 0, y = 0, z = 0;
+                for (const l of lines) for (const p of l) { x += p[0]; y += p[1]; z += p[2]; }
+                for (const p of points) { x += p[0]; y += p[1]; z += p[2]; }
+                const n = Math.hypot(x, y, z);
+                label = n > 0 ? [x / n, y / n, z / n] : null;
+            }
+            const short = e.gloss.split(/[,(:]/)[0].trim();
+            const cert = e.cert === 'firm' ? 0 : e.cert === 'probable' ? 1 : 2;
+            return { lines, points, label, cert, text: `${e.name} ${short}${cert === 2 ? ' ?' : ''}` };
+        });
+        S.dirty = true;
+    }
+    // Firm identifications solid, probable ones fainter, uncertain ones dashed, fainter still and labelled "?".
+    const CULT_ALPHA = [0.72, 0.5, 0.36], CULT_DASH = [[], [], [4, 4]];
+    function drawCulture(ctx, C, dayInk) {
+        if (!C.items) {
+            if (!C.raw) { if (!C.loading) loadCulture(C); }
+            else resolveCulture(C);
+            return;
+        }
+        const k = dayInk ? 1.15 : 1;
+        for (let cert = 0; cert < 3; cert++) {
+            const a = Math.min(1, CULT_ALPHA[cert] * k);
+            ctx.strokeStyle = `rgba(${C.rgb},${a})`; ctx.lineWidth = cert === 0 ? 1.1 : 1; ctx.setLineDash(CULT_DASH[cert]);
+            ctx.beginPath();
+            for (const it of C.items) {
+                if (it.cert !== cert) continue;
+                for (const l of it.lines) traceEqLine(ctx, l, false);
+                for (const p of it.points) {
+                    if (!projEq(p[0], p[1], p[2]) || P.x < -10 || P.x > S.w + 10 || P.y < -10 || P.y > S.h + 10) continue;
+                    ctx.moveTo(P.x + 5, P.y); ctx.arc(P.x, P.y, 5, 0, 2 * Math.PI);
+                }
+            }
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        if (!S.opts.labels || S.view.fov >= 170) return;
+        const font = 'italic 600 10px ' + FONT;
+        for (const it of C.items) {
+            const p = it.label;
+            if (!p || !projEq(p[0], p[1], p[2]) || P.cz < 0.05) continue;
+            if (P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) continue;
+            const a = Math.min(1, (CULT_ALPHA[it.cert] + 0.25) * k);
+            queueLabel(PRI.cult + it.cert * 0.1, it.text, P.x, P.y, 6, `rgba(${C.rgb},${a})`, font, 10, 0);
+        }
     }
     const HORIZON0 = [];
     for (let i = 0; i <= 360; i += 2) HORIZON0.push([Math.cos(i * DEG), Math.sin(i * DEG), 0]);
@@ -862,7 +940,7 @@
     // Marks are drawn first; labels are queued with a priority and placed afterwards, most important first
     // (Sun, Moon and planets > alignment lines > bright stars > tracks > other stars > hours > constellations > deep
     // sky), so a planet's name is never dropped in favour of a faint cluster's.
-    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, messier: 7, deep: 8 };
+    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, cult: 6.5, messier: 7, deep: 8 };
     const labelPool = [], labelQ = [];
     const boxes = new Float32Array(4 * 1024);
     let boxN = 0;
@@ -1080,6 +1158,7 @@
             for (const c of S.cons) for (const l of c.lines) traceEqLine(ctx, l, false);
             ctx.stroke();
         }
+        if (S.opts.mulApin) drawCulture(ctx, CULT.mulApin, dayInk);
         if (S.opts.equator) {
             ctx.strokeStyle = 'rgba(120,200,255,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
             strokeHorLine(ctx, equatorOfDate(), false); ctx.setLineDash([]);
@@ -2335,6 +2414,13 @@
             S.frame = f; S.recvReal = performance.now(); S.dirty = true;
         },
         setOptions(o) { Object.assign(S.opts, o); S.dirty = true; },
+        // A cultural star list's entries as stored (for the Tools card's table); loads the file if no view did yet.
+        async cultureEntries(key) {
+            const C = CULT[key];
+            if (!C) return [];
+            if (!C.raw) await loadCulture(C);
+            return C.raw || [];
+        },
         getOptions() { return Object.assign({}, S.opts); },
         setView(v, ms) {
             const to = Object.assign({}, S.view, v);
