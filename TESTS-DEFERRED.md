@@ -591,7 +591,7 @@ list after the reset and delete lines as they are done.
 - Changing the epoch, limb, lunar lines or stars keeps a finished test; changing the structures or the horizon option drops it.
 - Plot: white curve, orange ticks, grey 95 % band and dashed mean after a test, z panel below with peak labels; yellow/blue/pink target lines with rotated labels not overlapping the curve badly; hover (Windows) or long-press (phone) on a line shows its title.
 - Plot range "all targets" widens to every line; "the data" keeps at least 20°; the SVG fits the phone's width and the text stays readable.
-- Target lines at 2026 and 2500 BCE (lat 57, horizon 0, centre): June solstice +23.44 / +23.97, mid-points +0.74 / +0.38, major standstill N geocentric +28.58 / +29.12 and seen +27.67-ish / +28.21 (console values).
+- Target lines at 2026 and 2500 BCE (lat 57, horizon 0, centre): June solstice +23.44 / +23.97, mid-points +0.74 / +0.38, major standstill N geocentric +28.58 / +29.12 and seen +27.68 / +28.21 (console values).
 - Stars box: "Sirius, Capella, xyz" draws two pink lines and says "Not found: xyz".
 - Horizon option "this site's skyline" appears only when a skyline is set, and the test then runs on it (compare p with "own altitude").
 - Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ.
