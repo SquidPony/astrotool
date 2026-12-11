@@ -861,3 +861,6 @@ Owner is asleep: questions go to the owner-questions list with defaults; no turn
 Tier 0 data safety (headless), Tier 1 unit tests in four groups (Babylonian; eclipses/ΔT/time; archaeo/curvigram/
 zenith; sky/stars/deep time incl. the full-suite baseline). Next: merge each, full suite, then Tier 2 in the Windows
 app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub release if everything passes.
+Owner request (2026-12-11, 01:10 PT): North American medicine wheels, Sheep Eater (Tukudeka) people and ancestors.
+Opus agent started: research note + "Medicine wheels" card (published cairn alignments, real horizon, solstice and
+Eddy's heliacal stars by epoch, critiques), published sources and tribal-authored sources only, no invented lore.
