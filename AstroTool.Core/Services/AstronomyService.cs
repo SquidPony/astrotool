@@ -311,9 +311,12 @@ public class AstronomyService
         query = query.Trim();
         if (query.Length == 0) return new();
         var hits = new List<(int Score, SearchResult R)>();
+        // "xi UMa", "alf CMa", "gamma1 Vel": the spelled-out letter (or the IAU three-letter form) as the Greek one.
+        string? greek = WithGreekLetter(query);
         void Consider(string name, string id, string detail, int bonus = 0)
         {
             int i = name.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+            if (i < 0 && greek != null) i = name.IndexOf(greek, StringComparison.OrdinalIgnoreCase);
             if (i < 0) return;
             int score = (i == 0 ? 0 : 50) + (name.Length - query.Length) - bonus;
             hits.Add((score, new SearchResult(id, name, detail)));
@@ -348,6 +351,32 @@ public class AstronomyService
             if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", messier ? 5 : 0);
         }
         return hits.OrderBy(h => h.Score).Select(h => h.R).DistinctBy(r => r.Id).Take(max).ToList();
+    }
+
+    private static readonly Dictionary<string, string> GreekLetters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["alpha"] = "α", ["beta"] = "β", ["gamma"] = "γ", ["delta"] = "δ", ["epsilon"] = "ε", ["zeta"] = "ζ", ["eta"] = "η",
+        ["theta"] = "θ", ["iota"] = "ι", ["kappa"] = "κ", ["lambda"] = "λ", ["mu"] = "μ", ["nu"] = "ν", ["xi"] = "ξ",
+        ["omicron"] = "ο", ["pi"] = "π", ["rho"] = "ρ", ["sigma"] = "σ", ["tau"] = "τ", ["upsilon"] = "υ", ["phi"] = "φ",
+        ["chi"] = "χ", ["psi"] = "ψ", ["omega"] = "ω",
+        // IAU / SIMBAD three-letter forms (those that differ from the names above).
+        ["alf"] = "α", ["bet"] = "β", ["gam"] = "γ", ["del"] = "δ", ["eps"] = "ε", ["zet"] = "ζ", ["tet"] = "θ",
+        ["iot"] = "ι", ["kap"] = "κ", ["lam"] = "λ", ["ksi"] = "ξ", ["omi"] = "ο", ["sig"] = "σ", ["ups"] = "υ", ["ome"] = "ω",
+    };
+
+    /// <summary>
+    /// The query with a leading spelled-out Greek letter replaced by the letter ("xi UMa" → "ξ UMa", "gamma1 Vel" →
+    /// "γ1 Vel", "alf CMa" → "α CMa"); null when it does not start with one followed by a space.
+    /// </summary>
+    public static string? WithGreekLetter(string query)
+    {
+        int sp = query.IndexOf(' ');
+        if (sp <= 0) return null;
+        string word = query[..sp], digits = "";
+        int d = word.Length;
+        while (d > 0 && char.IsAsciiDigit(word[d - 1])) d--;
+        if (d < word.Length) { digits = word[d..]; word = word[..d]; }
+        return GreekLetters.TryGetValue(word, out var g) ? g + digits + query[sp..] : null;
     }
 
     // ---------- events ----------
