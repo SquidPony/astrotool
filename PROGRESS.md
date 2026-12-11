@@ -760,3 +760,8 @@ console harness in the session scratchpad `mul12/harness`. Both compile checks p
 - Owner questions (defaults applied): (a) which stars stand for each group in the rising scheme (default: the first of the
   listed bright stars, `MulApin.cs`); (b) Hunger & Pingree's identifications as the drawn default, Hoffmann's (Stellarium) as
   "other views" only; (c) ideal days scaled to the tropical year (× 365.24/360) rather than taken as real days.
+
+## Round 12 merged (2026-12-11)
+336eb93 zenith passages + gnomon; MUL.APIN merge adds the Settings credit (Oracc GKAB CC BY-SA 3.0, IAU All Skies
+Encyclopaedia CC BY 4.0, Hoffmann as facts). Both compile checks pass; pushed. Egyptian decans skipped (no published
+identification list read). Fable resets Fri 2026-12-11 15:00 PT; the deferred tests come after that.
