@@ -1325,3 +1325,11 @@ Permanent: AstroTool.Core.Tests/Fixtures/audit/ (reference tables + README) and 
 - Tests: DeepTimeAuditTests (8 facts and a 3-case theory), fixtures in AstroTool.Core.Tests/Fixtures/audit, scripts/audit/.
 - End state: both compile checks pass; dotnet test AstroTool.Core.Tests 864/864.
 - Next: merge into feat/make-functional (not done here: no push, no merge by rule).
+
+## Deep-time accuracy audit merged (12195e9, 2026-12-11)
+Independent of the fits: 44 fresh DE441 instants (all bodies within their per-era budgets; 3000 BCE–8000 CE ≤ 0.75′),
+six stars vs ERFA to 0.026″, Capella's culmination for Merriot Table 6.1 vs ERFA to 0.01″ (so her 1.0–1.8° zenith
+column is not explained by star places; question stays with her), precession = eraLtp to 1e-6″, ΔT = SMH S15 to 0.001 s.
+No bugs. Then the Pluto speed guard failed once at 214 µs/call with the CPU at 100 % from other sessions; it now takes
+the best of five batches with a 1000 µs default (the crawl it guards against was milliseconds); ASTROTOOL_BENCH=1 keeps
+15 µs. 864/864 pass.

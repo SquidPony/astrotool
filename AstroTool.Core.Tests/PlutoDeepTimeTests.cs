@@ -213,7 +213,7 @@ public class PlutoDeepTimeTests
 
     /// <summary>
     /// DECISIONS 2026-12-10: 9-10 µs per HelioVector(Pluto) in Release on this PC (14-15 before the series). The plain
-    /// (Debug) test run is about four times slower (40 µs measured 2026-12-11), so by default this only guards against
+    /// (Debug) test run is about four times slower (40 µs measured 2026-12-11), so by default (best of five batches, 1000 µs) this only guards against
     /// a return of the crawl (milliseconds); the 15 µs limit applies with ASTROTOOL_BENCH=1, meant for
     /// <c>ASTROTOOL_BENCH=1 dotnet test -c Release --filter Deep_time_calls_are_fast</c>.
     /// </summary>
@@ -227,11 +227,18 @@ public class PlutoDeepTimeTests
         foreach (var t in times) Astronomy.HelioVector(Body.Pluto, t);
         Thread.Sleep(300);
         foreach (var t in times) Astronomy.HelioVector(Body.Pluto, t);
-        var sw = Stopwatch.StartNew();
-        foreach (var t in times) Astronomy.HelioVector(Body.Pluto, t);
-        double us = sw.Elapsed.TotalMilliseconds * 1000 / times.Length;
-        _out.WriteLine($"{us:F1} µs per call");
-        double limit = Environment.GetEnvironmentVariable("ASTROTOOL_BENCH") == "1" ? 15 : 150;
+        // Best of five batches: the suite runs in parallel and the PC may be busy with other work, so a single pass can read
+        // several times slow (214 µs seen 2026-12-11 with the CPU at 100 % from other processes). The default guard only has
+        // to catch the old crawl (milliseconds per call); the strict limit is for an idle PC with ASTROTOOL_BENCH=1.
+        double us = double.MaxValue;
+        for (int batch = 0; batch < 5; batch++)
+        {
+            var sw = Stopwatch.StartNew();
+            foreach (var t in times) Astronomy.HelioVector(Body.Pluto, t);
+            us = Math.Min(us, sw.Elapsed.TotalMilliseconds * 1000 / times.Length);
+        }
+        _out.WriteLine($"{us:F1} µs per call (best of 5)");
+        double limit = Environment.GetEnvironmentVariable("ASTROTOOL_BENCH") == "1" ? 15 : 1000;
         Assert.True(us < limit, $"{us:F1} µs per call (limit {limit})");
     }
 }
