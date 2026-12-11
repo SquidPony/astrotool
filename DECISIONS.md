@@ -37,6 +37,9 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   Chichén Itzá (20.7° N) upper limb against centre moves sunrise and sunset by 0.11°, which is right there: the Sun
   climbs steeply (about 69° to the horizon), so its 0.27° semi-diameter in altitude is about 0.1° of azimuth; 0.3°
   holds only at high latitudes.
+- **Medicine wheels, pole and zenith table: Thuban never appeared**, the pole star of the third millennium BCE, because
+  the column took stars to V 3.5 and Thuban is V 3.65. The card now asks `PoleStars` for V ≤ 4 (header says so): 3001 BCE
+  reads "Thuban 1.2°", 4001 and 2001 BCE list it beside Edasich and Kochab. Owner question in PROGRESS.
 - Small text fixes: "Field log · 1 sightline" (was "1 sightlines"); the Sightline panel's refraction note writes a
   negative temperature with a minus sign.
 - **Not a bug:** the Saros scheme with "Your own" phase (row 1 = −746 Feb 6) gives the same rows, dates and eclipses
