@@ -855,3 +855,9 @@ c71a646 six review-doubt fixes (eclipse Sun-up windows, BisectSeconds edges, Nea
 visiting, Sightline refresh, Goal-Year NAN missing not NaN). 1.17.0 on the phone predates c71a646.
 Holding new features until the Fri 2026-12-11 15:00 PT reset. Next: TESTS-DEFERRED tier 0, then tier 1 (write the
 Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 GitHub release built without -Measure.
+
+## Checks started (2026-12-11 01:00 PT, owner: "Start the checks"; then "keep working without waiting, save questions")
+Owner is asleep: questions go to the owner-questions list with defaults; no turn ends on a question. Five Opus agents:
+Tier 0 data safety (headless), Tier 1 unit tests in four groups (Babylonian; eclipses/ΔT/time; archaeo/curvigram/
+zenith; sky/stars/deep time incl. the full-suite baseline). Next: merge each, full suite, then Tier 2 in the Windows
+app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub release if everything passes.
