@@ -862,5 +862,7 @@ Showpieces/FindDarkWindow/Tonight, ZenithPassages and Gnomon. Lines with a passi
 - Tests added: InstrumentTests (all; the Instrument section is done). ZenithGnomonTests (all 8 lines: Teotihuacan
   2025, 14.70° N 2023–26 (Apr→Aug is 105 or 106 d: 13 Aug in 2023), Syene −239 (−0.3685°), Lima, horizon calendar
   (opposite-azimuth sunsets 2–3 d from the nadir days), Calendrical, Gnomon.Tip/equinox line, Seasons).
+  CurvigramTests (all 5 lines: RugglesRSC p 1/2001, peaks −30.03° 10.68σ / −17.01° 1.11σ vs skyscapeR −30.11/−17.00;
+  paste parsing incl. decimal commas and bad rows; field-log CSV round trip; target lines 2026/2500 BCE).
 - Failures found and fixed: none yet.
 - Lines left: (in progress)

@@ -187,11 +187,6 @@ Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTest
 ### Curvigram
 Test file: new CurvigramTests.cs
 
-- [Curvigrams] Paste the 37 RugglesRSC declinations (skyscapeR 0.2.2 `data/RugglesRSC.rda`) as "name, dec" with ± δ 2 and latitude 57, horizon for δ rows 0, untick all saved rows, 2,000 runs, seed 1: p 0.0005, z-peaks about −30.0° (10.7σ) and −17.0° (1.1σ), as the console check.
-- [Curvigrams] Paste the field log's own CSV (Copy as CSV) into the box: same rows and δ as the saved ones (rows read by header).
-- [Curvigrams] Paste with semicolons and decimal commas ("A;112,5;0,5;1,2;0,2") and with tabs from a spreadsheet; a bad row gives "Line n: …" and the rest still load.
-- [Curvigrams] Target lines at 2026 and 2500 BCE (lat 57, horizon 0, centre): June solstice +23.44 / +23.97, mid-points +0.74 / +0.38, major standstill N geocentric +28.58 / +29.12 and seen +27.68 / +28.21 (console values).
-- [Review fixes, eclipses/curvigram/zenith/sky] Curvigram paste: tab-separated rows with decimal commas ("Temple 1<TAB>112,5<TAB>0,5<TAB>1,2<TAB>0,2", as a spreadsheet copies on a German or French system) give az 112.5, alt 1.2; comma-separated and semicolon lists unchanged.
 
 ### DeltaT and DateReliability
 Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
