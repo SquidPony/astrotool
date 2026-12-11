@@ -1,118 +1,513 @@
 @page "/settings"
-@using AstroTool.Core.Models
-@using AstroTool.Core.Services
+@using AstroTool.Core.Sky
+@using AstroTool.Services
 @inject AstronomyService Astronomy
-@inject AstroTool.Services.LocationService LocationSvc
+@inject LocationService Places
+@inject SkySettings Sky
+@inject AlertService Alerts
+@inject SensorService Sensors
 
-<div class="page-header">
-    <span class="page-title">⚙️ Settings</span>
-</div>
+<div class="page">
+    <h2 class="page-h">Settings</h2>
 
-<div class="settings-section">
-    <div class="settings-label">Observer Location</div>
-
-    <div class="settings-row">
-        <span>Latitude</span>
-        <input class="astro-input" type="number" step="0.001" @bind="_lat" @bind:event="oninput" />
-    </div>
-    <div class="settings-row">
-        <span>Longitude</span>
-        <input class="astro-input" type="number" step="0.001" @bind="_lon" @bind:event="oninput" />
-    </div>
-    <div class="settings-row">
-        <span>Altitude (m)</span>
-        <input class="astro-input" type="number" step="1" @bind="_alt" @bind:event="oninput" />
-    </div>
-
-    <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="btn-astro" @onclick="ApplyLocation">Apply</button>
-        <button class="btn-astro" @onclick="GetGPSLocation" disabled="@_loadingGPS">
-            @(_loadingGPS ? "Getting GPS…" : "📍 Use GPS")
-        </button>
-    </div>
-
-    @if (!string.IsNullOrEmpty(_locationMessage))
-    {
-        <div style="margin-top:8px;font-size:12px;color:@(_locationError ? "#aa4444" : "#44aa66")">
-            @_locationMessage
+    <section class="card">
+        <div class="card-title">New to the app?</div>
+        <div class="row" style="margin-top:0">
+            <span class="note-dim grow" style="margin:0">Guided tours work through real cases (Stonehenge, Callanish, Sirius at Memphis, field sightlines) with the app's own tools.</span>
+            <a class="btn-astro" href="tours">Tours</a>
         </div>
-    }
-</div>
+    </section>
 
-<div class="settings-section">
-    <div class="settings-label">Current Location</div>
-    <div class="settings-row">
-        <span>Name</span>
-        <span style="font-family:monospace;font-size:13px">@Astronomy.Location.Name</span>
-    </div>
-    <div class="settings-row">
-        <span>Lat / Lon</span>
-        <span style="font-family:monospace;font-size:13px">
-            @Astronomy.Location.Latitude.ToString("F4")° / @Astronomy.Location.Longitude.ToString("F4")°
-        </span>
-    </div>
-</div>
+    <section class="card">
+        <div class="card-title">Live sky: point the phone</div>
+        @if (Sensors.IsSupported)
+        {
+            <div class="note-dim" style="margin-top:0">The sky view follows the phone's compass and tilt sensors. <b>Hold up</b>: look through the phone like a window.
+                <b>Flat</b>: an all-sky chart turned to the real north, zenith in the middle. On a table, screen up, it is seen from above (each object lies in its real direction from the centre);
+                held flat above your head, screen down, it is the ordinary star chart seen from below.
+                <b>Auto</b> switches as you move the phone: window for most of the sky, chart when it lies flat or points within about 18° of the zenith. <b>Camera</b> shows the camera picture with this place's skyline drawn on it;
+                <b>Match horizon</b> then corrects the compass and tilt from the real skyline. In the sky view, the 📱 button turns it on.</div>
+            <div class="row">
+                <select class="astro-input" value="@Sensors.LiveMode" @onchange="SetLiveMode" aria-label="Live sky mode">
+                    <option value="auto">Auto (flat = chart, held up = window)</option>
+                    <option value="window">Always hold up (window)</option>
+                    <option value="table">Always flat (chart: on a table or overhead)</option>
+                </select>
+                <a class="btn-astro" href="sky?live=1">Open live sky</a>
+            </div>
+            <div class="note-dim">Corrections in use: compass @Signed(Sensors.HeadingCorrection), tilt @Signed(Sensors.AltitudeCorrection), roll @Signed(Sensors.RollCorrection)
+                (from ☉ Sun sights and horizon matches; the magnetic declination for your place is applied automatically).
+                Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
+            <div class="row">
+                <button class="btn-astro" @onclick="ResetSensors">Reset corrections</button>
+            </div>
+            @if (_sensorMessage != null) { <div class="note">@_sensorMessage</div> }
+        }
+        else
+        {
+            <div class="note-dim" style="margin-top:0">This device has no orientation sensor, so the sky view cannot follow it. On a phone, the 📱 button in the sky view
+                (or this card) turns on the live sky: hold the phone up like a window, lay it flat for a chart turned to north, or use the camera with the skyline drawn on it.</div>
+        }
+    </section>
 
-<div class="settings-section">
-    <div class="settings-label">Display</div>
-    <div class="settings-row">
-        <span>Limiting Magnitude</span>
-        <input class="astro-input" type="number" step="0.5" min="1" max="8" @bind="_limitMag" />
-    </div>
-</div>
+    <section class="card">
+        <div class="card-title">Observer</div>
+        <div class="loc-now">
+            <div class="loc-name">@Astronomy.Location.Name</div>
+            <div class="loc-coords">@Coords(Astronomy.Location) · @Astronomy.Location.AltitudeMeters.ToString("F0") m · @Astronomy.Zone.Id (@Astronomy.Clock.Offset(Astronomy.Now).Label)</div>
+        </div>
+        @if (Places.IsGuest)
+        {
+            <div class="note sight-guest">This is a place you are visiting from a tool, not your own site. "Use these coordinates" below
+                would make it your own site; alerts stay on your own site. <button class="btn-astro" @onclick="BackHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+        }
+        <div class="row">
+            <button class="btn-astro" disabled="@Places.IsLoading" @onclick="Gps">@(Places.IsLoading ? "Locating…" : "Use GPS")</button>
+            <select class="astro-input" @onchange="PickPreset">
+                <option value="">Choose a place…</option>
+                @for (int i = 0; i < AstroTool.Core.Models.Places.Presets.Count; i++)
+                {
+                    <option value="@i">@AstroTool.Core.Models.Places.Presets[i].Name</option>
+                }
+            </select>
+        </div>
+        @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
 
-<div class="settings-section">
-    <div class="settings-label">About</div>
-    <div class="settings-row">
-        <span>AstroTool</span>
-        <span style="font-size:13px;color:#4a6a8a">v1.0</span>
-    </div>
-    <div style="font-size:12px;color:#4a6a8a;margin-top:6px;line-height:1.5">
-        Astronomical calculations based on Jean Meeus,
-        "Astronomical Algorithms" 2nd Ed. (Willmann-Bell, 1998).
-    </div>
+        <details class="manual">
+            <summary>Enter coordinates</summary>
+            <div class="grid2">
+                <label>Latitude (° N)<input class="astro-input" type="number" step="0.0001" @bind="_lat" /></label>
+                <label>Longitude (° E)<input class="astro-input" type="number" step="0.0001" @bind="_lon" /></label>
+                <label>Height (m)<input class="astro-input" type="number" step="1" @bind="_h" /></label>
+                <label>Name<input class="astro-input" @bind="_name" /></label>
+            </div>
+            <label class="full">Time zone
+                <select class="astro-input" @bind="_tz">
+                    @foreach (var z in _zones)
+                    {
+                        <option value="@z.Id">@z.DisplayName</option>
+                    }
+                </select>
+            </label>
+            <div class="row"><button class="btn-astro" @onclick="ApplyManual">Use these coordinates</button></div>
+        </details>
+    </section>
+
+    <section class="card">
+        <div class="card-title">Horizon profile for this site</div>
+        <div class="note-dim">
+            @if (Astronomy.Horizon is { } hp)
+            {
+                <span>@hp.Points.Count points, altitude @hp.Points.Min(p => p.Alt).ToString("F2")° to @hp.Points.Max(p => p.Alt).ToString("F2")°. Used for the skyline, the alignment lines and the sightline tool.</span>
+            }
+            else
+            {
+                <span>Flat horizon. Paste azimuth and apparent altitude pairs (degrees, one per line) from a theodolite survey or a HeyWhatsThat panorama; any separator works and header lines are skipped.</span>
+            }
+        </div>
+        <textarea class="astro-input horizon-text" rows="5" placeholder="@HorizonPlaceholder" @bind="_horizonText"></textarea>
+        <div class="row">
+            <button class="btn-astro" @onclick="ApplyHorizon">Use this profile</button>
+            <button class="btn-astro" @onclick="ClearHorizon">Flat horizon</button>
+        </div>
+        @if (_horizonMessage != null) { <div class="note @(_horizonError ? "err" : "")">@_horizonMessage</div> }
+        <AstroTool.Components.Settings.TerrainHorizonPanel Saved="OnTerrainSaved" ShowText="ShowTerrainText" />
+    </section>
+
+    <section class="card">
+        <div class="card-title">Display</div>
+        <label class="full" title="The chart's own limit. Wide views show fewer stars and more appear as you zoom in: past magnitude 8 only in a field narrower than about 27°, and magnitude 10 at about 12°. To match the stars to your real sky instead, use Layers › Match my sky.">Faintest stars on the chart: magnitude @Sky.Options.LimitMag.ToString("0.0")@(Sky.Options.SkyMatch ? " (not used while Match my sky is on)" : "")
+            <input type="range" min="2" max="10" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
+        </label>
+        <label class="full">Star size @Sky.Options.StarScale.ToString("0.0")×
+            <input type="range" min="0.6" max="1.8" step="0.1" value="@Sky.Options.StarScale" @onchange="e => SetDouble(v => Sky.Options.StarScale = v, e)" />
+        </label>
+        <label class="check"><input type="checkbox" checked="@NightVision.Enabled" @onchange="ToggleNight" /> Night vision (red screen, keeps your eyes dark-adapted)</label>
+        <label class="check" title="Adds a Telescope targets button to the sky view's Search: about 220 famous deep-sky objects, double and variable stars, sorted by how high they climb in tonight's dark hours, each with what equipment shows it and what to look for."><input type="checkbox" checked="@Sky.Options.Targets" @onchange="e => { Sky.Options.Targets = (bool)e.Value!; Sky.Save(); }" /> Telescope targets list (in the sky view's Search)</label>
+        <label class="check" title="For testing: every 10 s the sky view writes how long it takes to draw to the phone's system log (tag AstroToolPerf). Restart the app after turning it on to time start-up too."><input type="checkbox" checked="@Sky.Options.Perf" @onchange="e => { Sky.Options.Perf = (bool)e.Value!; Sky.Save(); }" /> Record performance (for testing)@(PerfLog.MeasureBuild ? " · always on in this test build" : "")</label>
+    </section>
+
+    <section class="card" id="instruments">
+        <div class="card-title">Instruments: field of view</div>
+        <div class="note-dim" style="margin-top:0">The sky view draws the true field of one of these, to scale, at the centre of the view or on the selected object:
+            choose it under Layers › Field of view. Binoculars: the field printed on them. Telescope: eyepiece apparent field ÷ magnification, where
+            magnification = telescope focal length ÷ eyepiece focal length; or, exact for any eyepiece, its field stop diameter ÷ telescope focal length × 57.3°
+            (makers such as Tele Vue list the field stop). Camera: a frame from the sensor's size and the focal length, level with the horizon unless turned.</div>
+        @for (int i = 0; i < Sky.Options.Instruments.Count; i++)
+        {
+            int k = i;
+            var ins = Sky.Options.Instruments[k];
+            <div class="row">
+                <span class="grow">@ins.Label()@(ins.UsesFieldStop ? $" (field stop {ins.FieldStopMm:0.#} mm)" : "")@(Sky.Options.Fov && Sky.Options.FovPick == k ? " (shown)" : "")</span>
+                @if (_iEditing == k)
+                {
+                    <span class="note-dim" style="margin:0">Editing</span>
+                }
+                else
+                {
+                    <button class="btn-astro" title="Change @ins.Name" @onclick="() => EditInstrument(k)">Edit</button>
+                    <button class="btn-astro" title="Remove @ins.Name" @onclick="() => RemoveInstrument(k)">Remove</button>
+                }
+            </div>
+            @if (_iEditing == k)
+            {
+                <div id="instrument-edit">
+                    @InstrumentFields
+                    <div class="row">
+                        <button class="btn-astro primary" @onclick="SaveInstrument">Save changes</button>
+                        <button class="btn-astro" @onclick="CancelEdit">Cancel</button>
+                    </div>
+                </div>
+            }
+        }
+        @if (_iEditing == null)
+        {
+            <details class="manual">
+                <summary>Add an instrument</summary>
+                @InstrumentFields
+                <div class="row"><button class="btn-astro" @onclick="AddInstrument">Add</button></div>
+            </details>
+        }
+        @if (_iMessage != null) { <div class="note @(_iError ? "err" : "")">@_iMessage</div> }
+    </section>
+
+    <section class="card">
+        <div class="card-title">ΔT (TT − UT) model</div>
+        <select class="astro-input" style="width:100%" value="@Astronomy.DeltaTModel" @onchange="SetDeltaT" aria-label="ΔT model">
+            @foreach (var m in Enum.GetValues<DeltaTModel>())
+            {
+                <option value="@m">@DeltaT.Name(m)@(m == DeltaT.DefaultModel ? " (default)" : "")</option>
+            }
+        </select>
+        <div class="note-dim">@DeltaT.Description(Astronomy.DeltaTModel)</div>
+        <div class="note-dim">ΔT turns the ephemeris (on TT) into clock time and the Earth's rotation angle. It moves rise and set times, azimuths at a given clock time and the start and end of eclipse visibility; it does not move positions among the stars.</div>
+    </section>
+
+    <section class="card credits">
+        <div class="card-title">Data and accuracy</div>
+        <p>Positions and events: <b>Astronomy Engine</b> (Don Cross, MIT licence), checked in this app's tests against NASA JPL Horizons: planets, Sun and Moon within 1 arcminute, rise and set within 90 seconds.</p>
+        <p>Stars: <b>The Hipparcos Catalogue</b> (ESA 1997, ESA SP-1200; CDS VizieR I/239) magnitudes and spectral types, with astrometry from the Hipparcos new reduction (van Leeuwen 2007; I/311). Credit: ESA. Licence: CC BY-NC 3.0 IGO (creativecommons.org/licenses/by-nc/3.0/igo), non-commercial use only. Changes: stars to magnitude 8, positions at epoch J2000, joined with the names. A few bright stars Hipparcos could not solve or did not observe (ξ Ursae Majoris, ξ Scorpii, γ¹ Velorum, η Carinae and about thirty more) have their position from Tycho-2 (below) and, where Hipparcos has none, their magnitude and type from the Bright Star Catalogue (Hoffleit &amp; Warren 1991; V/50). Star names via the IAU Working Group on Star Names.</p>
+        <p>Variable stars: <b>General Catalogue of Variable Stars</b>, GCVS 5.1 (N. N. Samus, E. V. Kazarovets, O. V. Durlevich, N. N. Kireeva &amp; E. N. Pastukhova 2017, Astronomy Reports 61, 80; CDS VizieR B/gcvs): type, range and period on a star's details. Mira variables (Mira, χ Cygni, R Leonis, R Hydrae and about 120 more) are drawn at their GCVS maximum, the brightest the catalogue gives, not at Hipparcos's average, which is 2 to 5 magnitudes fainter.</p>
+        <p>Star radial velocities (for where the stars stood thousands of years ago): <b>Pulkovo Compilation of Radial Velocities for 35,495 Hipparcos Stars</b> (G. A. Gontcharov 2006, Astronomy Letters 32, 759; CDS VizieR III/252), and for bright stars it leaves out the Bright Star Catalogue (V/50). α Centauri A and B move with their pair's centre of mass (Kervella, Mignard, Mérand &amp; Thévenin 2016, Astronomy &amp; Astrophysics 594, A107). Other double stars move with their centre of mass or with their motion over 25 years, not with Hipparcos's three-year value: Sirius, Procyon, 61 Cygni, 70 Ophiuchi, η Cassiopeiae, ξ Boötis, 36 Ophiuchi, Castor and Porrima from <b>Gaia DR3</b> (ESA/Gaia/DPAC), the orbits of Bond et al. (2015, 2017), Torres et al. (2022, Castor) and Scardia et al. (2007, Porrima) as given in the <b>Sixth Catalog of Orbits of Visual Binary Stars</b> (Matson, Williamson, Hartkopf &amp; Mason; US Naval Observatory and Georgia State University), and <b>FK5</b> (Fricke et al. 1988); 128 more from the <b>Hipparcos–Gaia Catalog of Accelerations</b> (T. D. Brandt 2021, Astrophysical Journal Supplement 254, 42). This work has made use of data from the European Space Agency (ESA) mission Gaia (www.cosmos.esa.int/gaia), processed by the Gaia Data Processing and Analysis Consortium (DPAC, www.cosmos.esa.int/web/gaia/dpac/consortium). Funding for the DPAC has been provided by national institutions, in particular the institutions participating in the Gaia Multilateral Agreement. This research has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.</p>
+        <p>Fainter stars (to magnitude 10): adapted from <b>The Tycho-2 Catalogue</b> (Høg, Fabricius, Makarov, Urban, Corbin, Wycoff, Bastian, Schwekendiek &amp; Wicenec 2000, Astronomy &amp; Astrophysics 355, L27), from observations by ESA's Hipparcos satellite, via CDS VizieR (I/259). Credit: ESA. Licence: CC BY-NC 3.0 IGO (creativecommons.org/licenses/by-nc/3.0/igo), non-commercial use only. Changes: stars to magnitude 10 that are not in the Hipparcos list above, V and B−V worked out from the Tycho magnitudes, values rounded and packed. The adapted file in this app (data/tycho2.bin) is shared under the same licence.</p>
+        <p>Constellation figures, boundaries (Davenhall &amp; Leggett 1989) and Messier data: <b>d3-celestial</b> © 2015 Olaf Frohn, BSD 3-Clause licence.</p>
+        <p>MUL.APIN (Tools card and the optional sky layer): line text and names from <b>Oracc GKAB</b>, Mul-Apin 1 (Q002715), oracc.museum.upenn.edu/cams/gkab, CC BY-SA 3.0. Identifications after H. Hunger &amp; D. Pingree 1989 (Archiv für Orientforschung Beiheft 24) and H. Hunger &amp; J. M. Steele 2018 (The Babylonian Astronomical Compendium MUL.APIN, Routledge), as summarised by the <b>IAU All Skies Encyclopaedia</b> (Planetarium Babylonicum 2.0, ase.exopla.net), CC BY 4.0; a few other views after S. M. Hoffmann (Stellarium sky culture babylonian_mulapin), cited as facts. Changes: names and identifications only, joined to Hipparcos stars, with a certainty level. The adapted file in this app (data/mulapin.json) is shared under CC BY-SA 3.0.</p>
+        <p>Egyptian decans (Tools card and the optional sky layer): names, order and T/K list numbers from the <b>Ancient Egyptian Astronomy</b> database (S. Symons et al., aea.mcmaster.ca); identifications after J. Lull 2018 (Aula Orientalis 36/2, 257–277), C. Leitz 1995 (Altägyptische Sternuhren, OLA 62) and J. A. Belmonte &amp; J. Lull 2023 (Astronomy of Ancient Egypt, Springer), cited as facts, the latter two as quoted by the <b>IAU All Skies Encyclopaedia</b> (Egyptian pages by S. M. Hoffmann, J. A. Belmonte et al., ase.exopla.net), CC BY 4.0; star figures of the <b>Stellarium</b> sky culture "egyptian" (K. Berglund after J. A. Belmonte, reworked by S. M. Hoffmann; GPL-2.0), their Hipparcos numbers only, cited as facts; the Book of Nut's dates as tabulated by Lull 2018. Changes: names, identifications and star numbers only, with a certainty level; the chains are drawn by us. The adapted file in this app (data/decans.json) is shared under CC BY 4.0.</p>
+        <p>Deep-sky objects: <b>OpenNGC</b> by Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0. The adapted file in this app (Data/deepsky.csv) is shared under the same licence.</p>
+        <p>Milky Way: adapted from <b>The colour of the sky from Gaia's Early Data Release 3</b>, ESA/Gaia/DPAC (acknowledgement: A. Moitinho), CC BY-SA 3.0 IGO (sci.esa.int/web/gaia). Changes: brightness only, single stars removed, blurred, tone-mapped to naked-eye visibility and resampled. The adapted file in this app (data/milkyway.bin) is shared under the same licence.</p>
+        <p>Long-term reference: NASA JPL Horizons, DE441 ephemeris.</p>
+        <p>Horizons computed from terrain (AWS Open Data). @AstroTool.Core.Sky.TerrariumHttpTileSource.Attribution</p>
+        <p>Long-term accuracy: the engine is patched with corrections fitted to NASA JPL's DE441 ephemeris from 9999 BCE to 9999 CE (as far as JPL's Horizons service gives it). Worst cases on independent test dates, 3000 BCE to 3000 CE: Sun 0.1′, Moon 0.2′, Venus 0.2′, Mars 0.4′, Jupiter 0.8′, Saturn 1.3′ (as seen from the Sun for the planets). At 5000 BCE the Moon is within 0.6′ and Jupiter and Saturn 1.4′; at 9999 BCE the Moon 2.6′, Jupiter 4.8′, Saturn 3.1′; at 9999 CE the Moon 0.4′, Jupiter and Saturn 1.5′. Pluto follows DE441 within 0.01′ throughout.</p>
+        <p>Times are shown on the observer's clock: the place's time zone from 1900 to 2200, otherwise local mean time (LMT). For ancient dates the clock time depends on ΔT, whose uncertainty is shown in the time panel; positions among the stars do not.</p>
+    </section>
 </div>
 
 @code {
-    private double _lat = 40.7128;
-    private double _lon = -74.0060;
-    private double _alt = 10;
-    private double _limitMag = 6.5;
-    private bool _loadingGPS = false;
-    private string? _locationMessage;
-    private bool _locationError = false;
+    // A real line break: an HTML entity written in the attribute is shown literally.
+    private const string HorizonPlaceholder = "0, 1.2\n10, 1.5\n20, 0.9\n…";
+    private string? _message;
+    private bool _error;
+    private double _lat, _lon, _h;
+    private string _name = "", _tz = "";
+    private List<TimeZoneInfo> _zones = new();
 
     protected override void OnInitialized()
     {
-        var loc = Astronomy.Location;
-        _lat = loc.Latitude;
-        _lon = loc.Longitude;
-        _alt = loc.AltitudeMeters;
+        var l = Astronomy.Location;
+        (_lat, _lon, _h, _name) = (l.Latitude, l.Longitude, l.AltitudeMeters, l.Name ?? "Custom");
+        _tz = Astronomy.Zone.Id;
+        _zones = TimeZoneInfo.GetSystemTimeZones().OrderBy(z => z.BaseUtcOffset).ThenBy(z => z.DisplayName).ToList();
+        if (_zones.All(z => z.Id != _tz)) _zones.Insert(0, Astronomy.Zone);
+        _horizonText = Astronomy.Horizon?.ToText() ?? "";
     }
 
-    private void ApplyLocation()
+    private static string Coords(AstroTool.Core.Models.ObserverLocation l) =>
+        $"{Math.Abs(l.Latitude):F4}° {(l.Latitude >= 0 ? "N" : "S")}, {Math.Abs(l.Longitude):F4}° {(l.Longitude >= 0 ? "E" : "W")}";
+
+    private async Task Gps()
     {
-        LocationSvc.SetLocation(_lat, _lon, _alt, "Custom");
-        Astronomy.Location = new ObserverLocation { Latitude = _lat, Longitude = _lon, AltitudeMeters = _alt, Name = "Custom" };
-        _locationMessage = "Location updated.";
-        _locationError = false;
+        _message = null;
+        bool ok = await Places.UseGpsAsync();
+        _error = !ok;
+        _message = ok ? "Using your GPS position and this device's time zone." : Places.ErrorMessage;
+        if (ok) _ = Task.Run(Alerts.Reschedule);
+        OnInitialized();
     }
 
-    private async Task GetGPSLocation()
+    private void PickPreset(ChangeEventArgs e)
     {
-        _loadingGPS = true;
-        _locationMessage = null;
-        StateHasChanged();
+        if (!int.TryParse(e.Value?.ToString(), out int i)) return;
+        var p = AstroTool.Core.Models.Places.Presets[i];
+        Places.Set(new AstroTool.Core.Models.ObserverLocation
+        {
+            Name = p.Name, Latitude = p.Latitude, Longitude = p.Longitude, AltitudeMeters = p.AltitudeMeters, TimeZoneId = p.TimeZoneId,
+        });
+        _error = false;
+        _message = $"Using {p.Name} (approximate site centre).";
+        _ = Task.Run(Alerts.Reschedule);
+        OnInitialized();
+    }
 
-        var loc = await LocationSvc.GetLocationAsync(forceRefresh: true);
-        _lat = loc.Latitude;
-        _lon = loc.Longitude;
-        _alt = loc.AltitudeMeters;
-        Astronomy.Location = loc;
+    private void BackHome()
+    {
+        Places.ReturnHome();
+        _message = null;
+        OnInitialized();
+    }
 
-        _locationError = LocationSvc.ErrorMessage != null;
-        _locationMessage = LocationSvc.ErrorMessage ?? "GPS location acquired.";
+    private void ApplyManual()
+    {
+        if (_lat is < -90 or > 90 || _lon is < -180 or > 180) { _error = true; _message = "Latitude must be −90…90 and longitude −180…180."; return; }
+        Places.Set(new AstroTool.Core.Models.ObserverLocation
+        {
+            Name = string.IsNullOrWhiteSpace(_name) ? "Custom" : _name, Latitude = _lat, Longitude = _lon, AltitudeMeters = _h, TimeZoneId = _tz,
+        });
+        _error = false;
+        _message = "Location updated.";
+        _ = Task.Run(Alerts.Reschedule);
+    }
 
-        _loadingGPS = false;
+    private string _horizonText = "";
+    private string? _horizonMessage;
+    private bool _horizonError;
+
+    private void ApplyHorizon()
+    {
+        try
+        {
+            var p = AstroTool.Core.Sky.HorizonProfile.Parse(_horizonText);
+            Places.SetHorizon(p);
+            _horizonError = false;
+            _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}.";
+        }
+        catch (Exception ex) { _horizonError = true; _horizonMessage = ex.Message; }
+    }
+
+    private void OnTerrainSaved()
+    {
+        _horizonText = Astronomy.Horizon?.ToText() ?? "";
+        _horizonError = false;
+        _horizonMessage = null;
+    }
+
+    private void ShowTerrainText(string csv)
+    {
+        _horizonText = csv;
+        _horizonError = false;
+        _horizonMessage = "The computed skyline is in the text box (azimuth, altitude, distance, skyline position). \"Use this profile\" saves azimuth and altitude.";
+    }
+
+    private void ClearHorizon()
+    {
+        Places.SetHorizon(null);
+        _horizonText = "";
+        _horizonError = false;
+        _horizonMessage = "Using a flat horizon.";
+    }
+
+    private void SetDouble(Action<double> set, ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
+        {
+            set(v);
+            Sky.Save();
+        }
+    }
+
+    // The form's fields, shared by Add and Edit (Instruments card).
+    private RenderFragment InstrumentFields => __builder =>
+    {
+            <div class="grid2">
+                <label>Kind
+                    <select class="astro-input" @bind="_iKind" aria-label="Kind of instrument">
+                        <option value="@Instrument.Binoculars">Binoculars</option>
+                        <option value="@Instrument.Telescope">Telescope and eyepiece</option>
+                        <option value="@Instrument.Camera">Camera</option>
+                    </select>
+                </label>
+                <label>Name<input class="astro-input" @bind="_iName" placeholder="@(_iKind == Instrument.Binoculars ? "Binoculars 8×42" : _iKind == Instrument.Telescope ? "200 mm f/6 + 10 mm" : "Camera, 135 mm lens")" /></label>
+                @if (_iKind == Instrument.Binoculars)
+                {
+                    <label>True field (°)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iField" /></label>
+                }
+                else if (_iKind == Instrument.Telescope)
+                {
+                    <label>Telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Eyepiece focal length (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iEyepiece" /></label>
+                    <label>Field from
+                        <select class="astro-input" @bind="_iFieldBy" aria-label="Eyepiece field given by">
+                            <option value="apparent">Apparent field (approximate)</option>
+                            <option value="stop">Field stop diameter (exact)</option>
+                        </select>
+                    </label>
+                    @if (_iByStop)
+                    {
+                        <label title="The diameter of the ring inside the eyepiece barrel that bounds the view">Eyepiece field stop (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iStop" /></label>
+                    }
+                    else
+                    {
+                        <label>Eyepiece apparent field (°)<input class="astro-input" type="number" step="1" min="0" @bind="_iApparent" /></label>
+                    }
+                }
+                else
+                {
+                    <label>Lens or telescope focal length (mm)<input class="astro-input" type="number" step="1" min="0" @bind="_iFocal" /></label>
+                    <label>Sensor width (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorW" /></label>
+                    <label>Sensor height (mm)<input class="astro-input" type="number" step="0.1" min="0" @bind="_iSensorH" /></label>
+                    <label>Turned from level (°)<input class="astro-input" type="number" step="1" @bind="_iRot" /></label>
+                }
+            </div>
+    };
+
+    // Instrument form (Instruments card): adds a new instrument, or edits a saved one in place (_iEditing = its index).
+    private const double DefField = 6.5, DefFocal = 600, DefEyepiece = 25, DefApparent = 52, DefSensorW = 23.5, DefSensorH = 15.6, DefStop = 22.7;
+    private string _iKind = Instrument.Binoculars, _iName = "";
+    private double _iField = DefField, _iFocal = DefFocal, _iEyepiece = DefEyepiece, _iApparent = DefApparent, _iSensorW = DefSensorW, _iSensorH = DefSensorH, _iRot, _iStop = DefStop;
+    private string _iFieldBy = "apparent";
+    private bool _iByStop => _iFieldBy == "stop";
+    private string? _iMessage;
+    private bool _iError;
+    private int? _iEditing;
+
+    /// <summary>The instrument the form describes, or null (with the message set) when its numbers give no field.</summary>
+    private Instrument? BuildInstrument()
+    {
+        var ins = new Instrument
+        {
+            Kind = _iKind, Name = (_iName ?? "").Trim(),
+            TrueFieldDeg = _iKind == Instrument.Binoculars ? _iField : 0,
+            FocalLengthMm = _iKind == Instrument.Binoculars ? 0 : _iFocal,
+            EyepieceMm = _iKind == Instrument.Telescope ? _iEyepiece : 0,
+            // With a field stop, the apparent field saved beside it is the one giving the same true field, so a build from
+            // before field stops (which reads only ApparentFieldDeg) draws the same circle.
+            ApparentFieldDeg = _iKind != Instrument.Telescope ? 0 : _iByStop ? Instrument.ApparentFieldFromStop(_iStop, _iEyepiece) : _iApparent,
+            FieldStopMm = _iKind == Instrument.Telescope && _iByStop ? _iStop : 0,
+            SensorWidthMm = _iKind == Instrument.Camera ? _iSensorW : 0,
+            SensorHeightMm = _iKind == Instrument.Camera ? _iSensorH : 0,
+            RotationDeg = _iKind == Instrument.Camera ? _iRot : 0,
+        };
+        if (ins.Field() is null)
+        {
+            _iError = true;
+            _iMessage = "These numbers do not give a field of view: every length and angle must be above zero, and the field under 170°.";
+            return null;
+        }
+        if (ins.Name.Length == 0)
+            ins.Name = _iKind == Instrument.Binoculars ? "Binoculars" : _iKind == Instrument.Telescope ? $"{_iFocal:0} mm + {_iEyepiece:0.#} mm" : $"Camera {_iFocal:0} mm";
+        return ins;
+    }
+
+    private void AddInstrument()
+    {
+        if (BuildInstrument() is not { } ins) return;
+        Sky.Options.Instruments.Add(ins);
+        Sky.Save();
+        _iName = "";
+        _iError = false;
+        _iMessage = $"Added: {ins.Label()}. Choose it in the sky view under Layers › Field of view.";
+    }
+
+    private void ResetInstrumentForm()
+    {
+        _iKind = Instrument.Binoculars;
+        _iName = "";
+        (_iField, _iFocal, _iEyepiece, _iApparent, _iSensorW, _iSensorH, _iRot, _iStop) =
+            (DefField, DefFocal, DefEyepiece, DefApparent, DefSensorW, DefSensorH, 0, DefStop);
+        _iFieldBy = "apparent";
+    }
+
+    /// <summary>Load a saved instrument into the form: the numbers of its own kind; the others keep their defaults.</summary>
+    private void EditInstrument(int i)
+    {
+        var list = Sky.Options.Instruments;
+        if (i < 0 || i >= list.Count) return;
+        var ins = list[i];
+        ResetInstrumentForm();
+        _iKind = ins.Kind is Instrument.Telescope or Instrument.Camera ? ins.Kind : Instrument.Binoculars;
+        _iName = ins.Name;
+        switch (_iKind)
+        {
+            case Instrument.Binoculars:
+                _iField = ins.TrueFieldDeg;
+                break;
+            case Instrument.Telescope:
+                _iFocal = ins.FocalLengthMm;
+                _iEyepiece = ins.EyepieceMm;
+                _iFieldBy = ins.FieldStopMm > 0 ? "stop" : "apparent";
+                if (ins.FieldStopMm > 0) _iStop = ins.FieldStopMm; else _iApparent = ins.ApparentFieldDeg;
+                break;
+            case Instrument.Camera:
+                _iFocal = ins.FocalLengthMm;
+                _iSensorW = ins.SensorWidthMm;
+                _iSensorH = ins.SensorHeightMm;
+                _iRot = ins.RotationDeg;
+                break;
+        }
+        _iEditing = i;
+        _iError = false;
+        _iMessage = null;
+    }
+
+    /// <summary>Replace the instrument being edited at the same place in the list, so the sky view keeps showing it if
+    /// it was the one shown. Nothing is saved when the numbers give no field.</summary>
+    private void SaveInstrument()
+    {
+        var list = Sky.Options.Instruments;
+        if (_iEditing is not { } i || i < 0 || i >= list.Count) { CancelEdit(); return; }
+        if (BuildInstrument() is not { } ins) return;
+        list[i] = ins;
+        Sky.Save();
+        _iEditing = null;
+        ResetInstrumentForm();
+        _iError = false;
+        _iMessage = $"Saved: {ins.Label()}.";
+    }
+
+    private void CancelEdit()
+    {
+        _iEditing = null;
+        ResetInstrumentForm();
+        _iError = false;
+        _iMessage = null;
+    }
+
+    private void RemoveInstrument(int i)
+    {
+        var o = Sky.Options;
+        if (i < 0 || i >= o.Instruments.Count) return;
+        string name = o.Instruments[i].Name;
+        CancelEdit();
+        o.Instruments.RemoveAt(i);
+        // Keep the outline on the instrument it was on; turn it off if that one went.
+        if (i == o.FovPick) { o.Fov = false; o.FovPick = 0; }
+        else if (i < o.FovPick) o.FovPick--;
+        Sky.Save();
+        _iError = false;
+        _iMessage = $"Removed {name}.";
+    }
+
+    private string? _sensorMessage;
+    private static string Signed(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.0") + "°";
+
+    private void SetLiveMode(ChangeEventArgs e)
+    {
+        if (e.Value?.ToString() is "auto" or "window" or "table") Sensors.LiveMode = e.Value!.ToString()!;
+    }
+
+    private void ResetSensors()
+    {
+        Sensors.ResetCorrections();
+        Preferences.Default.Set("camera.scale", 1.0);
+        _sensorMessage = "Corrections cleared: the compass uses the magnetic sensor and the declination model only.";
+    }
+
+    private void ToggleNight(ChangeEventArgs e) => NightVision.Set((bool)e.Value!);
+
+    private void SetDeltaT(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<DeltaTModel>(e.Value?.ToString(), out var m) || !Enum.IsDefined(m)) return;
+        Astronomy.DeltaTModel = m;
+        SkySettings.StoreDeltaTModel(m);
+        _ = Task.Run(Alerts.Reschedule); // event times shift by the difference (seconds today)
     }
 }

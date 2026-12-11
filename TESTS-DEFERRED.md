@@ -1,0 +1,437 @@
+# Deferred tests: triaged plan (round 14, 2026-12-11)
+
+Owner's rule until the Friday 2026-12-11 15:00 PT reset was: build, don't test. Every change logged the checks it needs; this file is that list,
+sorted into tiers in run order. Work top to bottom, one tier at a time: finish the cheap automated tiers before anything that needs a person.
+Every check below is a line starting with a dash; delete a line when it is done (or move it to DECISIONS.md if it taught something).
+Headings keep the name of the feature or round that logged the check, so the provenance stays clear. A line starting
+"SUPERSEDED" is kept only for the record: its expected number or behaviour was changed by a later fix or refit (the reason is named), so run
+the newer line it points to instead. The last section lists lines that were exact duplicates and are folded into the line named, and ends with the counts.
+
+Commands (from the repo root):
+
+1. Compile the Windows app: `dotnet build AstroTool/AstroTool.csproj -f net10.0-windows10.0.19041.0 -v q -nologo`
+2. Compile the tests: `dotnet build AstroTool.Core.Tests -v q -nologo`
+3. Run the tests: `dotnet test AstroTool.Core.Tests`
+
+Phone notes: adb is `$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe`. Wireless adb changes its port, so get a fresh endpoint each time from
+`adb mdns services` and `adb connect` it. Other sessions share the phone: log START/DONE with `powershell -NoProfile -File C:/code/StudioKit/scripts/dev/phone-log.ps1` (`status`, `start "…" -As "AstroTool"`, `done "…" -As "AstroTool"`) instead of messaging them (owner rule 2026-12-10; StudioKit working-with-eben/tools/android-and-adb.md).
+Standing permission covers installing the APK on the owner's phone; it does not cover uninstalling or clearing app data.
+
+Tier order and why: Tier 0 can lose or corrupt the owner's data, so it runs first. Tier 1 is automated and cheap and turns many later UI checks into
+regression tests. Tier 2 needs the Windows app. Tier 3 needs the phone. Tier 4 waits on a book, a download or an owner decision.
+Checks that mention phone width inside a Tier 2 line can be tried first in the Windows window narrowed to 411 px, then confirmed on the phone in Tier 3.
+
+---
+
+## Tier 0: protects the owner's data and machine
+
+Settings and save-file compatibility, anything that writes, moves or deletes files, network and download code, licences and credits.
+Run these on a copy of the owner's settings and data where the check loads an old saved file; never on the only copy.
+2026-12-11: every check that could run without the app is done (PROGRESS.md "Tier 0 checks (2026-12-11)"); what is left needs the app, the phone or VizieR.
+
+### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
+
+### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline] [Tier 3] [needs owner: airplane mode is a phone setting; not changed while the owner slept, 2026-12-11]
+- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view; 2026-12-11 not clicked: the QA app ran unattended on a hidden desktop and a click would open the owner's browser. There is no UrlLoading handler, so MAUI's default (another host → system browser) applies]
+- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects. [needs app: the app's own cache directory after real use; 2026-12-11 Windows: 9 photos, about 0.5 MB, only survey-<hex>.jpg files, terrarium's 252 files untouched; the 50 MB cap itself is unit-tested]
+
+### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
+
+### Record performance switch (1.7.1, 2026-12-09)
+
+### Telescope targets: showpieces list (2026-12-09)
+
+### Tycho-2 faint stars (Fable round 3)
+
+### Missing bright stars restored
+
+### Radial velocities and space motion (Fable round 4)
+
+### ΔT refit and eclipse extras (Fable round 6)
+
+### Eclipse record statements (Opus round 8)
+
+### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+
+### MUL.APIN and decans (Opus round 12)
+- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes; the Windows app started on such a file 2026-12-11 with the layer off] [Tier 3] [2026-12-11 phone: 1.18.0 was already installed over 1.17.0 and starts with the MUL.APIN layer off; the next update install confirms it fully]
+
+---
+
+## Tier 1: automatable Core unit tests
+
+Pure computations on AstroTool.Core (numbers against published values or against another route to the same number). Each group names the test file
+it belongs in; "new" means the file does not exist yet. Existing files in `AstroTool.Core.Tests`: AncientSkyJplTests, ArchaeoTests, AstroCalendarTests,
+DeepTimeAccuracyTests, DeltaTTests, EventEngineJplTests, HeliacalVisibilityTests, MeasurementSaveCompatTests, PlutoDeepTimeTests, PrecessionTests,
+SkyEngineJplTests, SkySceneTests, StandstillHeliacalTests, SurveyImageTests, SystemSceneTests, TerrainHorizonTests, TimeSystemsTests (plus helpers).
+Test names in the old notes that do not exist as files: HorizonProfileTests, MeasurementTests, ShowpieceTests, JplHorizonsTests; use the nearest file above.
+
+Stale tests already flagged, fix these first: `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` asserts 9,000-10,000 stars (the catalogue is now 41,205 rows, 9,904 bright);
+tests pinned to a UT date before 755 CE move with the ΔT lunar term (AncientSkyJplTests, DeepTimeAccuracyTests, ArchaeoTests, StandstillHeliacalTests, HeliacalVisibilityTests,
+eclipse tests: re-pin only after checking the size and direction); `PlutoDeepTimeTests` was rewritten and never run; tolerances of DeepTimeAccuracyTests and AncientSkyJplTests are
+looser than the new fit. Lines marked SUPERSEDED name the newer expected value.
+
+### Re-running the existing suite
+Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move)
+
+- [Castor, γ Vir, Miras] Normal Stars and close-approach tests that pin α Gem or γ Vir places or passages (ancient dates) still pass, or are re-pinned by up to the shift above.
+
+### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
+Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.cs, MeasurementSaveCompatTests.cs, SkyEngineJplTests.cs (HorizonProfileTests, MeasurementTests, ShowpieceTests and JplHorizonsTests named in the notes do not exist)
+
+- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°. [Tier 2]
+
+### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
+Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
+
+
+### Curvigram
+Test file: new CurvigramTests.cs
+
+
+### DeltaT and DateReliability
+Test file: DeltaTTests.cs (new DateReliabilityTests.cs for `DateReliability`)
+All checks done (2026-12-11; test names in PROGRESS "Tier 1 tests: eclipses, ΔT, time").
+
+### Historical eclipses (HistoricalEclipses)
+Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift checks beside DeltaTTests.cs)
+
+- [Historical eclipse tool] Card: an eclipse with maximum below the horizon shows the row "Largest phase seen" (Core part tested: 585 BCE at 40° N 50° E). [Tier 2]
+- [Historical eclipse tool] Card: lunar eclipse in progress at moonrise (Babylon −189-08-23): the altitude cells of the contacts before moonrise are in brackets (Core part tested). [Tier 2]
+- [Eclipse record statements] Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT. NOT TESTED: the S14 ΔT values (SMH's, per record) are not in DECISIONS; SMH's spline value is not it (ranges for 0.50, 0.75, 0.80 ± 0.05 are 17,907–18,242, 14,278–14,680, 11,823–12,401 s; spline 17,478, 14,783, 12,632). Needs table S14.
+
+### Instrument
+Test file: new InstrumentTests.cs
+
+
+### LunarCrescent, CrescentSighting, LunarSix, MonthStarts
+Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
+
+
+### MulApin
+Test file: new MulApinTests.cs
+
+- [MUL.APIN and decans] Scan on the card (Core scan, progress, Cancel and best fits now in MulApinTests): fixed best shown "(at the scan's edge)"; ~68 % range 1250 BCE – 1 CE, 29.3°–33.8°; "Use" sets epoch and latitude; time on the phone (PC 0.47 s). [Tier 2]
+- [MUL.APIN and decans] Ziqpu table (hour angles now in MulApinTests): tooltips show the Oracc line and the stand-in note. [Tier 2]
+
+### NormalStars, CubitMeasure and CloseApproaches
+Test file: new CloseApproachesTests.cs
+
+
+### Pluto deep-time series
+Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; SystemSceneTests.cs for the two scene checks)
+
+- [Pluto deep-time correction] `RawEngineOnThisThread` equals the previous build's stock Pluto bit for bit at J2000 and 1000 CE (needs the old build; `PlutoDeepTimeTests.Raw_engine_still_gives_the_stock_Pluto` already checks the stock table, 6e-5 AU from DE441 at J2000, and 35′ from the series at 1000 BCE).
+- [Pluto deep-time correction] SUPERSEDED (series span is now about 9998 BCE to 9999 CE ('DE441 fit extended')). As first written: Speed: `FrameBenchmark` at 2500 BCE: first frame no slower than before (the 470 ms cold crawl is gone), steady frames no slower; `SkyEngine.PlutoReady` returns true at once for any date in 9551 BCE – 4050 CE with `DeferSlowPluto` on.
+- [Pluto deep-time correction] Speed: 20,000 `HelioVector(Pluto)` calls at random deep-time instants average under 15 µs on the PC (measured 10–11; was 14–15). Test: `PlutoDeepTimeTests.Deep_time_calls_are_fast` with ASTROTOOL_BENCH=1 in Release (`ASTROTOOL_BENCH=1 dotnet test AstroTool.Core.Tests -c Release --filter Deep_time_calls_are_fast`); on 2026-12-11 it gave 13–20 µs with the PC 63 % busy with other sessions: rerun on an idle PC.
+
+### Precession, LongTermFit and the deep-time fit
+Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in AncientSkyJplTests.cs)
+
+- [Vondrák precession in the engine] Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each).
+
+### Showpieces, FindDarkWindow, Tonight
+Test file: new ShowpiecesTests.cs
+
+- [Telescope targets: showpieces list] The Telescope targets card reads "does not rise in the dark" for 47 Tuc from 51.5° N (Core: max altitude −32.8°, sorted at the bottom: ShowpiecesTests). [Tier 2]
+
+### SkyCatalog, CatalogStar, FaintStars, tycho2.bin
+Test file: SkySceneTests.cs (the stale count) plus new SkyCatalogTests.cs and FaintStarsTests.cs
+
+- [Tycho-2 faint stars] No star of `tycho2.bin` has a Hipparcos number that is in `stars.csv` (re-read the VizieR rows by TYC name). (Its magnitude range, now 6.60 to 10.00, is tested in FaintStarsTests.)
+- [Tycho-2 faint stars] Unpacked RA/Dec of 1,000 random stars are within 0.2″ of the catalogue's RAmdeg/DEmdeg; V within 0.005 of VT − 0.090 (BT − VT); B−V within 0.01 of 0.850 (BT − VT) (clamped ones excepted); proper motion within 6 % or 1 mas/yr.
+
+### SkyScene and SkyQuality
+Test file: SkySceneTests.cs
+
+All checks of this group have tests (2026-12-11; names in PROGRESS.md).
+
+### StarMotion and StarProjector
+Test file: new StarMotionTests.cs (pins against SOFA starpm)
+
+- [Binary motions, ΔT lunar correction, grid culling] No row other than the 135 listed in `binary_motions.csv` differs from commit ba541a1 in any cell; in those rows only pm, parallax, radial velocity differ.
+- [Binary motions, ΔT lunar correction, grid culling] Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
+
+### Time zones, observer clock, Chinese time
+Test file: TimeSystemsTests.cs (ChineseTime and LocalTimeZones in a new EclipseRecordTests.cs)
+All checks done (2026-12-11; tests in EclipseRecordTests: Typed_place_clock_ids, Chinese_double_hours_ke_and_watches, Dip_of_the_horizon).
+
+### ZenithPassages and Gnomon
+Test file: new ZenithGnomonTests.cs
+
+
+---
+
+### Review-doubt fixes (Opus round 14)
+- Core: CentralWindows on an eclipse whose window has the Sun up at both ends and down between: not tested (the off-centre case is: HistoricalEclipsesTests.A_window_clipped_by_sunrise_keeps_its_Sun_up_stretch). No real case turned up in a scan of 7 sites (Rome to Iceland, 400 BCE to 1200 CE, both horizon sides); it needs a polar-summer geometry found or built.
+
+## Tier 2: needs the app on Windows
+
+UI behaviour per card and page. Build and start the Windows app, then work through one heading at a time; record anything odd in the heading's DECISIONS or PROGRESS entry.
+Sky-view checks assume the default site unless a line names another.
+
+### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
+- Camera mode: the band stays glued to the stars while panning and rolling. [Tier 3] (2026-12-11 Windows: dome, horizon, 5° zoom, window mode rolled 35°, table chart mirrored and overhead all pass; camera mode needs the camera) [needs owner: the phone held up and moved; 2026-12-11 night run had it lying on the charger]
+- Live sky: the band turns with the stars with no lag or stepping. [Tier 3] (2026-12-11: time at 1 h/s passes on Windows) [needs owner: phone moved by hand]
+
+### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
+
+### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
+- Sky view, match on: number of stars above the horizon at limit 3, 5, 6.5 and 8 against the catalogue's own count. [2026-12-11 not run: sky.js reports the faintest drawn index (starsDrawn), not a count of drawn stars]
+- Sky view, match off: the same stars as 1.6.0 at fields of 110 and 30 degrees with the chart limit at 6.5. [2026-12-11 not run: needs 1.6.0 side by side]
+
+### Record performance switch (1.7.1, 2026-12-09)
+
+### Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
+- Real time: no visible jump of the Moon or planets at each update, sky colour follows the Sun at dusk (watch it; the 5 s cadence passed 2026-12-11).
+- Live sky: no lag that feels sluggish (60 ms easing), no spin through 360 deg when azimuth wraps at north, steady at the zenith; flat (table) mode turns smoothly; matching the horizon still freezes the view. [Tier 3] [needs owner: phone moved by hand]
+- Live sky off: the view stops following at once (no leftover easing). [Tier 3] [needs owner: phone moved by hand]
+
+### Catalogue start-up (subagent, 2026-12-09)
+- Leave the sky page before the fainter part arrived and come back: it arrives then. (Nothing re-sent when complete: passed 2026-12-11.)
+- Paused after animating: Barnard's Star and a V 7.5 fast mover (faint file) sit where a fresh start at that date puts them. (61 Cyg and Groombridge 1830 matched to 1e-6, and faint stars stayed drawn at 100 yr/s, 2026-12-11.)
+- A star exactly at the display limit (V 6.50, limit 6.5) is drawn as before; star colours match a screenshot of the last build. [2026-12-11 not run: needs the last build side by side]
+- A window minimised at start still gets the whole catalogue (500 ms fallback in `afterNextPaint`). (Layers unchanged once the fainter part is in: passed 2026-12-11.)
+
+### Telescope targets: showpieces list (2026-12-09)
+- `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°. [2026-12-11: the panel shows whole degrees, which agreed with the sheet for the three rows tried; 0.01° needs a Core test]
+
+### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
+
+### Earlier, still not seen on screen
+
+### Vondrák precession in the engine (and the refit to 9501 BCE)
+
+### Refraction below −1° (engine + sky.js, 1.9.0)
+
+### Date-range warning (Fable round 3)
+- SUPERSEDED (σ at 3000 BCE is 2.5 h, not 2.3 h; no 'outside checked range' at 9600 BCE after 'DE441 fit extended'). As first written: App, sky view at 3000 BCE: time bar third line reads "<rate> · ΔT ± 2.3 h" in the dim colour; at 9600 BCE "⚠ outside checked range" in red; at today's date nothing added.
+- SUPERSEDED (flag now appears across about 1130 BCE; 9501 BCE no longer a boundary). As first written: App: animating by years across 1300 BCE and across 9501 BCE, the flag appears and changes without a visible stall.
+- SUPERSEDED (9600 BCE is no longer Outside ('DE441 fit extended')). As first written: App: typing 9600 BCE into the date fields shows the Outside notice before Go; a range 2000 BCE to 1990 BCE shows a caution under the range fields.
+- SUPERSEDED (3000 BCE σ is now 2.5 h). As first written: App: the Time panel's ΔT line and the Tools "Epoch" ΔT row show the same ± as the notice (2.3 h at 3000 BCE), in both ΔT models.
+- App: changing the ΔT model in Settings changes the flag's figure on return to the sky. (2026-12-11: it does after 2019, e.g. 3500 CE ± 61 min vs ± 1.8 h, 2600 CE none vs ± 17 min; before −720 both models show the same figure because the flag uses the cautious σ, the larger of the model's and Huber's, so 3000 BCE reads ± 2.5 h in both. Decide whether that is wanted.)
+
+### Pluto deep-time correction (Fable round 3)
+- SUPERSEDED (series edges moved: now step across 9501 BCE, 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE ('DE441 fit extended')). As first written: Pluto's drawn orbit in the solar-system view at 3000 BCE and 8000 BCE closes on itself and Pluto sits on it; no jump when time is stepped across 9551 BCE, year 0 (old table edge), 4000 CE and 4050 CE.
+
+### Tycho-2 faint stars (Fable round 3)
+- The picture at limit 8 (old maximum) and a 20° field is pixel-identical to the previous build apart from the few Tycho-only stars brighter than 8 (cone test drops nothing that was drawn): compare `starsDrawn` and a screenshot. [2026-12-11 not run: needs a build from before the Tycho-2 merge side by side]
+- Time travel to 3000 BCE: a fast faint star (about 1″/yr) lands within 5 % of the rigorous position. (2026-12-11: faint stars drawn at 3000 BCE and while animating at 100 yr/s, no errors; a full Moon there hides them all, which first looked like a bug.)
+- Live sky and camera mode draw faint stars in place over the picture. [Tier 3] (Leaving the sky page and coming back fetches nothing again: passed 2026-12-11.) [needs owner: phone held up / camera]
+
+### Missing bright stars restored
+- Limit 8 at a 20° field: the only differences from the previous build are the restored stars and the 14 wide companions now drawn from the faint file; no pair of discs on one star. [2026-12-11 not run: needs the previous build side by side]
+- Deep-sky marks at default settings (110°, 60°, 10°) and limit 8 at 27°: the same marks as the previous build. [2026-12-11 not run: needs the previous build; the limit-10 rule (galaxies to 12, every Messier kept) read in drawDeepSky]
+
+### Radial velocities and space motion (Fable round 4)
+- SUPERSEDED (Sirius RV now -7.7 km/s). As first written: Details sheet in the app: Sirius shows "Radial velocity −5.5 km/s (approaching)"; a star without one has no such row; α Cen A and B show the same proper motion (3.686″) and distance (4.37 light-years).
+- Sky view: no star jumps when the date crosses a catalogue re-send step. [2026-12-11: the catalogue epoch stayed at −4998.5 through a whole year at 3000 BCE, so no step was crossed; α Cen A and B as one 8″ pair and unbroken figures at 3000 BCE and 10,000 BCE passed]
+
+### Sky view observing aids (Fable round 4)
+- Layers › Field of view in live sky and camera mode: the circle has the right size. [Tier 3] (Off / each instrument, Dubhe–Merak inside the 6.5° circle at 110°, 20°, 3° and in the all-sky view: passed 2026-12-11.) [needs owner: phone held up / camera]
+- Camera frame: an instrument turned 90° stands upright; looking at the zenith it follows the screen. (Level near the horizon and at 60°, label on screen: passed 2026-12-11; not run: needs a camera instrument with a turn.)
+- Atlas mode: deep-sky marks and planets do not change with the Moon, and do in Match my sky. (Quarter Moon leaves the atlas stars, full Moon thins them and the faint stars: passed 2026-12-11.)
+- Milky Way with a quarter Moon in Match my sky 6.6: fainter near the Moon, Sagittarius clouds last to go; panning and time running fast leave no blocky edges or flicker. [2026-12-11 not judged: needs a date with the quarter Moon up beside Sagittarius]
+
+### Historical eclipse tool (Fable round 4)
+
+### Source check of from-memory values
+
+### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
+- Grid lines and labels look as in 1.11.0 (side by side). (No missing segment at an edge or the horizon at 185°–1°, rolled, zenith and horizon: passed 2026-12-11.)
+- Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.) [needs owner: camera]
+
+### DE441 fit extended (Fable round 6)
+- Solar-system view: no jump when animating across 8501 BCE, 6501 BCE, 3000 CE, 5500 CE, 8000 CE. (All planets and Pluto on their orbits at 9999 BCE and 9999 CE, and animating across 9501 BCE, passed 2026-12-11.)
+
+### ΔT refit and eclipse extras (Fable round 6)
+
+### Sightline warning while visiting a place (main session, 2026-12-10)
+
+### Lunar crescent and Lunar Six (Fable round 7)
+
+### Normal Stars and close approaches (Fable round 7)
+
+### Eclipse record statements (Opus round 8)
+
+### Castor, γ Vir, Miras (Opus round 8)
+
+### Babylonian calendar and planetary phenomena (Opus round 8)
+
+### Zodiac and Goal-Year texts (Opus round 9)
+
+### Source check 2 (Opus round 9)
+
+### Round 9 follow-ups (main session)
+
+### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+- Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field. (Label "true equinox of date (2026.x)" passed 2026-12-11.)
+- Grid of date at −2999 and −9499: lines shifted from the mean-of-date ones by under 20″; still rebuilt only when the date moves 0.05 yr. (Label passed 2026-12-11: "−2998.7" on 20 April of −2999, a decimal year.)
+- Sky view at phone size: the ◎ button sits under ☰ in the column. (44 px, off → 6.5° → 2.2° → off cycling, the pick surviving a restart and matching Layers: passed 2026-12-11 on Windows.)
+- Instrument cycling skips an instrument whose numbers give no field (the form refuses such numbers, so it needs a hand-edited save); labels never sit under the taller button column in live sky with record/calibrate buttons. (No instruments → no button: passed 2026-12-11.)
+
+### Goal-Year Moon sections (Opus round 10)
+- Planet card on the phone: Moon run time on the phone. [Tier 3] (The Lunar Six table scrolling sideways inside its frame at 360 px passed 2026-12-11 by emulation; the run takes 1.3 s on the PC.)
+
+### Curvigrams (Opus round 11)
+- Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ. [2026-12-11 not run: Copy writes the system clipboard, which held the owner's own (HTML) content; run at the PC]
+
+### Saros scheme and text comparison (Opus round 11)
+
+### Zenith passages and gnomon (Opus round 12)
+
+### MUL.APIN and decans (Opus round 12)
+- MUL.APIN layer in camera mode. [Tier 3] (Time travel, table chart and after the fainter part: passed 2026-12-11.) [needs owner: camera]
+- Tools › MUL.APIN: the star list table fills (65 rows) on the phone. [Tier 3] (Windows, and 360 px emulation with the columns scrolling sideways: passed 2026-12-11)
+
+### Review fixes, eclipses/curvigram/zenith/sky (Opus round 13)
+
+### Review follow-ups (main session, round 13)
+- Alerts: visit a place from the eclipse card, then change the ΔT model in Settings (which reschedules): the scheduled alerts stay for the saved site (AlertService uses LocationService.Saved), and a tour place doesn't move them either. [Tier 3] (Windows schedules no alerts: AlertService.Reschedule is Android-only; the code reads LocationService.Saved) [2026-12-11 phone run: not reached (needs the alert list read off the notification schedule; queued)]
+- Alerts with no saved site yet (first run, before a place is chosen): Upcoming still uses the shown place. [Tier 3] (Android-only scheduling path) [needs owner or a fresh install: clearing app data is not allowed]
+
+---
+
+### Review-doubt fixes (Opus round 14)
+
+### Medicine wheels (2026-12-11; Core tests MedicineWheelTests.cs pass; the card was compiled, never opened)
+- "Compute the wheel's skyline": shows tile counts, progress, Cancel works; afterwards the horizon switches to "Skyline profile" and the
+  message lists the skyline altitude along each line beside Eddy's dips (do they agree within ~0.5°? FO should be clearly positive). [2026-12-11 not run: it downloads 117 elevation tiles into the owner's app cache; the tile count "117 tiles, 0 cached" shows. Run at the PC]
+- With the app's site set to the Bighorn preset and a saved skyline, "use this site's saved skyline" appears and works. [2026-12-11 not run: the saved skyline needs the same tile download]
+- "Copy the lines for the Curvigram card", then paste into the Curvigram card: 10 rows parse with latitude 44.83 and no problems. [2026-12-11: the text itself parses so in MedicineWheelTests; the clipboard round trip not run, the clipboard held the owner's own content]
+
+### Egyptian decans (Opus round 16, 2026-12-11; DecanTests and DecanLayerSaveCompatTests pass; card and layer compiled, never opened)
+- Tools › Egyptian decans at phone width (411 px) on the phone itself. [Tier 3] (Windows at 411 and 360 px emulation: both tables scroll sideways inside the card, no page overflow, the identifications table opens: passed 2026-12-11.)
+- An update install over 1.18.x starts with the decan layer off (save-compat unit test passes). [Tier 3] (Windows: the owner's 1.18-era preferences, without the key, started with the layer off and decans.json not fetched: passed 2026-12-11.)
+
+## Tier 3: needs the phone
+
+Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
+2026-12-11 night run on 1.18.0 (S24 Ultra, lying in landscape on the charger, 892×412 CSS px, so no portrait/narrow-screen checks; release WebView not debuggable, so no CDP):
+numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[needs owner]" = the phone must be held, moved, turned upright or taken offline.
+
+### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
+- Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows). [2026-12-11 phone: first full sky 0.70 s after page load, firstFrame 0.89–0.96 s after process start; the fetch order needs devtools, which the release WebView does not allow]
+- Low-end phone: panning stays smooth with the layer on (if not, lower MW_TEXELS in sky.js). [needs a low-end phone]
+
+### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
+- Phone at dpr 3.5: image sharp at sheet width, sheet still scrolls smoothly; memory steady after 20 photos. [not reached 2026-12-11; baseline PSS 309 MB after the Tools runs]
+
+### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
+- SUPERSEDED (star count now 41,205). As first written: Phone: time to draw one frame with match on at limit 8 in the whole-sky view (41,057 stars).
+- Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger. [2026-12-11: start-up passed (see PROGRESS); the 5-year resend not run]
+- Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button. [needs owner: phone upright (portrait)]
+
+### Record performance switch (1.7.1, 2026-12-09)
+- Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off; a normal build keeps the saved value and the device line has no "measuring-build". [2026-12-11: normal-build half passed on 1.18.0 (no suffix, no "measuring-build", saved value kept off→on); the measuring-build half needs a -Measure APK]
+
+### Sky updates send only what changed; live sky eased (1.7.3, 2026-12-09)
+- Phone: frameSend p50 well below the 30-40 ms seen before; live sky fps near 60. [2026-12-11: frameSend p50 5–12 ms passes; live sky fps needs owner (phone moved)]
+
+### Telescope targets: showpieces list (2026-12-09)
+- Phone: `Tonight` for a 24 h polar window off the UI thread, no stall in the sky view; time it. [not reached 2026-12-11]
+
+### Date-range warning (Fable round 3)
+- Looks: notice colours against app.css surfaces (contrast of the dim text on the tinted background ≥ 5:1); the ⚠ glyph renders on Android. [2026-12-11: the ΔT notice in the crescent card at 2000 BCE reads well on the phone; contrast not measured, ⚠ not seen there]
+
+### Tycho-2 faint stars (Fable round 3)
+- Phone (S24 Ultra, measuring build): cold start unchanged at defaults; perf.log `faint` phase and `faintMax` at a 10° field with limit 10, and in Match my sky with reach 4 at a wide field; frame rate while panning both; memory after the file loads (file 3.3 MB + 3.8 MB of unpacked directions). [2026-12-11: cold start passed (normal build, switch on); the zoomed faint-star parts need pinch zoom, not possible over adb input]
+- Android: `fetch('data/tycho2.bin')` works from the APK's assets (as `milkyway.bin` does) and the APK grew by about 2.9 MB. [not reached: needs a zoomed view (faintMax was 0 at 110°)]
+
+### Radial velocities and space motion (Fable round 4)
+- Sky view frame rate on the phone unchanged (110–120 fps live); `catalogBuild` / `catalogRest` start-up marks in perf.log unchanged within noise (file is 121 KB larger). [2026-12-11: start-up marks pass (catalogBuild 38–41 ms, catalogRestBuild 102–121 ms); live fps needs owner; panning (not live) 85–93 fps]
+
+### Sky view observing aids (Fable round 4)
+- Animating at 100 yr/s with the grid of date on: the grid glides (rebuilt every 0.05 yr) and the frame time stays under 5 ms on the phone. [not reached 2026-12-11]
+- Idle redraw: at real time, still, 110° field, perf.log shows about 12 draws a minute (was about 120); at a 20° field about 48; at 1° about 16 a second with stars drifting smoothly (no visible steps); below 0.5° as before. [2026-12-11: 110° passes (2 draws per 10 s = 12/min); 20° and 1° need pinch zoom]
+- Left open three hours on the charger at a wide field: perf.log draws per 10 s stay at about 2 and the phone stays cooler than on 1.10.1. [needs owner: three hours with the screen on]
+- Perf log on the phone: new phase `fov` appears only with an outline on; `sky`, `milkyway`, `stars`, `faint` with a full Moon up are within 0.3 ms of the same view with Moonlight off; panning stays at the display's rate. [not reached 2026-12-11]
+
+### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
+- Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms). [FAILED 2026-12-11 on 1.18.0: RA/Dec J2000 grid at 110°, panning: lines 2.97–3.04 ms against 1.30 ms off (+1.7 ms). Re-measured on 1.18.1 (grid speed-up): lines 1.92–2.06 ms against 1.31–1.34 ms off, +0.6 ms; p50 3.8 against 3.2–3.3 ms, p95 5.5–6.9 against 4.3–5.8, 86–90 fps either way. Clock at 1 h/s, still (about 25 draws/s at low clocks): lines 5.4–5.5 against 3.7–3.8 ms, +1.7 ms. Still above 0.3 ms; 60° not measured (no pinch zoom over adb)] [Re-measure after "Grid frame cost (2026-12-11)": PC, Chromium canvas, 110° landscape panning: lines +0.28–0.34 → +0.11–0.13 ms (60°: +0.17 → +0.08); Node bench +0.29 → +0.12; expect the phone near +0.5–0.7 ms, so likely still over 0.3]
+
+### DE441 fit extended (Fable round 6)
+- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE. [not reached 2026-12-11]
+
+### ΔT refit and eclipse extras (Fable round 6)
+- Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms). [not reached 2026-12-11]
+
+### Eclipse record statements (Opus round 8)
+- Phone: time for a seasonal-hour and a night-watch statement (PC 130–530 ms) with progress and Cancel. [not reached 2026-12-11]
+
+### Curvigrams (Opus round 11)
+- "Paste from clipboard" on Windows and on the phone (Android clipboard permission prompt, if any). [needs owner: reads the owner's clipboard; not touched 2026-12-11]
+
+### Saros scheme and text comparison (Opus round 11)
+- Phone: Saros mode on a narrow screen (the table scrolls sideways); time for 300 years, Both. [2026-12-11: 700–401 BCE, Both: 16.4 s; narrow screen needs owner (portrait)]
+- Phone: typing in the compare box (keyboard, the ; of sexagesimal values) and the time for 85 lines. [not reached 2026-12-11]
+
+### Zenith passages and gnomon (Opus round 12)
+- Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s). [2026-12-11: year scan at 37.4° N under 0.7 s; tables need a tropical site and portrait]
+
+### Field data export and import (2026-12-11; Core tests FieldDataTests, ExportFilesTests, FieldDataSaveCompatTests pass; Windows app checked: export of each format, import preview/merge/duplicates, instrument edit)
+- Phone: Tools › Field log › Export field data with "KML, GeoJSON and CSV" opens the Android share sheet with three files; sending the KML to Google Earth (or Drive, then Earth) shows the site pin and each sightline's line along its azimuth, the description with δ and the note. [needs owner: the share sheet and receiving apps are hers]
+- Phone: each single format shares one file; "Copy as text" pastes the KML/GeoJSON/CSV text into another app. [needs owner: clipboard] (Windows 2026-12-11: each single format saved exactly its one file, "Copy as text" disabled with a hint for "all" and enabled for one format; the button not pressed, the clipboard held the owner's content.)
+- Phone: Import › Choose file… opens the Android file picker; a GeoJSON exported on the phone (e.g. from Downloads or Drive) previews as "0 new ones, N already in the log"; a file from another phone adds its sightlines after "Add". [needs owner: her files]
+- Phone: the export/import controls and the instrument editor at 360–411 px portrait (two-column grid, buttons wrap). [needs owner: portrait phone] (Windows at 360 px emulation: two-column grid, buttons wrap, no page overflow; passed 2026-12-11.)
+
+---
+
+## Tier 4: needs a source or the owner
+
+Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
+
+### Telescope targets: showpieces list (2026-12-09)
+- Data: a second look at the double-star figures against WDS and the variable ranges and periods against GCVS/VSX (owner or a second source). [Blocked on: Data second look (owner or a second source)]
+
+### Vondrák precession in the engine (and the refit to 9501 BCE)
+- Corrections by era against DE441 as fixed test rows (now only `ReportCheckSet`, which needs the downloaded samples): a few instants per era for Sun, Moon, Jupiter, Saturn, including 5000 BCE and 8000 BCE. [Blocked on: needs the downloaded DE441 samples (ReportCheckSet)]
+
+### Pluto deep-time correction (Fable round 3)
+- SUPERSEDED (era table replaced by the README table of 'DE441 fit extended' (`ReportCheckSet`, 1,310 instants, 11 eras)). As first written: By era against DE441 (needs the samples from `scripts/data/build_pluto_fit.py`; add a `ReportPluto` to `DeepTimeDiagnostics`): heliocentric separation at most 0.004′ for each era from 9551 BCE to 4050 CE; 9990–9551 BCE at most 1.8′; 4050–5000 CE at most 2.2′. [Blocked on: needs Horizons samples]
+- Geocentric apparent Pluto against a Horizons observer table (RA/Dec, astrometric) at a few instants per era, including 3000 BCE and 8000 BCE: within 0.1′ (not measured; only heliocentric vectors were compared). [Blocked on: needs Horizons observer table]
+
+### Tycho-2 faint stars (Fable round 3)
+- Deep-sky markers at limit 10 (atlas mode shows objects to limit + 4): the zoomed view is not cluttered; decide whether to cap it. [Blocked on: owner decision: cap deep-sky markers at limit 10?]
+
+### Historical eclipse tool (Fable round 4)
+- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there. [Blocked on: owner decision: lower the 500-year cap on the phone?] [2026-12-11 phone, Both, seen here: 100 years 3.2 s, 500 years 12.7 s, with progress; default suggestion: keep 500]
+
+### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
+- All S10/S11 solar records through the eclipse tool: our window minus SMH's against year; refit `LunarCorrectionEndYear` and the coefficient (now from six epochs). [Blocked on: needs the SMH S10/S11 records (book) to refit]
+
+### DE441 fit extended (Fable round 6)
+- `DeepTimeDiagnostics.ReportCheckSet` with `ASTROTOOL_DE441_DIR` set to a fresh fetch reproduces the README table (1,310 instants, 11 eras). [Blocked on: needs a fresh DE441 fetch]
+- New test wanted: Moon, Sun, Jupiter and Saturn against Horizons DE441 at one fixed instant in each new era (about 9800 BCE, 9000 BCE, 4500 CE, 7000 CE, 9900 CE), tolerances from the README table. [Blocked on: needs Horizons DE441 values]
+
+### Normal Stars and close approaches (Fable round 7)
+- Modern check against a published almanac (e.g. an IOTA/USNO lunar occultation of Antares or Regulus, a Venus–Jupiter conjunction in right ascension): times within a minute, separations within 0.01°. [Blocked on: needs a published almanac (IOTA/USNO)]
+
+### Source check 2 (Opus round 9)
+- Stephenson 2007 (JAHH 10, 211) table 2 reproduced with the shí clock, Daxing 34.27° N 108.90° E: 585 Jul 31 maximum "wei 5 kè" → sundial 14.32 h; 586 Dec 16 last contact "chen after 2 kè" → 7.72 h (as a range 7.60 ± 0.12 h the card's interval). ΔT near his 10,400 and 3,700/6,900 s (his Moon differs; expect ± 100 s or so). [Blocked on: needs Stephenson 2007 table 2 (book)]
+
+---
+
+## Merged duplicates
+
+These lines were exact (or near-exact) copies of a line above; their text is kept inside the line named, so nothing is lost.
+
+- [Radial velocities and space motion] "Heliacal rising of Sirius at Memphis, 3000 BCE and 2000 BCE (existing `StandstillHeliacalT" is merged into the line under [Binary motions, ΔT lunar correction, grid culling] (Tier 1)
+- [ΔT refit and eclipse extras] "Rerun the tests pinned to UT dates before 755 CE (list under round 5): they move again, by" is merged into the line under [Binary motions, ΔT lunar correction, grid culling] (Tier 1)
+- [Review fixes, eclipses/curvigram/zenith/sky] "Sightline panel while visiting a place from the eclipse tool: tap "↩ My site" in the panel" is merged into the line under [Sightline warning while visiting a place] (Tier 2)
+
+---
+
+## Counts and effort
+
+| Tier | Checks | Of which SUPERSEDED | Rough effort |
+| --- | --- | --- | --- |
+| 0 data and machine | 31 | 1 | about half a day (read-only inspection plus a few loads of old saved files) |
+| 1 Core unit tests | 258 | 24 | about 3 working days: 18 groups, roughly 1.5 h each, many already specified to the digit; the first hour is the stale pins |
+| 2 Windows app | 217 | 9 | about 1.5 days for one person driving the Windows app (about 2 min per check; the long cards take longer) |
+| 3 phone | 38 (25 left after the 2026-12-11 night run) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
+| 4 source or owner | 11 | 1 | owner dependent; about 1 h per item once the source or answer is there |
+| Total kept | 555 | 36 | about 7 working days all told |
+| Merged duplicates (listed above) | 14 | | |
+| Total accounted for | 569 | | equals the 569 checks in the file before triage |

@@ -1,0 +1,652 @@
+@using System.Globalization
+@using AstroTool.Components.Sky
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@inject AstroTool.Services.LocationService Places
+@implements IDisposable
+
+@* The Moon and planets passing the Babylonian Normal Stars and each other, in cubits and fingers
+   (AstroTool.Core/Sky/CloseApproaches.cs, NormalStars.cs). *@
+<section class="card" id="normalstars">
+    <div class="card-title">Close approaches (Normal Stars)</div>
+    <p class="note-dim">When the Moon or a planet passes one of the Babylonian <b>Normal Stars</b>, a star of your choice or another planet,
+        and how far above or below it then stands, in degrees and in <b>cubits and fingers</b>: the form of the Astronomical Diaries
+        ("the Moon was 1 cubit 4 fingers below β Geminorum"). With whether the passage fell at night with both above the horizon,
+        what an observer saw at the beginning and end of the nights around it, lunar occultations as seen from the place, and for
+        the Moon the effect of the uncertainty of ΔT.</p>
+    <div class="row">
+        <span class="field-label">Place</span>
+        <button class="chip @(!_custom ? "on" : "")" @onclick="() => _custom = false">@(Astronomy.Location.Name ?? "Current site")</button>
+        <button class="chip @(_custom && IsBabylon ? "on" : "")" @onclick="UseBabylon">Babylon</button>
+        <button class="chip @(_custom && !IsBabylon ? "on" : "")" @onclick="() => _custom = true">Other place</button>
+    </div>
+    @if (_custom)
+    {
+        <div class="row">
+            <label class="check">Lat <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6.5em" @bind="_lat" />° N</label>
+            <label class="check">Lon <input class="astro-input" type="number" step="0.01" min="-180" max="180" style="width:6.5em" @bind="_lon" />° E</label>
+            <label class="check">Height <input class="astro-input" type="number" step="10" style="width:5.5em" @bind="_height" /> m</label>
+        </div>
+    }
+    <div class="row">
+        <span class="field-label">Body</span>
+        @foreach (var b in CloseApproaches.Movers)
+        {
+            var bb = b;
+            <button class="chip @(_mover.Id == b.Id ? "on" : "")" @onclick="() => SetMover(bb)">@b.Name</button>
+        }
+    </div>
+    <div class="row">
+        <span class="field-label">Passing</span>
+        <select class="astro-input" style="flex:1 1 13em" @bind="_set" aria-label="Normal Stars">
+            <option value="sh">Normal Stars: the 32 of Sachs &amp; Hunger</option>
+            <option value="core">Normal Stars: the 28 core stars (Jones)</option>
+            <option value="all">Normal Stars: all @NormalStars.All.Count, with rare and uncertain ones</option>
+            <option value="none">No Normal Stars</option>
+        </select>
+        <label class="check" title="Conjunctions with Mercury, Venus, Mars, Jupiter and Saturn"><input type="checkbox" @bind="_planets" /> Planets</label>
+    </div>
+    <div class="row">
+        <span class="field-label">Or a star</span>
+        @if (_star is { } st)
+        {
+            <span class="chip on">@(st.Designation ?? st.DisplayName)@(st.ProperName.Length > 0 && st.Designation != null ? " · " + st.ProperName : "") <small>mag @st.VMag.ToString("F1", Inv)</small></span>
+            <button class="sheet-btn" title="Remove" @onclick="() => _star = null">✕</button>
+        }
+        else
+        {
+            <input class="astro-input" style="flex:1 1 9em" placeholder="Name or designation, e.g. Sirius, δ Sgr" @bind="_starQuery" @bind:event="oninput" @onkeydown="StarKey" aria-label="Star name" />
+            <button class="btn-astro" @onclick="FindStar">Add</button>
+        }
+    </div>
+    <div class="row">
+        <span class="field-label">From</span>
+        <input class="astro-input" type="number" min="1" max="31" style="flex:0 0 4.2em" @bind="_day" aria-label="Day" />
+        <select class="astro-input" style="flex:0 0 5.2em" @bind="_month" aria-label="Month">
+            @for (int m = 1; m <= 12; m++) { <option value="@m">@TimeText.MonthName(m)</option> }
+        </select>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => _year = Astro(Int(e), _year <= 0)" aria-label="Year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => _year = Astro(Hist(_year), IsBce(e))" aria-label="Era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <span class="to">for</span>
+        <input class="astro-input" type="number" min="1" max="999" style="flex:0 0 4.6em" @bind="_span" aria-label="Length" />
+        <select class="astro-input" style="flex:0 0 6.2em" @bind="_unit" aria-label="Unit">
+            <option value="d">days</option>
+            <option value="m">months</option>
+            <option value="y">years</option>
+        </select>
+    </div>
+    <div class="row">
+        <span class="field-label">Passage</span>
+        <select class="astro-input" style="flex:1 1 13em" @bind="_mode" aria-label="What counts as the passage">
+            <option value="@ApproachMode.EclipticLongitude">Same ecliptic longitude (the Diaries' "passed")</option>
+            <option value="@ApproachMode.RightAscension">Same right ascension</option>
+            <option value="@ApproachMode.MinimumSeparation">Least separation</option>
+        </select>
+        <label class="check" title="On: the Moon and planets as seen from the place (the Moon's parallax is up to 1°). Off: from the Earth's centre, as most published tables of planetary passages are."><input type="checkbox" @bind="_topocentric" /> Seen from the place</label>
+    </div>
+    <div class="row">
+        <span class="field-label">Cubit</span>
+        <select class="astro-input" style="flex:1 1 10em" @bind="_cubitKey" aria-label="Size of the cubit">
+            @foreach (var c in CubitMeasure.Presets) { <option value="@c.Key">@c.Name</option> }
+            <option value="custom">Other…</option>
+        </select>
+        @if (_cubitKey == "custom")
+        {
+            <label class="check"><input class="astro-input" type="number" step="0.05" min="0.5" max="5" style="width:5em" @bind="_cubitDeg" />° per cubit</label>
+        }
+        <label class="check" title="Night: the Sun below this altitude">Sun below
+            <select class="astro-input" style="width:5.2em" @bind="_sunLimit">
+                <option value="0">0°</option>
+                <option value="-6">−6°</option>
+                <option value="-9">−9°</option>
+                <option value="-12">−12°</option>
+            </select></label>
+        <label class="check" title="Leave out passages wider than this (difference in latitude, or the separation)">Within <input class="astro-input" type="number" step="1" min="0.1" max="90" style="width:4.6em" @bind="_maxOffset" />°</label>
+    </div>
+    <p class="note-dim">@Cubit.Source</p>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Run" disabled="@_busy">@(_busy ? $"Searching… {_progress * 100:F0} %" : "Find passages")</button>
+        @if (_busy)
+        {
+            <button class="btn-astro" @onclick="Cancel">Cancel</button>
+        }
+        <label class="check" title="Only passages at night with both above the horizon, and occultations of which a contact could be seen"><input type="checkbox" @bind="_seenOnly" /> Seen here only</label>
+        <label class="check" title="A column with the Babylonian date at Babylon: months from the first crescent at Babylon (Schoch's rule), numbered by Parker and Dubberstein's intercalations"><input type="checkbox" @bind="_bab" /> Babylonian dates</label>
+        <label class="check" title="A column with the place of the Moon or planet in the Babylonian sidereal zodiac at the passage (origin: Britton 2010, or Huber 1958 as Gray and Steele use)"><input type="checkbox" @bind="_zodiac" /> Babylonian zodiac</label>
+        @if (_zodiac)
+        {
+            <select class="astro-input" style="flex:0 1 10em" @bind="_norm" aria-label="Origin of the zodiac">
+                <option value="@ZodiacNorm.Britton2010">Britton 2010</option>
+                <option value="@ZodiacNorm.Huber1958">Huber 1958</option>
+            </select>
+        }
+        @if (_mover.Id == "moon")
+        {
+            <label class="check" title="Only passages in which the Moon covers the star or planet at this place"><input type="checkbox" @bind="_occOnly" /> Occultations</label>
+        }
+    </div>
+    <DateNotice Year="@_year" />
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    <details>
+        <summary class="note-dim" style="cursor:pointer">The Normal Stars: names, identifications, places in @AstroCalendar.YearText(_year)</summary>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>No.</th><th>As written</th><th>Meaning</th><th>Star</th><th>Mag</th><th>Long.</th>@if (_zodiac) { <th>Zodiac</th> }<th>Lat.</th><th>Use</th></tr></thead>
+                <tbody>
+                    @foreach (var s in NormalStars.All)
+                    {
+                        var place = s.Star is { } cs ? CloseApproaches.EclipticOfDate(cs, YearStart) : (double.NaN, double.NaN);
+                        <tr title="@s.Note">
+                            <td>@s.Number</td>
+                            <td style="text-align:left">@s.Written</td>
+                            <td style="text-align:left">@s.Translation</td>
+                            <td style="text-align:left">@s.Identification</td>
+                            <td>@(s.Star?.VMag.ToString("F1", Inv))</td>
+                            <td>@place.Item1.ToString("F1", Inv)°</td>
+                            @if (_zodiac) { <td>@(double.IsNaN(place.Item1) ? "" : BabylonianZodiac.Place(place.Item1, YearStart.Ut, _norm).Short)</td> }
+                            <td>@Signed(place.Item2, "F1")°</td>
+                            <td style="text-align:left">@(s.Class == NormalStarClass.Core ? "core" : s.Class == NormalStarClass.Alternate ? "alternate" : "rare")@(s.InSachsHunger ? "" : " *")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">Names as the Diaries write them, sign by sign (logograms in capitals), after Sachs &amp; Hunger, <i>Astronomical
+            Diaries and Related Texts from Babylonia</i> I (1988), pp. 17–19, as listed in the All Skies Encyclopaedia (entry MUL₂.ŠID.MEŠ) and
+            checked against Gray (2009) and Hollywood (2002). Core and alternate: Jones (2004), who counts 28 core stars. * not among Sachs
+            &amp; Hunger's 32; the two groups of four in Sagittarius are stood for by their brightest star, and no. 37 (the rear basket of the
+            Great One) has no accepted identification. Longitude and latitude on the mean ecliptic and equinox of 1 January of the year,
+            from Hipparcos places with full space motion. @if (_zodiac) { <span>Zodiac: degrees within the sign of the Babylonian sidereal zodiac,
+            origin @BabylonianZodiac.NormName(_norm). </span> }Hover or long-press a row for a note.</p>
+    </details>
+
+    @if (_results != null)
+    {
+        var shown = Shown.ToList();
+        var cubit = _resultCubit;
+        <div class="card-title sub">@shown.Count of @_results.Count passages · @_mover.Name · @_siteLabel</div>
+        <p class="note-dim">Times on the @_clockLabel of the place, @CalName. @ModeNote(_resultOptions.Mode)
+            ↑ above (north of) the star, ↓ below; c = cubits, f = fingers, at @cubit.Name. <b>Seen</b>: at that instant the Sun was
+            below @Signed(_resultOptions.SunAltitudeLimitDeg, "F0")° and both were above a flat horizon. ΔT: @DeltaT.ShortName(_model).
+            @if (_babDates != null) { <span><b>Babylonian</b>: the day at Babylon (sunset to sunset) in the Babylonian calendar: month from the first
+            crescent at Babylon by Schoch's rule, months and years by Parker and Dubberstein's intercalations (* after 76 CE: the 19-year cycle
+            carried on; ? before 626 BCE: estimated). </span> }@if (_resultZodiac) { <span><b>Zodiac</b>: where @MoverName(_resultMover) stood in the
+            Babylonian sidereal zodiac at the passage, origin @BabylonianZodiac.NormName(_resultNorm). </span> }Tap a row for the rest.</p>
+        <div class="data-wrap detail-host">
+            <table class="data-table">
+                <thead><tr><th>When</th>@if (_babDates != null) { <th>Babylonian</th> }@if (_resultZodiac) { <th>Zodiac</th> }<th>Passes</th><th>@OffsetHead</th><th>°</th><th>Seen</th></tr></thead>
+                <tbody>
+                    @foreach (var e in shown.Take(_limit))
+                    {
+                        var ee = e;
+                        bool open = ReferenceEquals(_open, e);
+                        <tr class="@(open ? "is-event" : "")" style="cursor:pointer" @onclick="() => Toggle(ee)">
+                            <td>@When(e.Time)</td>
+                            @if (_babDates != null) { <td>@(_babDates.GetValueOrDefault(e)?.Short ?? "—")</td> }
+                            @if (_resultZodiac) { <td>@BabylonianZodiac.Place(e.MoverLonDeg, e.Time.Ut, _resultNorm).Short</td> }
+                            <td>@e.Target.Name</td>
+                            <td>@Arrow(e) @Short(cubit.Format(e.OffsetDeg))</td>
+                            <td>@Math.Abs(e.OffsetDeg).ToString("F2", Inv)</td>
+                            <td>@SeenText(e)</td>
+                        </tr>
+                        @if (open)
+                        {
+                            <tr>
+                                <td colspan="@(5 + (_babDates != null ? 1 : 0) + (_resultZodiac ? 1 : 0))" style="white-space:normal;text-align:left;padding:4px 2px 12px">
+                                    <div class="row-detail">@Detail(e, cubit)</div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (shown.Count > _limit)
+        {
+            <div class="row"><button class="btn-astro" @onclick="() => _limit += 300">Show more (@(shown.Count - _limit) left)</button></div>
+        }
+        @if (_results.Count >= MaxResults)
+        {
+            <p class="note-dim">Stopped at @MaxResults passages: shorten the span for the rest.</p>
+        }
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    /// <summary>"the Moon", but a planet by its bare name ("where Saturn stood").</summary>
+    private static string MoverName(SkyEngine.SolarSystemBody b) => b.Id == "moon" ? "the Moon" : b.Name;
+
+    /// <summary>Babylon as Stephenson's studies place it: 32.55° N, 44.42° E (Gonzalez 2017 prints 42.42° E, a slip).</summary>
+    private const double BabylonLat = 32.55, BabylonLon = 44.42;
+
+    /// <summary>Longest spans: the Moon passes the 32 stars about 430 times a year, a planet a few dozen times.</summary>
+    public const int MaxMoonYears = 20, MaxPlanetYears = 500, MaxResults = 20_000;
+
+    private bool _custom, _siteIsCustom;
+    private double _lat, _lon, _height;
+    private SkyEngine.SolarSystemBody _mover = CloseApproaches.Movers[0];
+    private string _set = "sh";
+    private bool _planets;
+    private CatalogStar? _star;
+    private string _starQuery = "";
+    private int _year, _month, _day, _span = 1;
+    private string _unit = "m";
+    private ApproachMode _mode = ApproachMode.EclipticLongitude;
+    private bool _topocentric = true;
+    private string _cubitKey = CubitMeasure.Empirical.Key;
+    private double _cubitDeg = 2.2, _maxOffset = 15;
+    private int _sunLimit = -6;
+    private bool _seenOnly, _occOnly, _bab, _zodiac = true, _resultZodiac;
+    private ZodiacNorm _norm = ZodiacNorm.Britton2010, _resultNorm;
+    private Dictionary<CloseApproach, BabylonianDate?>? _babDates;
+
+    private bool _busy;
+    private double _progress;
+    private string? _message;
+    private CancellationTokenSource? _cts;
+    private long _lastProgressTick;
+
+    private List<CloseApproach>? _results;
+    private SkyEngine.SolarSystemBody _resultMover = CloseApproaches.Movers[0];
+    private ApproachOptions _resultOptions = new();
+    private CubitMeasure _resultCubit = CubitMeasure.Empirical;
+    private GeoLocation _site;
+    private string _siteLabel = "", _clockLabel = "";
+    private ObserverClock _clock = new(null, 0);
+    private DeltaTModel _model;
+    private int _limit = 300;
+
+    private CloseApproach? _open;
+    private List<NightView>? _nights;
+    private List<ApproachVariant>? _variants;
+    private double _sigma;
+
+    protected override void OnInitialized()
+    {
+        var d = Astronomy.Clock.Local(Astronomy.Now);
+        (_year, _month, _day) = (Math.Clamp(d.Year, DateReliability.FirstYear, DateReliability.LastYear), d.Month, d.Day);
+        var w = Astronomy.Where;
+        (_lat, _lon, _height) = (Math.Round(w.LatitudeDeg, 4), Math.Round(w.LongitudeDeg, 4), Math.Round(w.HeightM));
+        _model = DeltaT.Current;
+    }
+
+    public void Dispose() => _cts?.Cancel();
+
+    private bool IsBabylon => Math.Abs(_lat - BabylonLat) < 1e-9 && Math.Abs(_lon - BabylonLon) < 1e-9;
+
+    private void UseBabylon() => (_custom, _lat, _lon, _height) = (true, BabylonLat, BabylonLon, 0);
+
+    private void SetMover(SkyEngine.SolarSystemBody b)
+    {
+        _mover = b;
+        // A month of the Moon or a year of a planet is a screenful.
+        if (b.Id == "moon" && _unit == "y") (_span, _unit) = (1, "m");
+        else if (b.Id != "moon" && _unit != "y") (_span, _unit) = (1, "y");
+    }
+
+    private CubitMeasure Cubit => CubitMeasure.Presets.FirstOrDefault(c => c.Key == _cubitKey)
+        ?? CubitMeasure.Custom(double.IsFinite(_cubitDeg) ? Math.Clamp(_cubitDeg, 0.5, 5) : 2.2);
+
+    private SkyTime YearStart => new(AstroCalendar.UtDays(new CalendarDate(_year, 1, 1, 0, 0, 0, Astronomy.Calendar)));
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+
+    private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian calendar before 1582, Gregorian after" : Astronomy.Calendar + " calendar";
+
+    private void StarKey(KeyboardEventArgs e) { if (e.Key == "Enter") FindStar(); }
+
+    private void FindStar()
+    {
+        _message = null;
+        var hit = Astronomy.Search(_starQuery, 20).Select(r => SkyCatalog.Star(r.Id)).FirstOrDefault(s => s != null);
+        if (hit == null) { _message = $"No star found for \"{_starQuery}\"."; return; }
+        (_star, _starQuery) = (hit, "");
+    }
+
+    private List<ApproachTarget> Targets()
+    {
+        var list = new List<ApproachTarget>();
+        var stars = _set switch { "sh" => NormalStars.SachsHunger, "core" => NormalStars.Core, "all" => NormalStars.All, _ => Array.Empty<NormalStar>() };
+        foreach (var s in stars)
+            if (ApproachTarget.For(s) is { } t) list.Add(t);
+        if (_star is { } own && list.All(t => t.Id != own.Id)) list.Add(ApproachTarget.For(own));
+        if (_planets)
+            foreach (var b in CloseApproaches.Movers)
+                if (b.Id != "moon" && b.Id != _mover.Id) list.Add(ApproachTarget.For(b));
+        return list;
+    }
+
+    private IEnumerable<CloseApproach> Shown => (_results ?? new()).Where(e =>
+        (!_seenOnly || e.Visible || e.Occultation is { Occulted: true } o && (o.Disappearance?.Visible == true || o.Reappearance?.Visible == true))
+        && (!_occOnly || _resultMover.Id != "moon" || e.Occultation?.Occulted == true));
+
+    private async Task Run()
+    {
+        if (_busy) return;
+        _message = null;
+        var targets = Targets();
+        if (targets.Count == 0) { _message = "Choose what the body passes: a set of Normal Stars, a star, or the planets."; return; }
+        if (_custom && (!(Math.Abs(_lat) <= 90) || !(Math.Abs(_lon) <= 180) || !double.IsFinite(_height)))
+        {
+            _message = "Latitude must be between −90° and 90°, longitude between −180° and 180° (east positive).";
+            return;
+        }
+        if (!double.IsFinite(_maxOffset) || _maxOffset <= 0) _maxOffset = 15;
+        var site = _custom ? new GeoLocation(_lat, _lon, _height) : Astronomy.Where;
+        string label = _custom ? (IsBabylon ? "Babylon" : LatLon(_lat, _lon)) : $"{Astronomy.Location.Name} ({LatLon(site.LatitudeDeg, site.LongitudeDeg)})";
+        var cal = Astronomy.Calendar;
+        var clock = _custom ? new ObserverClock(null, site.LongitudeDeg, cal) : Astronomy.Clock;
+
+        // From local noon of the first day, so that whole nights fall inside the span.
+        int span = Math.Clamp(_span, 1, 999), day = Math.Clamp(_day, 1, 31);
+        var start = clock.FromLocal(new CalendarDate(_year, _month, 1, 12, 0, 0, cal)).AddDays(day - 1);
+        bool moon = _mover.Id == "moon";
+        int maxYears = moon ? MaxMoonYears : MaxPlanetYears;
+        double days = _unit switch
+        {
+            "d" => span,
+            "m" => clock.FromLocal(new CalendarDate(_year + (_month - 1 + span) / 12, (_month - 1 + span) % 12 + 1, 1, 12, 0, 0, cal)) - start + day - 1,
+            _ => clock.FromLocal(new CalendarDate(_year + span, _month, 1, 12, 0, 0, cal)) - start + day - 1,
+        };
+        if (days > maxYears * 365.25)
+        {
+            days = maxYears * 365.25;
+            _message = $"Limited to {maxYears} years at a time for {(moon ? "the Moon" : "a planet")}.";
+        }
+        var end = start.AddDays(days);
+        if (end.Year > DateReliability.LastYear + 1) end = new SkyTime(AstroCalendar.UtDays(new CalendarDate(DateReliability.LastYear + 1, 1, 1, 0, 0, 0, cal)));
+
+        var options = new ApproachOptions(_mode, _topocentric, _maxOffset, _sunLimit);
+        var mover = _mover;
+        var cubit = Cubit;
+        var model = DeltaT.Current;
+        bool bab = _bab;
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true;
+        _progress = 0;
+        try
+        {
+            // CPU-bound (on a PC about 10 s per century for the Moon and 32 stars, about 1 s for a planet): off the UI thread.
+            var (list, babDates) = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                var found = CloseApproaches.Find(mover, targets, site, start, end, options, f => Progress(bab ? 0.7 * f : f), cts.Token, MaxResults);
+                Dictionary<CloseApproach, BabylonianDate?>? dates = null;
+                if (bab)
+                {
+                    // About 25 ms for each half-year of months touched (the crescents at Babylon), then a sunset per row.
+                    var cal = new BabylonianCalendar();
+                    dates = new(ReferenceEqualityComparer.Instance);
+                    for (int i = 0; i < found.Count; i++)
+                    {
+                        dates[found[i]] = cal.DateOf(found[i].Time, cts.Token);
+                        if ((i & 31) == 0) Progress(0.7 + 0.3 * i / Math.Max(1, found.Count));
+                    }
+                }
+                return (found, dates);
+            }, cts.Token);
+            (_results, _resultMover, _resultOptions, _resultCubit, _site, _siteLabel, _siteIsCustom, _model, _clock, _babDates) =
+                (list, mover, options, cubit, site, label, _custom, model, clock, babDates);
+            (_resultZodiac, _resultNorm) = (_zodiac, _norm);
+            _clockLabel = clock.Offset(start).Label == "LMT" ? "local mean time (UT + longitude/15)" : "zone clock";
+            (_open, _limit) = (null, 300);
+        }
+        catch (OperationCanceledException) { _message = "Search cancelled."; }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.NormalStars", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        // From the worker thread: redraw at most five times a second.
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastProgressTick) < 200) return;
+        Interlocked.Exchange(ref _lastProgressTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private void Toggle(CloseApproach e)
+    {
+        _open = ReferenceEquals(_open, e) ? null : e;
+        (_nights, _variants) = (null, null);
+        if (_open != null) _ = LoadDetail(e);
+    }
+
+    /// <summary>The nights around the passage and the ΔT variants, off the UI thread (a few milliseconds on a PC).</summary>
+    private async Task LoadDetail(CloseApproach e)
+    {
+        var (site, options, model) = (_site, _resultOptions, _model);
+        try
+        {
+            var (nights, variants, sigma) = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                double s = DeltaT.CautiousSigmaSeconds(model, e.Time.Ut);
+                var v = s >= 1 ? CloseApproaches.DeltaTVariants(e, site, options, s) : new List<ApproachVariant>();
+                return (CloseApproaches.NightViews(e, site, options), v, s);
+            });
+            if (!ReferenceEquals(_open, e)) return;
+            (_nights, _variants, _sigma) = (nights, variants, sigma);
+            StateHasChanged();
+        }
+        catch (Exception ex) { AppLog.Error("Tools.NormalStars.Detail", ex); }
+    }
+
+    private void Show(CloseApproach e)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(e.Occultation is { Occulted: true, Disappearance: { } d } ? d.Time : e.Time);
+        Astronomy.SetRate(0);
+        // A passage found for a typed place is shown from that place: a visit for this session, nothing saved.
+        if (_siteIsCustom)
+        {
+            var here = Astronomy.Location;
+            if (Math.Abs(here.Latitude - _site.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - _site.LongitudeDeg) > 1e-6 || !Places.IsGuest
+                || here.TimeZoneId != LocalTimeZones.MeanId)
+                // A typed place has no zone: local mean time, as in the card's tables (null would mean the device's zone).
+                Places.VisitAsGuest(new ObserverLocation
+                {
+                    Latitude = _site.LatitudeDeg, Longitude = _site.LongitudeDeg, AltitudeMeters = _site.HeightM, Name = _siteLabel,
+                    TimeZoneId = LocalTimeZones.MeanId,
+                });
+        }
+        Nav.NavigateTo("/?select=" + e.Mover.Id);
+    }
+
+    // ---------- the opened row ----------
+
+    private RenderFragment Detail(CloseApproach e, CubitMeasure cubit) => __builder =>
+    {
+        var o = _resultOptions;
+        bool moon = e.Mover.Id == "moon";
+        if (e.Target.Normal is { } ns)
+        {
+            <div class="sheet-row"><span class="k">@ns.Identification <small>(Normal Star @ns.Number@(e.Target.Star is { } cs ? ", mag " + cs.VMag.ToString("F1", Inv) : ""))</small></span><span class="v">@ns.Written · @ns.Translation</span></div>
+            if (ns.Note != null) { <p class="note-dim">@ns.Note</p> }
+        }
+        <div class="sheet-row"><span class="k">@PassageName(e.Mode)</span><span class="v">@WhenLong(e.Time) · @Ut(e.Time) UT</span></div>
+        if (_babDates?.GetValueOrDefault(e) is { } bd)
+        {
+            <div class="sheet-row"><span class="k">Babylonian date <small>(at Babylon; @BabylonianCalendar.BasisText(bd.Year.Basis)@(bd.MonthForced ? "; day 1 set by the 29-or-30-day rule" : ""))</small></span><span class="v">@bd.Long</span></div>
+        }
+        <div class="sheet-row"><span class="k">@e.Mover.Name @(e.DLatDeg >= 0 ? "above" : "below") <small>(difference in latitude)</small></span><span class="v">@cubit.Format(e.DLatDeg) · @Math.Abs(e.DLatDeg).ToString("F3", Inv)°</span></div>
+        if (e.Mode != ApproachMode.EclipticLongitude)
+        {
+            <div class="sheet-row"><span class="k">@(e.DLonDeg >= 0 ? "Behind (east)" : "In front (west)") <small>(difference in longitude)</small></span><span class="v">@cubit.Format(e.DLonDeg) · @Math.Abs(e.DLonDeg).ToString("F3", Inv)°</span></div>
+            <div class="sheet-row"><span class="k">Right ascension · declination, body − target</span><span class="v">@Signed(e.DRaDeg, "F3")° · @Signed(e.DDecDeg, "F3")°</span></div>
+        }
+        <div class="sheet-row"><span class="k">Separation</span><span class="v">@cubit.Format(e.SeparationDeg) · @e.SeparationDeg.ToString("F3", Inv)°</span></div>
+        <div class="sheet-row"><span class="k">Longitude · latitude of date <small>(@(e.Topocentric ? "from the place" : "from the Earth's centre"))</small></span><span class="v">@e.Mover.Name @e.MoverLonDeg.ToString("F2", Inv)° · @Signed(e.MoverLatDeg, "F2")°; @e.Target.Name @e.TargetLonDeg.ToString("F2", Inv)° · @Signed(e.TargetLatDeg, "F2")°</span></div>
+        if (_resultZodiac)
+        {
+            var z = BabylonianZodiac.Place(e.MoverLonDeg, e.Time.Ut, _resultNorm);
+            var zt = BabylonianZodiac.Place(e.TargetLonDeg, e.Time.Ut, _resultNorm);
+            <div class="sheet-row"><span class="k">Babylonian zodiac <small>(@BabylonianZodiac.NormName(_resultNorm))</small></span><span class="v">@e.Mover.Name @z.Degree.ToString("F2", Inv)° @z.Logogram (@z.Latin); @e.Target.Name @zt.Degree.ToString("F2", Inv)° @zt.Logogram</span></div>
+        }
+        <div class="sheet-row"><span class="k">Moving</span><span class="v">@(e.Eastward ? "eastward past it (direct)" : "westward past it (retrograde)") · @Math.Abs(e.ElongationDeg).ToString("F0", Inv)° @(e.ElongationDeg >= 0 ? "east of the Sun (evening sky)" : "west of the Sun (morning sky)")</span></div>
+        <div class="sheet-row"><span class="k">Altitude then: @e.Mover.Name · @e.Target.Name · Sun</span><span class="v">@Alt(e.MoverAltDeg) · @Alt(e.TargetAltDeg) · @Alt(e.SunAltDeg) → @(e.Visible ? "could be seen" : e.SunAltDeg >= o.SunAltitudeLimitDeg ? "daylight or twilight" : "below the horizon")</span></div>
+        if (e.Occultation is { } occ)
+        {
+            if (occ.Occulted)
+            {
+                bool waxing = e.ElongationDeg >= 0;
+                <div class="sheet-row"><span class="k"><b>Occultation here</b> <small>(centre passes @((occ.MinSeparationDeg * 60).ToString("F1", Inv))′ away, Moon's radius @((occ.MoonSemiDiameterDeg * 60).ToString("F1", Inv))′)</small></span><span class="v">closest @WhenClock(occ.Closest)</span></div>
+                <div class="sheet-row"><span class="k">Goes in <small>(@(waxing ? "dark" : "bright") limb)</small></span><span class="v">@Contact(occ.Disappearance, o)</span></div>
+                <div class="sheet-row"><span class="k">Comes out <small>(@(waxing ? "bright" : "dark") limb)</small></span><span class="v">@Contact(occ.Reappearance, o)</span></div>
+            }
+            else
+            {
+                <div class="sheet-row"><span class="k">No occultation here: the Moon's limb passes</span><span class="v">@((occ.LimbDistanceDeg * 60).ToString("F1", Inv))′ from it at @WhenClock(occ.Closest) (centre @((occ.MinSeparationDeg * 60).ToString("F1", Inv))′)</span></div>
+            }
+        }
+        if (_nights is { Count: > 0 } nights)
+        {
+            <div class="card-title sub">The nights around it <small>(Sun at @Signed(o.SunAltitudeLimitDeg, "F0")°)</small></div>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Night</th><th>Along the ecliptic</th><th>Across it</th><th>By the equator</th><th>Alt.</th></tr></thead>
+                    <tbody>
+                        @foreach (var n in nights)
+                        {
+                            <tr class="@(n.BothUp ? "" : "note-dim")">
+                                <td>@(n.Evening ? "begins" : "ends") @WhenShort(n.Time)</td>
+                                <td>@Short(cubit.Format(n.DLonDeg)) @(n.DLonDeg >= 0 ? "behind" : "in front") <small>@Math.Abs(n.DLonDeg).ToString("F2", Inv)°</small></td>
+                                <td>@Short(cubit.Format(n.DLatDeg)) @(n.DLatDeg >= 0 ? "above" : "below") <small>@Math.Abs(n.DLatDeg).ToString("F2", Inv)°</small></td>
+                                <td>@Short(cubit.Format(n.DRaDeg)) @(n.DRaDeg >= 0 ? "behind" : "in front"), @Short(cubit.Format(n.DDecDeg)) @(n.DDecDeg >= 0 ? "N" : "S")</td>
+                                <td>@(n.BothUp ? Alt(n.MoverAltDeg) + " · " + Alt(n.TargetAltDeg) : n.MoverAltDeg <= 0 ? e.Mover.Name + " down" : e.Target.Name + " down")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="note-dim">Where @MoverName(e.Mover) stood from @e.Target.Name when the night began and ended, the two twilights before the
+                passage and the two after: what a Diary's "beginning of the night" or "last part of the night" can be set against.
+                "Behind" is east (rising and setting later), "in front" west. The Diaries do not say how the directions were
+                judged: the ecliptic columns follow Graßhoff's reading (latitude and longitude), the equator column gives the same
+                offset split along and across the daily motion, which differs when the two are far apart. Grey rows: one of them was
+                below the horizon.</p>
+        }
+        if (_variants is { Count: 2 } variants && (moon || _sigma >= 60))
+        {
+            double drift = _sigma / 3600 * (moon ? DateReliability.MoonDegPerHour : 0);
+            <div class="card-title sub">If ΔT were different <small>(@HistoricalEclipses.Secs(DeltaT.Seconds(_model, e.Time.Ut)) s ± @DateReliability.Span(_sigma), @DeltaT.ShortName(_model))</small></div>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>ΔT</th><th>Passage</th><th>@OffsetHead</th><th>Seen</th>@if (moon) { <th>Occultation</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var (name, ev) in new[] { ("− σ", variants[0].Event), ("nominal", e), ("+ σ", variants[^1].Event) })
+                        {
+                            <tr class="@(name == "nominal" ? "is-event" : "")">
+                                <td>@name</td>
+                                <td>@WhenShort(ev.Time)</td>
+                                <td>@Arrow(ev) @Short(cubit.Format(ev.OffsetDeg)) <small>@Math.Abs(ev.OffsetDeg).ToString("F3", Inv)°</small></td>
+                                <td>@SeenText(ev)</td>
+                                @if (moon)
+                                {
+                                    <td>@(ev.Occultation is { Occulted: true } vo ? $"in {(vo.Disappearance is { } vd ? WhenClock(vd.Time) : "?")}, out {(vo.Reappearance is { } vr ? WhenClock(vr.Time) : "?")}"
+                                        : ev.Occultation is { } miss ? "misses by " + (miss.LimbDistanceDeg * 60).ToString("F1", Inv) + "′" : "none")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="note-dim">The bodies keep their places in uniform time; ΔT says how far the Earth had turned. A ΔT larger by σ puts the
+                passage @DateReliability.Span(_sigma) earlier on the local clock@(moon ? $", and at any fixed clock time the Moon stands {drift.ToString(drift < 0.1 ? "F3" : "F2", Inv)}° ({cubit.Format(drift)}) further east along its path; its parallax changes too, which moves the offset and the edge of an occultation" : "; a planet moves too slowly for that to show"). σ is the model's uncertainty, or Huber's extrapolation error where larger.</p>
+        }
+        <div class="row">
+            <button class="ev-go" @onclick="() => Show(e)">Sky ›</button>
+            @if (_siteIsCustom)
+            {
+                <span class="note-dim" style="margin:0">shows the sky from @_siteLabel at that moment; your own site is not changed (the amber label at the top of the sky view leads back).</span>
+            }
+        </div>
+    };
+
+    // ---------- text ----------
+
+    private string OffsetHead => _resultOptions.Mode switch
+    {
+        ApproachMode.EclipticLongitude => "Above / below",
+        ApproachMode.RightAscension => "N / S",
+        _ => "Apart",
+    };
+
+    private static string PassageName(ApproachMode m) => m switch
+    {
+        ApproachMode.EclipticLongitude => "Same longitude",
+        ApproachMode.RightAscension => "Same right ascension",
+        _ => "Closest",
+    };
+
+    private static string ModeNote(ApproachMode m) => m switch
+    {
+        ApproachMode.EclipticLongitude => "Each row is the instant the body had the star's ecliptic longitude of date, and its latitude less the star's then.",
+        ApproachMode.RightAscension => "Each row is the instant the body had the star's right ascension of date, and its declination less the star's then.",
+        _ => "Each row is the instant of least separation, and that separation; the arrow tells whether the body was north or south of the star.",
+    };
+
+    private static string Arrow(CloseApproach e) =>
+        (e.Mode == ApproachMode.RightAscension ? e.DDecDeg : e.DLatDeg) >= 0 ? "↑" : "↓";
+
+    /// <summary>"1c 4f" for "1 cubit 4 fingers".</summary>
+    private static string Short(string cubits) => cubits.Replace(" cubits", "c").Replace(" cubit", "c")
+        .Replace(" fingers", "f").Replace(" finger", "f").Replace("less than ", "<");
+
+    private string SeenText(CloseApproach e)
+    {
+        string s = e.Visible ? "seen" : e.SunAltDeg >= _resultOptions.SunAltitudeLimitDeg ? "day" : "down";
+        if (e.Occultation is { Occulted: true } o)
+            s += o.Disappearance?.Visible == true || o.Reappearance?.Visible == true ? " · occ." : " · (occ.)";
+        return s;
+    }
+
+    private string Contact(OccultationContact? c, ApproachOptions o) => c == null ? "not found"
+        : $"{WhenClock(c.Time)} · Moon {Alt(c.MoonAltDeg)}, Sun {Alt(c.SunAltDeg)} → {(c.Visible ? "could be seen" : c.MoonAltDeg <= 0 ? "Moon down" : "daylight or twilight")}";
+
+    private static string Alt(double deg) => deg.ToString("F0", Inv).Replace("-", "−") + "°";
+
+    private static string Signed(double v, string format) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString(format, Inv);
+
+    private string When(SkyTime t)
+    {
+        var d = _clock.Local(t.AddSeconds(30));
+        return $"{AstroCalendar.DateText(d, false)} {TimeText.Clock(d)}";
+    }
+
+    private string WhenShort(SkyTime t)
+    {
+        var d = _clock.Local(t.AddSeconds(30));
+        return $"{d.Day} {TimeText.MonthName(d.Month)} {TimeText.Clock(d)}";
+    }
+
+    private string WhenClock(SkyTime t) => TimeText.Clock(_clock.Local(t.AddSeconds(30)));
+
+    private string WhenLong(SkyTime t)
+    {
+        var d = _clock.Local(t);
+        return $"{TimeText.DateLine(d)} {TimeText.ClockSeconds(d)} {_clock.Offset(t).Label}";
+    }
+
+    private string Ut(SkyTime t)
+    {
+        var d = AstroCalendar.FromUtDays(t.Ut, Astronomy.Calendar);
+        return $"{d.Day} {TimeText.MonthName(d.Month)} {TimeText.ClockSeconds(d)}";
+    }
+
+    private static string LatLon(double lat, double lon) =>
+        $"{Math.Abs(lat).ToString("F2", Inv)}° {(lat >= 0 ? "N" : "S")}, {Math.Abs(lon).ToString("F2", Inv)}° {(lon >= 0 ? "E" : "W")}";
+}

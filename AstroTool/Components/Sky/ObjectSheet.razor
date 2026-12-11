@@ -1,0 +1,119 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@implements IDisposable
+@inject SurveyService Survey
+
+@* Bottom sheet with an object's full statistics for the current observer and (real or simulated) time. *@
+@if (Info != null)
+{
+    <div class="sheet @(_expanded ? "expanded" : "")" data-id="@Info.Id">
+        <div class="sheet-grip" @onclick="() => _expanded = !_expanded"></div>
+        <div class="sheet-head">
+            <span class="sheet-swatch" style="background:@Info.Color"></span>
+            <div class="sheet-titles" @onclick="() => _expanded = !_expanded">
+                <div class="sheet-title">@Info.Name</div>
+                <div class="sheet-sub">@Info.Subtitle</div>
+            </div>
+            <button class="sheet-btn" title="Centre in view" @onclick="() => OnCenter.InvokeAsync()">◎</button>
+            <button class="sheet-btn" title="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+        </div>
+        <div class="sheet-quick">
+            <span>Alt <b>@Info.AltitudeDeg.ToString("F1")°</b></span>
+            <span>Az <b>@Info.AzimuthDeg.ToString("F1")° @ObjectDescriber.Compass(Info.AzimuthDeg)</b></span>
+            @if (Info.AltitudeDeg < 0) { <span class="below">below horizon</span> }
+        </div>
+        <div class="sheet-body">
+            @if (_photoRequest is { } pr)
+            {
+                <div class="sheet-section sheet-photo">
+                    @if (_photoUrl != null)
+                    {
+                        <img src="@_photoUrl" alt="Sky survey photo of @Info.Name" />
+                        <div class="sheet-photo-meta">
+                            @pr.FovText · north up, east left · DSS2 colour@(_photoNote != null ? " · " + _photoNote : "")
+                        </div>
+                        <div class="sheet-photo-credit">
+                            @SurveyImageSource.DssCredit <a href="@SurveyImageSource.DssLicenceUrl" target="_blank" rel="noopener">Terms</a>
+                        </div>
+                    }
+                    else if (_photoLoading)
+                    {
+                        <div class="sheet-photo-status">Downloading survey photo…</div>
+                    }
+                    else
+                    {
+                        <button class="sheet-photo-btn" @onclick="LoadPhoto">@(_photoCached ? "Survey photo (saved on this device)" : "Survey photo (download, ~100 KB)")</button>
+                        @if (_photoError != null) { <div class="sheet-photo-status error">@_photoError</div> }
+                    }
+                </div>
+            }
+            @foreach (var sec in Info.Sections)
+            {
+                <div class="sheet-section">
+                    <div class="sheet-section-title">@sec.Title</div>
+                    @foreach (var row in sec.Rows)
+                    {
+                        <div class="sheet-row"><span class="k">@row.Label</span><span class="v">@row.Value</span></div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ObjectInfo? Info { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnCenter { get; set; }
+    private bool _expanded;
+
+    // Survey photo: only for stars and deep-sky objects, only on tap; one image held at a time (dropped on a new object).
+    private string? _photoFor;
+    private SurveyRequest? _photoRequest;
+    private string? _photoUrl, _photoNote, _photoError;
+    private bool _photoLoading, _photoCached;
+    private CancellationTokenSource? _photoCts;
+
+    protected override void OnParametersSet()
+    {
+        var id = Info?.Id;
+        if (id == _photoFor) return;
+        ResetPhoto();
+        _photoFor = id;
+        _photoRequest = Info is { Kind: "Star" or "Deep sky" } ? SurveyImageSource.ForObject(id) : null;
+        _photoCached = _photoRequest != null && Survey.Source.IsCached(_photoRequest);
+    }
+
+    private void ResetPhoto()
+    {
+        _photoCts?.Cancel(); _photoCts?.Dispose(); _photoCts = null;
+        _photoRequest = null; _photoUrl = _photoNote = _photoError = null;
+        _photoLoading = _photoCached = false;
+    }
+
+    private async Task LoadPhoto()
+    {
+        if (_photoRequest is not { } req || _photoLoading) return;
+        var forId = _photoFor;
+        _photoLoading = true; _photoError = null;
+        var cts = _photoCts = new CancellationTokenSource();
+        try
+        {
+            var r = await Survey.GetAsync(req, cts.Token);
+            if (forId != _photoFor || cts.IsCancellationRequested) return; // another object was picked meanwhile
+            if (r.Jpeg is { } jpeg)
+            {
+                _photoUrl = "data:image/jpeg;base64," + Convert.ToBase64String(jpeg);
+                _photoNote = r.Status == SurveyImageStatus.FromCache && !SurveyService.Online ? "saved copy, shown offline" : null;
+            }
+            else _photoError = r.Message ?? "Couldn't load the survey photo.";
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (forId == _photoFor) _photoLoading = false;
+        }
+    }
+
+    public void Dispose() => ResetPhoto();
+}

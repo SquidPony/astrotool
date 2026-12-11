@@ -1,140 +1,957 @@
 @page "/"
-@using AstroTool.Core.Models
-@using AstroTool.Core.Services
+@page "/sky"
+@using AstroTool.Core.Sky
+@using AstroTool.Components.Sky
+@using AstroTool.Services
 @inject AstronomyService Astronomy
+@inject SkySettings Settings
+@inject SensorService Sensors
 @inject IJSRuntime JS
-@implements IDisposable
+@inject MeasurementStore Log
+@inject LocationService Places
+@implements IAsyncDisposable
 
-<div class="page-header">
-    <span class="page-title">🌌 Sky View</span>
-    <span class="time-display">@_displayTime</span>
+<div class="sky-page @(_ar ? "live" : "") @(_camera ? "camera" : "")">
+    <video id="skyVideo" class="sky-video" playsinline muted></video>
+    <canvas id="skyCanvas" class="sky-canvas-full"></canvas>
+
+    <div class="sky-top">
+        <div class="sky-heading">
+            @if (_ar && _flat)
+            {
+                <span class="dir">@(_chart == Chart.Table ? "Flat" : "Overhead")</span>
+                <span>top of phone → @ObjectDescriber.Compass(TopAz) @TopAz.ToString("F0")° · @(_chart == Chart.Table ? "chart seen from above" : "chart seen from below") · @FovText</span>
+            }
+            else
+            {
+            <span class="dir">@ObjectDescriber.Compass(_view.Az)</span>
+            @if (O.Crosshair)
+            {
+                <span>az @_view.Az.ToString("F2")° · alt @_view.Alt.ToString("F2")° · δ @CenterDec · @FovText</span>
+            }
+            else
+            {
+                <span>@_view.Az.ToString("F0")° · alt @_view.Alt.ToString("F0")° · @FovText</span>
+            }
+            }
+        </div>
+        @if (Places.IsGuest)
+        {
+            @* A place opened from the eclipse tool for this session: say so, and offer the way back. *@
+            <button class="sky-loc sky-guest" title="This is not your site. Tap to return to @(Places.Home?.Name ?? "your site")." @onclick="Places.ReturnHome">Viewing from @Astronomy.Location.Name · ↩ @(Places.Home?.Name ?? "my site")</button>
+        }
+        else
+        {
+            <div class="sky-loc">@Astronomy.Location.Name</div>
+        }
+    </div>
+
+    <div class="sky-fabs">
+        <button class="fab" title="Search" @onclick="() => Toggle(Panel.Search)">⌕</button>
+        <button class="fab" title="Layers" @onclick="() => Toggle(Panel.Layers)">☰</button>
+        @if (O.Instruments.Count > 0)
+        {
+            @* One tap to the next instrument's field of view (Settings › Instruments), then off. Inside the button column,
+               so the sky's labels already keep clear of it (refreshUiRects). Shows the field while one is on. *@
+            <button class="fab @(FovOn ? "on" : "")" title="@FovFabTitle" aria-label="@FovFabTitle" @onclick="NextInstrument">
+                @if (FovOn && O.FovW > 0)
+                {
+                    <small style="font-size: 11px; font-weight: 600; letter-spacing: -0.2px;">@Instrument.Angle(O.FovW)</small>
+                }
+                else
+                {
+                    <span>◎</span>
+                }
+            </button>
+        }
+        <button class="fab" title="Sightline: azimuth and horizon altitude to declination" @onclick="() => Toggle(Panel.Sightline)">∡</button>
+        @if (!_ar)
+        {
+            <button class="fab" title="Whole sky" @onclick="AllSky">◯</button>
+            <button class="fab" title="Look at the horizon" @onclick="Horizon">⌒</button>
+        }
+        @if (!_camera)
+        {
+            <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
+            <button class="fab" title="Zoom out" @onclick="() => Zoom(2)">－</button>
+        }
+        @if (Sensors.IsSupported)
+        {
+            <button class="fab @(_ar ? "on" : "")" title="Live sky: follows the phone (hold it up, lay it flat, or use the camera)" @onclick="ToggleAr">📱</button>
+            @if (_ar && !_flat)
+            {
+                <button class="fab" title="Record this sightline in the field log" @onclick="RecordSightline">●</button>
+                <button class="fab" title="Calibrate the compass: put the Sun in the crosshair, then tap" @onclick="CalibrateOnSun">☉</button>
+            }
+        }
+    </div>
+
+    @if (_panel == Panel.Search)
+    {
+        <div class="panel search-panel">
+            <div class="panel-head">
+                <input class="astro-input" placeholder="Planet, star, M31…" @bind="_query" @bind:event="oninput" @bind:after="DoSearch" autofocus />
+                <button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button>
+            </div>
+            @if (O.Targets)
+            {
+                <button class="chip" title="Famous deep-sky objects, double and variable stars: what is up tonight, with observing notes" @onclick="OpenTargets">Telescope targets ›</button>
+            }
+            @foreach (var r in _results)
+            {
+                <button class="result" @onclick="() => Select(r.Id, center: true)"><b>@r.Name</b><small>@r.Detail</small></button>
+            }
+        </div>
+    }
+    else if (_panel == Panel.Layers)
+    {
+        <div class="panel layers-panel">
+            <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
+            <div class="toggles">
+                <label><input type="checkbox" checked="@O.Constellations" @onchange="e => Set(() => O.Constellations = (bool)e.Value!)" /> Constellation lines</label>
+                <label><input type="checkbox" checked="@O.ConNames" @onchange="e => Set(() => O.ConNames = (bool)e.Value!)" /> Constellation names</label>
+                <label><input type="checkbox" checked="@O.Bounds" @onchange="e => Set(() => O.Bounds = (bool)e.Value!)" /> Constellation boundaries</label>
+                <label title="The stars of Enlil, Anu and Ea in MUL.APIN's star list, on the stars Hunger and Pingree (1989) and Hunger and Steele (2018) identify. Solid: agreed; fainter: disputed; dashed with ?: the source itself is unsure. Sources per name: Tools › MUL.APIN."><input type="checkbox" checked="@O.MulApin" @onchange="e => Set(() => O.MulApin = (bool)e.Value!)" /> MUL.APIN stars (Babylonian)</label>
+                <label title="The decans of the Egyptian star clocks that published work identifies: Lull 2018, Leitz 1995 and Belmonte &amp; Lull 2023 (via the IAU All Skies Encyclopaedia), Belmonte's figures in Stellarium. Solid: agreed; fainter: disputed; dashed with ?: hedged or a region; dotted, with an author's name: other views. Most decans are not identified. Sources per decan: Tools › Egyptian decans."><input type="checkbox" checked="@O.EgyptDecans" @onchange="e => Set(() => O.EgyptDecans = (bool)e.Value!)" /> Egyptian decans</label>
+                <label><input type="checkbox" checked="@O.Paths" @onchange="e => Set(() => O.Paths = (bool)e.Value!)" /> Sun and Moon paths today</label>
+                <label><input type="checkbox" checked="@O.Archaeo" @onchange="e => Set(() => O.Archaeo = (bool)e.Value!)" /> Solstice, equinox and lunar standstill lines</label>
+                <label><input type="checkbox" checked="@O.Crosshair" @onchange="e => Set(() => O.Crosshair = (bool)e.Value!)" /> Centre crosshair with declination</label>
+                <label><input type="checkbox" checked="@O.Track" @onchange="e => Set(() => O.Track = (bool)e.Value!)" /> Selected planet's track</label>
+                <label><input type="checkbox" checked="@O.Ecliptic" @onchange="e => Set(() => O.Ecliptic = (bool)e.Value!)" /> Ecliptic</label>
+                <label><input type="checkbox" checked="@O.Equator" @onchange="e => Set(() => O.Equator = (bool)e.Value!)" /> Celestial equator</label>
+                <label><input type="checkbox" checked="@O.Deep" @onchange="e => Set(() => O.Deep = (bool)e.Value!)" /> Messier objects</label>
+                <label title="The Milky Way's glow and dark clouds, as far as the sky's darkness lets them show"><input type="checkbox" checked="@O.MilkyWay" @onchange="e => Set(() => O.MilkyWay = (bool)e.Value!)" /> Milky Way</label>
+                <label><input type="checkbox" checked="@O.Labels" @onchange="e => Set(() => O.Labels = (bool)e.Value!)" /> Labels</label>
+                <label><input type="checkbox" checked="@O.Daylight" @onchange="e => Set(() => O.Daylight = (bool)e.Value!)" /> Daylight and twilight</label>
+                <label title="When the Moon is up its light brightens the sky and hides the faint stars and the Milky Way: more near the Moon and near full Moon (Krisciunas and Schaefer's model)"><input type="checkbox" checked="@O.Moonlight" @onchange="e => Set(() => O.Moonlight = (bool)e.Value!)" /> Moonlight</label>
+                <label><input type="checkbox" checked="@O.Ground" @onchange="e => Set(() => O.Ground = (bool)e.Value!)" /> Ground</label>
+                <label><input type="checkbox" checked="@O.Refraction" @onchange="e => Set(() => O.Refraction = (bool)e.Value!)" /> Atmospheric refraction</label>
+            </div>
+            <div class="row">
+                <span class="field-label">Grid</span>
+                <select class="astro-input" value="@O.Grid" @onchange="e => Set(() => O.Grid = (string)e.Value!)">
+                    <option value="none">None</option>
+                    <option value="altaz">Altitude / azimuth</option>
+                    <option value="eq">RA / Dec (J2000)</option>
+                    <option value="eqdate" title="The true equator and equinox of the displayed date: precession and nutation, the frame the stars are drawn in">RA / Dec (true equinox of date, @EpochText)</option>
+                </select>
+            </div>
+            <div class="row" title="The true field of binoculars, an eyepiece or a camera, drawn to scale at the centre of the view. The instruments are listed in Settings › Instruments.">
+                <span class="field-label">Field of view</span>
+                <select class="astro-input" value="@(O.Fov && O.FovPick < O.Instruments.Count ? O.FovPick : -1)" @onchange="SetFov" aria-label="Field of view of an instrument">
+                    <option value="-1">Off</option>
+                    @for (int i = 0; i < O.Instruments.Count; i++)
+                    {
+                        int k = i;
+                        <option value="@k">@O.Instruments[k].Label()</option>
+                    }
+                </select>
+            </div>
+            @if (O.Fov)
+            {
+                <div class="toggles">
+                    <label><input type="checkbox" checked="@O.FovOnSelected" @onchange="e => Set(() => O.FovOnSelected = (bool)e.Value!)" /> Field of view on the selected object</label>
+                </div>
+            }
+            <a class="chip" href="settings#instruments">Instruments (Settings) ›</a>
+        </div>
+    }
+    else if (_panel == Panel.Seeing)
+    {
+        <div class="seeing-panel">
+            <div class="seeing-head">
+                <label class="check"><input type="checkbox" checked="@O.SkyMatch" @onchange="e => Set(() => O.SkyMatch = (bool)e.Value!)" /> Show only what my sky shows</label>
+                <button class="sheet-btn" title="Close" @onclick="() => _panel = Panel.None">✕</button>
+            </div>
+            @if (O.SkyMatch)
+            {
+                <label class="slide" title="Slide until the view shows the same stars you see overhead. Stars low down are dimmed by the air, as in the real sky.">
+                    Faintest star overhead: <b>magnitude @O.Nelm.ToString("0.0")</b> · @SkyQuality.Describe(O.Nelm)
+                    <input type="range" min="1" max="8" step="0.1" value="@Inv(O.Nelm)" aria-label="Faintest star overhead"
+                           @oninput="e => Slide(v => O.Nelm = v, e, false)" @onchange="e => Slide(v => O.Nelm = v, e, true)" />
+                </label>
+                <label class="slide" title="How much fainter optical help reaches: small binoculars about 3 magnitudes, 50 mm binoculars about 4.">
+                    Binoculars or telescope: <b>@ReachText</b>
+                    <input type="range" min="0" max="4" step="0.1" value="@Inv(O.Reach)" aria-label="Extra reach of binoculars or a telescope"
+                           @oninput="e => Slide(v => O.Reach = v, e, false)" @onchange="e => Slide(v => O.Reach = v, e, true)" />
+                </label>
+            }
+            <label class="slide">
+                Names and lines: <b>@((O.InkAlpha * 100).ToString("0")) %</b>
+                <input type="range" min="0" max="1" step="0.05" value="@Inv(O.InkAlpha)" aria-label="Opacity of names and lines"
+                       @oninput="e => Slide(v => O.InkAlpha = v, e, false)" @onchange="e => Slide(v => O.InkAlpha = v, e, true)" />
+            </label>
+            <label class="slide">
+                Skyline: <b>@((O.TerrainAlpha * 100).ToString("0")) %</b>
+                <input type="range" min="0" max="1" step="0.05" value="@Inv(O.TerrainAlpha)" aria-label="Opacity of the skyline"
+                       @oninput="e => Slide(v => O.TerrainAlpha = v, e, false)" @onchange="e => Slide(v => O.TerrainAlpha = v, e, true)" />
+            </label>
+        </div>
+    }
+    else if (_panel == Panel.Targets)
+    {
+        <div class="panel targets-panel">
+            <div class="panel-head"><span>Telescope targets</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            @if (_night is not { } night)
+            {
+                <div class="note-dim">Working out tonight…</div>
+            }
+            else
+            {
+                <div class="targets-window">@DarkText(night.Window)</div>
+                @if (night.Window.Note.Length > 0) { <div class="targets-note">@night.Window.Note</div> }
+                <div class="row">
+                    <select class="astro-input" value="@_tEquip" @onchange="SetEquip" aria-label="Best with">
+                        <option value="">Best with: any</option>
+                        <option value="Eye">Naked eye</option>
+                        <option value="Binoculars">Binoculars</option>
+                        <option value="SmallScope">Small scope (70–100 mm)</option>
+                        <option value="LargeScope">Larger scope (150 mm+)</option>
+                    </select>
+                    <select class="astro-input" value="@_tCat" @onchange="SetCat" aria-label="Kind of object">
+                        <option value="">All kinds</option>
+                        @foreach (var c in Showpieces.Categories)
+                        {
+                            <option value="@c.Key">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                var shown = night.Items.Where(TargetMatches).ToList();
+                var low = shown.Count(s => !s.UsefulTonight);
+                @foreach (var s in shown.Where(s => s.UsefulTonight))
+                {
+                    <button class="result target" @onclick="() => Select(s.Item.Id, center: true)"><b>@s.Item.Title</b><small>@TargetLine(s, night)</small></button>
+                }
+                @if (shown.Count == low) { <div class="note-dim">Nothing of this kind climbs above @Showpieces.UsefulAltitudeDeg.ToString("0")° in the dark tonight.</div> }
+                @if (low > 0)
+                {
+                    <label class="check"><input type="checkbox" checked="@_tAll" @onchange="e => _tAll = (bool)e.Value!" /> Show the @low that stay below @Showpieces.UsefulAltitudeDeg.ToString("0")° tonight</label>
+                    @if (_tAll)
+                    {
+                        @foreach (var s in shown.Where(s => !s.UsefulTonight))
+                        {
+                            <button class="result target low" @onclick="() => Select(s.Item.Id, center: true)"><b>@s.Item.Title</b><small>@TargetLine(s, night)</small></button>
+                        }
+                    }
+                }
+            }
+        </div>
+    }
+    else if (_panel == Panel.Time)
+    {
+        <TimeSheet OnClose="() => _panel = Panel.None" />
+    }
+    else if (_panel == Panel.Sightline)
+    {
+        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
+    }
+
+    @if (_ar)
+    {
+        <div class="live-bar">
+            @if (_matching)
+            {
+                <div class="live-note">Move the phone until the real skyline sits on the yellow outline, then tap <b>Lined up</b>.</div>
+                <div class="seg">
+                    <button class="seg-btn on" @onclick="() => FinishMatch(true)">Lined up</button>
+                    <button class="seg-btn" @onclick="() => FinishMatch(false)">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="seg" role="group" aria-label="Live sky mode">
+                    <button class="seg-btn @(Mode == "auto" && !_camera ? "on" : "")" title="Flat on a table or held flat overhead: chart; held up: window" @onclick='() => SetLiveMode("auto")'>Auto</button>
+                    <button class="seg-btn @(Mode == "window" && !_camera ? "on" : "")" title="Hold the phone up and look through it" @onclick='() => SetLiveMode("window")'>Hold up</button>
+                    <button class="seg-btn @(Mode == "table" && !_camera ? "on" : "")" title="Hold the phone flat, on a table or above your head: an all-sky chart turned to the real north" @onclick='() => SetLiveMode("table")'>Flat</button>
+                    @if (CameraSupported)
+                    {
+                        <button class="seg-btn @(_camera ? "on" : "")" title="Camera picture behind the sky, with the skyline outline" @onclick="ToggleCamera">Camera</button>
+                    }
+                </div>
+                @if (_camera)
+                {
+                    <button class="seg-btn act" title="Freeze the outline, line the real skyline up with it, and correct the compass and tilt" @onclick="StartMatch">Match horizon</button>
+                }
+            }
+        </div>
+    }
+
+    @if (_toast != null)
+    {
+        <div class="toast" @onclick="() => _toast = null">@_toast</div>
+    }
+
+    <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" />
+
+    <div class="sky-bottom">
+        <TimeBar OnOpenTime="() => Toggle(Panel.Time)" />
+    </div>
 </div>
-
-<TimeControls @ref="_timeControls" OnTimeChanged="OnTimeChanged" />
-
-<div class="filter-bar">
-    <button class="filter-chip @(_showSun ? "active" : "")" @onclick="() => ToggleFilter(ref _showSun)">☀️ Sun</button>
-    <button class="filter-chip @(_showMoon ? "active" : "")" @onclick="() => ToggleFilter(ref _showMoon)">🌙 Moon</button>
-    <button class="filter-chip @(_showPlanets ? "active" : "")" @onclick="() => ToggleFilter(ref _showPlanets)">🪐 Planets</button>
-    <button class="filter-chip @(_showStars ? "active" : "")" @onclick="() => ToggleFilter(ref _showStars)">⭐ Stars</button>
-    <button class="filter-chip @(_showGrid ? "active" : "")" @onclick="() => ToggleFilter(ref _showGrid)">⊞ Grid</button>
-</div>
-
-<div class="sky-canvas-container">
-    <canvas id="skyCanvas" class="sky-canvas" @onclick="OnCanvasClick"></canvas>
-</div>
-
-@if (_selectedBody != null)
-{
-    <BodyDetailsPopup Body="_selectedBody" OnClose="() => _selectedBody = null"
-        RiseTime="_riseTime" TransitTime="_transitTime" SetTime="_setTime" />
-}
 
 @code {
-    private TimeControls? _timeControls;
-    private System.Threading.Timer? _renderTimer;
-    private string _displayTime = "";
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets }
+    private Panel _panel;
+    private DotNetObjectReference<Home>? _ref;
+    private CancellationTokenSource _cts = new();
+    private (double Az, double Alt, double Fov) _view = (180, 35, 110);
+    private string? _selected;
+    private ObjectInfo? _info;
+    private DateTime _infoAt;
+    private string _query = "";
+    private List<SearchResult> _results = new();
+    private bool _ar;
+    private bool _ready;
 
-    private bool _showSun = true, _showMoon = true, _showPlanets = true,
-                 _showStars = true, _showGrid = true;
+    [SupplyParameterFromQuery(Name = "select")] public string? SelectParam { get; set; }
+    [SupplyParameterFromQuery(Name = "live")] public string? LiveParam { get; set; }
 
-    private CelestialBody? _selectedBody;
-    private DateTime? _riseTime, _transitTime, _setTime;
+    private SkyOptions O => Settings.Options;
+    private string FovText => _view.Fov >= 10 ? $"{_view.Fov:F0}° wide" : _view.Fov >= 1 ? $"{_view.Fov:F1}° wide" : $"{_view.Fov * 60:F0}′ wide";
 
-    protected override void OnAfterRender(bool firstRender)
+    /// <summary>The live page, for the action layer (QA scripts and tutorials).</summary>
+    public static Home? Current { get; private set; }
+    public bool IsReady => _ready;
+    public string? SelectedId => _selected;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender) return;
+        try
         {
-            _renderTimer = new System.Threading.Timer(
-                async _ => await RenderSkyMap(), null,
-                TimeSpan.FromMilliseconds(100),
-                TimeSpan.FromSeconds(10));
+            _ref = DotNetObjectReference.Create(this);
+            PerfLog.Mark("skyPageRendered");
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            await JS.InvokeAsync<bool>("AstroTool.sky.init", "skyCanvas", _ref, O);
+            PerfLog.Mark("skyInit", PerfLog.Ms(t0));
+            var have = await JS.InvokeAsync<CatalogState?>("AstroTool.sky.catalogState");
+            if (have is null) await SendCatalog(restFollows: false); // the rest goes behind the first frame, below
+            else { _catalogEpoch = have.Epoch; _deepSent = have.Deep; _restEpoch = have.Rest ?? double.NaN; }
+            if (SavedView is { } v) await JS.InvokeVoidAsync("AstroTool.sky.setView", new { az = v.Az, alt = v.Alt, fov = v.Fov }, 0);
+            t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            await PushFrame();
+            PerfLog.Mark("firstFrame", PerfLog.Ms(t0));
+            Astronomy.Changed += OnClockChanged;
+            PerfLog.Stopping += OnAppStopping;
+            Current = this;
+            _ready = true;
+            // The deep-sky list and the fainter stars: once the first frame is on screen, or straight away when an
+            // object is to be selected now, since it may be one of them.
+            if (!string.IsNullOrEmpty(SelectParam)) { await SendCatalogRest(); await Select(SelectParam, center: true); }
+            else _ = SendCatalogRest(afterPaint: true);
+            if (LiveParam == "1" && Sensors.IsSupported && !_ar) { await ToggleAr(); StateHasChanged(); }
+            _ = RunLoop(_cts.Token);
+        }
+        catch (Exception ex) { AppLog.Error("Sky.Init", ex); }
+    }
+
+    private static (double Az, double Alt, double Fov)? SavedView;
+
+    private async Task RunLoop(CancellationToken ct)
+    {
+        var lastPush = DateTime.UtcNow;
+        var lastPerf = DateTime.UtcNow;
+        while (!ct.IsCancellationRequested)
+        {
+            double rate = Math.Abs(Astronomy.Rate);
+            int ms = rate == 0 ? 1000 : rate <= 60 ? 1000 : 100;
+            try { await Task.Delay(ms, ct); } catch (TaskCanceledException) { return; }
+            try
+            {
+                Astronomy.TickRange();
+                // Paused: the frame only needs refreshing when something changes (handled by OnClockChanged). At real
+                // time every 5 s is plenty: the renderer turns the sky smoothly between updates (M0 to M1 over a
+                // minute) and in 5 s the Moon moves 2.5", far below a pixel at any zoom the view allows.
+                double every = rate == 0 ? 30 : rate <= 1 ? 5 : 0;
+                if ((DateTime.UtcNow - lastPush).TotalSeconds >= every)
+                {
+                    await PushFrame();
+                    lastPush = DateTime.UtcNow;
+                }
+                if (O.Perf && (DateTime.UtcNow - lastPerf).TotalSeconds >= 10)
+                {
+                    lastPerf = DateTime.UtcNow;
+                    await WritePerf();
+                }
+                if (_selected != null && (DateTime.UtcNow - _infoAt).TotalSeconds >= (rate > 60 ? 0.5 : 2))
+                {
+                    _info = Astronomy.Describe(_selected);
+                    _infoAt = DateTime.UtcNow;
+                    StateHasChanged();
+                }
+                if (_panel == Panel.Targets) _ = RefreshTargets();
+            }
+            catch (Exception ex) when (ex is not TaskCanceledException) { AppLog.Error("Sky.Loop", ex); }
         }
     }
 
-    private async Task OnTimeChanged()
+    /// <summary>One performance summary (Settings › Record performance). Gives up on the web view after 2 s (paused).</summary>
+    private async Task WritePerf()
     {
-        _displayTime = Astronomy.CurrentTime.ToString("HH:mm:ss UTC");
-        await RenderSkyMap();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        string view = "{}";
+        string? device = null;
+        try
+        {
+            view = await JS.InvokeAsync<string>("AstroTool.sky.perfTake", cts.Token);
+            if (PerfLog.NeedsDevice) device = await JS.InvokeAsync<string>("AstroTool.sky.perfDevice", cts.Token);
+        }
+        catch (Exception ex) when (ex is TaskCanceledException or OperationCanceledException or JSException or JSDisconnectedException) { }
+        PerfLog.WriteSummary(view, device);
     }
 
-    private async Task RenderSkyMap()
+    private void OnAppStopping()
+    {
+        if (O.Perf) _ = InvokeAsync(WritePerf);
+    }
+
+    private void OnClockChanged() => InvokeAsync(async () =>
     {
         try
         {
-            _displayTime = Astronomy.CurrentTime.ToString("HH:mm:ss UTC");
-            var bodies = Astronomy.GetVisibleBodies(
-                includeSun: _showSun,
-                includeMoon: _showMoon,
-                includePlanets: _showPlanets,
-                includeStars: _showStars,
-                minAlt: -5);
-
-            var bodyData = bodies.Select(b => new {
-                name = b.Name,
-                altitude = b.Position.Altitude,
-                azimuth = b.Position.Azimuth,
-                magnitude = b.Position.Magnitude,
-                color = b.Color,
-                bodyType = b.BodyType.ToString(),
-                illuminatedFraction = b.Position.IlluminatedFraction,
-                phaseAngle = b.Position.PhaseAngle
-            });
-
-            await JS.InvokeVoidAsync("AstroTool.renderSkyMap", "skyCanvas", bodyData,
-                new { showGrid = _showGrid, showLabels = true });
-
-            await InvokeAsync(StateHasChanged);
+            await PushFrame();
+            if (_selected != null) { _info = Astronomy.Describe(_selected); _infoAt = DateTime.UtcNow; }
+            StateHasChanged();
+            if (_panel == Panel.Targets) _ = RefreshTargets();
         }
-        catch { /* ignore render errors during disposal */ }
+        catch (Exception ex) { AppLog.Error("Sky.OnClockChanged", ex); }
+    });
+
+    private double _catalogEpoch = double.NaN;
+
+    // The catalogue goes to the view in parts, so a frame waits only for the stars most skies show: SendCatalog sends
+    // the naked-eye stars (a quarter of the list), SendCatalogRest the deep-sky list and the fainter stars behind it.
+    // _catalogEpoch is the epoch of the first part; _restEpoch that of the fainter stars the view has (NaN: none yet).
+    private double _restEpoch = double.NaN;
+    private bool _deepSent;
+    private Task _restTask = Task.CompletedTask;
+    private static bool _restMarked;
+
+    /// <summary>What <c>AstroTool.sky.catalogState</c> answers: the view outlives this page, with whatever parts it got.</summary>
+    private sealed record CatalogState(double Epoch, bool Deep, double? Rest);
+
+    private async Task SendCatalog(bool restFollows = true)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var cat = Astronomy.BuildCatalogHead();
+        PerfLog.Mark($"catalogBuild({cat.Count} stars)", PerfLog.Ms(t0));
+        _catalogEpoch = cat.Epoch;
+        t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", cat);
+        PerfLog.Mark("catalogSend", PerfLog.Ms(t0));
+        if (restFollows) _ = SendCatalogRest();
     }
 
-    private async Task OnCanvasClick(MouseEventArgs e)
+    /// <summary>
+    /// Brings the rest of the catalogue in the view up to <see cref="_catalogEpoch"/>. One pass runs at a time; it goes
+    /// round again if the epoch moved meanwhile, so the fainter stars are never more than one pass behind the bright.
+    /// </summary>
+    private Task SendCatalogRest(bool afterPaint = false) =>
+        _restTask.IsCompleted ? _restTask = SendCatalogRestCore(afterPaint) : _restTask;
+
+    private async Task SendCatalogRestCore(bool afterPaint)
     {
-        var bodies = Astronomy.GetVisibleBodies(
-            _showSun, _showMoon, _showPlanets, _showStars, minAlt: -5);
-
-        var bodyData = bodies.Select(b => new {
-            name = b.Name,
-            altitude = b.Position.Altitude,
-            azimuth = b.Position.Azimuth,
-            magnitude = b.Position.Magnitude,
-            color = b.Color,
-            bodyType = b.BodyType.ToString(),
-            illuminatedFraction = b.Position.IlluminatedFraction,
-            phaseAngle = b.Position.PhaseAngle
-        });
-
-        var name = await JS.InvokeAsync<string?>("AstroTool.findBodyAtClick",
-            "skyCanvas", e.OffsetX, e.OffsetY, bodyData, "sky", null);
-
-        if (name != null)
+        try
         {
-            _selectedBody = bodies.FirstOrDefault(b => b.Name == name);
-            if (_selectedBody != null)
+            if (afterPaint) await JS.InvokeVoidAsync("AstroTool.sky.afterNextPaint");
+            if (!_deepSent && !_cts.IsCancellationRequested)
             {
-                double h0 = _selectedBody.BodyType == CelestialBodyType.Sun
-                    ? EventCalculator.H0_SUN
-                    : _selectedBody.BodyType == CelestialBodyType.Moon
-                        ? EventCalculator.H0_MOON
-                        : EventCalculator.H0_STARS;
+                double epoch = _catalogEpoch;
+                // Reading and packing happen off the UI thread: only the hand-over to the view is on it.
+                var deep = await Task.Run(() => SkyScene.BuildCatalogDeep(epoch));
+                await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", deep);
+                _deepSent = true;
+            }
+            while (!_cts.IsCancellationRequested && !_restEpoch.Equals(_catalogEpoch))
+            {
+                double epoch = _catalogEpoch;
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                var rest = await Task.Run(() => SkyScene.BuildCatalogRest(epoch));
+                double buildMs = PerfLog.Ms(t0);
+                t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                await JS.InvokeVoidAsync("AstroTool.sky.setCatalog", rest);
+                if (!_restMarked) // start-up marks: once, not for every later epoch
+                {
+                    _restMarked = true;
+                    PerfLog.Mark($"catalogRestBuild({rest.Count} stars)", buildMs);
+                    PerfLog.Mark("catalogRestSend", PerfLog.Ms(t0));
+                }
+                _restEpoch = epoch;
+            }
+        }
+        catch (Exception ex) { AppLog.Error("Sky.CatalogRest", ex); }
+    }
 
-                var (r, t, s) = Astronomy.GetRiseTransitSet(
-                    _selectedBody.Position.RightAscension,
-                    _selectedBody.Position.Declination, h0);
-                _riseTime = r; _transitTime = t; _setTime = s;
+    private async Task PushFrame()
+    {
+        // Stars move: rebuild the catalogue at the new epoch when the clock has moved by more than a few years.
+        if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
+        double rate = Math.Abs(Astronomy.Rate);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo);
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Leave out the slow-changing parts the renderer already holds (BuildFrame returns the same objects while
+        // they are unchanged); the renderer keeps its copies of the parts named in Same.
+        var same = new List<string>(5);
+        if (_sent != null)
+        {
+            if (ReferenceEquals(frame.Paths, _sent.Paths)) same.Add("paths");
+            if (ReferenceEquals(frame.Track, _sent.Track)) same.Add("track");
+            if (ReferenceEquals(frame.Archaeo, _sent.Archaeo)) same.Add("archaeo");
+            if (ReferenceEquals(frame.Horizon, _sent.Horizon)) same.Add("horizon");
+            if (ReferenceEquals(frame.Extinction, _sent.Extinction)) same.Add("extinction");
+        }
+        var wire = same.Count == 0 ? frame : frame with
+        {
+            Paths = same.Contains("paths") ? NoPaths : frame.Paths,
+            Track = same.Contains("track") ? null : frame.Track,
+            Archaeo = same.Contains("archaeo") ? null : frame.Archaeo,
+            Horizon = same.Contains("horizon") ? null : frame.Horizon,
+            Extinction = same.Contains("extinction") ? null : frame.Extinction,
+            Same = same.ToArray(),
+        };
+        _sent = null; // if the call fails, send everything next time
+        await JS.InvokeVoidAsync("AstroTool.sky.setFrame", wire);
+        _sent = frame;
+        if (O.Perf)
+        {
+            PerfLog.Sample("frameBuild", (t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            PerfLog.Sample("frameSend", PerfLog.Ms(t1));
+        }
+    }
+
+    /// <summary>The last frame the renderer received in full (its slow-changing parts are compared by reference).</summary>
+    private SceneFrame? _sent;
+    private static readonly List<ScenePath> NoPaths = new();
+
+    private static string? TrackableId(string? id) =>
+        id != null && SkyEngine.Bodies.Any(b => b.Id == id) ? id : null;
+
+    [JSInvokable]
+    public Task OnSkyTap(string? id) => InvokeAsync(async () =>
+    {
+        if (id == null) { await ClearSelection(); return; }
+        await Select(id, center: false);
+    });
+
+    [JSInvokable]
+    public Task OnSkyView(double az, double alt, double fov) => InvokeAsync(() =>
+    {
+        _view = (az, alt, fov);
+        SavedView = _view;
+        StateHasChanged();
+    });
+
+    /// <summary>Select an object: show its details, track it, optionally turn the view to it.</summary>
+    public async Task<bool> Select(string id, bool center, double? fov = null)
+    {
+        // A faint (Tycho-2) star lives in the view's own file: take its record from there the first time.
+        if (FaintStars.IsId(id) && FaintStars.Find(id) is null)
+            FaintStars.Remember(id, await JS.InvokeAsync<double[]?>("AstroTool.sky.faintStar", id));
+        var info = Astronomy.Describe(id);
+        if (info == null) return false;
+        _selected = id;
+        _info = info;
+        _infoAt = DateTime.UtcNow;
+        _panel = Panel.None;
+        await JS.InvokeVoidAsync("AstroTool.sky.select", id);
+        if (center) await JS.InvokeAsync<bool>("AstroTool.sky.centerOn", id, fov, 600);
+        await PushFrame();
+        StateHasChanged();
+        return true;
+    }
+
+    public async Task ClearSelection()
+    {
+        _selected = null;
+        _info = null;
+        await JS.InvokeVoidAsync("AstroTool.sky.select", (string?)null);
+        await PushFrame();
+        StateHasChanged();
+    }
+
+    private async Task CenterSelected()
+    {
+        if (_selected != null) await JS.InvokeAsync<bool>("AstroTool.sky.centerOn", _selected, null, 600);
+    }
+
+    private void DoSearch() => _results = Astronomy.Search(_query);
+
+    // ---------- telescope targets (Settings › Telescope targets list) ----------
+    private ShowpieceNight? _night;
+    private bool _nightBusy, _nightAgain;
+    private DateTime _nightRealAt;
+    // Filters stay as they were for the rest of the session.
+    private static string _tEquip = "", _tCat = "";
+    private static bool _tAll;
+
+    private async Task OpenTargets()
+    {
+        _panel = Panel.Targets;
+        await RefreshTargets();
+    }
+
+    /// <summary>
+    /// Recompute tonight's list off the UI thread when the place changed, the clock moved by 5 minutes, or the window
+    /// is over; at most every 2 s of real time so a running clock does not keep a core busy.
+    /// </summary>
+    private async Task RefreshTargets()
+    {
+        if (_panel != Panel.Targets) return;
+        var now = Astronomy.Now;
+        if (_night is { } n && n.Where == Astronomy.Where && Math.Abs(now - n.ComputedAt) < 5.0 / 1440 && now < n.Window.End) return;
+        if ((DateTime.UtcNow - _nightRealAt).TotalSeconds < 2 && _night != null) return;
+        if (_nightBusy) { _nightAgain = true; return; }
+        _nightBusy = true;
+        try
+        {
+            do
+            {
+                _nightAgain = false;
+                _nightRealAt = DateTime.UtcNow;
+                var (at, where) = (Astronomy.Now, Astronomy.Where);
+                _night = await Task.Run(() => Showpieces.Tonight(at, where));
+                StateHasChanged();
+            } while (_nightAgain);
+        }
+        catch (Exception ex) { AppLog.Error("Sky.Targets", ex); }
+        finally { _nightBusy = false; }
+    }
+
+    private static bool TargetMatches(ShowpieceSight s) =>
+        (_tEquip.Length == 0 || s.Item.Equipment.ToString() == _tEquip) && (_tCat.Length == 0 || s.Item.Category == _tCat);
+
+    private static void SetEquip(ChangeEventArgs e) => _tEquip = e.Value?.ToString() ?? "";
+    private static void SetCat(ChangeEventArgs e) => _tCat = e.Value?.ToString() ?? "";
+
+    private string ClockText(SkyTime t) => TimeText.Clock(Astronomy.Clock.Local(t));
+
+    private string DarkText(DarkWindow w)
+    {
+        string rule = double.IsNaN(w.SunLimitDeg) ? "Sun at its lowest" : w.SunLimitDeg == 0 ? "Sun below the horizon" : $"Sun below −{-w.SunLimitDeg:0}°";
+        var c = Astronomy.Clock;
+        return w.DarkNow
+            ? $"Dark now until {TimeText.When(w.End, Astronomy.Now, c)} ({rule})"
+            : $"Dark {TimeText.When(w.Start, Astronomy.Now, c)} to {TimeText.When(w.End, Astronomy.Now, c)} ({rule})";
+    }
+
+    /// <summary>"Globular cluster · now 34° · highest 61° at 22:10" (altitudes apparent, times on the observer's clock).</summary>
+    private string TargetLine(ShowpieceSight s, ShowpieceNight night)
+    {
+        string now = s.UpNow ? $"now {s.AltitudeNowDeg:0}°" : "below the horizon now";
+        string best = s.MaxAltitudeDeg <= 0 ? "does not rise in the dark"
+            : night.Window.DarkNow && s.BestTime == night.Window.Start ? $"highest now, {s.MaxAltitudeDeg:0}°"
+            : $"highest {s.MaxAltitudeDeg:0}° at {ClockText(s.BestTime)}";
+        return $"{s.Item.CategoryName} · {now} · {best}";
+    }
+
+    /// <summary>Declination of the view centre (apparent altitude reduced for refraction).</summary>
+    private string CenterDec
+    {
+        get
+        {
+            double trueAlt = _view.Alt - (O.Refraction ? Archaeo.RefractionFromApparent(_view.Alt) : 0);
+            double d = Archaeo.DeclinationOf(_view.Az, trueAlt, Astronomy.Location.Latitude);
+            return (d < 0 ? "−" : "+") + Math.Abs(d).ToString("F2") + "°";
+        }
+    }
+
+    private Task LookAt((double Az, double Alt) where) => SetView(where.Az, where.Alt, Math.Min(_view.Fov, 30));
+
+    private void Toggle(Panel p) => _panel = _panel == p ? Panel.None : p;
+
+    /// <summary>The displayed date as a Julian epoch ("2026.9", "−1499.3"): the true equinox of the RA/Dec grid of date.</summary>
+    private string EpochText
+    {
+        get
+        {
+            double y = SkyScene.EpochYear(Astronomy.Now);
+            return (y < 0 ? "−" : "") + Math.Abs(y).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Layers › Field of view: −1 turns the outline off, otherwise the index of the instrument to draw.</summary>
+    private Task SetFov(ChangeEventArgs e) => Set(() =>
+    {
+        int i = int.TryParse(e.Value?.ToString(), out int v) ? v : -1;
+        O.Fov = i >= 0 && i < O.Instruments.Count;
+        if (O.Fov) O.FovPick = i;
+    });
+
+    private bool FovOn => O.Fov && O.FovPick >= 0 && O.FovPick < O.Instruments.Count;
+
+    private string FovFabTitle => FovOn
+        ? $"Field of view: {O.Instruments[O.FovPick].Label()}. Tap for the next instrument."
+        : "Field of view: off. Tap to draw your first instrument's field (Settings › Instruments).";
+
+    /// <summary>The ◎ button: off → each instrument with a field, in the Settings order → off.</summary>
+    private Task NextInstrument() => Set(() =>
+    {
+        int n = O.Instruments.Count, i = FovOn ? O.FovPick + 1 : 0;
+        while (i < n && O.Instruments[i].Field() == null) i++; // nothing to draw: skip it
+        O.Fov = i < n;
+        if (O.Fov) O.FovPick = i;
+    });
+
+    private async Task Set(Action change)
+    {
+        change();
+        await ApplyOptions();
+    }
+
+    private static string Inv(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string ReachText
+    {
+        get
+        {
+            if (O.Reach <= 0) return "off";
+            double to = O.Nelm + O.Reach;
+            return to > SkyQuality.CatalogueLimit
+                ? $"+{O.Reach:0.0} mag, rings (stars listed to {SkyQuality.CatalogueLimit:0.0} only)"
+                : $"+{O.Reach:0.0} mag, rings, to magnitude {to:0.0}" + (to > 8.2 ? " (all of them once zoomed in)" : "");
+        }
+    }
+
+    /// <summary>A slider moved: redraw at once; save (and rebuild the frame) only when it is let go.</summary>
+    private async Task Slide(Action<double> set, ChangeEventArgs e, bool commit)
+    {
+        if (!double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return;
+        set(v);
+        if (commit) await ApplyOptions();
+        else await JS.InvokeVoidAsync("AstroTool.sky.setOptions", O);
+    }
+
+    /// <summary>Persist the layer options and send them to the renderer.</summary>
+    public async Task ApplyOptions()
+    {
+        Settings.Save();
+        await JS.InvokeVoidAsync("AstroTool.sky.setOptions", O);
+        await PushFrame();
+        StateHasChanged();
+    }
+
+    public Task SetView(double az, double alt, double fov, int ms = 600) =>
+        JS.InvokeVoidAsync("AstroTool.sky.setView", new { az, alt, fov }, ms).AsTask();
+
+    private Task AllSky() => SetView(_view.Az, 90, 185);
+    private Task Horizon() => SetView(_view.Az, 25, 100);
+    private Task Zoom(double factor) => SetView(_view.Az, _view.Alt, Math.Clamp(_view.Fov * factor, 0.3, 200), 300);
+
+    private string? _toast;
+    private int _attitudePending;
+
+    // ---------- live sky: the view follows the phone ----------
+    // Phone held flat: on a table (screen up, chart seen from above, mirrored) or overhead (screen down, seen from below).
+    private enum Chart { None, Table, Overhead }
+    private Chart _chart;
+    private bool _flat => _chart != Chart.None;
+    private bool _camera;    // camera picture behind the sky
+    private bool _matching;  // skyline outline frozen while the user lines the real one up with it
+    private (double Az, double Alt, double Roll) _frozen;
+    private static bool _liveHintShown;
+#if ANDROID
+    private (string Id, double LongSideFovDeg)? _camInfo;
+    private bool _camInfoRead;
+#endif
+
+    private string Mode => Sensors.LiveMode;
+    private static bool CameraSupported => DeviceInfo.Current.Platform == DevicePlatform.Android;
+    private double TopAz => ((_view.Az + 180) % 360 + 360) % 360; // table chart: view azimuth = top of phone + 180
+
+    /// <summary>Fine-tune of the camera's scale (pinch in camera mode), persisted.</summary>
+    private static double CameraScale
+    {
+        get => Preferences.Default.Get("camera.scale", 1.0);
+        set => Preferences.Default.Set("camera.scale", value);
+    }
+
+    private async Task ToggleAr()
+    {
+        _ar = !_ar;
+        await JS.InvokeVoidAsync("AstroTool.sky.setArMode", _ar);
+        if (_ar)
+        {
+            if (!O.Crosshair) { O.Crosshair = true; await ApplyOptions(); }
+            var l = Astronomy.Location;
+            Sensors.OnOrientationChanged += OnAttitude;
+            Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters);
+            if (!_liveHintShown)
+            {
+                _liveHintShown = true;
+                _toast = "Live sky: hold the phone up to look through it; lay it flat on a table, or hold it flat above your head, for a chart turned to the real north. Auto switches as you move it.";
             }
         }
         else
         {
-            _selectedBody = null;
+            Sensors.OnOrientationChanged -= OnAttitude;
+            Sensors.Stop();
+            if (_camera) await StopCamera();
+            _chart = Chart.None;
+            _matching = false;
         }
     }
 
-    private void ToggleFilter(ref bool flag) { flag = !flag; _ = RenderSkyMap(); }
-
-    public void Dispose()
+    private void SetLiveMode(string mode)
     {
-        _renderTimer?.Dispose();
+        Sensors.LiveMode = mode;
+        if (_camera) _ = StopCamera(); // the next reading applies the chosen mode
+    }
+
+    /// <summary>
+    /// Chart or window, from the mode and how the phone lies (with hysteresis). The back camera pointing at the floor
+    /// means flat on a table; pointing at the sky means held flat overhead. Auto keeps the window for most of the sky
+    /// and only turns to the overhead chart within about 18° of the zenith.
+    /// </summary>
+    private Chart WantChart()
+    {
+        if (_camera || Mode == "window") return Chart.None;
+        double alt = Sensors.RawAltitude;
+        if (Mode == "table")
+            return _chart != Chart.None && Math.Abs(alt) < 20 ? _chart : alt < 0 ? Chart.Table : Chart.Overhead;
+        return _chart switch
+        {
+            Chart.Table when alt < -50 => Chart.Table,
+            Chart.Overhead when alt > 60 => Chart.Overhead,
+            _ => alt < -65 ? Chart.Table : alt > 72 ? Chart.Overhead : Chart.None,
+        };
+    }
+
+    // Sensor events arrive at ~50 Hz: forward only the latest reading, one interop call at a time (the renderer
+    // eases towards it on every display frame). No extra wait: it capped the live view at ~22 fps on the owner's phone.
+    private void OnAttitude()
+    {
+        if (Interlocked.Exchange(ref _attitudePending, 1) == 1) return;
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                if (!_ar) return;
+                var chart = WantChart();
+                if (chart != _chart)
+                {
+                    _chart = chart;
+                    await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", chart != Chart.None, chart == Chart.Table);
+                    StateHasChanged();
+                }
+                if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
+                else if (!_matching) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+            }
+            catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
+            finally { Interlocked.Exchange(ref _attitudePending, 0); }
+        });
+    }
+
+    private sealed record CameraStart(bool Ok, string? Error, string? Label, int Width, int Height);
+
+    private async Task ToggleCamera()
+    {
+        if (_camera) { await StopCamera(); return; }
+        try
+        {
+            var status = await Permissions.RequestAsync<Permissions.Camera>();
+            if (status != PermissionStatus.Granted) { _toast = "The camera view needs the camera permission (Android Settings › Apps › AstroTool › Permissions)."; return; }
+            string? id = null;
+            double fov = 70; // a typical main camera, if the phone does not report its lens
+#if ANDROID
+            if (!_camInfoRead) { _camInfo = CameraSupport.BackCamera(); _camInfoRead = true; }
+            if (_camInfo is { } ci) { id = ci.Id; fov = ci.LongSideFovDeg; }
+#endif
+            var r = await JS.InvokeAsync<CameraStart>("AstroTool.sky.startCamera", "skyVideo", id);
+            if (!r.Ok) { _toast = $"Could not open the camera: {r.Error}"; AppLog.Info($"Camera view failed: {r.Error}"); return; }
+            AppLog.Info($"Camera view: '{r.Label}' {r.Width}x{r.Height}, long-side FOV {fov:F1}° (camera2 {id ?? "?"}), scale {CameraScale:F3}");
+            _camera = true;
+            _matching = false;
+            if (_flat) { _chart = Chart.None; await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", false, false); }
+            await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", true, fov, CameraScale);
+            _toast = Astronomy.Horizon == null
+                ? "Camera: the yellow line is the level horizon (no skyline is saved for this place; Settings › Horizon profile can compute one from terrain). Pinch to match the picture's scale."
+                : "Camera: the yellow line is this place's skyline. Use Match horizon to correct the compass and tilt. Pinch to match the picture's scale.";
+        }
+        catch (Exception ex) { AppLog.Error("Sky.ToggleCamera", ex); _toast = "Could not open the camera."; }
+    }
+
+    private async Task StopCamera()
+    {
+        _camera = false;
+        _matching = false;
+        try
+        {
+            await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", false);
+            await JS.InvokeVoidAsync("AstroTool.sky.stopCamera");
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnCameraScale(double scale)
+    {
+        if (double.IsFinite(scale) && scale is > 0.5 and < 2) CameraScale = scale;
+    }
+
+    // Horizon match: freeze the outline where the sensors put it, let the user move the phone until the real skyline
+    // in the picture sits on it, then the difference between the frozen and the new reading is the sensors' error.
+    private async Task StartMatch()
+    {
+        _frozen = (Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+        _matching = true;
+        await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", _frozen.Az, _frozen.Alt, _frozen.Roll);
+        await JS.InvokeVoidAsync("AstroTool.sky.setMatching", true);
+    }
+
+    private async Task FinishMatch(bool apply)
+    {
+        _matching = false;
+        await JS.InvokeVoidAsync("AstroTool.sky.setMatching", false);
+        if (!apply) return;
+        double heading = Wrap180(_frozen.Az - Sensors.UncorrectedAzimuth);
+        double tilt = _frozen.Alt - Sensors.RawAltitude;
+        double roll = Wrap180(_frozen.Roll - Sensors.RawRoll);
+        // A level horizon has no features along it: it fixes tilt and roll but says nothing about the compass.
+        bool flatHorizon = Astronomy.Horizon == null;
+        if (flatHorizon) heading = Sensors.HeadingCorrection;
+        if (Math.Abs(tilt) > 15 || Math.Abs(roll) > 20 || Math.Abs(heading) > 60)
+        {
+            _toast = $"That is too far from the sensors' reading (compass {heading:+0;−0}°, tilt {tilt:+0;−0}°, roll {roll:+0;−0}°). Nothing changed: try again, matching the same part of the skyline.";
+            return;
+        }
+        double was = Sensors.HeadingCorrection;
+        Sensors.SetCorrections(heading, tilt, roll);
+        _toast = flatHorizon
+            ? $"Tilt corrected by {tilt:+0.0;−0.0}° and roll by {roll:+0.0;−0.0}° (saved). A level horizon cannot correct the compass: use ☉ on the Sun, or a terrain skyline."
+            : $"Lined up (saved): compass {heading:+0.0;−0.0}° (was {was:+0.0;−0.0}°), tilt {tilt:+0.0;−0.0}°, roll {roll:+0.0;−0.0}°.";
+    }
+
+    private static double Wrap180(double d) => ((d + 180) % 360 + 360) % 360 - 180;
+
+    private void RecordSightline()
+    {
+        // Phone compasses are good to about 1° at best; record that uncertainty with the reading.
+        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
+            1.0, 0.5, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)");
+        Log.Add(m);
+        _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
+    }
+
+    private void CalibrateOnSun()
+    {
+        var sun = Astronomy.Describe("sun");
+        if (sun == null || sun.AltitudeDeg < -0.5) { _toast = "The Sun is below the horizon: calibrate in daylight."; return; }
+        double correction = Measurements.SunSightCorrection(Astronomy.Now, Astronomy.Where, Sensors.UncorrectedAzimuth);
+        if (Math.Abs(correction) > 30) { _toast = $"That reading is {correction:F0}° from the Sun: centre the Sun in the crosshair and try again."; return; }
+        Sensors.SetHeadingCorrection(correction);
+        _toast = $"Compass corrected by {correction:+0.0;−0.0}° (saved). Sun at az {sun.AzimuthDeg:F1}°.";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _cts.Cancel();
+        Astronomy.Changed -= OnClockChanged;
+        PerfLog.Stopping -= OnAppStopping;
+        if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); }
+        if (Current == this) Current = null;
+        try { await JS.InvokeVoidAsync("AstroTool.sky.dispose"); } catch (JSDisconnectedException) { }
+        _ref?.Dispose();
     }
 }

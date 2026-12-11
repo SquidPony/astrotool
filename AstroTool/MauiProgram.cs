@@ -1,4 +1,4 @@
-﻿using AstroTool.Core.Services;
+using AstroTool.Core.Services;
 using AstroTool.Services;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +8,7 @@ public static class MauiProgram
 {
 	public static MauiApp CreateMauiApp()
 	{
-		StartupDiagnostics.Write("MauiProgram.CreateMauiApp: start");
+		AppLog.Info("MauiProgram.CreateMauiApp: start");
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
@@ -17,21 +17,31 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 			});
 
-		StartupDiagnostics.Write("MauiProgram.CreateMauiApp: adding blazor webview");
+		AppLog.Info("MauiProgram.CreateMauiApp: adding blazor webview");
 		builder.Services.AddMauiBlazorWebView();
 
 		// Register astronomy services
 		builder.Services.AddSingleton<AstronomyService>();
 		builder.Services.AddSingleton<LocationService>();
 		builder.Services.AddSingleton<SensorService>();
+		builder.Services.AddSingleton<SkySettings>();
+		builder.Services.AddSingleton<AlertService>();
+		builder.Services.AddSingleton<MeasurementStore>();
+		builder.Services.AddSingleton<TerrainService>();
+		builder.Services.AddSingleton<SurveyService>();
+		builder.Services.AddScoped<UiActions>();   // scoped: uses the web view's NavigationManager
+		builder.Services.AddScoped<TourService>();
 
 #if DEBUG
 		builder.Services.AddBlazorWebViewDeveloperTools();
 		builder.Logging.AddDebug();
 #endif
 
+		SkySettings.RestoreDeltaTModel(); // process-wide; before anything computes a position
+		AstroTool.Core.Sky.SkyEngine.DeferSlowPluto = true; // first frame before year 0 doesn't wait for Pluto's integration
 		var app = builder.Build();
-		StartupDiagnostics.Write("MauiProgram.CreateMauiApp: built");
+		AppLog.Info("MauiProgram.CreateMauiApp: built");
+		AstroTool.Services.PerfLog.Mark("mauiBuilt");
 		return app;
 	}
 }

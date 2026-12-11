@@ -6,17 +6,26 @@ public partial class MainPage : ContentPage
 {
 	public MainPage()
 	{
-		StartupDiagnostics.Write("MainPage: ctor start");
+		AppLog.Info("MainPage: ctor start");
 		InitializeComponent();
+		// Android 15+ draws apps edge to edge and MAUI 10 pages default to that: the web view ran under the status
+		// and navigation bars, hiding the bottom tabs behind the back/home buttons. Keep the page inside the bars
+		// (and the notch); the keyboard is left to the web view as before. The padding shows the nav bar colour.
+		SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
+		BackgroundColor = Color.FromArgb("#070d1a");
 
 		try
 		{
-			StartupDiagnostics.Write("MainPage: creating BlazorWebView");
+			AppLog.Info("MainPage: creating BlazorWebView");
 			var blazorWebView = new BlazorWebView
 			{
 				HostPage = "wwwroot/index.html"
 			};
 
+#if ANDROID
+			// The live sky's camera view: let the page open the back camera (after the Android permission is granted).
+			blazorWebView.BlazorWebViewInitialized += (_, e) => CameraSupport.Attach(e.WebView);
+#endif
 			blazorWebView.RootComponents.Add(new RootComponent
 			{
 				Selector = "#app",
@@ -24,11 +33,11 @@ public partial class MainPage : ContentPage
 			});
 
 			Content = blazorWebView;
-			StartupDiagnostics.Write("MainPage: content assigned");
+			AppLog.Info("MainPage: content assigned");
 		}
 		catch (Exception ex)
 		{
-			StartupDiagnostics.Write($"MainPage: failed {ex.GetType().Name} {ex.Message}");
+			AppLog.Info($"MainPage: failed {ex.GetType().Name} {ex.Message}");
 			var hresult = $"0x{ex.HResult:X8}";
 			Content = new ScrollView
 			{

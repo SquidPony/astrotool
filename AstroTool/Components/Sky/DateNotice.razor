@@ -1,0 +1,35 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+
+@* One quiet line when a date needs a warning (ΔT uncertain, or outside the checked range); tap it for the
+   explanation, which opens in place. Shows nothing for a date that needs none. Text from DateReliability. *@
+@if (_info is { Level: not DateReliabilityLevel.Ok } info)
+{
+    <details class="date-notice @(info.Level == DateReliabilityLevel.Outside ? "outside" : "caution")">
+        <summary>@info.Message <span class="dn-more">Why</span></summary>
+        @foreach (var line in info.Details)
+        {
+            <p>@line</p>
+        }
+    </details>
+}
+
+@code {
+    /// <summary>The instant to judge. Default: the sky's current instant.</summary>
+    [Parameter] public SkyTime? Time { get; set; }
+
+    /// <summary>Or an astronomical year (0 = 1 BCE), e.g. one being typed in. Wins over <see cref="Time"/>.</summary>
+    [Parameter] public int? Year { get; set; }
+
+    private DateReliabilityInfo? _info;
+    private (int? Year, double Ut, DeltaTModel Model) _key = (null, double.NaN, (DeltaTModel)(-1));
+
+    protected override void OnParametersSet()
+    {
+        var t = Time ?? Astronomy.Now;
+        var key = (Year, Year is null ? t.Ut : 0, DeltaT.Current);
+        if (key == _key) return;
+        _key = key;
+        _info = Year is { } y ? DateReliability.Describe(y) : DateReliability.Describe(t);
+    }
+}
