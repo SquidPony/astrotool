@@ -261,26 +261,8 @@ Sky-view checks assume the default site unless a line names another.
 ### Sightline warning while visiting a place (main session, 2026-12-10)
 
 ### Lunar crescent and Lunar Six (Fable round 7)
-- Card: Tools shows "Lunar crescent and Lunar Six" between the lunar extremes and heliacal cards; default From is the current month and year, 13 months; "Find crescents" lists 13–14 months with the month in progress first.
-- Card: Babylon chip sets 32.55, 44.42; From Mar 568 BCE, 14 months, names ticked: a row reads "Sat 22 Apr 568 BCE · I Nisannu · 30 days" (weekday as the app gives it) with sunset, lag in min and UŠ, age, q, V, Schaefer; DateNotice shows the ΔT caution.
-- Card: tapping a month opens conjunction, the evenings table (first passing evening highlighted) and the mornings table; columns scroll sideways on a 411 px phone; the "q at ΔT ∓ σ" column only for ancient dates; hover or long-press on the q, V and Schaefer cells gives the wording.
-- Card: "Lunar Six of this month" fills the table (six rows: day, date, from–to, min, UŠ, ΔT ± σ), the two sums and the month length; switching to Centres or Site skyline and pressing again changes the heading and the values.
-- Card: 2000 BCE, 26 months from Jan: the month of 23 Jun 2001 BCE shows the amber "Hangs on ΔT" line.
-- Card: "Sky ›" on a month row opens the sky at the best moment with the Moon selected, as a visit when the place was typed (amber "Viewing from" button).
-- Card: 1300 months runs with a moving percentage and Cancel works; 1301 is cut to 1300 with the message; an invalid latitude gives the message and no search.
-- Card: a site without a skyline, or "Other place", has the Site skyline box disabled; with Old crescent unticked there is no mornings table and KUR says why.
-- Card: the "Sky and horizon settings" fold opens and closes and reads well in the dark theme (it borrows the DateNotice style).
 
 ### Normal Stars and close approaches (Fable round 7)
-- Card: opens on the Tools page after Historical eclipses; body chips switch the span to 1 month (Moon) or 1 year (planet); Babylon chip fills 32.55 / 44.42; "Find passages" shows progress and Cancel.
-- Card at 360–411 px: the five-column table fits or scrolls sideways without breaking the page; tapping a row opens the detail under it and tapping again closes it; "Show more" appears past 300 rows.
-- Card detail: Normal Star line (number, written name, meaning), time with LMT/zone label and UT, above/below in cubits and degrees, altitudes, occultation lines with dark/bright limb, the four night rows (grey when one is down), the ΔT table for the Moon.
-- Card: changing the cubit preset and running again changes the cubit columns only; "Other…" accepts 2.2; the source line under the row changes with the preset.
-- Card: "Seen here only" and "Occultations" filter without a new search; the count line reads "n of m passages".
-- Card: "Or a star" finds "Sirius", "δ Sgr", "HIP 85927", shows the chip with magnitude, ✕ removes it; an unknown name shows the message.
-- Card: the Normal Stars list (details element) shows 37 rows with longitudes for the typed year; changes when the year changes.
-- "Sky ›" from a Babylon search: sky view at the passage (or the disappearance), amber "Viewing from Babylon" label, Moon selected; own site unchanged afterwards. From the current site: no visit.
-- DateNotice under the button follows the typed year (caution before about 1130 BCE).
 
 ### Eclipse record statements (Opus round 8)
 
@@ -290,21 +272,16 @@ Sky-view checks assume the default site unless a line names another.
 - Planetary phenomena card: on the Tools page after Close approaches; planet chips toggle; Babylon is the default place; Arcus visionis is the default rule; AV box blank = Ptolemy; physical rule shows k, humidity, skyline.
 - Card: "Find phenomena" shows progress and Cancel; 5 planets × 100 years finishes (PC est. 15–20 s with dates); the table scrolls sideways at 360 px; "Show more" past 300 rows.
 - Card: Babylonian column off hides the column; missing apparitions show the note and "—"; "Sky ›" opens the sky at the phenomenon with the planet selected and the Babylon visit label.
-- Normal Stars card: "Babylonian dates" adds a column and a detail line; Moon × 32 stars for 20 years with dates still finishes (est. +1–2 s on a PC); progress reaches 100 %.
-- Crescent card: "Babylonian calendar" names each month as P&D (e.g. VAT 4956 year: "I Nisannu · Nbk II 37" on 22 April 568 BCE); the Lunar Six table gets a Babylonian column; Eye height 30 m changes ŠÚ/na/ME/GE₆ by about ±0.5 UŠ and the subtitle shows the dip.
 
 ### Zodiac and Goal-Year texts (Opus round 9)
 - Planet card, Years mode: "Babylonian zodiac" on by default adds a Zodiac column (e.g. "3.9° ḪUN"), the select switches Britton/Huber, hover shows the offset and a boundary warning within 2°.
 - Planet card: "ΔT ± σ" adds a column, blank for most rows, "−1 d / 0" style where a day moves; the run takes about three times as long; note gives σ.
 - Planet card, Goal-Year mode: SE 100 with all planets and passages finishes (PC est. 1–2 s); sections in the texts' order Jupiter 71, Jupiter 83, Venus, Mercury, Saturn, Mars 79, Mars 47; "m" marks a month shift; "not predicted" rows dim; Moon line names SE 81/82; Saturn Γ SE 41 7 I → predicted 1 I SE 100, computed 30 XII₂ SE 99.
 - Planet card: switching Years ↔ Goal-Year keeps each mode's inputs; Run in one mode clears the other's results; the DateNotice follows the goal year (SE − 311).
-- Normal Stars card: "Babylonian zodiac" (on by default) adds a column on rows, a Zodiac column in the Normal Stars list (e.g. Regulus in A, Spica near 29° ABSIN around −100), and a detail line for mover and star.
 
 ### Source check 2 (Opus round 9)
-- Lunar crescent card: the rules legend names Bruin 1977 and Fatoohi 1998 for L12 and "his rough formula" for F; no verdict changes against the round-7 numbers.
 
 ### Round 9 follow-ups (main session)
-- Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.
 - Planet phenomena card: the note under the results says almanacs list stations in right ascension.
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)

@@ -21,7 +21,9 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
   (`EclipseRecordTests`), not an app check.
 - **Line overtaken by later work, not a bug:** "With Other place the note under the list says the sky is drawn for the
   app's site" dates from round 4; since round 6 "Sky ›" visits the typed place (amber label), and the note says so.
-  The record-statement kinds grew from 9/3 (round 6) to 11/5 (round 8 added "rose/set eclipsed by…").
+  The record-statement kinds grew from 9/3 (round 6) to 11/5 (round 8 added "rose/set eclipsed by…"). The crescent
+  card's "568 BCE shows the ΔT caution" predates the caution's move to about 1130 BCE (Source check): 568 BCE (σ 3 min)
+  now has none, 1200 BCE and 2001 BCE do.
 
 ## 2026-12-11 Tier 2 app checks, sky view: what they found
 - **Survey photo of a bright star was useless.** A 12′ DSS2 cutout of Vega, Arcturus, Sirius or Altair showed flat
