@@ -245,9 +245,9 @@ public static class Curvigram
         var sims = new float[nsims][];
         int done = 0;
         var po = new ParallelOptions { CancellationToken = cancel };
+        // A cancelled token stops the loops with OperationCanceledException (ParallelOptions.CancellationToken).
         Parallel.For(0, nsims, po, () => new double[w], (s, _, buf) =>
         {
-            cancel.ThrowIfCancellationRequested();
             Array.Clear(buf);
             var rng = new SplitMix64(options.Seed, (ulong)s);
             foreach (var o in inputs)
