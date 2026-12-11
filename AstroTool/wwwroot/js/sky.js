@@ -1171,7 +1171,7 @@
     function gridLine(pts, C, U, V, t0, dt) {
         const n = pts.length, src = new Float64Array(3 * n);
         for (let i = 0; i < n; i++) { src[3 * i] = pts[i][0]; src[3 * i + 1] = pts[i][1]; src[3 * i + 2] = pts[i][2]; }
-        return { n, src, C, U, V, t0, dt, hor: null, hst: null };
+        return { n, src, C, U, V, t0, dt, hor: null, hst: null, vst: -1, vlo: 0, vhi: -1 };
     }
     const GRID_STEP = 3 * DEG;  // no two neighbouring points of a grid line are farther apart
     const GRID_REFR = 1.5 * DEG; // more than refraction moves a point (at most about 1 degree, at the horizon)
@@ -1225,7 +1225,7 @@
         for (let k = 0; k < 16; k += 4) {
             const nx = GPL[k], ny = GPL[k + 1], nz = GPL[k + 2], c = GPL[k + 3];
             const nc = nx * C[0] + ny * C[1] + nz * C[2], nu = nx * U[0] + ny * U[1] + nz * U[2], nv = nx * V[0] + ny * V[1] + nz * V[2];
-            const A = Math.hypot(nu, nv);
+            const A = Math.sqrt(nu * nu + nv * nv);
             if (nc + A <= c) continue;  // the whole circle is inside
             if (nc - A > c) return 0;   // the whole circle is outside
             // Outside: t within w of the direction phi (in index units: within hw of mid, every `per` indices).
@@ -1246,9 +1246,10 @@
         if (pos < n - 1 && runs < 64) { GRUN[runs++] = pos; GRUN[runs++] = n - 1; }
         return runs >> 1;
     }
-    // Point i of an RA/Dec line as its horizon vector: M, then refraction (the first half of projEq), into line.hor.
-    function gridHor(line, i) {
-        const s = line.src, v0 = s[3 * i], v1 = s[3 * i + 1], v2 = s[3 * i + 2];
+    // Point i of `src` (J2000) as its horizon vector: M, then refraction (the first half of projEq), into hor; hst[i]
+    // gets the stamp.
+    function gridHor(src, hor, hst, i) {
+        const v0 = src[3 * i], v1 = src[3 * i + 1], v2 = src[3 * i + 2];
         let x = M[0] * v0 + M[1] * v1 + M[2] * v2;
         let y = M[3] * v0 + M[4] * v1 + M[5] * v2;
         let z = M[6] * v0 + M[7] * v1 + M[8] * v2;
@@ -1263,21 +1264,29 @@
                 x *= k; y *= k; z = Math.sin(a2);
             }
         }
-        const h = line.hor;
-        h[3 * i] = x; h[3 * i + 1] = y; h[3 * i + 2] = z;
-        line.hst[i] = GRIDHOR.stamp;
+        hor[3 * i] = x; hor[3 * i + 1] = y; hor[3 * i + 2] = z;
+        hst[i] = GRIDHOR.stamp;
     }
     // Add a grid line's runs (gridRuns, with GPL set) to the current path; true if anything was added. Within a run
     // each point is projected with the arithmetic of projHor, and neighbours are joined unless one is behind the
     // viewer or they jump across the screen, so every segment that reaches the screen is the one tracing every
-    // point would draw.
+    // point would draw. RA/Dec points get their horizon vectors first (vst, vlo..vhi: a stretch known to be made
+    // for this stamp, so a view that only turns skips even the check).
     function traceGrid(ctx, line, eq) {
         const runs = gridRuns(line);
         if (!runs) return false;
-        let src = line.src, hst = null, stamp = 0;
+        let src = line.src;
         if (eq) {
             if (!line.hor) { line.hor = new Float64Array(3 * line.n); line.hst = new Int32Array(line.n).fill(-1); }
-            src = line.hor; hst = line.hst; stamp = GRIDHOR.stamp;
+            src = line.hor;
+            const hst = line.hst, stamp = GRIDHOR.stamp;
+            for (let q = 0; q < 2 * runs; q += 2) {
+                const a = GRUN[q], b = GRUN[q + 1];
+                if (line.vst === stamp && a >= line.vlo && b <= line.vhi) continue;
+                for (let i = a; i <= b; i++) if (hst[i] !== stamp) gridHor(line.src, src, hst, i);
+                if (line.vst !== stamp) { line.vst = stamp; line.vlo = a; line.vhi = b; }
+                else if (a <= line.vhi + 1 && b >= line.vlo - 1) { line.vlo = Math.min(a, line.vlo); line.vhi = Math.max(b, line.vhi); }
+            }
         }
         const f = cam.f, r = cam.r, u = cam.u, f0 = f[0], f1 = f[1], f2 = f[2], r0 = r[0], r1 = r[1], u0 = u[0], u1 = u[1], u2 = u[2];
         const gn = cam.gn, sc = cam.scale, cR = cam.cosR, sR = cam.sinR, ccx = cam.cx, ccy = cam.cy, czMin = gn ? GN_MIN : -0.9;
@@ -1286,7 +1295,6 @@
         for (let q = 0; q < 2 * runs; q += 2) {
             let prev = false, pen = false, px = 0, py = 0;
             for (let i = GRUN[q], last = GRUN[q + 1]; i <= last; i++) {
-                if (eq && hst[i] !== stamp) gridHor(line, i);
                 const j = 3 * i, x = src[j], y = src[j + 1], z = src[j + 2];
                 const cz = x * f0 + y * f1 + z * f2;
                 if (cz < czMin) { prev = false; continue; }
@@ -1390,6 +1398,7 @@
         const lab = new Float64Array(24 * 17 * 3);
         for (let h = 0; h < 24; h++) for (let d = 0; d < 17; d++) { const v = at(h * 15, d * 10 - 80); lab.set(v, (h * 17 + d) * 3); }
         GRID.key = epoch; GRID.ofDate = !!m; GRID.trueEq = trueEq; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at; GRID.lab = lab;
+        GRID.labHor = new Float64Array(lab.length); GRID.labSt = new Int32Array(24 * 17).fill(-1);
         GRID.tag = m ? (trueEq ? ' · true equinox of date (' : ' · mean equinox of date (') + epochText(epoch) + ')' : ' · J2000';
         return GRID;
     }
@@ -1406,19 +1415,21 @@
         const step = wide ? 20 : 10;
         let tagged = Math.round(dec0 / step) * step;
         tagged = Math.max(-80, Math.min(80, tagged));
-        const lab = grid.lab;
         for (let dec = -80; dec <= 80; dec += step) {
             if (dec === 0 && tagged !== 0) continue; // the hour label sits there
             const text = GRID_DEC_TEXT[(dec + 80) / 10];
-            gridLabel(lab, ra0 / 15, dec, dec === tagged ? text + grid.tag : text, dec === tagged ? PRI.track : PRI.hour, color, font);
+            gridLabel(grid, ra0 / 15, dec, dec === tagged ? text + grid.tag : text, dec === tagged ? PRI.track : PRI.hour, color, font);
         }
-        for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) gridLabel(lab, h, 0, GRID_HOUR_TEXT[h], PRI.hour, color, font);
+        for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) gridLabel(grid, h, 0, GRID_HOUR_TEXT[h], PRI.hour, color, font);
     }
     const GRID_FONT = '10px ' + FONT;
-    function gridLabel(lab, h, dec, text, pri, color, font) {
-        const o = (h * 17 + (dec + 80) / 10) * 3, v0 = lab[o], v1 = lab[o + 1], v2 = lab[o + 2];
-        if (CONE.on && v0 * CONE.x + v1 * CONE.y + v2 * CONE.z < CONE.cos) return;
-        if (!projEq(v0, v1, v2) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) return;
+    // One label at a table place (hour h, declination dec): as projEq would place it, its horizon vector kept like
+    // the lines' points.
+    function gridLabel(grid, h, dec, text, pri, color, font) {
+        const i = h * 17 + (dec + 80) / 10, o = 3 * i, lab = grid.lab, hor = grid.labHor;
+        if (CONE.on && lab[o] * CONE.x + lab[o + 1] * CONE.y + lab[o + 2] * CONE.z < CONE.cos) return;
+        if (grid.labSt[i] !== GRIDHOR.stamp) gridHor(lab, hor, grid.labSt, i);
+        if (!projHor(hor[o], hor[o + 1], hor[o + 2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h || hidden(P.hx, P.hy, P.hz)) return;
         queueLabel(pri, text, P.x, P.y, 1, color, font, 10, 0);
     }
     // A Julian epoch as a year with one decimal, minus sign for years before 1 BCE (astronomical year numbering).
