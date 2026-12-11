@@ -2,6 +2,7 @@ using System.Text.Json;
 using Xunit;
 using Xunit.Abstractions;
 using AstroTool.Core.Sky;
+using AstroTool.Services;
 using AE = CosineKitty.Astronomy;
 
 namespace AstroTool.Core.Tests;
@@ -182,7 +183,70 @@ public class DecanTests
             Assert.True(MulApin.Wrap(d1!.Value - day.Value) >= -1e-9, s.DisplayName);
         }
         _out.WriteLine($"Crux first: {first!.DisplayName} day {day:F1}");
-        // Nothing to compute: no star of the list rises and sets (a star that never rises at 25.7° in 1830 BCE).
+        // Nothing to compute: no stars, or only a star that never sets there (Polaris at 25.7°).
         Assert.Null(Decans.FirstRising(Array.Empty<CatalogStar>(), sun, -1829, 25.70, 0).Day);
+        Assert.Null(Decans.FirstRising(new[] { SkyCatalog.Star("hip:11767")! }, sun, -1829, 25.70, 0).Day);
+    }
+}
+
+/// <summary>
+/// The sky option for the decan layer (<c>SkyOptions.EgyptDecans</c>, AstroTool/Services/SkySettings.cs, compiled into
+/// the tests with stand-ins for MAUI Preferences): options saved before it existed load with it off and keep the rest.
+/// </summary>
+public class DecanLayerSaveCompatTests
+{
+    private const string Key = "sky.options.v1";
+    private static readonly object Gate = new(); // the Preferences stand-in is one shared store
+
+    // The shape a build before the decan layer stored (1.18.1: MUL.APIN existed, egyptDecans did not), with
+    // non-default values so a lost field shows.
+    private const string Saved1181 = """
+        {"constellations":true,"bounds":false,"conNames":false,"grid":"eqdate","ecliptic":true,"equator":false,"paths":true,
+         "track":true,"labels":true,"daylight":false,"ground":true,"deep":true,"milkyWay":true,"refraction":true,"archaeo":true,
+         "crosshair":false,"limitMag":5.5,"starScale":1.2,"skyMatch":false,"nelm":6,"reach":0,"inkAlpha":0.8,"terrainAlpha":1,
+         "perf":false,"targets":false,"moonlight":true,"mulApin":true,"fov":false,"fovPick":0,"fovOnSelected":false,
+         "instruments":[{"name":"Binoculars 10×50","kind":"binoculars","trueFieldDeg":6.5,"focalLengthMm":0,"eyepieceMm":0,"apparentFieldDeg":0,"fieldStopMm":0,"sensorWidthMm":0,"sensorHeightMm":0,"rotationDeg":0,"magnification":0}],
+         "fovW":0,"fovH":0,"fovRot":0,"fovName":""}
+        """;
+
+    [Fact]
+    public void Options_saved_before_the_decan_layer_load_with_it_off()
+    {
+        lock (Gate)
+        {
+            Preferences.Default.Clear();
+            Preferences.Default.Set("sky.defaults.v2", true);
+            Preferences.Default.Set(Key, Saved1181);
+            var o = new SkySettings().Options;
+            Assert.False(o.EgyptDecans);
+            Assert.True(o.MulApin);
+            Assert.True(o.Constellations);
+            Assert.True(o.Archaeo);
+            Assert.Equal("eqdate", o.Grid);
+            Assert.Equal(5.5, o.LimitMag);
+            Assert.Equal(0.8, o.InkAlpha);
+            Assert.Single(o.Instruments);
+            Assert.False(new SkyOptions().EgyptDecans); // off for a new install
+        }
+    }
+
+    [Fact]
+    public void The_decan_layer_choice_round_trips_and_an_older_build_skips_it()
+    {
+        lock (Gate)
+        {
+            Preferences.Default.Clear();
+            Preferences.Default.Set("sky.defaults.v2", true);
+            var s = new SkySettings();
+            s.Options.EgyptDecans = true;
+            s.Save();
+            string json = Preferences.Default.Get<string?>(Key, null)!;
+            Assert.Contains("\"egyptDecans\":true", json);
+            Assert.True(new SkySettings().Options.EgyptDecans);
+            // An older build reads this JSON with System.Text.Json's default for unknown members: skipped, no error.
+            Assert.Equal(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Skip,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web).UnmappedMemberHandling);
+            Assert.Empty(AstroTool.AppLog.Errors);
+        }
     }
 }
