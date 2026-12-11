@@ -1175,3 +1175,11 @@ views at dpr 1 or 3.5, interleaved lines-phase sweeps; serve with `node server.j
   ~50 µs of what is left is Chromium's own lineTo + stroke for ~1400 vertices. Tolerance-based thinning tried
   (within 0.1 px, verified) and dropped: no net gain.
 - Left: phone re-measure (TESTS-DEFERRED Tier 3 grid line annotated). Owner question: allow ~0.3 px thinning?
+
+## Release 1.18.1 (published 2026-12-11 05:31 PT)
+GitHub release v1.18.1 (tag on f5ec983, feat/make-functional), asset AstroTool.apk, marked latest; the
+releases/latest/download/AstroTool.apk link serves SHA-256 d5d9de95…a4c491d (same as the build). Notes: install steps +
+what's new since 1.6.0. 1.18.1 is on the owner's phone. Grid on 1.18.1: +0.6 ms panning (was +1.7), 86–95 fps.
+Left in TESTS-DEFERRED (each annotated): owner-needed checks (camera/live sky, portrait, airplane, clipboard, 3-hour
+run), VizieR rebuild, terrain-tile downloads, side-by-side old build, Tier 4 sources. Owner questions: see each
+section's list (defaults applied). Retry Dr. Merriot's dissertation fetch (MSU ScholarWorks was down).
