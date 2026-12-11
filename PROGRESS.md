@@ -855,3 +855,12 @@ c71a646 six review-doubt fixes (eclipse Sun-up windows, BisectSeconds edges, Nea
 visiting, Sightline refresh, Goal-Year NAN missing not NaN). 1.17.0 on the phone predates c71a646.
 Holding new features until the Fri 2026-12-11 15:00 PT reset. Next: TESTS-DEFERRED tier 0, then tier 1 (write the
 Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 GitHub release built without -Measure.
+
+## Tier 1 tests: sky, stars, deep time (2026-12-11)
+Agent worktree branch worktree-agent-adda4925f980812cb (from feat/make-functional 78decf4). Sections of TESTS-DEFERRED
+Tier 1: re-running the suite, Pluto, precession/LongTermFit, SkyCatalog/FaintStars/tycho2.bin, SkyScene/SkyQuality,
+StarMotion/StarProjector.
+- Baseline (`dotnet test AstroTool.Core.Tests`, 32 s wall incl. build, 8 s of tests): 298 tests, 297 pass, 1 fails:
+  `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` (asserted 9,000-10,000 stars; the list has 41,205).
+  Nothing pinned to pre-755 CE UT dates failed under the ΔT lunar term or the DE441 refit.
+- Fixed: that test now pins 41,205 rows and 9,904 bright.
