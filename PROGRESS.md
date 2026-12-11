@@ -1259,3 +1259,6 @@ sightlines by import, edited the binoculars 6.5° → 7° → 6.5°, and switche
 ## 2026-12-11 09:00 PT: PC rebooted on its own
 Checked after the reboot: feat/make-functional clean and equal to origin (0ef920b, version 1.19.0); no uncommitted work in
 any agent worktree. Only the 1.19.0 APK build was killed (MSB4166); rebuilding. Next: install 1.19.0, cold start, release.
+1.19.0 installed on the phone 2026-12-11 09:07 (cold start OK; logged in the StudioKit phone log, no messages) and
+published as GitHub release v1.19.0 (latest; download link verified, SHA-256 b3d3749b…94141136). Phone sharing now
+uses C:/code/StudioKit/scripts/dev/phone-log.ps1 (-As "AstroTool"), not messages to other sessions.
