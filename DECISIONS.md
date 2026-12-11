@@ -54,6 +54,15 @@ babylonian (P&D's day 1 per month via van Gent; LBAT 1285 as Brack-Bernsen 1999 
 - **Mars phenomena mode within ±1 day.** Mars's 79-year Δ is broad (82 % within a day of the mode; the counts at +5 and
   +6 are close), so a sample of goal years can put the mode at +5 where the full harness run gave +6 (Gray +6). The
   test accepts +5 … +7; the other planets' modes are asserted exactly.
+- **Bug fixed: crescent search stopped too early** (`LunarCrescent.Evaluate`, commit "Fix: crescent search ends only
+  when every rule has passed once"). It stopped after three evenings once q > 0.216, so the 48-minute lag rule had no
+  first evening on 2007 Sep 13 at Babylon (lag 46.4 min, q 0.57) and that month would have been forced a day early; the
+  same cut applied to mornings (KUR). It now goes on (up to six twilights) until every rule has passed once. Effects
+  checked by the tests: Babylon 1990–2019 Schaefer vs Yallop unchanged (347/23/1), P&D day 1 still 93 %, LBAT 1285
+  comparison unchanged.
+- **31-day months without the 29-or-30-day rule are rare at Babylon.** The check said Odeh A gives them; none by Odeh A
+  in 568–556 BCE or 1990–2019, one by the 48-minute lag in 1990–2019 (no rule gives a 28-day month there). The test
+  uses that one: with the rule it becomes 30 days and the next start is marked Forced.
 
 ## 2026-12-11 MUL.APIN: star layer, risings and ziqpu against the sky; decans not done (Opus round 12)
 - **What.** Layers › "MUL.APIN stars (Babylonian)" (off by default; `SkyOptions.MulApin`, old saved options load with

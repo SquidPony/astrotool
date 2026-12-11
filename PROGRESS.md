@@ -866,13 +866,19 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   PlanetPhenomenaTests (8: NAOJ oppositions/conjunctions ± 5 min and longitude stations ± 10 min of the harness;
   Saturn Γ SE 126 = 21 XII, Venus Γ SE 192 = 20 I; outer-planet order ×3; Mercury "not seen" rows; ΔT σ at −300 and
   −1500, 7 years each). HeliacalVisibilityTests (existing) pass after the OneTwilight refactor.
-  GoalYearTests (27 incl. theories: PredictMonth rules; ParseSexagesimal; FindNormalStar; Moon(194) months, sums,
+  GoalYearTests (25 incl. theories: PredictMonth rules; ParseSexagesimal; FindNormalStar; Moon(194) months, sums,
   I SE 176 source, eclipses and recurrences, HorizonTime, DateOfEclipse; CompareText on LBAT 1285 (sums ± 0.03 UŠ,
   Lunar Six same day 43/57, eclipse day Δ 1, 1, 0), NA as NAN, round trip of SE 176; ComputeMonth at 68° N; phenomena
   and passage modes against Gray per planet (sampled); Stats SE 100–104; the 17 Mar 136 BCE month's days).
   SarosSchemeTests (11 incl. theories: offsets; BB&S table 1 910/912 cells, 901 dates; Early −746…−255 in four spans,
   the 10 missed eclipses by date, 4 seen; Canon = Steele table 3 by lunation, −412 Aug 28 the one midnight date; c. −250
   rows 31/38, nothing seen missed −278…−195; SolarFrom ×3).
-- Failures found and fixed: none in code. One check's arithmetic was wrong (PredictMonth na 8;40 → 6;40) and Mars's
-  phenomena mode is allowed ±1 under sampling: both in DECISIONS "Tier 1 tests, Babylonian group".
-- Next: LunarCrescentTests, MulApinTests, CloseApproachesTests.
+  LunarCrescentTests (36 incl. theories: Yallop/Odeh limits, rule limits, TN 69 table 4 ×8 with Odeh V, Babylon
+  1990–2019 run (371 lunations, every rule has a first evening, Schaefer vs Yallop 347/23/1), Schaefer k/age/skyline,
+  ΔT variants and the 2001 BCE (0, −1) month, month starts and names 568/567 BCE, 13th month, 29/30 rule, Lunar Six
+  22 Apr 568, VAT 4956, centres, skylines, refraction, ΔT spread, sums and days, GN 10767, eye height, dip, high and
+  southern latitudes, cancel and progress).
+- Failures found and fixed: LunarCrescent.Evaluate stopped before every rule had passed (Lag48 had no first evening
+  2007 Sep 13 at Babylon): fixed in its own commit. Checks corrected: PredictMonth na 8;40 → 6;40 (arithmetic slip);
+  Mars phenomena mode ±1 under sampling; 31-day months by Lag48 not Odeh. All in DECISIONS "Tier 1 tests, Babylonian group".
+- Next: MulApinTests, CloseApproachesTests.

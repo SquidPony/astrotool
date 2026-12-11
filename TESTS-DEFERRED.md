@@ -224,30 +224,6 @@ Test file: new InstrumentTests.cs
 ### LunarCrescent, CrescentSighting, LunarSix, MonthStarts
 Test file: new LunarCrescentTests.cs (fixtures from DECISIONS)
 
-- [Lunar crescent and Lunar Six] `LunarCrescent.YallopClass`: 0.217 A, 0.216 B, −0.014 C, −0.160 D, −0.232 E, −0.293 F, −0.5 F; `OdehZone`: 5.65 A, 5.64 B, 2 B, 1.99 C, −0.96 C, −0.97 D.
-- [Lunar crescent and Lunar Six] Yallop TN 69 Table 4 No. 86 (Cape Town −33.9, 18.5; evening 1913-11-28): ARCL 10.3, ARCV 10.3, DAZ 0.0, age 16.4 h, lag 53.1 min, π 58.7′, W′ 0.26′, q −0.001 (± 0.1 in the angles, ± 0.002 in q).
-- [Lunar crescent and Lunar Six] Same table: No. 159 (29.7, −82.4; 1979-01-28) q +0.034, lag 46.9; No. 274 (15.6, 35.6; 1984-10-26) q +2.409, DAZ 16.7; No. 266 (1984-06-01) q +2.100; No. 270 (1984-08-28) q +2.143; No. 71 (38.0, 23.7; 1879-05-23) q +2.182; No. 72 (1879-06-22) q +2.359; No. 75 (1879-12-15) q +2.433.
-- [Lunar crescent and Lunar Six] Odeh V for those rows (harness values, not published ones): No. 86 V 3.41 (B), No. 159 V 3.68 (B), No. 274 V 27.3 (A).
-- [Lunar crescent and Lunar Six] `CrescentSighting`: Maunder at DAZ 0 passes above ARCV 11.0, at DAZ 20 above 6.0; Indian at DAZ 0 above 10.37, DAZ 20 above 6.22; Bruin at W 0.5′ above 8.58°; lag rules pass at exactly 48 and 40 min.
-- [Lunar crescent and Lunar Six] `LunarCrescent.Find`, Babylon (32.55, 44.42), 1990–2019: 371 lunations; each has at least 3 evenings and 3 mornings in time order; ages of evenings positive, of mornings negative; a first evening exists for every rule.
-- [Lunar crescent and Lunar Six] Same run: Schaefer margin ≥ 0 for every evening with q > 0.05 and < 0 for every twilight with q < −0.232; first evening by Schaefer equals Yallop A–B in 347 lunations (± 5), earlier in about 23.
-- [Lunar crescent and Lunar Six] Schaefer margin rises with a smaller k (0.2 against 0.4) and falls with observer age 70 against 25; with a 5° skyline to the west a thin first crescent that passed on a level horizon fails.
-- [Lunar crescent and Lunar Six] `Lunation.Minus/Plus`: null in 2000 CE; present at 500 BCE and 2000 BCE with the same number of evenings as nominal; `FirstEveningShift` is (0, 0) for most months and (0, −1) for the month beginning 23 June 2001 BCE at Babylon.
-- [Lunar crescent and Lunar Six] `MonthStarts`, Babylon, March 568 BCE on, Yallop A–B: starts on the evenings of 22 Apr, 22 May, 20 Jun, 19 Jul, 18 Aug, 16 Sep, 16 Oct, 15 Nov, 15 Dec 568 and 14 Jan, 12 Feb, 14 Mar, 12 Apr 567 BCE; lengths 30, 29, 29, 30, 29, 30, 30, 30, 30, 29, 30, 29.
-- [Lunar crescent and Lunar Six] Month names for that run: 22 Apr 568 BCE = I Nisannu … 14 Mar 567 = XII Addaru, 12 Apr 567 = I Nisannu; the month beginning 24 Mar 568 (before the equinox) is unnamed; a year with 13 months between two Nisannus marks the 13th.
-- [Lunar crescent and Lunar Six] 29-or-30-day rule: with a strict rule (Odeh A) no month is longer than 30 or shorter than 29 days and moved starts have `Forced`; without the rule 31-day months occur.
-- [Lunar crescent and Lunar Six] `LunarSix`, Babylon, month of 22 Apr 568 BCE, defaults: NA day 1 15.92 UŠ, ŠÚ day 13 3.60, na day 14 3.76, ME day 14 9.91, GE₆ day 15 3.58, KUR day 27 14.02, length 30 (± 0.05 UŠ).
-- [Lunar crescent and Lunar Six] Huber's GN 10767 (Brack-Bernsen): month of conjunction 18 Jul 131 BCE at Babylon, Yallop A–B, upper limbs: month before 29 days, NA d1 12.8, ŠÚ d12 13.3, na d13 2.0, ME d13 7.9, GE₆ d14 1.4, length 30 (Huber 12.8; 13.1, 2.2, 8.0, 1.3; ± 0.3 UŠ, days exact).
-- [Lunar crescent and Lunar Six] VAT 4956 records: month of 20 Jun 568 BCE NA 22.82 UŠ (recorded 20°), na on day 15 8.25 (recorded 7°30′); month of 12 Feb 567 BCE NA 17.15 (recorded 14°30′); month of 14 Mar 567 BCE na on day 12 0.57 (recorded 1°30′).
-- [Lunar crescent and Lunar Six] Centres instead of upper limbs: NA and KUR change by under 0.05 UŠ; ŠÚ and GE₆ grow and na and ME shrink by 0.6–0.8 UŠ; in the month of 14 Mar 567 BCE the change-over moves a day (ŠÚ 0.06 on day 12, na 7.79 on day 13).
-- [Lunar crescent and Lunar Six] Skyline 2° all round, month of 22 Apr 568 BCE: NA 15.77, ŠÚ day 14 1.87, na day 15 5.88, ME day 14 4.25, GE₆ day 15 9.31; skyline 3° between azimuth 240° and 300° only: NA 15.70, ŠÚ day 14 0.38, na day 15 7.34; a body that never crosses the skyline within 4 hours falls back to the level-horizon time.
-- [Lunar crescent and Lunar Six] Refraction: 35 °C and 1000 hPa change ŠÚ, na, ME, GE₆ of that month by 0.12–0.13 UŠ and NA by under 0.02.
-- [Lunar crescent and Lunar Six] Lunar Six ΔT spread: ± 0.03 UŠ at 568 BCE; larger at 2000 BCE (σ 62 min), with "another day" where the change-over moves; none shown for modern dates.
-- [Lunar crescent and Lunar Six] ŠÚ + na and ME + GE₆ are each between 5 and 25 UŠ at Babylon through 568/567 BCE; every interval is positive; the days of ŠÚ and na differ by 1, of ME and GE₆ by 1 (both dated by the day beginning at their sunset).
-- [Lunar crescent and Lunar Six] High latitude (65° N, 2000–2005) and southern (−45°, 3001 BCE): `Find` and `LunarSix` return without exception; midsummer months with no sunset give fewer evenings, not a crash; `MonthStarts` skips a lunation without evenings.
-- [Lunar crescent and Lunar Six] Cancelling `Find` mid-run throws `OperationCanceledException`; progress reaches 1.
-- [Babylonian calendar and planetary phenomena] `LunarSixOptions.ObserverHeightM`: 0 m gives the round-7 values; GN 10767 at 30 m: ŠÚ 12.78, na 2.47, ME 8.42, GE₆ 0.85 UŠ (NA and KUR change < 0.02); a skyline ignores the height.
-- [Babylonian calendar and planetary phenomena] `LunarCrescent.DipDeg`: 10 m = 5.6′, 30 m = 9.6′, negative or NaN height = 0.
 
 ### MulApin
 Test file: new MulApinTests.cs
