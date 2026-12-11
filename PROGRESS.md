@@ -950,7 +950,9 @@ PDF page − 11. Not copied into the repo: facts with page cites only.
 - Done so far: read in full (ch. 1–2, 4–7, notes, Tables 6.1/6.2, Images 5.3/5.4/6.1/6.2/6.6/6.7). Core
   `Sky/Merriot2014.cs` (her data with pages + engine comparisons), `MedicineWheelData.BighornMerriot` (Robinson's targets
   on Eddy's lines, her latitude), 15 tests `MerriotDataTests.cs` pass (+ the 8 Eddy tests).
-- Next: card source selector + Merriot section (`MedicineWheelMerriot.razor`), research-note section, DECISIONS, questions.
+- Card: data selector Eddy 1974 / Merriot 2014 / Both (lines, heliacal, scan per set; plan; sources); her analyses in
+  `MedicineWheelMerriot.razor` (shown for Merriot/Both). Windows compile passes.
+- Next: app check on the hidden desktop (prefs backup first), research-note section, DECISIONS, questions.
 
 
 ## Tier 1 tests: eclipses, ΔT, time (2026-12-11)
