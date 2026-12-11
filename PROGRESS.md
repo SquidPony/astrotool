@@ -1198,5 +1198,8 @@ checks pass; `dotnet test AstroTool.Core.Tests` 800 + new decan tests pass. App 
   sky layer Layers › Egyptian decans (SkyOptions.EgyptDecans, off); Tools card DecansCard.razor; Settings credit;
   DecanTests.cs (+ save-compat on the real SkySettings, linked into the test project with MAUI stand-ins).
 - Sources, numbers, defaults: DECISIONS.md top entry. App checks: TESTS-DEFERRED.md Tier 2 "Egyptian decans".
+- Seen once in four full runs: MedicineWheelTests.Heliacal_order_is_Aldebaran_Rigel_Sirius_about_a_month_apart failed,
+  then passed alone and in two more full runs. Likely cause (not fixed, not my file): SkyEngineJplTests.cs:96 calls
+  AE.DefineStar(Body.Star1, …) without lock (StarSlot.Gate), racing the locked Heliacal.Find users in parallel tests.
 - Left: merge; in-app checks; Android compile. Owner questions in DECISIONS (Lull vs Leitz default, Stellarium figures
   as defaults, the unsourced Pleiades note, 1830 BCE/Thebes default, CC BY 4.0 for decans.json).
