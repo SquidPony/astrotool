@@ -765,3 +765,25 @@ console harness in the session scratchpad `mul12/harness`. Both compile checks p
 336eb93 zenith passages + gnomon; MUL.APIN merge adds the Settings credit (Oracc GKAB CC BY-SA 3.0, IAU All Skies
 Encyclopaedia CC BY 4.0, Hoffmann as facts). Both compile checks pass; pushed. Egyptian decans skipped (no published
 identification list read). Fable resets Fri 2026-12-11 15:00 PT; the deferred tests come after that.
+
+## Review of eclipses/curvigram/zenith/sky (Opus round 13)
+Read-only review of the round 4–12 code for these tools; three fixes committed (TESTS-DEFERRED.md, same heading). Settings
+JSON checked in a console: a save without instruments, field stops or MUL.APIN loads with the defaults; the read-only
+FovW/FovH/FovRot/FovName are written and ignored on reading; a saved instrument list replaces the default one. Not fixed,
+for a decision or a test:
+- HistoricalEclipses.cs:586-589 (CentralWindows): when the Sun is down at both ends of a central ΔT window only its midpoint
+  is tried; a window whose Sun-up part does not contain the midpoint (long open windows, path along the parallel) is dropped.
+- HistoricalEclipses.cs:556-557, 573: the ΔT edges use Bisect, whose tolerance is 0.05 s in days (5.8e-7), on shifts in
+  seconds: always 40 halvings instead of ~9 (BisectSeconds exists). Right answer, a few times slower at each edge.
+- sky.js drawCulture/loadCulture: if data/mulapin.json fails to fetch or parse, C.raw stays null and loading false, so a
+  fetch (and a console error) is retried on every drawn frame while the layer is on.
+- AlertService.cs:75 uses Astronomy.Where: a Reschedule while a visited (guest) place is shown, e.g. a ΔT model change in
+  Settings (SettingsPage.razor:397), schedules the notifications for the visited place until the next reschedule.
+- SettingsPage.razor:226-233: while a guest place is shown, the Observer card and the prefilled "Enter coordinates" are the
+  visited place with no note; "Use these coordinates" then saves it as home. Explicit, but easy to do unknowingly.
+- Home.razor:41: tapping the top-bar guest label with the Sightline panel open leaves the panel's result on the visited place
+  (the panel's own button now recomputes; the panel does not watch location changes).
+- CurvigramCard.razor:184, 236: the default paste latitude and the "this site's skyline" test horizon come from the shown
+  place, i.e. the visited one while a guest place is shown.
+- HistoricalEclipses.Records.cs:287 NearestRiseSet is the first event after x − 0.52 d, not the nearest: a count "after
+  sunrise" of more than ~12.5 h is measured from the next sunrise (negative). Unlikely in records.
