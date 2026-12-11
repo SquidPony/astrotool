@@ -863,10 +863,25 @@ zenith; sky/stars/deep time incl. the full-suite baseline). Next: merge each, fu
 app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub release if everything passes.
 
 ## Medicine wheels (2026-12-11)
-Branch worktree-agent-a3d67560a328af32e (from feat/make-functional 8272ddc). Owner asked what the app offers for
-Indigenous North American sky knowledge (Sheep Eaters / Tukudeka, medicine wheels). Main user Dr. Ivy Merriot's own
-research is the Bighorn wheel (MSU PhD 2014): her work is a core source.
-- Done: Eddy 1974 (Science 184:1035) read in full from a scan (Table 1 azimuths/dips/declinations, Table 2 surveys,
-  Aldebaran dating argument). Scratch: session scratchpad `mw/` (downloads), `mwtools/` (PDF renderer, extractor).
-- In progress: docs/research/medicine-wheels.md; Core `Sky/MedicineWheels.cs` + data; card `MedicineWheelsCard.razor`.
-- Blocked for now: Merriot 2014 PDF (scholarworks.montana.edu answers 429 / hangs; retry later, do not work around).
+Branch worktree-agent-a3d67560a328af32e (from feat/make-functional 8272ddc). Owner asked what the app offers for Indigenous
+North American sky knowledge (Sheep Eaters / Tukudeka, medicine wheels). Main user Dr. Ivy Merriot's own research is the
+Bighorn wheel (MSU PhD 2014): a core source. Details: DECISIONS.md top entry; notes docs/research/medicine-wheels.md; checks
+TESTS-DEFERRED.md Tier 2 "Medicine wheels". Scratch (session scratchpad): `mw/` downloads, `mwtools/` PDF renderer.
+- Done: research note (Eddy 1974 read in full; Bighorn dating, management, critiques, Merriot 2014 abstract and 2019 press,
+  Tukudeka documented history vs published tradition vs speculation, Stellarium Lakota withdrawn). Core `Sky/MedicineWheels.cs`
+  + `Sky/MedicineWheelData.cs`; 8 tests in `MedicineWheelTests.cs` pass. Card `MedicineWheelsCard.razor` (one line after the
+  Zenith card): lines at any epoch, published/level/terrain horizon, heliacal risings, epoch scan with Eddy's dating, pole and
+  zenith stars, look-elsewhere list, copy to Curvigram. Both compile checks pass. No Places presets added.
+- Left: Merriot 2014 full text (repository refused all session; retry `https://scholarworks.montana.edu/handle/1/9132`) and her
+  measurements into the data; Robinson 1980, Schaefer 1986, Haack 1987, Vogt 1993, Liebmann 2002, Eddy 1977 and Kehoe & Kehoe
+  1979 unread; Moose Mountain etc. not in the data; in-app checks (Tier 2); Android compile; merge.
+- Owner questions for Dr. Merriot (defaults applied, all reversible):
+  (a) Eddy's dating is not reproduced (Sun 6.9° below Aldebaran's line at the 1972 solstice here, "about 9°" in Eddy; 11° at
+      about 1190 CE, not 1700). Does she know how Eddy got 9°, or a later correction? Default: show both, ours computed.
+  (b) Her stone/spoke azimuths, the distant sighting stone (WyoFile 2019: ~4 miles, solstice sunrise ~3200 BCE) and which
+      stones she pairs with which pole stars: may we add them, with page numbers from the dissertation? Default: not added.
+  (c) Robinson's F–D azimuth: we derived 142.9° from Eddy's cairn positions with no horizon altitude. Default: shown, flagged.
+  (d) Eddy's 11° arcus visionis for Aldebaran (after Lockyer) as the default, rather than the app's magnitude rule (12.5°).
+  (e) Should the card name the nations (Crow, Eastern Shoshone, Northern Arapaho, Northern Cheyenne, Lakota and others) as it
+      does, and is the "About these sites" wording right? Default: as written; nothing from oral traditions is reproduced.
+  (f) Add Moose Mountain / Majorville / Fort Smith only if she can point to published azimuths and public positions. Default: no.
