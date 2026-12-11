@@ -1,0 +1,209 @@
+@using System.Globalization
+
+@* Egyptian decans: the identifications published for them, and their heliacal risings at an epoch and latitude against
+   the 10-day steps of the diagonal star tables and the Book of Nut's dates (AstroTool.Core/Sky/Decans.cs; the sky
+   layer's data is wwwroot/data/decans.json, both from scripts/skycultures/build_decans.py). *@
+<section class="card" id="decans">
+    <div class="card-title">Egyptian decans: identifications and risings</div>
+    <p class="note-dim">The decans are the stars or groups of the Egyptian star clocks: in the diagonal star tables of Middle Kingdom coffins each
+        rules for ten days, then the next. Names, order and T/K list numbers: Ancient Egyptian Astronomy database (Symons et al.). Most decans
+        have no identification anyone has published with stars; Neugebauer &amp; Parker thought it could not be done. Listed here only what
+        was read with its source: Lull 2018; Leitz 1995 and Belmonte &amp; Lull 2023 as cited by Lull or the IAU All Skies Encyclopaedia;
+        Belmonte's figures in Stellarium. The sky view draws them: Layers › Egyptian decans.</p>
+
+    <details>
+        <summary class="note-dim" style="cursor:pointer">Identifications, sources and other views (@Decans.Groups.Count groups)</summary>
+        <p class="note-dim">Certainty: <b>firm</b> agreed in the sources read; <b>probable</b> stated without a query by its author but disputed
+            by another; <b>uncertain</b> hedged by its author, known only from a figure without wording, or only a region. "Other views" are
+            drawn dotted on the sky with the author's name.</p>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Decans</th><th>Identification</th><th>Certainty</th><th>By</th><th>Source</th><th>Other views</th></tr></thead>
+                <tbody>
+                    @foreach (var g in Decans.Groups)
+                    {
+                        <tr class="@(g.Uncertain ? "dim" : null)">
+                            <td style="text-align:left">@string.Join(", ", g.DecanNames)</td>
+                            <td style="text-align:left">@g.Ident</td>
+                            <td>@g.Cert</td>
+                            <td style="text-align:left">@g.Who</td>
+                            <td style="text-align:left"><small>@g.Source</small></td>
+                            <td style="text-align:left"><small>@string.Join("; ", g.Others.Select(o => $"{o.Who}: {o.Ident} ({o.Source})"))</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <div class="card-title sub">Heliacal risings against Sirius</div>
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Epoch year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Epoch era">
+            <option value="BCE">BCE</option><option value="CE">CE</option>
+        </select>
+        <span class="field-label">Latitude</span>
+        <input class="astro-input" type="number" step="0.05" min="0" max="45" style="flex:0 0 5.5em" value="@_lat.ToString("0.##", Inv)" @onchange="SetLat" aria-label="Latitude" />
+        <select class="astro-input" style="flex:0 0 8em" value="" @onchange="PickPlace" aria-label="Place">
+            <option value="">Place…</option>
+            @foreach (var (name, lat) in Places) { <option value="@lat.ToString(Inv)">@name @lat.ToString("0.00", Inv)°</option> }
+        </select>
+    </div>
+    <div class="row">
+        <label class="field-label" title="Added to the arcus visionis by magnitude (11.5° + 1.1° × V, 9.5°–17°): positive = a hazier horizon, later risings">AV offset <input class="astro-input" style="flex:0 0 4.5em;width:4.5em" type="number" step="0.5" min="-4" max="6" value="@_avOffset.ToString("0.#", Inv)" @onchange="SetAv" /> °</label>
+        <label class="check"><input type="checkbox" checked="@_all" @onchange="e => _all = (bool)e.Value!" /> list unidentified decans too</label>
+    </div>
+    @if (_message != null) { <div class="note">@_message</div> }
+    @if (_results != null)
+    {
+        var sirius = _results.First(r => r.Decan.Group == Decans.SiriusGroup);
+        <div class="sheet-row"><span class="k">Sirius (spdt) rises</span><span class="v">@(sirius.Date is { } sd ? AstroCalendar.DateText(sd, true) : "never") <small class="note-dim">AV @sirius.ArcusVisionisDeg.ToString("F1", Inv)°</small></span></div>
+        @if (_fitT is { } ft)
+        {
+            <div class="sheet-row"><span class="k">Computed − T list (10 days a step from spdt)</span><span class="v">rising: mean @Signed(ft.MeanRise), RMS @F1(ft.RmsRise) d; culmination: mean @Signed(ft.MeanTransit), RMS @F1(ft.RmsTransit) d (n @ft.N)</span></div>
+        }
+        @if (_fitNut is { } fn)
+        {
+            <div class="sheet-row"><span class="k">Computed − Book of Nut</span><span class="v">rising: mean @Signed(fn.MeanRise), RMS @F1(fn.RmsRise) d; culmination: mean @Signed(fn.MeanTransit), RMS @F1(fn.RmsTransit) d (n @fn.N)</span></div>
+        }
+        <p class="note-dim">Computed: first morning on which a group's first star, on a level horizon (true altitude 0°), rises with the Sun at least
+            the arcus visionis below the horizon (classical criterion, as Tools › Heliacal rising; within a day of it). "Culm." is the day the
+            star culminates at the same hour of the night as Sirius did on its rising day (its right ascension east of Sirius as a fraction of
+            the year). Days are counted from Sirius's computed rising. T and K: 10 days a step along each list from spdt (T29, K36), modulo
+            360. Book of Nut: its civil-calendar dates of the decans' "birth" as tabulated by Lull 2018 (Table 3), counted from Sirius's
+            IV prt 16 with the five epagomenal days; Lull dates them to about 1830 BCE (Senusret III).</p>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>T</th><th>K</th><th>Decan</th><th>Identification</th><th>First star</th><th>Date</th><th>Rising</th><th>Culm.</th><th>T</th><th>K</th><th>Nut</th><th>Δ T</th><th>Δ Nut</th></tr></thead>
+                <tbody>
+                    @foreach (var r in _results.Where(r => _all || r.Group != null))
+                    {
+                        <tr class="@(r.Group == null || r.Group.Uncertain ? "dim" : null)" title="@Title(r)">
+                            <td>@r.Decan.T</td><td>@r.Decan.K</td>
+                            <td style="text-align:left">@r.Decan.Name <small class="note-dim">@r.Decan.Gloss</small></td>
+                            <td style="text-align:left"><small>@(r.Group is { } g ? $"{g.Ident} ({g.Cert})" : "not identified in the sources read")</small></td>
+                            <td style="text-align:left">@r.Star?.DisplayName</td>
+                            <td>@(r.Date is { } d ? $"{d.Day} {Months[d.Month - 1]}" : "")</td>
+                            <td>@(r.AfterSirius is { } a ? a.ToString("F1", Inv) : r.Group is { Hips.Length: > 0 } ? "never" : "")</td>
+                            <td>@(r.TransitAfterSirius is { } c ? c.ToString("F1", Inv) : "")</td>
+                            <td>@r.IdealT</td><td>@r.IdealK</td><td>@r.BookOfNut</td>
+                            <td>@(r.AfterSirius is { } a2 && r.IdealT is { } t ? Signed(MulApin.Wrap(a2 - t)) : "")</td>
+                            <td>@(r.AfterSirius is { } a3 && r.BookOfNut is { } n ? Signed(MulApin.Wrap(a3 - n)) : "")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_steps is { Count: > 0 })
+        {
+            <details>
+                <summary class="note-dim" style="cursor:pointer">Steps between identified decans along the T list</summary>
+                <div class="data-wrap">
+                    <table class="data-table">
+                        <thead><tr><th>From</th><th>To</th><th>Steps</th><th>Tables</th><th>Rising</th><th>Culm.</th></tr></thead>
+                        <tbody>
+                            @foreach (var (from, to, steps, computed) in _steps)
+                            {
+                                double? culm = from.TransitAfterSirius is { } x && to.TransitAfterSirius is { } y ? MulApin.Wrap(y - x) : null;
+                                <tr>
+                                    <td style="text-align:left">@from.Decan.Name</td><td style="text-align:left">@to.Decan.Name</td>
+                                    <td>@steps</td><td>@(steps * 10) d</td><td>@computed.ToString("F1", Inv) d</td>
+                                    <td>@(culm is { } cc ? cc.ToString("F1", Inv) + " d" : "")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    }
+    <p class="note-dim"><b>Caveats.</b> Only Sirius (spdt), Orion (Sah) and the Plough have wide agreement (Porceddu et al. 2018); everything
+        else rests on one author's reading, and Lull and Leitz differ on every boat decan. The diagonal tables are schematic: a
+        decan's step is ten days of an ideal 360-day scheme, the five epagomenal days aside, and the lists of different coffins (T and K
+        families) order the decans differently. Which event marked a decan is open: its rising at the start of an hour, or culmination
+        (Symons 2007, as cited in the IAU All Skies Encyclopaedia); Leitz worked from a horizon at sunset. A group rises here with the first of
+        its listed stars; ḳdty (a region) and bꜣwy (Pegasus or Cetus) are not computed.</p>
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly (string, double)[] Places =
+        { ("Elephantine", 24.09), ("Thebes", 25.70), ("Abydos", 26.18), ("Asyut", 27.18), ("Memphis", 29.85), ("Heliopolis", 30.13) };
+    private static readonly string[] Months = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedMonthNames;
+
+    private sealed record Fit(int N, double MeanRise, double RmsRise, double MeanTransit, double RmsTransit);
+
+    private int _year = -1829;     // about 1830 BCE: Lull 2018's date for the Book of Nut's decan dates
+    private double _lat = 25.70, _avOffset;
+    private bool _all;
+    private IReadOnlyList<DecanResult>? _results;
+    private IReadOnlyList<(DecanResult From, DecanResult To, int Steps, double Computed)>? _steps;
+    private Fit? _fitT, _fitNut;
+    private string? _message;
+
+    protected override void OnInitialized() => Recompute();
+
+    private void Recompute()
+    {
+        try
+        {
+            _message = null;
+            _results = Decans.ComputeAll(_year, _lat, _avOffset);
+            _steps = Decans.Spacing(_results, false);
+            // One row per group (decans that share stars count once).
+            var perGroup = _results.Where(r => r.AfterSirius != null && r.Decan.Group != Decans.SiriusGroup)
+                .GroupBy(r => r.Group!.Id).Select(g => g.First()).ToList();
+            _fitT = FitOf(perGroup.Where(r => r.IdealT != null).Select(r => (r, (double)r.IdealT!.Value)));
+            _fitNut = FitOf(_results.Where(r => r.AfterSirius != null && r.BookOfNut != null && r.Decan.Group != Decans.SiriusGroup)
+                .Select(r => (r, (double)r.BookOfNut!.Value)));
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Decans.Compute", ex); }
+    }
+
+    private static Fit? FitOf(IEnumerable<(DecanResult R, double Scheme)> rows)
+    {
+        var list = rows.ToList();
+        if (list.Count == 0) return null;
+        var rise = list.Select(x => MulApin.Wrap(x.R.AfterSirius!.Value - x.Scheme)).ToList();
+        var culm = list.Where(x => x.R.TransitAfterSirius != null).Select(x => MulApin.Wrap(x.R.TransitAfterSirius!.Value - x.Scheme)).ToList();
+        static double Rms(List<double> v) => v.Count == 0 ? double.NaN : Math.Sqrt(v.Average(d => d * d));
+        return new Fit(list.Count, rise.Average(), Rms(rise), culm.Count > 0 ? culm.Average() : double.NaN, Rms(culm));
+    }
+
+    private static string Title(DecanResult r)
+    {
+        var parts = new List<string>();
+        if (r.Decan.GlossSource.Length > 0) parts.Add("Meaning: " + r.Decan.GlossSource);
+        if (r.Group is { } g)
+        {
+            parts.Add(g.Who + ": " + g.Source);
+            parts.AddRange(g.Others.Select(o => $"Other view, {o.Who}: {o.Ident} ({o.Source})"));
+        }
+        if (r.Decan.BookOfNut != null) parts.Add("Book of Nut: " + r.Decan.BookOfNut + " (Lull 2018, Table 3)");
+        return string.Join("\n", parts);
+    }
+
+    private void SetYear(int year) { _year = year; Recompute(); }
+    private void SetLat(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _lat = Math.Clamp(v, 0, 60); Recompute(); }
+    }
+    private void PickPlace(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _lat = v; Recompute(); }
+    }
+    private void SetAv(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) { _avOffset = Math.Clamp(v, -6, 10); Recompute(); }
+    }
+
+    private static string F1(double v) => double.IsNaN(v) ? "–" : v.ToString("F1", Inv);
+    private static string Signed(double v) => double.IsNaN(v) ? "–" : (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F1", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+}
