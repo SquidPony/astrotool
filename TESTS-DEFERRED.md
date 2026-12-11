@@ -523,3 +523,19 @@ list after the reset and delete lines as they are done.
 - Normal Stars card: "Babylonian dates" adds a column and a detail line; Moon × 32 stars for 20 years with dates still finishes (est. +1–2 s on a PC); progress reaches 100 %.
 - Crescent card: "Babylonian calendar" names each month as P&D (e.g. VAT 4956 year: "I Nisannu · Nbk II 37" on 22 April 568 BCE); the Lunar Six table gets a Babylonian column; Eye height 30 m changes ŠÚ/na/ME/GE₆ by about ±0.5 UŠ and the subtitle shows the dip.
 - Android target compiles (only Windows and the tests project were compiled).
+
+## Zodiac and Goal-Year texts (Opus round 9)
+- `BabylonianZodiac.Place` of Spica (hip 65474, `CloseApproaches.EclipticOfDate`) on 1 Jan −100: Britton 29°15′ ± 0.2′ of ABSIN, Huber 29°08′ (Swiss Ephemeris docs: 29°15′02″, 29°07′59″); at year 0 Britton 29°15′.
+- `BabylonianZodiac.OffsetDeg`: Britton 3.20° at year 0 and 4.58° at −100; Huber 3.084° at year 0 and 4.467° (4°28′) at −100; `Place` wraps 359.9° + offset into ḪUN and returns Sign 0–11.
+- `GoalYear.Phenomena` with `GoalYearCorrection.None`, goal years SE 60–120 at Babylon, arcus visionis: modal Δ Jupiter 0, Venus −4, Mercury −1, Saturn −6, Mars +6 days (Gray 2009 table 6.1: +1, −3, −1, −6, +6).
+- `GoalYear.Passages`, SE 60–100: modal Δ Jupiter (83) −8, Venus −2, Mercury −1, Saturn −13, Mars (47) +13 (Gray: −7, −1, −1, −15, +14).
+- Month shift share over SE 60–120: Venus and Mercury 5–6 %, Jupiter 71 years 15 %, Saturn 29 %, Jupiter 83 years about 41–44 % (Gray ch. 6: 6 %, 17 %, 28 %, 44 %).
+- `BabylonianCalendar.MonthLunation`: Nisannu of SE 1 = `NisannuLunation(1)`; in an Addaru II year month 12 intercalary = month 12 + 1; asking VI₂ of a year without one gives VI.
+- `BabylonianDate.Lunation` equals the lunation `DateOf` found (its MonthStart is `MonthOf(Lunation)`'s sunset).
+- `PlanetPhenomena.DeltaTDayShifts` at Babylon, arcus visionis: −300…−280 (σ 119 s) no visibility moves; −1500…−1480 (σ 1,869 s) 3–5 % move by one day, none lost.
+- Planet card, Years mode: "Babylonian zodiac" on by default adds a Zodiac column (e.g. "3.9° ḪUN"), the select switches Britton/Huber, hover shows the offset and a boundary warning within 2°.
+- Planet card: "ΔT ± σ" adds a column, blank for most rows, "−1 d / 0" style where a day moves; the run takes about three times as long; note gives σ.
+- Planet card, Goal-Year mode: SE 100 with all planets and passages finishes (PC est. 1–2 s); sections in the texts' order Jupiter 71, Jupiter 83, Venus, Mercury, Saturn, Mars 79, Mars 47; "m" marks a month shift; "not predicted" rows dim; Moon line names SE 81/82; Saturn Γ SE 41 7 I → predicted 1 I SE 100, computed 30 XII₂ SE 99.
+- Planet card: switching Years ↔ Goal-Year keeps each mode's inputs; Run in one mode clears the other's results; the DateNotice follows the goal year (SE − 311).
+- Normal Stars card: "Babylonian zodiac" (on by default) adds a column on rows, a Zodiac column in the Normal Stars list (e.g. Regulus in A, Spica near 29° ABSIN around −100), and a detail line for mover and star.
+- Android target compiles (only Windows and the tests project were compiled).
