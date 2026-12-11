@@ -632,4 +632,20 @@ list after the reset and delete lines as they are done.
 - Gnomon: height, slope, facing, square-to-surface tick update the numbers and plot at once; a vertical wall with a plumb gnomon shows the message; "Sky's time" copies the sky's instant.
 - Gnomon plot: N at top on a horizontal plane, yellow/white/blue curves, white equinox line straight, hour labels readable, orange shadow and thick penumbra; southern-hemisphere site curves on the south side.
 - Phone: the card's tables scroll sideways; year scan time on the phone (PC 0.3–0.5 s).
+
+## MUL.APIN and decans (Opus round 12)
+- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off (console check done: all fields kept, round trip and switching on save correctly); confirm in the app after an update install.
+- Sky view, Layers › MUL.APIN stars: on draws the figures in warm orange (firm solid, probable fainter, uncertain dashed with "?" after the name); off draws nothing and fetches nothing (network list shows no data/mulapin.json until switched on).
+- Labels read "APIN Plough", "MUL.MUL Bristle", "KAK.SI.SA₂ Arrow" etc. (subscript digits render on Windows and the phone); they give way to star and constellation names, not to deep-sky labels.
+- Figures sit on the right stars at 1000 BCE and today: Plough on α, β Tri + γ And; Field on the Square; Bow ε–σ–δ–ω CMa with κ Pup ringed; Pleiades ringed; region-only names (Ewe, Dog, Stag, Zababa, Eridu, Harrow) are labels without lines.
+- Layer works with the time travel (precession moves the figures with the stars), mirror/table chart, camera mode, and after the fainter catalogue part arrives (18 And ringed).
+- Phone: frame time with the layer on, wide view (Node timing 0.09 ms/frame on the PC).
+- Tools › MUL.APIN: the star list table fills (65 rows) on Windows and the phone; columns scroll sideways on the phone.
+- Heliacal table at 1000 BCE, 32.54°: RMS fixed 21.8 d (mean +20.8), free 6.6 d, n 31 (console values); "never" for no group at these latitudes.
+- Changing epoch, latitude, place, AV offset and "count uncertain" recomputes at once; AV offset clears an old scan.
+- Scan: progress and Cancel; result at AV 0 without uncertain: anchor free 625 BCE, 31.5°, RMS 6.5; fixed at the edge (2500 BCE) with "(at the scan's edge)"; ~68 % 1250 BCE – 1 CE, 29.3°–33.8°. "Use" sets epoch and latitude. Time on the phone (PC 0.47 s).
+- Ziqpu table at 1000 BCE, 33°: hour angles as DECISIONS (Leopard rows −14.9, −6.7, +9.4, +33.3°); tooltips show the Oracc line and the stand-in note.
+- Unit: `MulApin.RisingDay` agrees with `Heliacal.Find` within 1 d (Babylon; Sirius, Capella, Aldebaran, Spica, Antares, Vega, Fomalhaut, Arcturus, Alcyone, Betelgeuse; −1400, −1000, 0).
+- Unit: `MulApinRising.IdealDaysFromEquinox`: I 1 = −14, VI 25 = +160, XII 15 = −30; `MulApin.Wrap` keeps ±182.6.
+- Unit: `scripts/skycultures/build_mulapin.py` rebuilds mulapin.json byte-identical; every HIP in it is in stars.csv.
 - Android target compiles.

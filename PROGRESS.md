@@ -744,3 +744,19 @@ DECISIONS.md, top entry. Checks: TESTS-DEFERRED.md, same heading.
 - Left: deferred in-app checks; Android compile; merge. Owner questions (defaults applied): (a) horizon calendar default
   limb = Sun's centre (Šprajc often quotes the upper limb at first gleam); (b) day counts in local mean solar days
   (a zone clock can differ by one for events near midnight); (c) the gnomon defaults to 1 unit plumb on a horizontal plane.
+
+## MUL.APIN and decans (Opus round 12)
+Branch worktree-agent-adbd9102546b4cad0 (from feat/make-functional b135ef1). No tests or launches (rule until 2026-12-11);
+console harness in the session scratchpad `mul12/harness`. Both compile checks pass; not merged. Details: DECISIONS.md top entry.
+- Done: `wwwroot/data/mulapin.json` (65 names of the star list, H&P 1989 / H&S 2018 identifications with page, certainty,
+  other views; builder `scripts/skycultures/build_mulapin.py`). Sky layer in sky.js (`CULT`, `drawCulture`; off by default,
+  Layers › MUL.APIN stars; `SkyOptions.MulApin`, old saved options load with it off: console-checked).
+- Done: Core `Sky/MulApin.cs` + Tools card `MulApinCard.razor` (one line after the Curvigram card): star list with sources,
+  34 dated heliacal risings and 13 ziqpu pairs vs computed at an epoch/latitude, scan of epoch × latitude (fixed I 15
+  anchor and free anchor). Fast model agrees with Heliacal.Find within 0.96 d. Anchor-free best 625 BCE, 31.5°, RMS 6.5 d
+  (shallow; ~68 %: 1250 BCE – 1 CE); Schaefer 2007 has 1370 ± 100 BCE at 35.1° (not reproduced; star choices and AV differ).
+- Left: decans (no published identification list read; skipped, not guessed); in-app checks (TESTS-DEFERRED.md, same
+  heading); Android compile; merge.
+- Owner questions (defaults applied): (a) which stars stand for each group in the rising scheme (default: the first of the
+  listed bright stars, `MulApin.cs`); (b) Hunger & Pingree's identifications as the drawn default, Hoffmann's (Stellarium) as
+  "other views" only; (c) ideal days scaled to the tropical year (× 365.24/360) rather than taken as real days.

@@ -112,6 +112,7 @@
                 <label><input type="checkbox" checked="@O.Constellations" @onchange="e => Set(() => O.Constellations = (bool)e.Value!)" /> Constellation lines</label>
                 <label><input type="checkbox" checked="@O.ConNames" @onchange="e => Set(() => O.ConNames = (bool)e.Value!)" /> Constellation names</label>
                 <label><input type="checkbox" checked="@O.Bounds" @onchange="e => Set(() => O.Bounds = (bool)e.Value!)" /> Constellation boundaries</label>
+                <label title="The stars of Enlil, Anu and Ea in MUL.APIN's star list, on the stars Hunger and Pingree (1989) and Hunger and Steele (2018) identify. Solid: agreed; fainter: disputed; dashed with ?: the source itself is unsure. Sources per name: Tools › MUL.APIN."><input type="checkbox" checked="@O.MulApin" @onchange="e => Set(() => O.MulApin = (bool)e.Value!)" /> MUL.APIN stars (Babylonian)</label>
                 <label><input type="checkbox" checked="@O.Paths" @onchange="e => Set(() => O.Paths = (bool)e.Value!)" /> Sun and Moon paths today</label>
                 <label><input type="checkbox" checked="@O.Archaeo" @onchange="e => Set(() => O.Archaeo = (bool)e.Value!)" /> Solstice, equinox and lunar standstill lines</label>
                 <label><input type="checkbox" checked="@O.Crosshair" @onchange="e => Set(() => O.Crosshair = (bool)e.Value!)" /> Centre crosshair with declination</label>

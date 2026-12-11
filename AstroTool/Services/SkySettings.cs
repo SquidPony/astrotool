@@ -31,6 +31,8 @@ public sealed class SkyOptions
     public bool Perf { get; set; }            // Settings › Record performance (testing): timings to the system log
     public bool Targets { get; set; }         // Settings › Telescope targets list: Search shows the showpieces list (opt-in)
     public bool Moonlight { get; set; } = true; // the Moon, when up, brightens the sky and hides faint stars and the Milky Way
+    // Cultural star lists (off by default; options saved before they existed load with false).
+    public bool MulApin { get; set; }         // MUL.APIN's stars of Enlil, Anu and Ea (wwwroot/data/mulapin.json)
 
     // Field of view of an instrument, drawn in the sky view: Settings › Instruments holds the list, Layers picks one.
     // Options saved before these existed load with the defaults below (missing JSON properties keep their initial values).
