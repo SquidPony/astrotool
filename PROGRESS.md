@@ -962,6 +962,11 @@ cites only. DECISIONS 2026-12-11 "Merriot 2014 in the medicine-wheel card"; note
   (2) Table 6.1 "Zenith above the Wheel" runs 1.0°–1.8° below Capella's upper-culmination altitude in every row (e.g. AD
       2000: 87°35.5′ vs 88°49.6′). How was it read (Starry Night at a set time?) Default: both shown; her conclusions
       (nearest the zenith about AD 3800; within ~2° AD 500–4500) agree with the engine.
+      Main session check (2026-12-11): not latitude (her rows are low on both sides of the zenith; no single latitude fits)
+      and not her star places (her lower-culmination column matches to 0.05°); the offset is near-constant (1.00–1.28°,
+      1.78/1.84° at AD 6000/500), which fits a constant subtracted term better than off-meridian timing. A horizon dip
+      applied with the wrong sign fits: dip for ~1,700 m above the Bighorn Basin = 1.21° (refracted), for the full 2,940 m
+      = 1.59°/1.74°. Ask: which program, and was an elevation / local-horizon setting on?
   (3) Capella's ecliptic latitude: 22.53° (p. 133) vs 22.86° (J2000) here. Source or epoch of hers?
   (4) Robinson's F–A Pleiades: on Eddy's F–A azimuth (065°) the Pleiades miss by 4.3° at AD 1100, while E–B Aldebaran,
       F–B Spica, F–O Sirius, F–D Fomalhaut fit within 0.6° (best epoch AD 1075). Did Robinson (1986) or she use another
