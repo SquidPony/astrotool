@@ -141,33 +141,13 @@ Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs
 
-- [Lunar crescent and Lunar Six] Goal-Year SE 194 for SE 176 month I: month begun 17 Mar 136 BCE gives ŠÚ d14, na d15, ME d15, GE₆ d16 (days exact).
-- [Zodiac and Goal-Year texts] `GoalYear.Phenomena` with `GoalYearCorrection.None`, goal years SE 60–120 at Babylon, arcus visionis: modal Δ Jupiter 0, Venus −4, Mercury −1, Saturn −6, Mars +6 days (Gray 2009 table 6.1: +1, −3, −1, −6, +6).
-- [Zodiac and Goal-Year texts] `GoalYear.Passages`, SE 60–100: modal Δ Jupiter (83) −8, Venus −2, Mercury −1, Saturn −13, Mars (47) +13 (Gray: −7, −1, −1, −15, +14).
-- [Zodiac and Goal-Year texts] Month shift share over SE 60–120: Venus and Mercury 5–6 %, Jupiter 71 years 15 %, Saturn 29 %, Jupiter 83 years about 41–44 % (Gray ch. 6: 6 %, 17 %, 28 %, 44 %).
-- [Goal-Year Moon sections] `GoalYear.PredictMonth` on numbers: ŠÚ 4, na 3, (ŠÚ+na 7) → ŠÚ 6;20 na 0;40, same days; na 2 (third 2;20 > na) → ŠÚ 0;20 na 8;40, both a day later; na equal to the third → both 0, "no ŠÚ or na".
-- [Goal-Year Moon sections] `PredictMonth`: NAN 12 with (ŠÚ+na)₋₆ 9 → 9 < 10, so NAN 18, `NanAddition` true, every other day of the month one less; NAN 14 → 11, days kept.
-- [Goal-Year Moon sections] `PredictMonth`: KUR 15 with (ME+GE₆)₋₆ 12 → 19, normal (19 − 12 < 10); KUR 25 → 29 − 12 = 17 ≥ 10, so corrected to 17, day + 1.
-- [Goal-Year Moon sections] `PredictMonth.PreviousMonthDays` = old length + (this month's addition) − (previous month's addition): 29 + 1 − 0 = 30.
-- [Goal-Year Moon sections] `GoalYear.Moon(194, Babylon)`: Rows run I … XII₂ SE 194; sources XII₂ SE 175 and I–XII SE 176 (as LBAT 1285); Sums VII–XII SE 175.
-- [Goal-Year Moon sections] `GoalYear.Moon(194)` sums: VII 175 ŠÚ+na 16.97, ME+GE₆ 7.86 … XII 175 7.07, 13.75 (± 0.05; LBAT 1285: 15, 8 … 8;40, 14;30).
-- [Goal-Year Moon sections] `GoalYear.Moon(194)` sources: I SE 176 begins the evening of 16 April 136 BCE, NAN 23.2, ŠÚ 14: 4.95, na 15: 2.68, ME 14: 14.37, GE₆ 15: 0.26, KUR 27: 15.69.
-- [Goal-Year Moon sections] `GoalYear.Stats` over goal years SE 100–140 at Babylon: day 1 as predicted in 444 of 507 months; there ŠÚ/na days 96 %, ME/GE₆ 97 %, KUR 87 %; same-day median |Δ| 0.3–0.6 UŠ (PC: 15 s for the 41 years).
-- [Goal-Year Moon sections] `GoalYear.Eclipses(194)`: lunar 14 XII₂ SE 175 8.7 fingers, solar 28 XII₂ SE 175 total at Babylon (15 Apr 136 BCE), lunar 14 VI SE 176 9.9 fingers dated by the night (onset before sunset); each recurs 223 lunations later in I, I, VII SE 194.
-- [Goal-Year Moon sections] `GoalYear.HorizonTime`: a lunar onset 64 UŠ before sunrise reads "64 UŠ before sunrise"; a daytime instant "by day, … after sunrise".
-- [Goal-Year Moon sections] `GoalYear.DateOfEclipse`: a lunar eclipse beginning by day is dated by the day that begins at the next sunset.
 - [Saros scheme and text comparison] Unit: `SarosScheme.Offsets` = 0, 6 … 42, 47 … 83, 88 … 130, 135 … 171, 176 … 218, and 223 to the next row 1; group starts 1, 9, 16, 24, 31.
 - [Saros scheme and text comparison] Unit: the Early phase reproduces Brack-Bernsen & Steele 2005 table 1 (912 cells: 910 same column/row, 901 same date; the rest are the slips and midnight cases in DECISIONS).
 - [Saros scheme and text comparison] Unit: Early −746 … −255 at Babylon misses exactly 10 umbral lunar eclipses, 4 of them seen (−339 Sep 29, −321 Oct 11, −285 Nov 2, −281 Feb 25).
 - [Saros scheme and text comparison] Unit: the Saros Canon phase gives Steele 2000 table 3 (37 of 38; its first row is −422 Sep 17, not Jul 20) and does not list −422 Aug 19 or −408 Nov 11.
 - [Saros scheme and text comparison] Unit: the inferred c. −250 phase: −248 Apr 19 is row 31 (5 months), −245 Sep 11 row 38; no eclipse missed −278 … −195.
 - [Saros scheme and text comparison] Unit: `SarosScheme.SolarFrom` puts solar row 1 at the new moon before lunar row 35 of the cycle before; solar cycle numbers equal the lunar ones.
-- [Saros scheme and text comparison] Unit: `GoalYear.ParseSexagesimal`: "4;10" 4.1667, "1,20" 80, "1,20;30" 80.5, "4.17", "½", "-2;30"; "4;1x" null.
-- [Saros scheme and text comparison] Unit: `CompareText` on the LBAT 1285 lines (scratchpad saros11/lbat1285.txt) gives the DECISIONS sums (−1.97 … +1.60 UŠ) and day Δs.
-- [Saros scheme and text comparison] Unit: round trip: lines written from computed phenomena and passages of SE 176 come back with Δ 0 and day Δ 0 (harness mode roundtrip).
-- [Saros scheme and text comparison] Unit: `GoalYear.FindNormalStar`: "β Gem", "beta Geminorum", "η Tauri", "#12", a part of the Babylonian name; comments "# …" and " // …" ignored, "#12" kept.
 - [Review fixes, Babylonian tools] Unit: `SarosScheme.SolarFrom` gives the Babylon local Julian date of the true new moon of solar row 1 (early: −748 Mar 13; canon: −416 May 1; revised250: −264 Mar 3), not the day after; `AnchorLunation` of the result unchanged.
-- [Review fixes, Babylonian tools] Compare with a text: "XII2 175 NA 11" is read as NAN (same row as "NAN 11"); "XII2 175 na 11" and "Na" stay the full-moon na.
 
 ### Curvigram
 Test file: new CurvigramTests.cs
@@ -426,7 +406,6 @@ Test file: new ZenithGnomonTests.cs
 ### Review-doubt fixes (Opus round 14)
 - Core: CentralWindows on an eclipse whose window has the Sun up only off-centre (or up at both ends, down between) gives the Sun-up stretch(es) with sunrise/sunset edges; windows of ordinary cases unchanged.
 - Core: Constrain with a Timed AfterSunset record of 17.3 h (2010 Dec 21 lunar U1, 60° N 25° E) contains the nominal ΔT.
-- Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
 
 ## Tier 2: needs the app on Windows
 

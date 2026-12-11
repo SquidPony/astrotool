@@ -39,6 +39,22 @@ Newest first. Why a decision was made and when, so later sessions don't re-litig
 - **Not done:** the deflection of the vertical; refraction other than standard on the horizon (±0.15°, ≈ half a day
   in date); declination-based (not azimuth) matching for alignments that miss the skyline; Šprajc's error bars.
 
+## 2026-12-11 Tier 1 tests, Babylonian group: expectations corrected and samples taken
+Unit tests written from the TESTS-DEFERRED checks (BabylonianCalendarTests, PlanetPhenomenaTests, GoalYearTests,
+SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests). Fixtures in AstroTool.Core.Tests/Fixtures/
+babylonian (P&D's day 1 per month via van Gent; LBAT 1285 as Brack-Bernsen 1999 table 1; BB&S 2005 table 1), used only by tests.
+- **Check corrected, not the code.** `PredictMonth` "ŠÚ 4, na 2 (third 2;20) → ŠÚ 0;20, na 8;40": a third of 2;20 needs
+  ŠÚ+na = 7, so ŠÚ 5, na 2; the rule (BM 42282+ rev. 14′–16′, na = (ŠÚ+na) − ŠÚ) then gives na = 7 − 0;20 = 6;40. The
+  8;40 was an arithmetic slip in the check; the test asserts 6;40.
+- **Sampled to keep each test near 10 s** (Debug build; the harness numbers were Release over the full ranges):
+  P&D day 1 every 6th SE year (2,164 months, 94 % the same day; harness 93.6 %); DateOf 250 random instants (harness
+  3,000); Goal-Year phenomena every 3rd goal year of SE 60–120 (Venus every 2nd, Mercury every 4th), passages every 2nd
+  of SE 60–100; Stats SE 100–104 (harness 100–140); ΔT σ for phenomena 7 years at −300 and −1500 (harness 20).
+  Thresholds are the harness values with room for the smaller sample (stated in each test).
+- **Mars phenomena mode within ±1 day.** Mars's 79-year Δ is broad (82 % within a day of the mode; the counts at +5 and
+  +6 are close), so a sample of goal years can put the mode at +5 where the full harness run gave +6 (Gray +6). The
+  test accepts +5 … +7; the other planets' modes are asserted exactly.
+
 ## 2026-12-11 MUL.APIN: star layer, risings and ziqpu against the sky; decans not done (Opus round 12)
 - **What.** Layers › "MUL.APIN stars (Babylonian)" (off by default; `SkyOptions.MulApin`, old saved options load with
   it false) draws 65 names of the star list (Enlil, Anu, Ea; tablet 1) from `wwwroot/data/mulapin.json`. Tools ›

@@ -866,5 +866,10 @@ from the old harnesses (session scratchpad bab/gy9/gym10/lc/mul12/ns/saros11) go
   PlanetPhenomenaTests (8: NAOJ oppositions/conjunctions ± 5 min and longitude stations ± 10 min of the harness;
   Saturn Γ SE 126 = 21 XII, Venus Γ SE 192 = 20 I; outer-planet order ×3; Mercury "not seen" rows; ΔT σ at −300 and
   −1500, 7 years each). HeliacalVisibilityTests (existing) pass after the OneTwilight refactor.
-- Failures found and fixed: none yet.
-- Next: GoalYearTests, SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests.
+  GoalYearTests (27 incl. theories: PredictMonth rules; ParseSexagesimal; FindNormalStar; Moon(194) months, sums,
+  I SE 176 source, eclipses and recurrences, HorizonTime, DateOfEclipse; CompareText on LBAT 1285 (sums ± 0.03 UŠ,
+  Lunar Six same day 43/57, eclipse day Δ 1, 1, 0), NA as NAN, round trip of SE 176; ComputeMonth at 68° N; phenomena
+  and passage modes against Gray per planet (sampled); Stats SE 100–104; the 17 Mar 136 BCE month's days).
+- Failures found and fixed: none in code. One check's arithmetic was wrong (PredictMonth na 8;40 → 6;40) and Mars's
+  phenomena mode is allowed ±1 under sampling: both in DECISIONS "Tier 1 tests, Babylonian group".
+- Next: SarosSchemeTests, LunarCrescentTests, MulApinTests, CloseApproachesTests.
