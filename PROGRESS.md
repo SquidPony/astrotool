@@ -685,3 +685,10 @@ Validation pin) and install; deferred tests after the Fri 2026-12-11 reset.
 (A) Curvigrams: declination statistics for saved / pasted orientations (Ruggles, skyscapeR method, Monte Carlo
 significance, target lines at epoch). (B) Babylonian Saros scheme (Steele 2000 / Britton) with actual eclipses
 marked; "compare with a text" entry on Goal-Year mode. Next: merge both, compile checks, push.
+
+## Saros scheme and text comparison (Opus round 11)
+Branch worktree-agent-a5e3ab872903f29b1 (from feat/make-functional 278ad51). No tests or launches (rule until 2026-12-11);
+console harness in the session scratchpad `saros11/harness`.
+- Done: core `Sky/HistoricalEclipses.Saros.cs` (SarosScheme: 8-7-8-7-8 layout, Early / Saros Canon / inferred c. −250
+  phases, solar 4 possibilities earlier); "Babylonian Saros scheme" mode on the Historical eclipses card.
+- Next: "Compare with a text" on the Goal-Year mode; DECISIONS entry; TESTS-DEFERRED lines.
