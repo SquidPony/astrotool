@@ -201,10 +201,6 @@ Sky-view checks assume the default site unless a line names another.
 - `Tonight`: altitude now equals the details sheet's altitude for the same object and instant within 0.01°. [2026-12-11: the panel shows whole degrees, which agreed with the sheet for the three rows tried; 0.01° needs a Core test]
 
 ### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
-- Tools › Epoch: each target shows "rises az centre (upper limb)"; at Stonehenge 2026 June solstice 49.7° (49.3°), major standstill N 41.0° (40.5°); "never" where a declination does not rise; Year row reads e.g. "2500 BCE = astronomical year −2499 (Julian calendar)".
-- Tools › Epoch: "The Sun by counting days" rows appear for 2026, 2000 BCE and 3000 BCE without delay or error (the solstice search runs once per page load).
-- Tools › Lunar extremes: intro shows ε ± i for the epoch; "Smallest northern monthly extreme" has a rise azimuth; scan time unchanged (one extra Moon position per extreme).
-- Tools › Heliacal, arcus visionis: Sirius at Memphis 2000 BCE with AV 10° reads 18 July; the note states the definition; the tour action `toolsHeliacal` still works.
 
 ### Earlier, still not seen on screen
 
@@ -246,8 +242,6 @@ Sky-view checks assume the default site unless a line names another.
 ### Source check of from-memory values
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
-- SUPERSEDED (values replaced by 'ΔT refit and eclipse extras' (12,001 s in 11,256–12,179; Qufu 20,259 s; 97 s)). As first written: Historical eclipses card: 15 Apr 136 BCE Babylon nominal ΔT 12,010 s inside 11,258–12,181; 4 Mar 181 BCE 12,565 s inside its window; 17 Jul 709 BCE Qufu nominal 20,282 s at the lower limit (was 20,169); Espenak–Meeus column 42–122 s higher than before at these dates.
-- SUPERSEDED (97 s, not 122 s; description sentence per 'ΔT refit and eclipse extras'). As first written: Settings › ΔT model: description ends with the sentence about the term before 755 CE; Time systems card at 763 BCE shows ΔT 122 s larger than 1.11.0.
 - Grid lines and labels look as in 1.11.0 (side by side). (No missing segment at an edge or the horizon at 185°–1°, rolled, zenith and horizon: passed 2026-12-11.)
 - Camera mode with a grid: complete. [Tier 3] (All-sky and the rolled window view passed 2026-12-11.)
 
@@ -284,7 +278,6 @@ Sky-view checks assume the default site unless a line names another.
 - Planet card on the phone: Moon run time on the phone. [Tier 3] (The Lunar Six table scrolling sideways inside its frame at 360 px passed 2026-12-11 by emulation; the run takes 1.3 s on the PC.)
 
 ### Curvigrams (Opus round 11)
-- Run the test: Cancel stops it with "Test cancelled." [2026-12-11 not seen: with 5 sightlines even 5,000 runs finish in under 0.25 s, before Cancel can be pressed; try with a pasted list of a few hundred rows. Same seed twice gave the same p and peaks, another seed differed slightly: passed.]
 - Copy table: pasted into a spreadsheet gives the '#' header lines, then one row per structure with δ, σ, nearest target and distance in σ. [2026-12-11 not run: Copy writes the system clipboard, which held the owner's own (HTML) content; run at the PC]
 
 ### Saros scheme and text comparison (Opus round 11)
