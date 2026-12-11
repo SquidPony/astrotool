@@ -105,13 +105,14 @@ BOOK_OF_NUT = {
     'spdt': 'IV prt 16',
 }
 
-# Identified groups: id, the decans it stands for, ident text, cert, who, source, figure, other views.
+# Identified groups: id, the decans it stands for (the first names the group on the sky unless 'name' is given),
+# ident text, cert, who, source, figure, other views.
 # figure: {'points': [...], 'lines': [[...]], 'label': d, 'region': d}
 G = [
     dict(id='wsAty-bkAty', decans=['wšꜣty bkꜣty', 'wšꜣtỉ', 'bkꜣtỉ'], ident='Crux (α, β, γ, δ Cru)', cert='uncertain',
          who='Belmonte', src=f'{STEL}: figure "Waty Bekety" (HIP only, no wording)',
          fig={'lines': [['γ Cru', 'δ Cru', 'α1 Cru', 'β Cru', 'γ Cru']], 'label': 'γ Cru'}),
-    dict(id='TmAt', decans=['ṯmꜣt ḥrt', 'ṯmꜣt ẖrt'], ident='ε, ι Car and δ, κ Vel (the "False Cross")', cert='uncertain',
+    dict(id='TmAt', decans=['ṯmꜣt ḥrt', 'ṯmꜣt ẖrt'], name='ṯmꜣt ḥrt, ẖrt', ident='ε, ι Car and δ, κ Vel (the "False Cross")', cert='uncertain',
          who='Belmonte', src=f'{STEL}: figure "Chematy" (HIP only, no wording)',
          fig={'lines': [['κ Vel', 'δ Vel', 'ε Car', 'ι Car', 'κ Vel']], 'label': 'δ Vel'}),
     dict(id='xntt-Hrt', decans=['ḫntt ḥrt'], ident='α² Lib (Zubenelgenubi)', cert='uncertain', who='Lull',
@@ -238,7 +239,7 @@ def main():
             group_of[d] = g['id']
         first = g['decans'][0]
         gloss = next(x[3] for x in DECANS if x[0] == first)
-        e = {'id': g['id'], 'name': first if len(g['decans']) == 1 else ' / '.join(g['decans']),
+        e = {'id': g['id'], 'name': g.get('name', first),
              'gloss': gloss, 'decans': g['decans'], 'ident': g['ident'], 'cert': g['cert'], 'who': g['who'], 'src': g['src']}
         e.update(figure(g['fig']))
         if g.get('alts'):
