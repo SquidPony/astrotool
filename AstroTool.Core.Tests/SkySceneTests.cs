@@ -1,6 +1,8 @@
 using Xunit;
 using AstroTool.Core.Services;
 using AstroTool.Core.Sky;
+using CosineKitty;
+using AE = CosineKitty.Astronomy;
 
 namespace AstroTool.Core.Tests;
 
@@ -54,7 +56,10 @@ public class SkySceneTests
     public void Catalog_has_the_naked_eye_sky_brightest_first()
     {
         var stars = SkyCatalog.Stars;
-        Assert.InRange(stars.Count, 9000, 10000);
+        // Hipparcos to V 8 plus the restored bright stars and the Miras at maximum (DECISIONS 2026-12-10, "Mira
+        // variables drawn at their maximum"): 41,205 rows, 9,901 of them brighter than V 6.6 (was 9,000-10,000 rows).
+        Assert.Equal(41_205, stars.Count);
+        Assert.Equal(9_901, SkyCatalog.BrightStars.Count);
         Assert.Equal("Sirius", stars[0].ProperName);
         Assert.True(stars.Zip(stars.Skip(1)).All(p => p.First.VMag <= p.Second.VMag));
         var polaris = stars.Single(s => s.ProperName == "Polaris");
@@ -155,5 +160,86 @@ public class SkySceneTests
         var sun = f.Bodies.Single(b => b.Id == "sun").V;
         double sunLat = Math.Asin(sun[0] * p[0] + sun[1] * p[1] + sun[2] * p[2]) * 180 / Math.PI * 3600;
         Assert.InRange(Math.Abs(sunLat), 0, 15); // ecliptic latitude of the Sun < 1" geocentric; parallax adds < 9"
+    }
+
+    [Fact]
+    public void Extinction_table_has_91_altitudes_and_the_zenith_extinction()
+    {
+        var t = SkyScene.ExtinctionByAltitude(When, Nyc);
+        Assert.Equal(92, t.Length);
+        Assert.Equal(0, t[90]);
+        for (int a = 1; a <= 90; a++) Assert.True(t[a - 1] >= t[a], $"not rising towards the horizon at {a}°");
+        Assert.True(t[0] > t[10] && t[10] > t[30]);
+        Assert.InRange(t[30], 0.2, 0.4);     // one extra air mass at 30°
+        Assert.InRange(t[91], 0.2, 0.35);    // V magnitudes per air mass at the zenith, sea level
+    }
+
+    [Theory]
+    [InlineData(8.0, 1, "darkest sites, keenest eyes (Bortle 1)")]
+    [InlineData(7.5, 2, "truly dark site (Bortle 2)")]
+    [InlineData(6.0, 5, "suburban (Bortle 5)")]
+    [InlineData(4.0, 9, "inner city (Bortle 9)")]
+    [InlineData(2.5, 9, "inner city, haze or bright moonlight")]
+    [InlineData(7.55, 1, "darkest sites, keenest eyes (Bortle 1)")]
+    [InlineData(7.54, 2, "truly dark site (Bortle 2)")]
+    [InlineData(6.55, 3, "rural sky (Bortle 3)")]
+    [InlineData(6.5, 4, "rural edge (Bortle 4)")]
+    [InlineData(4.05, 8, "city (Bortle 8)")]
+    public void Bortle_class_at_the_class_edges(double limit, int bortle, string words)
+    {
+        // Bortle 2001: class 1 reaches 7.6-8.0, 2 7.1-7.5, 3 6.6-7.0, 4 6.1-6.5, 5 5.6-6.0 ... 9 4.0 or brighter.
+        Assert.Equal(bortle, SkyQuality.BortleClass(limit));
+        Assert.Equal(words, SkyQuality.Describe(limit));
+    }
+
+    [Fact]
+    public void Epoch_of_date_and_the_true_of_date_matrix_at_J2000()
+    {
+        var j2000 = SkyTime.FromAstro(AstroTime.FromTerrestrialTime(0));
+        Assert.Equal(2000.0, SkyScene.EpochYear(j2000));
+        // Precession is nothing at J2000; what is left is nutation (at most 17" in the equinox, 9" in the pole).
+        var m = SkyScene.TrueOfDate(j2000);
+        double[] identity = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+        for (int i = 0; i < 9; i++) Assert.InRange(Math.Abs(m[i] - identity[i]), 0, 17.2 / 206265);
+        var p = Precession.Matrix(2000.0);
+        for (int i = 0; i < 9; i++) Assert.Equal(identity[i], p[i], 1e-10);   // Vondrák at J2000: within 5e-12 (1 µas)
+    }
+
+    [Fact]
+    public void True_of_date_is_precession_times_nutation_and_places_a_star_as_the_engine_does()
+    {
+        var when = SkyTime.FromAstro(AstroTime.FromTerrestrialTime((2026.9 - 2000) * 365.25));
+        Assert.Equal(2026.9, SkyScene.EpochYear(when));
+        var t = SkyScene.TrueOfDate(when);
+        var p = Precession.Matrix(2026.9);
+        // Angle between the same row of two matrices (cross-product form: TrueOfDate is rounded to 1e-9, which an
+        // arccosine of the dot product would turn into arcseconds).
+        static double Arcsec(double[] m, double[] n, int row)
+        {
+            double[] a = { m[3 * row], m[3 * row + 1], m[3 * row + 2] }, b = { n[3 * row], n[3 * row + 1], n[3 * row + 2] };
+            double cx = a[1] * b[2] - a[2] * b[1], cy = a[2] * b[0] - a[0] * b[2], cz = a[0] * b[1] - a[1] * b[0];
+            return Math.Atan2(Math.Sqrt(cx * cx + cy * cy + cz * cz), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) * 206264.806;
+        }
+        double pole = Arcsec(t, p, 2), equinox = Arcsec(t, p, 0);
+        Assert.InRange(pole, 6, 10);        // 7.82": Δε 7.04" and Δψ sin ε 3.40"
+        Assert.InRange(equinox, 0, 17.2);   // 8.55" = Δψ
+
+        // A J2000 star through the matrix, and through the engine's own apparent place of date (aberration off).
+        double raDeg = 101.2871554, decDeg = -16.7161158;    // Sirius's catalogue place
+        var u = SkyScene.UnitVector(raDeg, decDeg);
+        double x = t[0] * u[0] + t[1] * u[1] + t[2] * u[2], y = t[3] * u[0] + t[4] * u[1] + t[5] * u[2], z = t[6] * u[0] + t[7] * u[1] + t[8] * u[2];
+        double ra = (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360, dec = Math.Asin(z) * 180 / Math.PI;
+        AE.DefineStar(Body.Star8, raDeg / 15, decDeg, 1000);
+        var eq = AE.Equator(Body.Star8, when.Astro, new Observer(0, 0, 0), EquatorEpoch.OfDate, Aberration.None);
+        Assert.InRange(StarGeometry.SepArcsec(ra, dec, eq.ra * 15, eq.dec), 0, 0.1);
+
+        // The frame the sky view gets carries the same matrix, marked true of date.
+        var svc = new AstronomyService();
+        svc.SetSimulatedTime(when);
+        svc.SetRate(0);
+        var f = svc.BuildFrame();
+        Assert.True(f.TrueOfDate);
+        Assert.Equal(2026.9, f.EpochYear);
+        Assert.Equal(t, f.Precession);
     }
 }

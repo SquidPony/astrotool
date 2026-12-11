@@ -58,8 +58,162 @@ public class DeepTimeAccuracyTests
         double e2 = Sep(app.ra * 15, app.dec, appRa, appDec);
         var d = AstroCalendar.FromJulianDay(jdTt);
         _out.WriteLine($"{AstroCalendar.YearText(d.Year),9} {name,-8} ephemeris {e1,7:F2}'   of-date {e2,7:F2}'   frame-only {e2 - e1,7:F2}'");
-        // Measured with corrections (2026-12-03): Sun <= 0.1', Moon <= 2', Venus <= 0.35', Jupiter <= 3' to 3000 BCE.
-        double limit = name switch { "Sun" => 0.3, "Moon" => 2.5, "Venus" => 0.6, _ => 3.5 };
+        // Measured 2026-12-11 on the refit of 2026-12-10 (worst of these six epochs, to 3000 BCE): ephemeris Sun 0.06',
+        // Moon 0.29', Venus 0.08', Jupiter 0.36'; of date Sun 0.22', Moon 0.21', Venus 0.19', Jupiter 0.50' (of date
+        // adds the difference between Horizons' long-term frame and Vondrák's, 0.16' at 3000 BCE). Limits were 0.3',
+        // 2.5', 0.6', 3.5' of date (2026-12-03 fit).
+        double ephemerisLimit = name switch { "Sun" => 0.1, "Moon" => 0.45, "Venus" => 0.15, _ => 0.55 };
+        double limit = name switch { "Sun" => 0.3, "Moon" => 0.35, "Venus" => 0.3, _ => 0.75 };
+        Assert.True(e1 < ephemerisLimit, $"{name} at {AstroCalendar.YearText(d.Year)}: ephemeris {e1:F2}' (limit {ephemerisLimit}')");
         Assert.True(e2 < limit, $"{name} at {AstroCalendar.YearText(d.Year)}: {e2:F2}' (limit {limit}')");
+    }
+
+    // ---- LongTermFit: the coefficient file, joins between segments, and beyond the fitted span ----
+
+    [Fact]
+    public void Every_segment_has_coefficients_that_fit_the_basis()
+    {
+        // A mismatch either turns the corrections off without a word (wrong segment count) or throws on first use.
+        Assert.Equal(LongTermFit.SegmentEdges.Length - 1, LongTermFit.Segments.Length);
+        Assert.Equal(LongTermFit.MinT, LongTermFit.SegmentEdges[0]);
+        Assert.Equal(LongTermFit.MaxT, LongTermFit.SegmentEdges[^1]);
+        int sun = LongTermFit.SunBasis(0, 0).Length, moonLon = LongTermFit.MoonBasis(0, 0, false).Length, moonLat = LongTermFit.MoonBasis(0, 0, true).Length;
+        foreach (var s in LongTermFit.Segments)
+        {
+            Assert.Equal((sun, sun, sun), (s.SunLon.Length, s.SunLat.Length, s.SunRad.Length));
+            Assert.Equal((moonLon, moonLat), (s.MoonLon.Length, s.MoonLat.Length));
+            Assert.Equal(8, s.PlanetLon.Length);
+            for (int i = 0; i < 8; i++)
+            {
+                int n = i == 2 ? 0 : LongTermFit.PlanetBasis(i, 0, 0).Length; // index 2 is the Earth: corrected through the Sun
+                Assert.Equal((n, n, n), (s.PlanetLon[i].Length, s.PlanetLat[i].Length, s.PlanetRad[i].Length));
+            }
+            Assert.All(s.SunLon.Concat(s.MoonLon).Concat(s.PlanetLon.SelectMany(x => x)), c => Assert.True(double.IsFinite(c)));
+        }
+    }
+
+    /// <summary>Every correction LongTermFit gives at T (arcminutes; distances in ppm), labelled.</summary>
+    private static IEnumerable<(string Name, double Value)> Corrections(double T)
+    {
+        var s = LongTermFit.Sun(T);
+        yield return ("Sun lon", s.Lon); yield return ("Sun lat", s.Lat); yield return ("Sun rad", s.Rad);
+        var m = LongTermFit.Moon(T);
+        yield return ("Moon lon", m.Lon); yield return ("Moon lat", m.Lat);
+        foreach (int i in new[] { 0, 1, 3, 4, 5, 6, 7 })
+        {
+            var p = LongTermFit.Planet(i, T);
+            yield return ($"planet {i} lon", p.Lon); yield return ($"planet {i} lat", p.Lat); yield return ($"planet {i} rad", p.Rad);
+        }
+    }
+
+    [Fact]
+    public void Corrections_are_continuous_at_every_inner_edge_and_blend_limit()
+    {
+        // The change over the 1e-7 century (5 minutes) across each point, less the mean of the changes over the
+        // 5 minutes either side, must stay under 1e-3' (or 1e-3 ppm): a jump between segments, or at the start or
+        // end of a blend, would show here. The plain change is not the measure: the corrections really move that
+        // fast in deep time (Mercury's radius correction, 1 ppm in 5 minutes at 7500 BCE, through its fast terms).
+        const double h = 0.5e-7;
+        double worst = 0;
+        string at = "";
+        for (int k = 1; k < LongTermFit.SegmentEdges.Length - 1; k++)
+            foreach (double x in new[] { LongTermFit.SegmentEdges[k] - LongTermFit.SegmentBlend, LongTermFit.SegmentEdges[k], LongTermFit.SegmentEdges[k] + LongTermFit.SegmentBlend })
+            {
+                var f = new[] { -3 * h, -h, h, 3 * h }.Select(d => Corrections(x + d).ToList()).ToArray();
+                for (int i = 0; i < f[0].Count; i++)
+                {
+                    double left = f[1][i].Value - f[0][i].Value, mid = f[2][i].Value - f[1][i].Value, right = f[3][i].Value - f[2][i].Value;
+                    double step = Math.Abs(mid - (left + right) / 2);
+                    if (step > worst) { worst = step; at = $"{f[0][i].Name} at T = {x}"; }
+                }
+            }
+        _out.WriteLine($"largest step {worst:E2} ({at})");
+        Assert.True(worst < 1e-3, $"{worst:E2} ({at})");
+    }
+
+    private static double SepArcmin(AstroVector a, AstroVector b) =>
+        Math.Acos(Math.Min(1, (a.x * b.x + a.y * b.y + a.z * b.z) / (a.Length() * b.Length()))) * 180 / Math.PI * 60;
+
+    [Theory]
+    [InlineData(-90.0)]
+    [InlineData(-65.0)]
+    [InlineData(-40.0)]
+    [InlineData(-15.0)]
+    public void Moon_and_Saturn_move_smoothly_through_a_segment_edge(double T)
+    {
+        // The hour across the edge moves each body by the mean of the hours either side, to 0.05'.
+        foreach (var body in new[] { Body.Moon, Body.Saturn })
+        {
+            AstroVector At(double hours) => AE.GeoVector(body, AstroTime.FromTerrestrialTime(T * 36525 + hours / 24), Aberration.None);
+            double before = SepArcmin(At(-1.5), At(-0.5)), across = SepArcmin(At(-0.5), At(0.5)), after = SepArcmin(At(0.5), At(1.5));
+            double kink = Math.Abs(across - (before + after) / 2);
+            _out.WriteLine($"{body} at T = {T}: {across:F4}' in the hour across, kink {kink:E2}'");
+            Assert.True(kink < 0.05, $"{body} at T = {T}: {kink:F4}'");
+        }
+    }
+
+    [Theory]
+    [InlineData(-125.0)]   // 10,500 BCE
+    [InlineData(85.0)]     // 10,500 CE
+    public void Beyond_the_fitted_span_the_giant_planets_stay_near_the_raw_engine(double T)
+    {
+        // The old fit, held at its edge, ran Jupiter and Saturn tens of degrees off within decades (over 100° near 5000 BCE).
+        var t = AstroTime.FromTerrestrialTime(T * 36525);
+        foreach (var body in new[] { Body.Jupiter, Body.Saturn })
+        {
+            var fitted = AE.HelioVector(body, t);
+            AE.RawEngineOnThisThread = true;
+            AstroVector raw;
+            try { raw = AE.HelioVector(body, t); }
+            finally { AE.RawEngineOnThisThread = false; }
+            double apart = SepArcmin(fitted, raw) / 60;
+            _out.WriteLine($"{body} at T = {T}: {apart:F2}° from the raw engine");
+            Assert.InRange(apart, 0, 20);
+        }
+    }
+
+    [Fact]
+    public void Sun_and_Moon_corrections_stay_bounded_far_beyond_the_span()
+    {
+        // Their periodic terms keep turning beyond MinT with the time variable of the polynomial and of the amplitudes
+        // held at the edge (u = -1), so each basis function stays within ±1 and the correction within the sum of the
+        // first segment's coefficients' sizes. Were u to run on, u⁴ would be 10⁴ times larger at 20,000 BCE.
+        var first = LongTermFit.Segments[0];
+        double Bound(double[] c) => c.Sum(Math.Abs);
+        double sunLon = Bound(first.SunLon), sunLat = Bound(first.SunLat), moonLon = Bound(first.MoonLon), moonLat = Bound(first.MoonLat);
+        double sunSeen = 0, moonSeen = 0;
+        for (double T = -220; T < -219; T += 0.00137)
+        {
+            var s = LongTermFit.Sun(T);
+            var m = LongTermFit.Moon(T);
+            Assert.True(Math.Abs(s.Lon) <= sunLon && Math.Abs(s.Lat) <= sunLat && Math.Abs(m.Lon) <= moonLon && Math.Abs(m.Lat) <= moonLat, $"T = {T}");
+            sunSeen = Math.Max(sunSeen, Math.Abs(s.Lon)); moonSeen = Math.Max(moonSeen, Math.Abs(m.Lon));
+        }
+        _out.WriteLine($"20,000 BCE: Sun up to {sunSeen:F2}' (bound {sunLon:F0}'), Moon up to {moonSeen:F0}' (bound {moonLon:F0}'); " +
+                       $"at 9999 BCE Sun {LongTermFit.Sun(LongTermFit.MinT).Lon:F2}', Moon {LongTermFit.Moon(LongTermFit.MinT).Lon:F0}'");
+    }
+}
+
+/// <summary>Tests that change process-wide state run alone, after the parallel ones.</summary>
+[CollectionDefinition(nameof(AloneCollection), DisableParallelization = true)]
+public class AloneCollection;
+
+[Collection(nameof(AloneCollection))]
+public class LongTermFitMismatchTests
+{
+    [Fact]
+    public void A_coefficient_file_that_does_not_fit_the_basis_throws_a_clear_error()
+    {
+        // The last segment (8000-9999 CE), which no other test asks for; restored at once.
+        var segment = LongTermFit.Segments[^1];
+        var kept = segment.SunLon;
+        segment.SunLon = kept[..^1];
+        try
+        {
+            var e = Assert.Throws<InvalidOperationException>(() => LongTermFit.Sun(70));
+            Assert.Contains("does not match the basis", e.Message);
+        }
+        finally { segment.SunLon = kept; }
+        Assert.True(double.IsFinite(LongTermFit.Sun(70).Lon));
     }
 }

@@ -984,3 +984,50 @@ Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is 
 Lines left in my sections: two card-only lines marked [Tier 2] (largest phase seen row, bracketed altitudes); lunar
 magnitude at rising/setting (needs SMH table S14's ΔT values); CentralWindows up-down-up (no case found).
 Done: both compile checks pass; DeltaT, DateReliability, HistoricalEclipses, EclipseRecord and TimeSystems tests 217/217.
+
+## Tier 1 tests: sky, stars, deep time (2026-12-11)
+Agent worktree branch worktree-agent-adda4925f980812cb (from feat/make-functional 78decf4). Sections of TESTS-DEFERRED
+Tier 1: re-running the suite, Pluto, precession/LongTermFit, SkyCatalog/FaintStars/tycho2.bin, SkyScene/SkyQuality,
+StarMotion/StarProjector.
+- Baseline (`dotnet test AstroTool.Core.Tests`, 32 s wall incl. build, 8 s of tests): 298 tests, 297 pass, 1 fails:
+  `SkySceneTests.Catalog_has_the_naked_eye_sky_brightest_first` (asserted 9,000-10,000 stars; the list has 41,205).
+  Nothing pinned to pre-755 CE UT dates failed under the ΔT lunar term or the DE441 refit.
+- Fixed: that test now pins 41,205 rows and 9,901 bright (DECISIONS said 9,904: the file has 9,901 rows with V < 6.6, counted
+  independently too; noted in DECISIONS 2026-12-11 "Tier 1 tests: what the expectations got wrong").
+- After: 408 tests, all pass (10 s of tests); both compile checks clean. Also under ASTROTOOL_DELTAT=EspenakMeeus:
+  AncientSkyJplTests pass (Moon 0.11'). No code bug found in these areas; every failure was an expectation (below).
+- Tests added (new files SkyCatalogTests, FaintStarsTests, StarMotionTests; the rest in existing files):
+  - SkyCatalogTests: 41,205 rows brightest first/unique/V<8/names only V<6.6; BrightStars = first 9,901 rows (same
+    records); two threads; every row equals a plain CSV reader's (records compared); row parser 14/15/16 cells, quoted
+    or not (new SkyCatalog.ParseStarRow); catalogue head+rest = whole at 2026, 1 CE, 3000 BCE, names, deep list;
+    ξ UMa, ξ Sco, Grafias once; γ¹ Vel ids/PackTycho/search; HD 108250, TYC 8745-250-1; no two stars within 3",
+    Mizar 14.4", γ Vel 41"; RVs (23,521 with one); α Cen, Sirius, Procyon, 61 Cyg motions; Castor/Porrima 4.22'/5.70';
+    Mira and χ Cyg var column; R Leo name and search.
+  - FaintStarsTests: tycho2.bin read as sky.js reads it (9,537 tiles, 314,246 stars, 3,295,792 bytes); V 6.60-10.00,
+    brightest first per tile; nothing twice with stars.csv (TYC id or within 3" of an as-bright star; 1 Cam B kept);
+    TYC 1-13-1 and 4745-785-1 spot values through FaintStars.Remember; TryParse and Remember edge cases.
+  - StarMotionTests: SOFA iauStarpv+iauStarpm port (reproduces t_sofa starpm to 1e-12 rad); Propagate vs SOFA for
+    α Cen, 61 Cyg, Groombridge 1830 at -5,000/-12,000 y; RV no-ops, sign, tiny parallax; α Cen pair and 24.0' RV shift;
+    closest approach 0.967 pc at 27,955 y; Sirius 1.62', Canopus 0.17"; 61 Cyg pair; all 138 rows of
+    binary_motions.csv (70 Oph 15.6', η Cas, Sirius, Procyon); StarProjector.Altitude = Project().AltDeg.
+  - SkySceneTests: extinction table (92 entries), Bortle edges, EpochYear/TrueOfDate at J2000, TrueOfDate at 2026.9 =
+    precession x nutation (pole 7.8", equinox 8.6"), star place = engine's to 0.1", frame carries it.
+  - PlutoDeepTimeTests: 4190 CE row at 5e-5 AU; one-day prediction across the series end (2e-8 AU), start (1e-7, in
+    the ready check after its crawl) and 16 inner edges (<2e-5); HelioState = HelioVector, velocity vs positions;
+    Bary - Bary(Sun) = Helio; raw engine stock; two threads in the crawl; speed (opt-in 15 µs). SystemSceneTests
+    crawl test moved beyond the series' end. DeepTimeDiagnostics.ReportPluto (0.0036' worst, every era).
+  - PrecessionTests: SiderealAdvance vs IAU 2006 (0.0013") and vs direct integration (1e-6"); engine EQJ->EQD =
+    Vondrák x nutation (3000/5000 BCE, 2026.9) and transpose; IAU 2006 switch (pole 30"/217"/0.003", obliquity,
+    sidereal time) and back; star at the sidereal time on the meridian.
+  - DeepTimeAccuracyTests: ephemeris and of-date limits tightened; coefficient sizes per basis; continuity at the 8
+    edges and 16 blend limits; giants beyond the span within 20° of raw (1.2-13°); Sun/Moon bounded at 20,000 BCE;
+    LongTermFitMismatchTests (own non-parallel collection) throws. AncientSkyJplTests: observer at Horizons' UT,
+    limits tightened, plus a same-path check.
+- Expectations corrected (DECISIONS 2026-12-11): bright count 9,901; α Cen 16.47"; 61 Cyg drifts 1.2"/2.0"
+  (limit 2.5"); Groombridge vs SOFA 3.03" (3.1"); binary_motions.csv to 0.01'; Pluto velocity 1.1e-8 AU/day
+  (Sun's velocity lacks the correction's rate; 3e-8); Pluto speed in Debug ~40 µs (opt-in 15 µs).
+- Lines left in my TESTS-DEFERRED sections (9): Normal Stars/close-approach re-pins (no such tests yet; NormalStars
+  group); raw Pluto bit-for-bit against the previous build; FrameBenchmark SUPERSEDED line; Pluto 15 µs on an idle PC;
+  SkyScene frame speed vs the old build; tycho2.bin HIP numbers and 1,000-star unpacking against VizieR (need the
+  download); binary_motions vs commit ba541a1; Node gridbench.
+- Other groups: none of their tests failed in the baseline or after.

@@ -69,6 +69,52 @@ S4/S12/S13 ranges within 1 s). Expectations changed, each because the logged che
 - **Bug fixed:** the eclipse summary printed "Sun -0° up" when the Sun's refracted centre was a few tenths below 0°
   with the upper limb up (d0b6da6).
 
+## 2026-12-11 Tier 1 tests: what the expectations got wrong (sky, stars, deep time)
+Turning the deferred checks into tests (SkyCatalogTests, FaintStarsTests, StarMotionTests and the rest) found these
+expected values or limits wrong, not the code. Each is set from the measurement, with the reason:
+- **Bright list is 9,901 stars, not 9,904** (V < 6.6; "Mira variables" entry above). Counted by the app and by a plain
+  CSV read of stars.csv. The 41,205 rows are right.
+- **α Cen A–B are 16.47″ apart at J2000**, not "15″" (catalogue places of HIP 71683 and 71681); 15.1″ at 3000 BCE,
+  13.5″ at 10,000 BCE, so "under 20″" holds.
+- **61 Cyg A–B: 30.69″ at J2000, 31.90″ at 3000 BCE, 32.74″ at 10,000 BCE**, so not "within 1″ of the J2000 offset".
+  Both rows carry the same proper motion, parallax and radial velocity, but a proper motion is given in each star's
+  own east/north frame, and those frames are turned 31″ against each other: the same numbers are two space
+  velocities that differ by about v_t × 31″, which over 12,000 years (17° of motion) is a few arcseconds. The pair no
+  longer drifts apart by arcminutes, which was the point. Exact fix if ever wanted: write B's motion as A's space
+  velocity seen from B's direction (apply_binary_motions.py); not done (2″ on a 31″ pair). Test limit ±2.5″.
+- **Groombridge 1830 against SOFA iauStarpm at 10,000 BCE: 3.03″**; the check's limit "3″" was the rounded
+  measurement. Limit 3.1″ (light-time, which the app leaves out, grows with the square of the interval here).
+  The port of iauStarpv + iauStarpm in StarMotionTests reproduces SOFA's own t_starpm case to 1e-12 rad.
+- **binary_motions.csv shifts** are reproduced by `StarMotion.Propagate` to 0.006′, not to the file's 0.01′ rounding
+  (ζ Cyg 2.7459′ listed as 2.74′, four more rows alike): the report was written from values a hair different from
+  the ones the file now holds. Test tolerance 0.01′.
+- **Pluto's heliocentric velocity matches the rate of its position to 1.1e-8 AU/day**, not 1e-9 (2503 BCE; 3e-10
+  in 2050, 2.3e-9 in the integrator beyond 9999 CE). Cause: the Sun's barycentric velocity comes from VSOP87's own
+  derivatives (`CalcVsopPosVel`), which leave out the rate of the long-term correction of the giant planets, while
+  the position includes the correction. 1e-8 AU/day is 3e-6 of Pluto's speed; the same omission makes Earth's
+  velocity, used for aberration, wrong by about 3e-5 of itself (0.0006″ of aberration). Not fixed: differentiating
+  the corrections would cost every velocity call for nothing visible. Test limit 3e-8 AU/day.
+- **Pluto speed (20,000 deep-time `HelioVector` calls):** the plain `dotnet test` run is a Debug build, 38-40 µs a
+  call; Release after a warm-up pass 13-20 µs on 2026-12-11 with the CPU 63 % busy with other sessions (9-10 µs
+  measured 2026-12-10). The test asserts 150 µs by default (catches a return of the crawl, which costs milliseconds)
+  and the stated 15 µs only with ASTROTOOL_BENCH=1, like `FrameBenchmark`.
+- **AncientSkyJplTests now place the observer at Horizons' own UT** (TDB−UT 46,064.6 s) instead of the engine's.
+  Through the engine's ΔT the topocentric Moon (diurnal parallax) had moved with the lunar ΔT term to 0.42′
+  (Stephenson et al.) and 1.50′ (Espenak & Meeus, 895 s from JPL's ΔT), right at the 1.5′ limit, so the test was
+  measuring ΔT, not the ephemeris. With Horizons' UT the Moon is 0.11′ under either model; a second test checks
+  that the path is the engine's `Equator()` but for the observer's clock. Limits tightened to the refit: Sun 0.1′,
+  Moon 0.3′, Venus 0.1′, Mars 0.2′, Jupiter 0.4′ (were 0.3, 1.5, 0.5, 1.5, 2.5). DeepTimeAccuracyTests (geocentric,
+  TT): of date Sun 0.3′, Moon 0.35′, Venus 0.3′, Jupiter 0.75′ (were 0.3, 2.5, 0.6, 3.5), and the ephemeris part on
+  its own Sun 0.1′, Moon 0.45′, Venus 0.15′, Jupiter 0.55′ (measured worst 0.06, 0.29, 0.08, 0.36).
+- **LongTermFit continuity** is tested on the second difference (the 5 minutes across an edge or blend limit against
+  the mean of the 5 minutes either side, under 1e-3′ or 1e-3 ppm; measured 3e-7): the plain 5-minute change is
+  not a measure of a jump, because the corrections themselves move that fast in deep time (Mercury's radius
+  correction 1 ppm in 5 minutes at 7500 BCE). Beyond 9999 BCE the Moon's correction keeps turning at up to
+  1,221′ (bound 1,418′, the sum of the first segment's coefficients): bounded, as designed, and outside every date
+  field.
+- `DeepTimeDiagnostics.ReportPluto` (new; samples of build_pluto_fit.py, 3,000 instants) reproduces the stated fit:
+  direction at most 0.0036′ in every era from 9999 BCE to 9999 CE, distance at most 1.3 ppm.
+
 ## 2026-12-10 Zenith/nadir passages, horizon calendar, gnomon (Opus round 12)
 - **What:** Tools › "Zenith passages and the gnomon" (`ZenithGnomonCard.razor`; Core `ZenithPassage.cs`, `Gnomon.cs`).
   Year (any, −9998…9999, observer's calendar as set: Julian before 1582 in Auto), site from the app.

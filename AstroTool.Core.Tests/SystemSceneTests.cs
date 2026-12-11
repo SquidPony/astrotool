@@ -84,16 +84,20 @@ public class SystemSceneTests
     [Fact]
     public void Pluto_outside_the_engine_table_does_not_depend_on_what_was_asked_before()
     {
-        // The engine crawls outward from its table (years 0 to 4000) in 146-day steps and now remembers them.
-        var near = AstroTime.FromTerrestrialTime(-730_000 - 146 * 300.5);
+        // Pluto comes from the DE441 series from 9999 BCE to 9999 CE; beyond it the engine's integrator crawls outward
+        // from the series' end state in 146-day steps and remembers them. (Until 2026-12-10 the crawl started at the
+        // stock table's ends, years 0 and 4000, and these instants were just before year 0.) The far side of the
+        // series' start is left to PlutoDeepTimeTests.ReadyCheckReportsTheCrawlWithoutDoingIt, so this uses the end.
+        const double end = 2_921_926.95;
+        var near = AstroTime.FromTerrestrialTime(end + 146 * 300.5);
         var first = AE.HelioVector(Body.Pluto, near);
-        var far = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(-730_000 - 146 * 2000.25));
+        var far = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(end + 146 * 2000.25));
         var again = AE.HelioVector(Body.Pluto, near);
         Assert.Equal(first.x, again.x); Assert.Equal(first.y, again.y); Assert.Equal(first.z, again.z);
         Assert.InRange(far.Length(), 29.5, 49.6);
 
-        var inside = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(-729_999.5));
-        var outside = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(-730_000.5));
+        var inside = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(end - 0.5));
+        var outside = AE.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(end + 0.5));
         Assert.InRange(Math.Sqrt(Math.Pow(inside.x - outside.x, 2) + Math.Pow(inside.y - outside.y, 2) + Math.Pow(inside.z - outside.z, 2)), 0, 0.01);   // Pluto moves ~0.003 AU a day
     }
 

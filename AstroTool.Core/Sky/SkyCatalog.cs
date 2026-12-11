@@ -288,6 +288,13 @@ public static class SkyCatalog
         return cells.ToArray();
     }
 
+    /// <summary>
+    /// One row of stars.csv as <see cref="Stars"/> reads it: cell by cell, or through the general splitter when the row
+    /// has a quoted cell. For tests and data checks; the catalogue itself does not call it.
+    /// </summary>
+    public static CatalogStar ParseStarRow(string line) =>
+        ParseStar(line, new Dictionary<string, string>(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>());
+
     private static double D(string s) => double.Parse(s, CultureInfo.InvariantCulture);
     private static double? DN(string s) => s.Length == 0 ? null : D(s);
 
