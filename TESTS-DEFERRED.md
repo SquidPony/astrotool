@@ -481,7 +481,7 @@ list after the reset and delete lines as they are done.
 - `CatalogStar` parses the var column: ο Cet `VMag` 2.0, `HipparcosVMag` 6.47, `VariableName` "ο Cet", `VariabilityText` "ο Cet: Mira type (GCVS M), V 2.0 to 10.1, period 332 days".
 - A row with a quoted cell (χ Cyg, sptype "S7,1e:") parses var through `SplitCsv`; rows without a var cell (older files) give "".
 - `DisplayName` of HIP 48036 is "R Leo"; search "R Leo" finds it; search "Mira" still finds ο Cet first.
-- Star sheet of Mira: Magnitude row says "at its brightest, as drawn (GCVS maximum; Hipparcos measured 6.47 on average)"; "Variable star" row present; Algol shows "Algol-type eclipsing binary (GCVS EA), V 2.09 to 3.3, period 2.867 days".
+- Star sheet of Mira: Magnitude row says "at its brightest, as drawn (GCVS maximum; Hipparcos measured 6.47 on average)"; "Variable star" row present; Algol shows "β Per: Algol-type eclipsing binary (GCVS EA/SD), V 2.12 to 3.39, period 2.867 days".
 - stars.csv: 41,205 rows; bright list (V < 6.6) 9,904; no star both in stars.csv and tycho2.bin (R Leo, R Cas, U Ori now only in stars.csv).
 - Sky view at default limit: Mira, R Leo, R Hya, χ Cyg drawn; nothing new at R Leo's place in the faint layer (no double dot).
-- Start-up time on the phone with the larger stars.csv (+284 kB): bright-list load not slower than before (perf.log).
+- Start-up time on the phone with the larger stars.csv (+146 kB): bright-list load not slower than before (perf.log).
