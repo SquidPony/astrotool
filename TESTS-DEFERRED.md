@@ -27,69 +27,52 @@ Checks that mention phone width inside a Tier 2 line can be tried first in the W
 
 Settings and save-file compatibility, anything that writes, moves or deletes files, network and download code, licences and credits.
 Run these on a copy of the owner's settings and data where the check loads an old saved file; never on the only copy.
+2026-12-11: every check that could run without the app is done (PROGRESS.md "Tier 0 checks (2026-12-11)"); what is left needs the app, the phone or VizieR.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
-- Layers > Milky Way off/on works at once and is remembered after restart; default is on for an existing install.
-- Settings > Data and accuracy shows the ESA/Gaia/DPAC CC BY-SA 3.0 IGO credit.
+- Layers > Milky Way off/on works at once and is remembered after restart. [needs app: the redraw and a restart; options saved before the layer load with it on and round-trip (console harness)]
 
 ### Telescope targets: survey photo (subagent, 2026-12-09; unit tests already run: SurveyImageTests)
-- Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped.
-- Tap: "Downloading…" then the image, "N′ across · north up, east left · DSS2 colour", and the credit line under it.
-- Second tap on the same object (after reopening the sheet): button says "saved on this device" and the image shows with no network traffic.
-- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash.
-- Pick another object while downloading: the old image never appears on the new object's sheet.
-- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view.
-- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects; terrain cache (`terrarium`) untouched.
+- Sheet for M31, M42, M57, Sirius, a faint HIP star: button reads "Survey photo (download, ~100 KB)"; no download until tapped. [needs app: sheet UI and network log]
+- Tap: "Downloading…" then the image, "N′ across · north up, east left · DSS2 colour", and the credit line under it. [needs app: sheet UI]
+- Second tap on the same object (after reopening the sheet): button says "saved on this device" and the image shows with no network traffic. [needs app: sheet UI and network log]
+- Airplane mode, cached object: image shows with "saved copy, shown offline"; uncached object: short "Needs internet" message, no crash. [needs app: phone offline]
+- Pick another object while downloading: the old image never appears on the new object's sheet. [needs app: timing in the real sheet]
+- Credit "Terms" link opens the STScI notice in the system browser (Windows and Android), not inside the app's web view. [needs app: link handling of the web view]
+- Cache dir `<CacheDirectory>/survey` stays under 50 MB after browsing many objects; terrain cache (`terrarium`) untouched. [needs app: the app's own cache directory after real use]
 
 ### Match my sky, fainter stars, fade sliders (1.7.0, 2026-12-08)
-- Sliders: moving redraws without saving; letting go saves; options saved by 1.6.0 load with both opacities at 100 %.
+- Sliders: moving redraws without saving; letting go saves. [needs app: slider events; options saved by 1.6.0 load with both opacities at 100 % (console harness)]
 
 ### Record performance switch (1.7.1, 2026-12-09)
-- perf.log (file safety, run now-ish): append-only, never truncated, stops growing past 5 MB, one "==== launch" header per launch, survives a closed app; adb can `cat` it on a release build.
+- perf.log survives a closed app; adb can `cat` it on a release build. [needs app: Android release build on the phone; append-only, never truncated, stops just past 5 MB and one "==== launch" header per launch passed on a copy of AppendToFile (console harness)]
 
 ### Telescope targets: showpieces list (2026-12-09)
-- Settings: "Telescope targets list" off by default (also for options saved by 1.7.x); on shows the chip in Search, off hides it; kept across restarts.
-
-### Archaeo audit fixes (subagent, 2026-12-09; nothing run, compile only)
-- `Measurements.ToCsv`: header ends `…,note,declination_moon_centre_deg,pressure_hpa,temperature_c`; a log saved before this change (no pressure/temperature in its JSON) loads with 1010 and 10.
-
-### Vondrák precession in the engine (and the refit to 9501 BCE)
-- `DeepTimeDiagnostics.WriteCoefficients` run from a git worktree writes that worktree's file, not the main checkout's.
+- Settings: "Telescope targets list" on shows the chip in Search, off hides it; kept across restarts. [needs app: Search UI; off for options saved by 1.7.x and kept on save (console harness)]
 
 ### Tycho-2 faint stars (Fable round 3)
-- SUPERSEDED (star count 314,330 -> 314,300 ('Missing bright stars restored'); re-read the header of the current file). As first written: `build_tycho.py` on the same downloads writes a byte-identical `tycho2.bin` (header says 314,330 stars; length = header + 16 x 9537 + 10 x stars).
-- Default settings from a cold start: `tycho2.bin` is never requested (network log), `faintState` stays 0, first frame and `catalogBuild/Send` times as before; same with Match my sky at 6.0 and no reach.
-- Settings: slider reaches 10.0 and its hint reads right; the credit paragraph for Tycho-2 shows; Layers > Match my sky reach text says "to magnitude …" up to 10 and "stars listed to 10.0 only" beyond.
+- Default settings from a cold start: `tycho2.bin` is never requested (network log), `faintState` stays 0, first frame and `catalogBuild/Send` times as before; same with Match my sky at 6.0 and no reach. [needs app: network log and timings]
+- Settings: slider reaches 10.0 and its hint reads right; Layers > Match my sky reach text says "to magnitude …" up to 10 and "stars listed to 10.0 only" beyond. [needs app: UI text; the Tycho-2 credit paragraph is in SettingsPage (CreditsTests)]
 
 ### Missing bright stars restored
-- Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V; `build_tycho.py` gives a byte-identical `tycho2.bin`.
-- Settings > Data and accuracy: the Stars line names the licence, the changes and the fallback sources and wraps cleanly on the phone.
+- Rebuild check: `build_sky_data.py` then `extend_stars.py` on fresh downloads give a `stars.csv` with the same set of rows (38 more than at e4df33d, none of the old 41,057 changed), sorted by V. [not run: VizieR's query service was down on 2026-12-11 (CfA mirror "database is not currently reachable", CDS "Page unavailable") for hip2.tsv, hip_noastro.tsv and bsc.tsv; `build_tycho.py` gave a byte-identical `tycho2.bin`]
+- Settings > Data and accuracy: the Stars line wraps cleanly on the phone. [needs app: phone width; licence, changes and fallback sources are named (CreditsTests)]
 
 ### Radial velocities and space motion (Fable round 4)
-- Settings › Data and accuracy shows the Pulkovo / Bright Star Catalogue / Kervella credit paragraph.
-- `python -I scripts/data/add_radial_velocities.py <dir>` run twice leaves `stars.csv` identical (git diff empty); `extend_stars.py` after it keeps the column.
-
-### Sky view observing aids (Fable round 4)
-- Settings saved by 1.10.1 (no `moonlight`, `fov…`, `instruments` keys) load with every old value kept, Moonlight on, the two seeded instruments and no outline; saving and reloading keeps an emptied instrument list empty; the read-only `fovW/fovH/fovRot/fovName` in the saved JSON are ignored on load.
-
-### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
-- `python -I -X utf8 scripts/data/apply_binary_motions.py <dir>` run twice leaves `stars.csv` identical; after `add_radial_velocities.py` is run again it must be run again too (Sirius and 61 Cyg radial velocities).
-- Settings › Data and accuracy: credit paragraph names Gaia DR3, Bond et al., FK5, Brandt 2021 and the Gaia acknowledgement.
+- `extend_stars.py` after `add_radial_velocities.py` keeps the column. [not run: needs hip2.tsv, VizieR down on 2026-12-11; the rerun of add_radial_velocities.py itself passed]
 
 ### ΔT refit and eclipse extras (Fable round 6)
-- `LocationService`: `VisitAsGuest` then `ReturnHome` restores the same `ObserverLocation` object and its horizon profile; nothing is written to preferences; `Set` during a visit clears it; a second `VisitAsGuest` keeps the first home; after an app restart the saved site is back.
-- While visiting: Tools heading, Events and the Time systems card name the visited place; Settings still shows and saves the own site correctly after "↩"; starting and closing a guided tour during a visit comes back to the visit.
+- While visiting: Tools heading, Events and the Time systems card name the visited place; Settings still shows and saves the own site correctly after "↩"; starting and closing a guided tour during a visit comes back to the visit. [needs app: pages and tours]
 
 ### Eclipse record statements (Opus round 8)
-- `AstronomyService.Zone` for "LMT", "LAT", "UTC+03:00" returns the stand-in zone; Settings shows "LMT (LMT)" etc. for a visited typed place and saving there keeps the id.
+- Settings shows "LMT (LMT)" etc. for a visited typed place and saving there keeps the id. [needs app: Settings zone list; `AstronomyService.Zone` stand-ins and the saved id pass (InstrumentSaveCompatTests)]
 
 ### Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
-- Save-file: settings saved by 1.14.x (instruments without `fieldStopMm`) load with the same list and fields, no field stop shown (checked once in a console: old JSON → same labels, 6.5° and 2.1667°; a field-stop instrument round-trips, and its saved apparent field 52.02° gives a pre-field-stop build the same 2.1677°). Confirm in the app with a real saved profile.
+- Save-file: confirm in the app with a real saved profile that settings saved by 1.14.x load with the same instruments and no field stop. [needs app: a real saved profile; old JSON, labels, round trip and the 52.02° apparent field pass (InstrumentSaveCompatTests, console harness)]
 
 ### MUL.APIN and decans (Opus round 12)
-- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off (console check done: all fields kept, round trip and switching on save correctly); confirm in the app after an update install.
-- Sky view, Layers › MUL.APIN stars: on draws the figures in warm orange (firm solid, probable fainter, uncertain dashed with "?" after the name); off draws nothing and fetches nothing (network list shows no data/mulapin.json until switched on).
-- Unit: `scripts/skycultures/build_mulapin.py` rebuilds mulapin.json byte-identical; every HIP in it is in stars.csv.
+- Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes]
+- Sky view, Layers › MUL.APIN stars: on draws the figures in warm orange (firm solid, probable fainter, uncertain dashed with "?" after the name); off draws nothing and fetches nothing (network list shows no data/mulapin.json until switched on). [needs app: drawing and network log]
 
 ---
 
