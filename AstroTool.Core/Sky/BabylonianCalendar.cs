@@ -265,11 +265,17 @@ public sealed class BabylonianCalendar
 
     private double? LastSunset(double ut)
     {
+        // The last sunset at or before ut: the sunsets of the 1.1 days before it, the latest kept.
         var obs = _site.ToObserver();
-        var s = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, new AstroTime(ut - 1.02), 1.02);
-        if (s != null && s.ut <= ut) return s.ut;
-        s = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, new AstroTime(ut - 2.04), 1.02);
-        return s != null && s.ut <= ut ? s.ut : null;
+        double? last = null;
+        var s = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, new AstroTime(ut - 1.1), 1.1);
+        while (s != null && s.ut <= ut)
+        {
+            last = s.ut;
+            if (ut - s.ut < 0.5) break;
+            s = AE.SearchRiseSet(Body.Sun, obs, Direction.Set, s.AddDays(0.5), ut - s.ut - 0.5 + 1e-6);
+        }
+        return last;
     }
 
     // ---------------------------------------------------------------- names and kings
