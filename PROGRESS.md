@@ -848,3 +848,10 @@ Checks (filed in TESTS-DEFERRED Tier 1 / Tier 2 by the main session):
 - Core: GoalYear.ComputeMonth with a calendar at 68° N gives a null NAN (never NaN) on evenings without a moonset.
 - App: visit a guest place, open Tools > Curvigram: latitude = own site's, note and skyline option name the own site.
 - App: open the Sightline panel at a guest place, tap the top-bar guest label: δ and matches change to the own site.
+
+## Round 14 merged (2026-12-11 night)
+3514857 TESTS-DEFERRED triaged into tiers 0–4 (569 checks kept; 14 duplicates folded, 36 marked superseded);
+c71a646 six review-doubt fixes (eclipse Sun-up windows, BisectSeconds edges, NearestRiseSet, curvigram own site while
+visiting, Sightline refresh, Goal-Year NAN missing not NaN). 1.17.0 on the phone predates c71a646.
+Holding new features until the Fri 2026-12-11 15:00 PT reset. Next: TESTS-DEFERRED tier 0, then tier 1 (write the
+Core unit tests, fix the stale ones), then tiers 2–3; then a 1.17.x/1.18.0 GitHub release built without -Measure.
