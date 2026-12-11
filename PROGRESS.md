@@ -861,3 +861,12 @@ Owner is asleep: questions go to the owner-questions list with defaults; no turn
 Tier 0 data safety (headless), Tier 1 unit tests in four groups (Babylonian; eclipses/ΔT/time; archaeo/curvigram/
 zenith; sky/stars/deep time incl. the full-suite baseline). Next: merge each, full suite, then Tier 2 in the Windows
 app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub release if everything passes.
+
+## Medicine wheels (2026-12-11)
+Branch worktree-agent-a3d67560a328af32e (from feat/make-functional 8272ddc). Owner asked what the app offers for
+Indigenous North American sky knowledge (Sheep Eaters / Tukudeka, medicine wheels). Main user Dr. Ivy Merriot's own
+research is the Bighorn wheel (MSU PhD 2014): her work is a core source.
+- Done: Eddy 1974 (Science 184:1035) read in full from a scan (Table 1 azimuths/dips/declinations, Table 2 surveys,
+  Aldebaran dating argument). Scratch: session scratchpad `mw/` (downloads), `mwtools/` (PDF renderer, extractor).
+- In progress: docs/research/medicine-wheels.md; Core `Sky/MedicineWheels.cs` + data; card `MedicineWheelsCard.razor`.
+- Blocked for now: Merriot 2014 PDF (scholarworks.montana.edu answers 429 / hangs; retry later, do not work around).
