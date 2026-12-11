@@ -24,9 +24,10 @@ public sealed record SceneTick(int I, string Label);
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
     List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
-    string[]? Same = null, double[]? Precession = null, double EpochYear = 2000);
-// Precession: the matrix (row-major) from J2000 to the mean equator and equinox of date, for the RA/Dec grid of date;
-// EpochYear: that date as a Julian epoch.
+    string[]? Same = null, double[]? Precession = null, double EpochYear = 2000, bool TrueOfDate = false);
+// Precession: the matrix (row-major) from J2000 to the equator and equinox of date, for the RA/Dec grid of date;
+// EpochYear: that date as a Julian epoch. TrueOfDate: the matrix includes nutation (true equator and equinox, the frame
+// the stars are drawn in); false = mean equator and equinox (precession only), which is what older builds sent.
 // Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction) left out of this update because
 // the renderer already has them from the previous one; it keeps its copies. Sending only what changed matters: on the
 // owner's phone the interop call cost 30-40 ms per update when everything was sent every time.
@@ -158,12 +159,24 @@ public static class SkyScene
     public static double EpochYear(SkyTime when) => Math.Round(Sky.Precession.JulianEpoch(when.Astro.tt), 2);
 
     /// <summary>
-    /// Precession matrix (row-major) from J2000 to the mean equator and equinox of <see cref="EpochYear"/> (Vondrák
-    /// et al. 2011), rounded to 1e-9 (0.0002″). Nutation (17″ at most) is left out: the grid drawn from this is the
-    /// mean grid of date, the one star catalogues are reduced to.
+    /// Matrix (row-major) from J2000 to the true equator and equinox of <see cref="EpochYear"/>: Vondrák et al. 2011
+    /// precession times the engine's nutation (IAU 2000B truncated to its five largest terms, Astronomy Engine's
+    /// <c>iau2000b</c>), i.e. the engine's own <c>Rotation_EQJ_EQD</c>, the same rotation the stars and planets are
+    /// drawn with. Rounded to 1e-9 (0.0002″). Used at every date: the nutation's phase is extrapolated far from J2000
+    /// (0.8″ at 3000 BCE, 1.5″ at 5000 BCE, 3.5″ at 9500 BCE in the pole; DECISIONS.md 2026-12-10, Opus round 10),
+    /// still well under the 17″ that leaving it out would cost.
     /// </summary>
-    public static double[] PrecessionOfDate(SkyTime when) =>
-        Sky.Precession.Matrix(EpochYear(when)).Select(x => Math.Round(x, 9)).ToArray();
+    public static double[] TrueOfDate(SkyTime when)
+    {
+        double tt = (EpochYear(when) - 2000) * 365.25;
+        // The engine applies rot[i, j] as out[j] = Σ rot[i, j] in[i]: element (j, i) of the row-major matrix.
+        var rot = AE.Rotation_EQJ_EQD(AstroTime.FromTerrestrialTime(tt)).rot;
+        var m = new double[9];
+        for (int j = 0; j < 3; j++)
+            for (int i = 0; i < 3; i++)
+                m[j * 3 + i] = Math.Round(rot[i, j], 9);
+        return m;
+    }
 
     /// <summary>
     /// How much fainter the atmosphere makes a star at apparent altitude 0°, 1°, … 90° than at the zenith (V magnitudes,

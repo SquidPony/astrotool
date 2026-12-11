@@ -552,3 +552,12 @@ list after the reset and delete lines as they are done.
 ## Round 9 follow-ups (main session)
 - Normal Stars and eclipse cards: the cubit select lists "2.2° · 24 fingers" second; picking it gives finger 0.092° and the selection survives a rerun.
 - Planet phenomena card: the note under the results says almanacs list stations in right ascension.
+
+## Sky view: true-of-date grid, instrument cycling, field stop (Opus round 10)
+- `SkyScene.TrueOfDate(t)` equals `Precession.Matrix(EpochYear(t))` times the engine's nutation: for 2026.9 the pole row differs from the precession-only row by 6–10″ (≤ 17.2″ in the equinox), and applying it to a J2000 star gives the same RA/Dec as `AE.Equator(..., EquatorEpoch.OfDate, ...)` to 0.1″ (aberration off).
+- Grid "RA / Dec (true equinox of date)" at 2026: a star's apparent RA/Dec in the info card sits on the grid within a pixel at a 0.5° field; the degree label reads "true equinox of date (2026.9)".
+- Grid of date at −2999 and −9499: label "true equinox of date (−2999.x)", lines shifted from the mean-of-date ones by under 20″ (not visible above a 1° field); still rebuilt only when the date moves 0.05 yr.
+- Sky view, phone: with the two seeded instruments a ◎ button sits under ☰ (44 px, same as the others); taps go off → binoculars (button reads "6.5°", highlighted) → telescope (its field, e.g. "49′") → off; the choice survives a restart and Layers › Field of view shows the same pick.
+- Instrument cycling skips an instrument whose numbers give no field; with no instruments the button is absent; star and grid labels never sit under the taller button column (live sky with record/calibrate buttons too).
+- Settings › Instruments › Add: Telescope, "Field from" = Field stop, 600 mm, 25 mm eyepiece, stop 22.7 mm → listed as "… · 24× · 2.2° (field stop 22.7 mm)"; the sky view's circle is 2.17° (22.7 / 600 × 57.2958°); switching "Field from" back shows the apparent-field box again.
+- Save-file: settings saved by 1.14.x (instruments without `fieldStopMm`) load with the same list and fields, no field stop shown (checked once in a console: old JSON → same labels, 6.5° and 2.1667°; a field-stop instrument round-trips, and its saved apparent field 52.02° gives a pre-field-stop build the same 2.1677°). Confirm in the app with a real saved profile.

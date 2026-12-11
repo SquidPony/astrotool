@@ -1186,14 +1186,16 @@
         return ALTAZ;
     }
     // The RA/Dec grid as J2000 vectors: parallels every 10 degrees, hour circles every hour. `ofDate`: the grid of
-    // the mean equator and equinox of the displayed date (the frame's precession matrix, Vondrak et al. 2011, whose
-    // rows are the date's axes in J2000 coordinates), rebuilt when the date has moved a twentieth of a year (2.5
-    // arcseconds of precession). Until a frame brings the matrix, and for 'eq', the J2000 grid.
-    const GRID = { key: NaN, ofDate: false, lines: null, m: null, epoch: 2000 };
+    // the equator and equinox of the displayed date (the frame's matrix, whose rows are the date's axes in J2000
+    // coordinates): the true ones (Vondrak et al. 2011 precession times the engine's nutation, the rotation the stars
+    // are drawn with) when the frame says trueOfDate, else the mean ones (precession only, as older builds sent).
+    // Rebuilt when the date has moved a twentieth of a year (2.5 arcseconds of precession, under 1 of nutation).
+    // Until a frame brings the matrix, and for 'eq', the J2000 grid.
+    const GRID = { key: NaN, ofDate: false, trueEq: false, lines: null, m: null, epoch: 2000 };
     function equatorialGrid(ofDate) {
         const f = S.frame, m = ofDate && f && f.precession && f.precession.length === 9 ? f.precession : null;
-        const epoch = m ? f.epochYear : 2000;
-        if (GRID.lines && GRID.ofDate === !!m && Math.abs(GRID.key - epoch) < 0.05) return GRID;
+        const epoch = m ? f.epochYear : 2000, trueEq = !!(m && f.trueOfDate);
+        if (GRID.lines && GRID.ofDate === !!m && GRID.trueEq === trueEq && Math.abs(GRID.key - epoch) < 0.05) return GRID;
         const at = (ra, dec) => {
             const v = vec(ra, dec);
             return m ? [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]] : v;
@@ -1207,7 +1209,7 @@
             const pts = []; for (let dec = -88; dec <= 88; dec += 2) pts.push(at(ra, dec));
             lines.push(gridLine(pts, at(ra + 90, 0), 0));
         }
-        GRID.key = epoch; GRID.ofDate = !!m; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at;
+        GRID.key = epoch; GRID.ofDate = !!m; GRID.trueEq = trueEq; GRID.lines = lines; GRID.m = m; GRID.epoch = epoch; GRID.at = at;
         return GRID;
     }
     // Hours along the grid's equator and degrees down the hour circle nearest the middle of the view; the degree
@@ -1220,7 +1222,7 @@
         if (m) [cx, cy, cz] = [m[0] * cx + m[1] * cy + m[2] * cz, m[3] * cx + m[4] * cy + m[5] * cz, m[6] * cx + m[7] * cy + m[8] * cz];
         const ra0 = ((Math.round(Math.atan2(cy, cx) * RAD / 15) * 15) + 360) % 360;
         const dec0 = Math.asin(Math.max(-1, Math.min(1, cz / (Math.hypot(cx, cy, cz) || 1)))) * RAD;
-        const tag = grid.ofDate ? ' · equinox of date (' + epochText(grid.epoch) + ')' : ' · J2000';
+        const tag = grid.ofDate ? (grid.trueEq ? ' · true equinox of date (' : ' · mean equinox of date (') + epochText(grid.epoch) + ')' : ' · J2000';
         const step = wide ? 20 : 10;
         let tagged = Math.round(dec0 / step) * step;
         tagged = Math.max(-80, Math.min(80, tagged));
