@@ -861,3 +861,9 @@ Owner is asleep: questions go to the owner-questions list with defaults; no turn
 Tier 0 data safety (headless), Tier 1 unit tests in four groups (Babylonian; eclipses/ΔT/time; archaeo/curvigram/
 zenith; sky/stars/deep time incl. the full-suite baseline). Next: merge each, full suite, then Tier 2 in the Windows
 app (owner away, so windows are allowed) and Tier 3 on the phone, then a GitHub release if everything passes.
+
+## Tier 1 tests: eclipses, ΔT, time (2026-12-11)
+Agent branch worktree-agent-a315ab93bb35cb11d (from feat/make-functional 8272ddc). Files: DeltaTTests.cs, new
+DateReliabilityTests.cs, new HistoricalEclipsesTests.cs, new EclipseRecordTests.cs, TimeSystemsTests.cs.
+Existing DeltaTTests and TimeSystemsTests pass unchanged (62): nothing there is pinned to an ancient UT date.
+In progress: writing the files one by one, commit after each.
