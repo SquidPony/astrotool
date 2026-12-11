@@ -1446,6 +1446,10 @@ outside the repo. Verdicts: confirmed / corrected / unverifiable.
   already dark, from now to dawn; otherwise the next window within 24 h. No −12° night: −6°, then the horizon, each with
   a note; midnight sun: the 6 h around the Sun's lowest point; polar night: 24 h. Sun sampled every 10 min, crossings
   bisected to ~10 s; objects sampled every 10 min plus the window's ends (apparent altitude, refraction on).
+  Tested 2026-12-11 (ShowpiecesTests): the polar-night branch needs the Sun below −12° all day: noon altitude
+  90° − φ − 23.44° < −12°, i.e. φ above 78.56° even at the December solstice. The deferred check's 78° N is just
+  short of it (noon Sun −11.4°, a 21.6 h window ending near noon, no note: correct by the rule), so the test checks
+  that and uses 80° N for the 24 h polar-night window. Code unchanged.
 - **Equipment filter is an exact match** on the least equipment that shows an object well (eye / binoculars / small
   70-100 mm / larger 150 mm+), not "everything this equipment can reach": with "up to" semantics the largest class
   would be the whole list.

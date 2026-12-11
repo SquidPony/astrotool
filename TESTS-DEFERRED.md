@@ -350,15 +350,7 @@ Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in A
 ### Showpieces, FindDarkWindow, Tonight
 Test file: new ShowpiecesTests.cs
 
-- [Telescope targets: showpieces list] showpieces.csv: every id resolves (SkyCatalog.DeepSky / SkyCatalog.Star), no duplicates, category and equipment from the allowed sets, all 110 Messier objects present (221 rows).
-- [Telescope targets: showpieces list] `Showpieces.Find`: "M42", "NGC 1976" and "hip:95947" resolve; a deep-sky object not on the list (IC 10) gives null.
-- [Telescope targets: showpieces list] `FindDarkWindow`, 51.5° N on 2026-12-21: at 12:00 UT the window runs from nautical dusk to nautical dawn (match `EventEngine` twilight events within 1 min), DarkNow false.
-- [Telescope targets: showpieces list] Same place at 23:00 UT: DarkNow, Start = now, End = nautical dawn; at 07:00 UT (after dawn) the next evening's window.
-- [Telescope targets: showpieces list] 60° N at the June solstice: no −12° darkness, falls back to −6° with its note; 66° N: horizon fallback; 70° N: midnight sun, 6 h around the Sun's lowest point, SunLimitDeg NaN.
-- [Telescope targets: showpieces list] 78° N in December (polar night): window is the next 24 h with the polar-night note; southern site (−33.4°) in December: short summer night.
-- [Telescope targets: showpieces list] `Tonight`: for an object transiting in the window, max altitude equals the transit altitude within 0.1° and the best time is within 5 min of transit; for one setting at dusk, best time = window start.
-- [Telescope targets: showpieces list] `Tonight`: 47 Tuc from 51.5° N has a negative max altitude, sorts at the bottom and reads "does not rise in the dark"; order is reaching 10° first, then by max altitude.
-- [Telescope targets: showpieces list] `Tonight` at 3000 BCE and 5000 CE: no exception, altitudes sane (stars with proper motion, deep sky precessed).
+- [Telescope targets: showpieces list] The Telescope targets card reads "does not rise in the dark" for 47 Tuc from 51.5° N (Core: max altitude −32.8°, sorted at the bottom: ShowpiecesTests). [Tier 2]
 
 ### SkyCatalog, CatalogStar, FaintStars, tycho2.bin
 Test file: SkySceneTests.cs (the stale count) plus new SkyCatalogTests.cs and FaintStarsTests.cs

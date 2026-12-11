@@ -864,5 +864,7 @@ Showpieces/FindDarkWindow/Tonight, ZenithPassages and Gnomon. Lines with a passi
   (opposite-azimuth sunsets 2–3 d from the nadir days), Calendrical, Gnomon.Tip/equinox line, Seasons).
   CurvigramTests (all 5 lines: RugglesRSC p 1/2001, peaks −30.03° 10.68σ / −17.01° 1.11σ vs skyscapeR −30.11/−17.00;
   paste parsing incl. decimal commas and bad rows; field-log CSV round trip; target lines 2026/2500 BCE).
+  ShowpiecesTests (all 9 lines; 78° N is not polar night by the −12° rule (noon Sun −11.4°), so 80° N tests the
+  24 h branch: DECISIONS "Telescope targets"; the card's "does not rise in the dark" text left as [Tier 2]).
 - Failures found and fixed: none yet.
 - Lines left: (in progress)
