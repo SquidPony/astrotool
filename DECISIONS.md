@@ -2,6 +2,46 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-11 MUL.APIN: star layer, risings and ziqpu against the sky; decans not done (Opus round 12)
+- **What.** Layers › "MUL.APIN stars (Babylonian)" (off by default; `SkyOptions.MulApin`, old saved options load with
+  it false) draws 65 names of the star list (Enlil, Anu, Ea; tablet 1) from `wwwroot/data/mulapin.json`. Tools ›
+  "MUL.APIN: stars, risings, ziqpu" (`MulApinCard.razor`, Core `Sky/MulApin.cs`): the list with sources, the 34 dated
+  heliacal risings and the 13 ziqpu pairs against computed ones at a chosen epoch and latitude, and a scan.
+- **Sources and licences.** Text and English names: Oracc GKAB, Mul-Apin 1 (Q002715), CC BY-SA 3.0 (names and line
+  numbers only; no passages copied). Identifications: Hunger & Pingree 1989 (MUL.APIN, AfO Beiheft 24; "MA") and Hunger &
+  Steele 2018, with page, as cited in the IAU All Skies Encyclopaedia, Planetarium Babylonicum 2.0 (ase.exopla.net,
+  CC BY 4.0; it carries Kurtik's dictionary), read 2026-12-10/11. Neither book was seen directly. Stellarium's
+  `babylonian_mulapin` sky culture (Hoffmann; CC BY-ND 4.0) was read but nothing taken from it except, as facts with
+  attribution, a few "other views" and Antares for the Scorpion's Chest (the encyclopaedia page for it was empty).
+  Figures: the IAU stick figure of the same modern constellation (d3-celestial, BSD-3) where the identification is a
+  whole constellation, otherwise simple chains or rings drawn by us. Builder: `scripts/skycultures/build_mulapin.py`.
+- **Certainty.** firm (agreed in the sources read), probable (no query in H&P/H&S but disputed: Plough = Cassiopeia in
+  Hoffmann & Krebernik 2023), uncertain (the source queries it, or gives only a region: those are a label only).
+  Drawn solid / fainter / dashed with "?".
+- **Model for the scheme.** Ideal year 12 × 30 days; the text's own solstice/equinox lines (IV 15, VII 15, X 15) put
+  the vernal equinox at I 15; ideal days × 365.2422/360. Computed: classical arcus visionis as `Heliacal.Find` (star at
+  true altitude 0°, Sun without refraction, AV 11.5 + 1.1 V clamped 9.5–17° plus a user offset), day by day from the
+  true equinox, mean place of date (Vondrák + space motion), Sun on a Kepler orbit (Meeus e and perihelion + 180°).
+  Agrees with `Heliacal.Find` at Babylon within 0.96 d for 10 stars at −1400, −1000 and 0 (bug found on the way: the
+  Earth's perihelion had been used for the Sun's perigee, 7 days off). A group appears with the first of its listed
+  stars; the stars per group are our choice (in `MulApin.cs`). Scan 2500 BCE – 1 CE × 28°–40°: 0.47 s on the PC.
+- **Results at AV offset 0, uncertain identifications left out (n 31).** Equinox fixed at I 15: best at the scan's
+  edge (2500 BCE), because the text dates sit some 15–25 days before the computed ones at 1000–1500 BCE and the mean
+  shrinks 1.4 d a century further back: this is the effect that gave Papke/van der Waerden c. 2300 BCE. Anchor free:
+  best 625 BCE at 31.5°, RMS 6.5 d, shallow: ~68 % 1250 BCE – 1 CE and 29.3°–33.8°, ~95 % 1650 BCE – 1 CE and 28°–35°.
+  With the 3 uncertain ones (n 34): 1425 BCE at 33.5°, RMS 10.6 d. Published: Schaefer 2007 1370 ± 100 BCE at
+  35.1° (abstract not seen; Wikipedia and press reports), de Jong 2007 1400–1100 BCE (summary only), H&P 1989 c. 1000
+  BCE near Assur. We do not reproduce those: our star choices and AV law differ, and the epoch hangs on them. The card
+  says so and shows both fits.
+- **Ziqpu.** Hour angle of the culminating group when the rising group's first star rises, and its zenith distance.
+  At 1000 BCE, 33°: 10 of 13 within ±15° (1 hour); furthest the Leopard's heel +33° and the Standing Gods −25°. The
+  Leopard's body parts are not identified in anything read, so Deneb stands in for all four (shown).
+- **Decans (step 3) not done.** No list of published candidate identifications (Conman, Belmonte, Symons, Lull &
+  Belmonte) was read in this round; Stellarium's "egyptian" culture is Belmonte's northern constellations (GPL), not
+  decans. Skipped rather than guessed.
+- **Cost.** Layer off: one option test per frame. On: 65 entries, 399 vertices, 44 ringed stars, 0.09 ms per frame in
+  a Node micro-timing (scratchpad `mul12/timing.js`); the JSON (18 KB) is fetched only when the layer or the card asks.
+
 ## 2026-12-10 Curvigrams: declination statistics for a set of orientations (Opus round 11)
 - **What:** Tools › "Curvigram of declinations" (`CurvigramCard.razor`, Core `Curvigram.cs`). Input: chosen saved
   sightlines plus a pasted list (tab/comma/semicolon; name, az, ± az, alt, ± alt [, lat], or name, dec [, ± dec], or
