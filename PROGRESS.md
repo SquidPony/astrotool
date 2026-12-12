@@ -1356,4 +1356,6 @@ AVM metadata; web/ has the pages read).
 - Questions for the owner (defaults in place): (1) Bullet Cluster left out (licence of its Chandra/Magellan parts
   unclear) – add it from NASA/Chandra if you want it? (2) Pillars of Creation: Hubble 1995 and Webb 2022 only, not the
   2014 Hubble remake – fine? (3) The two largest pictures are 3.2 MB on mobile data (button says so) – keep full detail?
-- Next: merge into feat/make-functional (not done here by rule); phone checks in TESTS-DEFERRED.md.
+- Merged (2026-12-12, no conflicts); full suite 982/982 after the merge. Released as v1.20.0 (f8f99da; asset
+  AstroTool.apk SHA-256 ad09be70c16a72ed7338c915ec339fd5bcf41ea320225b0022f5e88fa751ca14, download link verified) and
+  installed on the owner's phone 13:56 (versionName 1.20.0; not launched). Next: the phone checks in TESTS-DEFERRED.md.
