@@ -1333,3 +1333,15 @@ column is not explained by star places; question stays with her), precession = e
 No bugs. Then the Pluto speed guard failed once at 214 µs/call with the CPU at 100 % from other sessions; it now takes
 the best of five batches with a 1000 µs default (the crawl it guards against was milliseconds); ASTROTOOL_BENCH=1 keeps
 15 µs. 864/864 pass.
+
+## Famous deep looks layer (2026-12-12, subagent; branch worktree-agent-ade20e75a6a2f1d84)
+Goal: optional sky layer (off by default) marking where the famous deep pictures were taken (HDF, HUDF, XDF, SMACS 0723,
+JADES, Pillars, EHT…), true place and size; tap → sheet with facts, "Show the picture (download, ~N MB)" (only on tap),
+exact credit + licence, and the DSS survey photo of the same patch for contrast. Search finds them.
+Scratch (not in repo): C:\Users\rogue\AppData\Local\Temp\claude\s\987335224141\scratchpad (meta.py fetches the publishers'
+AVM metadata; web/ has the pages read).
+- Plan: Core data `FamousDeepLooks.cs` (20 entries, ESA/Hubble, ESA/Webb, ESO; CC BY 4.0) → cache `DeepLookImageSource`
+  (look-<hash>.jpg, own dir, host allowlist, no cross-host redirects) → service + ObjectSheet + sky.js layer + search →
+  tests → Windows QA (back up preferences.dat first; restore and check SHA-256 6eccdd6f…16007e after).
+- Done: (in progress)
+- Next: data file.
