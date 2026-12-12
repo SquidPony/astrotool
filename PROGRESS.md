@@ -1343,5 +1343,17 @@ AVM metadata; web/ has the pages read).
 - Plan: Core data `FamousDeepLooks.cs` (20 entries, ESA/Hubble, ESA/Webb, ESO; CC BY 4.0) → cache `DeepLookImageSource`
   (look-<hash>.jpg, own dir, host allowlist, no cross-host redirects) → service + ObjectSheet + sky.js layer + search →
   tests → Windows QA (back up preferences.dat first; restore and check SHA-256 6eccdd6f…16007e after).
-- Done: (in progress)
-- Next: data file.
+- Done: data (20 entries; list and sources in docs/research/famous-deep-looks.md), cache, sheet, layer, search, settings
+  credit; tests 982/982 (118 new: FamousDeepLooksTests, DeepLookImageTests, one CreditsTests line); Windows build OK.
+- Windows QA (hidden desktop, port 9347; owner preferences.dat backed up, restored after, SHA-256 6eccdd6f…16007e
+  verified): layer off by default; on → frames at HDF (fov 60°, 4°, 18′), GOODS-S (HUDF, XDF, JADES inside the
+  Legacy Field), Pillars (Hubble 1995 inside Webb 2022), PHAT strip from M31's nucleus to the NE; tap on HDF → sheet;
+  HDF picture downloaded (561,768 bytes, look-<hex>.jpg in Cache/looks, nothing else touched), credit and link hrefs
+  right (not clicked); DSS comparison with the frame outlined; search finds Hubble Deep Field, HUDF, SMACS 0723,
+  Pillars of Creation and centres on them; 360 px: no sideways overflow; SMACS 3.2 MB picture decoded 3920×4000;
+  M87* credit "EHT Collaboration"; frame cost with 12 frames on screen ≈ the same as off (3.3 ms). Screenshots in the
+  scratch dir C:\Users\rogue\AppData\Local\Temp\claude\s\987335224141\scratchpad\qa (qa1…qa14).
+- Questions for the owner (defaults in place): (1) Bullet Cluster left out (licence of its Chandra/Magellan parts
+  unclear) – add it from NASA/Chandra if you want it? (2) Pillars of Creation: Hubble 1995 and Webb 2022 only, not the
+  2014 Hubble remake – fine? (3) The two largest pictures are 3.2 MB on mobile data (button says so) – keep full detail?
+- Next: merge into feat/make-functional (not done here by rule); phone checks in TESTS-DEFERRED.md.

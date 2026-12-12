@@ -57,6 +57,12 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 ### MUL.APIN and decans (Opus round 12)
 - Settings: an old saved `sky.options.v1` (no `mulApin` key) loads unchanged with the layer off; confirm in the app after an update install. [needs app: an update install; console harness passed for 1.6, 1.10.1, 1.14.0 and 1.17.0 shapes; the Windows app started on such a file 2026-12-11 with the layer off] [Tier 3] [2026-12-11 phone: 1.18.0 was already installed over 1.17.0 and starts with the MUL.APIN layer off; the next update install confirms it fully]
 
+
+### Famous deep looks (subagent, 2026-12-12; FamousDeepLooksTests and DeepLookImageTests pass; Windows QA in PROGRESS.md)
+- Credit links under a famous picture ("CC BY 4.0", the publisher, "terms") open in the system browser, not inside the app's web view. [needs app: link handling; 2026-12-12 not clicked (owner at the PC); hrefs checked: creativecommons.org/licenses/by/4.0/, the image page, the publisher's usage page, all target=_blank]
+- Phone offline (airplane mode): a famous picture already shown once comes back with "saved copy, shown offline"; one never shown says "Needs internet", no crash; same for its DSS comparison. [Tier 3] [needs owner: airplane mode] (Unit-tested with a fake handler.)
+- Android: the pictures download through the platform handler with redirects off (HttpClientHandler, AllowAutoRedirect = false → AndroidMessageHandler); the cache is `<CacheDirectory>/looks` with only look-<hex>.jpg files, survey/ and terrarium/ untouched. [Tier 3] (Windows 2026-12-12: one 561,768-byte look-<hex>.jpg in Cache/looks, nothing else touched.)
+
 ---
 
 ## Tier 1: automatable Core unit tests
@@ -323,6 +329,11 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone: start-up time and the 5-year catalogue resend now that the catalogue is four times larger. [2026-12-11: start-up passed (see PROGRESS); the 5-year resend not run]
 - Match-my-sky strip on the phone: does not cover the live-sky buttons or the object sheet's close button. [needs owner: phone upright (portrait)]
 
+### Famous deep looks (subagent, 2026-12-12)
+- Phone: the largest pictures (Webb's First Deep Field 3920×4000, JADES, ~3.2 MB each, ~60 MB once decoded) show without stutter in the sheet and memory drops back after another object is picked (the blob URL is released). [needs the phone]
+- Phone portrait at 360–411 px: layer label, sheet, picture, credit and DSS comparison fit without sideways scrolling (Windows 360 px emulation passed 2026-12-12: no overflow). [needs owner: phone upright]
+- An update install over 1.19.x starts with the famous-deep-looks layer off (the options class defaults it to false; the Windows app started on the owner's preferences without the key with it off, 2026-12-12). [needs an update install]
+
 ### Record performance switch (1.7.1, 2026-12-09)
 - Measuring build (`build-apk.ps1 -Measure`): switch shown on with "always on in this test build", even if saved off; a normal build keeps the saved value and the device line has no "measuring-build". [2026-12-11: normal-build half passed on 1.18.0 (no suffix, no "measuring-build", saved value kept off→on); the measuring-build half needs a -Measure APK]
 
@@ -427,11 +438,11 @@ These lines were exact (or near-exact) copies of a line above; their text is kep
 
 | Tier | Checks | Of which SUPERSEDED | Rough effort |
 | --- | --- | --- | --- |
-| 0 data and machine | 31 | 1 | about half a day (read-only inspection plus a few loads of old saved files) |
+| 0 data and machine | 34 (3 added 2026-12-12) | 1 | about half a day (read-only inspection plus a few loads of old saved files) |
 | 1 Core unit tests | 258 | 24 | about 3 working days: 18 groups, roughly 1.5 h each, many already specified to the digit; the first hour is the stale pins |
 | 2 Windows app | 217 | 9 | about 1.5 days for one person driving the Windows app (about 2 min per check; the long cards take longer) |
-| 3 phone | 38 (25 left after the 2026-12-11 night run) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
+| 3 phone | 41 (28 left after the 2026-12-11 night run; 3 added 2026-12-12) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
 | 4 source or owner | 11 | 1 | owner dependent; about 1 h per item once the source or answer is there |
-| Total kept | 555 | 36 | about 7 working days all told |
+| Total kept | 561 | 36 | about 7 working days all told |
 | Merged duplicates (listed above) | 14 | | |
-| Total accounted for | 569 | | equals the 569 checks in the file before triage |
+| Total accounted for | 575 | | the 569 checks in the file before triage plus 6 added 2026-12-12 (famous deep looks) |
