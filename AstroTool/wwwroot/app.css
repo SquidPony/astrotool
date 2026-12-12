@@ -419,6 +419,14 @@ html, body {
 .sheet-photo-credit a { color: var(--accent-ink); }
 .sheet-photo-status { padding: 8px 0; font-size: 14px; color: var(--ink-dim); }
 .sheet-photo-status.error { color: #ffb4a8; }
+/* Famous deep looks: the publisher's picture (any shape) and its frame outlined on the survey photo. */
+.sheet-look-img { display: block; width: 100%; max-width: 480px; max-height: 70vh; object-fit: contain; margin: 0 auto; border-radius: 6px; background: #000; }
+.sheet-look-btn { color: #d6c6ff; }
+.sheet-look-credit { overflow-wrap: anywhere; }
+.sheet-photo-frame { position: relative; width: 100%; max-width: 480px; margin: 0 auto; }
+.sheet-photo-frame img { width: 100%; }
+.sheet-photo-look { position: absolute; left: 50%; top: 50%; border: 1.5px solid rgba(196,168,255,0.95); box-shadow: 0 0 0 1px rgba(2,6,14,0.6); pointer-events: none; }
+.sheet-photo-look.circle { border-radius: 50%; }
 
 .panel { position: absolute; left: 8px; right: 60px; top: 44px; max-height: calc(100% - 52px - var(--timebar-h)); overflow-y: auto;
     background: rgba(7,12,26,0.97); border: 1px solid var(--line-strong); border-radius: 12px; padding: 8px 12px 12px; z-index: 5; color: var(--ink-2); }

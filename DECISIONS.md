@@ -2,6 +2,40 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-12 Famous deep looks: an optional layer of the famous deep pictures
+Owner request: mark where the famous deep images were taken (Hubble Deep Field and its Webb successors…), tap to see
+the published picture. Sources and per-entry values: docs/research/famous-deep-looks.md.
+- **Data in Core** (`FamousDeepLooks.cs`, 20 entries), sent once to sky.js by `setDeepLooks` (no JSON file: one source
+  of truth, and the details sheet, search and tests need it in C# anyway).
+- **What is drawn is the picture's own frame**: centre, width × height and orientation from the publishers' AVM image
+  metadata (ESA/Hubble, ESA/Webb, ESO), cross-checked against SIMBAD and the survey papers in the tests. "North is X°
+  right of vertical" = top of the picture at PA +X, "left" = −X: fixed by Stephan's Quintet (caption: NGC 7320
+  leftmost, NGC 7319 topmost) and the PHAT strip (M31's nucleus inside only with +X). Where no frame is published a
+  circle with the size kind said in the entry: the Hubble Deep Field (2.7′, the release's "dime at 75 feet"; the page
+  has no AVM) and the EHT black holes (ring diameters 42 and 51.8 µas).
+- **Licences: only CC BY 4.0 pictures** from ESA/Hubble, ESA/Webb and ESO, each with the credit line exactly as its
+  image page gives it (the whole credit block, e.g. Westerlund 2's long acknowledgement), the licence link, the image
+  page and the publisher's terms; no implied endorsement (Settings credit says so). NASA/STScI public-domain copies were
+  not needed: every chosen picture has an ESA or ESO page with a clear licence. Bullet Cluster left out (third-party
+  Chandra/Magellan parts, licence unclear).
+- **Download only on tap**, never bundled: `DeepLookImageSource` (Core) like `SurveyImageSource` but separate: own
+  directory (`<CacheDirectory>/looks`), names `look-<32 hex of SHA-256(URL)>.jpg|png`, temp file then move, 64 MB LRU
+  eviction that only deletes its own pattern in its own directory (no recursion, never the directory), 4 MB cap per
+  picture (the list's largest is 3.2 MB), https on port 443 to exactly cdn.esahubble.org, cdn.esawebb.org,
+  cdn.eso.org; the HttpClient does not follow redirects and the source follows one only to the same host (max 3); a
+  response that says it came from another host is refused; Content-Type must match and the bytes must be a complete
+  JPEG (or PNG for a .png URL). Offline: the cached copy, else "Needs internet".
+- **Shown through a blob: URL** (`AstroTool.sky.showImageBytes`), not a base64 data: URL: a 3 MB picture would be a
+  4 MB string in the render batch. Released when another object is picked.
+- **The DSS survey photo of the same patch** (existing hips2fits flow and cache) is offered under the picture, with the
+  famous frame outlined on it (north up, east left, CSS rotate(−PA)): 1.6 × the patch's largest extent, 10′ minimum.
+- **Tap target is the centre only** (≤ 12 px), so a large frame (the 58′ PHAT strip, the 21′ Legacy Field) does not
+  swallow taps on the stars and objects inside it. Label priority between the cultural layers and Messier labels.
+  With the layer off, an entry chosen from search is still drawn (only that one). Search always finds them.
+- Image size choice: the largest of "large", "publicationjpg" or "screen" at most ~3.2 MB. Two (Webb's First Deep
+  Field, JADES) are 3.15 MB, slightly over the 3 MB aim, because their detail is the point; the PHAT panorama only has
+  a 142 KB screen size under the cap.
+
 ## 2026-12-11 Deep-time accuracy audit (2026-12-11)
 Independent check that accuracy does not degrade silently away from J2000, against references the corrections were not
 fitted to. Permanent as `DeepTimeAuditTests` (offline; reference tables and sources in

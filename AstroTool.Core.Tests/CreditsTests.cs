@@ -33,6 +33,7 @@ public class CreditsTests
     [InlineData("<b>Stellarium</b> sky culture \"egyptian\" (K. Berglund after J. A. Belmonte, reworked by S. M. Hoffmann; GPL-2.0)")]
     [InlineData("<b>OpenNGC</b> by Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0")]
     [InlineData("<b>d3-celestial</b> © 2015 Olaf Frohn, BSD 3-Clause licence")]
+    [InlineData("pictures from <b>ESA/Hubble</b> (esahubble.org), <b>ESA/Webb</b> (esawebb.org) and <b>ESO</b> (eso.org), each under the Creative Commons Attribution 4.0 licence (CC BY 4.0, creativecommons.org/licenses/by/4.0/) with the credit line its publisher gives")] // famous deep looks
     public void Settings_names_the_source(string credit) => Assert.Contains(credit, Settings);
 
     [Fact]

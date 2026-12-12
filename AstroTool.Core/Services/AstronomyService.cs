@@ -350,6 +350,12 @@ public class AstronomyService
             if (m.Ngc.Length > 0) Consider(m.Ngc, m.Id, $"{m.Id} · {m.TypeName}");
             if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", messier ? 5 : 0);
         }
+        // Famous deep pictures (the "Famous deep looks" layer), found whether or not the layer is on.
+        foreach (var l in FamousDeepLooks.All)
+        {
+            Consider(l.Name, l.Id, $"Famous picture · {l.Year} · {l.Telescope}", 12);
+            foreach (var a in l.Aliases) Consider(a, l.Id, $"{l.Name} · {l.Year}", 6);
+        }
         return hits.OrderBy(h => h.Score).Select(h => h.R).DistinctBy(r => r.Id).Take(max).ToList();
     }
 

@@ -28,6 +28,7 @@ public static class ObjectDescriber
         if (SkyCatalog.Star(id) is { } star) return DescribeStar(star, utc, where, zone);
         if (FaintStars.Find(id) is { } faint) return DescribeFaintStar(faint, utc, where, zone);
         if (SkyCatalog.DeepSky(id) is { } dso) return DescribeDeepSky(dso, utc, where, zone);
+        if (FamousDeepLooks.Find(id) is { } look) return DescribeLook(look, utc, where, zone);
         return null;
     }
 
@@ -220,6 +221,33 @@ public static class ObjectDescriber
         if (ObservingSection(d.Id) is { } obsDeep) sections.Add(obsDeep);
         return new ObjectInfo(d.Id, d.DisplayName, $"{d.TypeName} in {r.Constellation}", "Deep sky", "#9fd0ff",
             r.AltDeg, r.AzDeg, d.RaDeg, d.DecDeg, sections);
+    }
+
+    /// <summary>Kind of a famous deep picture's sheet (<see cref="FamousDeepLooks"/>): the sheet adds the picture button.</summary>
+    public const string LookKind = "Famous deep look";
+
+    private static ObjectInfo DescribeLook(DeepLook l, SkyTime utc, GeoLocation where, ObserverClock zone)
+    {
+        var proj = new SkyEngine.StarProjector(utc, where);
+        var r = proj.Project(l.RaDeg / 15, l.DecDeg);
+        var sections = new List<InfoSection>
+        {
+            new("Famous picture", new List<InfoRow>
+            {
+                new("Year", l.Year.ToString(Inv)),
+                new("Telescope", l.Telescope),
+                new("Instrument", l.Instrument),
+                new("Field", l.FieldText),
+                new("About the field", l.SizeNote),
+                new("Why it is famous", l.Facts),
+                new("Source", l.FactsSource),
+                new("Position from", l.PositionSource),
+            }),
+            PositionSection(r.AltDeg, r.AltAirlessDeg, r.AzDeg, r.RaHours, r.DecDeg, l.RaDeg / 15, l.DecDeg, r.Constellation, utc, where),
+            FixedObjectVisibility(l.RaDeg / 15, l.DecDeg, 1e6, utc, where, zone),
+        };
+        return new ObjectInfo(l.Id, l.Name, $"{l.Year} · {l.Telescope} · in {r.Constellation}", LookKind, "#c4a8ff",
+            r.AltDeg, r.AzDeg, l.RaDeg, l.DecDeg, sections);
     }
 
     // ---------- shared sections ----------
