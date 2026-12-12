@@ -31,6 +31,8 @@
             // frame fovW x fovH degrees turned fovRot degrees from level; at the view centre, or on the selected
             // object when fovOnSelected is set. fovName is the text written beside it.
             fov: false, fovW: 0, fovH: 0, fovRot: 0, fovName: '', fovOnSelected: false,
+            // Famous deep looks (optional, off by default): where the famous deep pictures were taken (setDeepLooks).
+            deepLooks: false,
         },
         cat: null, cons: null, frame: null, recvReal: 0,
         dotnet: null, selected: null,
@@ -888,7 +890,7 @@
     // Marks are drawn first; labels are queued with a priority and placed afterwards, most important first
     // (Sun, Moon and planets > alignment lines > bright stars > tracks > other stars > hours > constellations > deep
     // sky), so a planet's name is never dropped in favour of a faint cluster's.
-    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, cult: 6.5, messier: 7, deep: 8 };
+    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, cult: 6.5, look: 6.8, messier: 7, deep: 8 };
     const labelPool = [], labelQ = [];
     const boxes = new Float32Array(4 * 1024);
     let boxN = 0;
@@ -1129,6 +1131,7 @@
         }
         lap('lines');
         if (S.cat && S.opts.deep) drawDeepSky(ctx, limit, sky, match, ink);
+        if (LOOKS.items.length && (S.opts.deepLooks || LOOKS.byId.has(S.selected))) drawDeepLooks(ctx, ink);
         lap('deep');
         if (S.cat) drawStars(ctx, limit, match);
         lap('stars');
@@ -1938,6 +1941,70 @@
         }
     }
 
+    // ---------- famous deep looks (optional layer, off by default) ----------
+    // Where the famous deep pictures were taken (C#: AstroTool.Core.Sky.FamousDeepLooks, sent once by setDeepLooks):
+    // each picture's frame at its true place, size and turn (a circle where no frame is published), plus a small
+    // diamond and the name so fields of a few arcminutes can be found zoomed out. About twenty entries; outlines are
+    // built once on the sphere (J2000) and only projected per frame, and anything off the screen is skipped. With the
+    // layer off nothing is drawn except a selected entry (chosen from search), so it can still be seen.
+    const LOOKS = { items: [], byId: new Map() };
+    const LOOK_RGB = '196,168,255';
+    function setDeepLooks(list) {
+        LOOKS.items = (list || []).map(e => {
+            const [id, name, ra, dec, w, h, pa, circle] = e;
+            const c = vec(ra, dec), a = ra * DEG, d = dec * DEG, t = pa * DEG;
+            const east = [-Math.sin(a), Math.cos(a), 0];
+            const north = [-Math.sin(d) * Math.cos(a), -Math.sin(d) * Math.sin(a), Math.cos(d)];
+            // The picture's top at position angle pa (east of north); its right-hand side 90 degrees clockwise of that
+            // on the sky (an unmirrored sky picture: east is to the left of north).
+            const up = [0, 1, 2].map(k => east[k] * Math.sin(t) + north[k] * Math.cos(t));
+            const right = [0, 1, 2].map(k => -east[k] * Math.cos(t) + north[k] * Math.sin(t));
+            const at = (x, y) => { // tangent-plane point c + x right + y up, on the sphere
+                const v = [0, 1, 2].map(k => c[k] + x * right[k] + y * up[k]);
+                const n = Math.hypot(v[0], v[1], v[2]);
+                return [v[0] / n, v[1] / n, v[2] / n];
+            };
+            const outline = [];
+            if (circle) {
+                const r = Math.tan(w / 120 * DEG);
+                for (let i = 0; i < 32; i++) outline.push(at(r * Math.cos(i * Math.PI / 16), r * Math.sin(i * Math.PI / 16)));
+            } else {
+                const tx = Math.tan(w / 120 * DEG), ty = Math.tan(h / 120 * DEG), N = 4;
+                for (let i = 0; i < N; i++) outline.push(at(-tx + 2 * tx * i / N, ty));
+                for (let i = 0; i < N; i++) outline.push(at(tx, ty - 2 * ty * i / N));
+                for (let i = 0; i < N; i++) outline.push(at(tx - 2 * tx * i / N, -ty));
+                for (let i = 0; i < N; i++) outline.push(at(-tx, -ty + 2 * ty * i / N));
+            }
+            return { id, name, v: c, outline, halfDeg: (circle ? w : Math.hypot(w, h)) / 120 };
+        });
+        LOOKS.byId = new Map(LOOKS.items.map(l => [l.id, l]));
+        S.dirty = true;
+    }
+    function drawDeepLooks(ctx, ink) {
+        const ppd = pxPerDeg(), all = !!S.opts.deepLooks;
+        const font = '600 10px ' + FONT, color = `rgba(${LOOK_RGB},0.95)`;
+        ctx.lineWidth = 1.2; ctx.setLineDash([]); ctx.globalAlpha = ink;
+        for (const l of LOOKS.items) {
+            if (!all && l.id !== S.selected) continue;
+            if (!projEq(l.v[0], l.v[1], l.v[2])) continue;
+            const x = P.x, y = P.y, hx = P.hx, hy = P.hy, hz = P.hz;
+            const rPx = l.halfDeg * ppd;
+            if (x < -rPx - 40 || x > S.w + rPx + 40 || y < -rPx - 40 || y > S.h + rPx + 40) continue; // off screen
+            ctx.beginPath();
+            if (rPx >= 3) traceEqLine(ctx, l.outline, true);
+            // The diamond: always for a field too small to see, and at the centre of a larger one.
+            const m = rPx < 8 ? 5 : 3;
+            ctx.moveTo(x, y - m); ctx.lineTo(x + m, y); ctx.lineTo(x, y + m); ctx.lineTo(x - m, y); ctx.closePath();
+            ctx.strokeStyle = 'rgba(2,6,14,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.stroke();
+            // Tap target: the centre (not the whole frame, so a large one like the Andromeda panorama does not hide
+            // the stars and objects inside it).
+            S.hits.push({ id: l.id, name: l.name, x, y, r: Math.min(Math.max(rPx, 6), 12), pri: 3 });
+            if (S.opts.labels && !hidden(hx, hy, hz) && x > 0 && x < S.w && y > 0 && y < S.h)
+                queueLabel(PRI.look, l.name, x, y, Math.min(Math.max(rPx, m), 40), color, font, 10, 0);
+        }
+    }
+
     function drawDailyPaths(ctx, f, sky) {
         const font = '10px ' + FONT;
         for (const path of f.paths) {
@@ -2317,6 +2384,11 @@
             const p = v && project(refract(toHor(v)));
             return p ? [p[0], p[1], 4] : null;
         }
+        if (id.startsWith('look:')) {
+            const l = LOOKS.byId.get(id);
+            const p = l && project(refract(toHor(l.v)));
+            return p ? [p[0], p[1], 6] : null;
+        }
         return null;
     }
     function drawSelection(ctx) {
@@ -2539,6 +2611,27 @@
         },
         setCatalog,
         faintStar,
+        setDeepLooks,
+        // QA: the famous deep looks the view knows, and which are drawn now (with their screen place).
+        deepLooksState() {
+            return { count: LOOKS.items.length, on: !!S.opts.deepLooks,
+                drawn: S.hits.filter(h => h.id.startsWith('look:')).map(h => ({ id: h.id, x: Math.round(h.x), y: Math.round(h.y), r: Math.round(h.r) })) };
+        },
+        // Shows picture bytes (a .NET byte[] arrives as a Uint8Array) in an <img> through a blob: URL, so a picture of a
+        // few MB is not pushed through the page as a base64 data: URL; the previous blob of that <img> is released.
+        showImageBytes(imgId, bytes, mime) {
+            const img = document.getElementById(imgId);
+            if (!img) return false;
+            if (img.dataset.blob) URL.revokeObjectURL(img.dataset.blob);
+            const url = URL.createObjectURL(new Blob([bytes], { type: mime === 'image/png' ? 'image/png' : 'image/jpeg' }));
+            img.dataset.blob = url;
+            img.src = url;
+            return true;
+        },
+        releaseImage(imgId) {
+            const img = document.getElementById(imgId);
+            if (img && img.dataset.blob) { URL.revokeObjectURL(img.dataset.blob); delete img.dataset.blob; img.removeAttribute('src'); }
+        },
         setFrame(f) {
             // Parts named in `same` were left out because they have not changed: keep the previous frame's (same
             // objects, so caches keyed on them, like the horizon table, stay valid).
@@ -2656,6 +2749,7 @@
             }
             if (id.startsWith('tyc:')) { const v = faintVec(id); return v ? refract(toHor(v)) : null; }
             if (S.cat) { const d = S.cat.deep.find(x => x.id === id); if (d) return refract(toHor(d.v)); }
+            if (id.startsWith('look:')) { const l = LOOKS.byId.get(id); if (l) return refract(toHor(l.v)); }
             return null;
         },
         // Screen position (CSS px) of an object if drawn: for QA scripts and tutorials.

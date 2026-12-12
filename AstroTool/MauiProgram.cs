@@ -29,6 +29,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<MeasurementStore>();
 		builder.Services.AddSingleton<TerrainService>();
 		builder.Services.AddSingleton<SurveyService>();
+		builder.Services.AddSingleton<DeepLookService>();
 		builder.Services.AddScoped<UiActions>();   // scoped: uses the web view's NavigationManager
 		builder.Services.AddScoped<TourService>();
 

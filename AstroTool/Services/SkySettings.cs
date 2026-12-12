@@ -34,6 +34,8 @@ public sealed class SkyOptions
     // Cultural star lists (off by default; options saved before they existed load with false).
     public bool MulApin { get; set; }         // MUL.APIN's stars of Enlil, Anu and Ea (wwwroot/data/mulapin.json)
     public bool EgyptDecans { get; set; }     // Egyptian decans with published identifications (wwwroot/data/decans.json)
+    // Famous deep pictures (HDF, HUDF, Webb's first deep field…): where they were taken (Core FamousDeepLooks). Off by default.
+    public bool DeepLooks { get; set; }
 
     // Field of view of an instrument, drawn in the sky view: Settings › Instruments holds the list, Layers picks one.
     // Options saved before these existed load with the defaults below (missing JSON properties keep their initial values).

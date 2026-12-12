@@ -121,6 +121,7 @@
                 <label><input type="checkbox" checked="@O.Ecliptic" @onchange="e => Set(() => O.Ecliptic = (bool)e.Value!)" /> Ecliptic</label>
                 <label><input type="checkbox" checked="@O.Equator" @onchange="e => Set(() => O.Equator = (bool)e.Value!)" /> Celestial equator</label>
                 <label><input type="checkbox" checked="@O.Deep" @onchange="e => Set(() => O.Deep = (bool)e.Value!)" /> Messier objects</label>
+                <label title="Where the famous deep pictures were taken (Hubble Deep Field, Ultra Deep Field, Webb's First Deep Field, the Pillars of Creation, the black holes M87* and Sgr A* …), drawn at their true place and size. Tap one for the story, the picture (downloaded only when you ask) and the same patch in an ordinary sky survey."><input type="checkbox" checked="@O.DeepLooks" @onchange="e => Set(() => O.DeepLooks = (bool)e.Value!)" /> Famous deep looks (Hubble, Webb…)</label>
                 <label title="The Milky Way's glow and dark clouds, as far as the sky's darkness lets them show"><input type="checkbox" checked="@O.MilkyWay" @onchange="e => Set(() => O.MilkyWay = (bool)e.Value!)" /> Milky Way</label>
                 <label><input type="checkbox" checked="@O.Labels" @onchange="e => Set(() => O.Labels = (bool)e.Value!)" /> Labels</label>
                 <label><input type="checkbox" checked="@O.Daylight" @onchange="e => Set(() => O.Daylight = (bool)e.Value!)" /> Daylight and twilight</label>
@@ -323,6 +324,7 @@
             PerfLog.Mark("skyPageRendered");
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             await JS.InvokeAsync<bool>("AstroTool.sky.init", "skyCanvas", _ref, O);
+            await JS.InvokeVoidAsync("AstroTool.sky.setDeepLooks", FamousDeepLooks.ForSky()); // ~20 entries: drawn only when the layer is on
             PerfLog.Mark("skyInit", PerfLog.Ms(t0));
             var have = await JS.InvokeAsync<CatalogState?>("AstroTool.sky.catalogState");
             if (have is null) await SendCatalog(restFollows: false); // the rest goes behind the first frame, below
