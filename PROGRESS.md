@@ -1359,3 +1359,10 @@ AVM metadata; web/ has the pages read).
 - Merged (2026-12-12, no conflicts); full suite 982/982 after the merge. Released as v1.20.0 (f8f99da; asset
   AstroTool.apk SHA-256 ad09be70c16a72ed7338c915ec339fd5bcf41ea320225b0022f5e88fa751ca14, download link verified) and
   installed on the owner's phone 13:56 (versionName 1.20.0; not launched). Next: the phone checks in TESTS-DEFERRED.md.
+
+## Horizon cheated down, slimmer bottom bars (2026-12-16, owner request; 1.20.1 = cdbb45e, on the phone, no release yet)
+- sky.js `VIEW_CHEAT = 0.2`: off the live sky the view direction (crosshair, readout, centring) is drawn 20% of the
+  canvas height below the middle, so the horizon sits ~75% down in portrait (~85% in landscape). Live sky/chart: centred.
+  `gridPlanes` now uses each edge's own distance from the view point. Owner question: is 75% the right spot?
+- Bottom tabs: one 40 px row (icon beside label; 11 px labels under 380 px wide). Live-sky bar: one row in portrait.
+- Checked at 411x891, 360x800 and 891x411 in the Windows build (CDP); not yet seen on the phone itself.
