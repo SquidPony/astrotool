@@ -132,8 +132,14 @@
         const scale = fp || (Math.min(S.w, S.h) / 2) / (2 * Math.tan(v.fov / 4 * DEG));
         // Marks grow a little on large windows so a big monitor does not look sparse.
         S.sizeK = Math.max(1, Math.min(1.4, Math.sqrt(Math.min(S.w, S.h) / 800)));
-        cam = { f, r, u, scale, gn: !!fp, cx: S.w / 2, cy: S.h / 2, cosR: Math.cos(v.roll * DEG), sinR: Math.sin(v.roll * DEG) };
+        // "Cheated" down (owner, 2026-12-16): when the view is not following the phone, the view direction (the
+        // crosshair, and what the readout and centring refer to) sits below the middle of the screen, so the horizon
+        // sits towards the bottom and more of the screen is sky. Live sky keeps it centred: the screen is a window.
+        const cheat = S.arMode || S.chart ? 0 : VIEW_CHEAT;
+        cam = { f, r, u, scale, gn: !!fp, cx: S.w / 2, cy: S.h * (0.5 + cheat), cosR: Math.cos(v.roll * DEG), sinR: Math.sin(v.roll * DEG) };
     }
+    // How far below the middle of the canvas the view direction is drawn, as a fraction of its height (see setupCamera).
+    const VIEW_CHEAT = 0.2;
     // Projection radius factor: stereographic normally, gnomonic (a real lens) in camera mode.
     const GN_MIN = 0.1; // gnomonic: nothing more than ~84 degrees off the axis
     function radial(cz) { return cam.gn ? cam.scale / cz : 2 / (1 + cz) * cam.scale; }
@@ -1207,9 +1213,10 @@
         // Screen x and y from the centre, after roll: k (h . A) and -k (h . B), k = 2 scale / (1 + cz) or scale / cz.
         const A0 = cR * r[0] - sR * u[0], A1 = cR * r[1] - sR * u[1], A2 = -sR * u[2];
         const B0 = sR * r[0] + cR * u[0], B1 = sR * r[1] + cR * u[1], B2 = cR * u[2];
-        const ax = S.w / 2 + GRID_MARGIN, ay = S.h / 2 + GRID_MARGIN;
+        // The view direction need not be mid-screen (VIEW_CHEAT): each edge at its own distance from it.
+        const ax = S.w / 2 + GRID_MARGIN, top = cam.cy + GRID_MARGIN, bottom = S.h - cam.cy + GRID_MARGIN;
         gridPlane(0, 1, A0, A1, A2, ax); gridPlane(4, -1, A0, A1, A2, ax);
-        gridPlane(8, 1, B0, B1, B2, ay); gridPlane(12, -1, B0, B1, B2, ay);
+        gridPlane(8, 1, B0, B1, B2, top); gridPlane(12, -1, B0, B1, B2, bottom);
     }
     // s (h . P) k <= a:  s 2 scale (h . P) <= a (1 + h . f) (stereographic), s scale (h . P) <= a (h . f) (gnomonic, cz > 0).
     function gridPlane(o, s, P0, P1, P2, a) {
