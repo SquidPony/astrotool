@@ -1,0 +1,501 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Components.Sky
+@inject AstronomyService Astronomy
+@implements IDisposable
+
+@* Zenith and nadir passages of the Sun, the horizon calendar on them (Šprajc), and a gnomon / shadow tool.
+   Engines: AstroTool.Core/Sky/ZenithPassage.cs and Gnomon.cs. *@
+<section class="card" id="zenith">
+    <div class="card-title">Zenith passages and the gnomon</div>
+    <p class="note-dim">Between the tropics the Sun stands in the <b>zenith</b> at noon on two days a year, when its declination equals the
+        latitude, and a vertical post casts no shadow; it passes the <b>nadir</b> (beneath the feet, "anti-zenith") at midnight when its
+        declination equals minus the latitude. Mesoamericanists read the intervals between these days (Malmström 1997: 105 and 260 days
+        near 15° N; Aveni 2001) and the azimuths of sunrise and sunset on them in building orientations (Šprajc 2001, 2018).</p>
+
+    <div class="row">
+        <span class="field-label">Year</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <select class="astro-input" style="flex:1 1 12em" @bind="_horizonMode" aria-label="Horizon for sunrise and sunset">
+            @if (Astronomy.Horizon != null)
+            {
+                <option value="skyline">Horizon: this site's skyline</option>
+            }
+            <option value="level">Horizon: level, at the altitude below</option>
+        </select>
+        @if (_horizonMode == "level" || Astronomy.Horizon == null)
+        {
+            <label class="field-label" title="Apparent altitude of a level horizon">alt <input class="astro-input" style="flex:0 0 4.6em;width:4.6em" type="number" step="0.1" @bind="_levelAlt" />°</label>
+        }
+        <select class="astro-input" style="flex:0 0 10em" @bind="_limb" aria-label="Part of the Sun on the horizon">
+            <option value="@SunLimb.Centre">Sun's centre on the horizon</option>
+            <option value="@SunLimb.UpperLimb">upper limb (first / last gleam)</option>
+            <option value="@SunLimb.LowerLimb">lower limb (whole disc up)</option>
+        </select>
+    </div>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Compute" disabled="@_busy">@(_busy ? $"Computing… {_progress * 100:F0} %" : "Compute")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="Cancel">Cancel</button> }
+        <label class="check"><input type="checkbox" @bind="_showNadir" /> Nadir passages in the horizon calendar</label>
+    </div>
+    <DateNotice Year="_year" />
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @if (_result is { } r)
+    {
+        <div class="sheet-row"><span class="k">Site <small>(computed for @AstroCalendar.YearText(_resultYear), @_resultCalendar)</small></span>
+            <span class="v">φ @Signed(r.LatitudeDeg, "F3")° · ε @r.ObliquityDeg.ToString("F3", Inv)° (mean, of the epoch)</span></div>
+        @if (!r.InTropics)
+        {
+            var c = r.ClosestNoon;
+            <div class="note">Outside the tropics at this epoch (|φ| = @Math.Abs(r.LatitudeDeg).ToString("F2", Inv)° &gt; the Sun's greatest declination, about
+                @r.ObliquityDeg.ToString("F2", Inv)°): the Sun never reaches the zenith. Closest at noon on @Date(c.Time): its centre @Arc(Math.Abs(c.OffsetDeg))
+                @(c.OffsetDeg < 0 ? "south" : "north") of the zenith@(Math.Abs(c.OffsetDeg) < c.SemiDiameterDeg ? ", so the edge of its disc still covers the zenith" : $", its nearer edge {Arc(Math.Abs(c.OffsetDeg) - c.SemiDiameterDeg)} away").</div>
+        }
+        @foreach (var p in r.Zenith) { @PassageBlock(p) }
+        @if (r.Zenith.Count > 0) { @Intervals("zenith", r.Zenith, r.NextZenith) }
+        @if (r.Nadir.Count == 0)
+        {
+            var c = r.ClosestMidnight;
+            <div class="note-dim">No nadir passage: at midnight on @Date(c.Time) the Sun's centre comes within @Arc(Math.Abs(c.OffsetDeg)) of the nadir.</div>
+        }
+        @foreach (var p in r.Nadir) { @PassageBlock(p) }
+        @if (r.Nadir.Count > 0) { @Intervals("nadir", r.Nadir, r.NextNadir) }
+
+        @if (r.Horizon.Count > 0)
+        {
+            <div class="card-title sub">Horizon calendar <small>(@r.HorizonNote, @LimbText(_resultLimb))</small></div>
+            <p class="note-dim">Each row: sunrise or sunset on a passage day and its azimuth; then the other days within half a year when the Sun
+                rises or sets at the <b>same</b> azimuth, and when it sets or rises at the <b>opposite</b> azimuth (180° away: the other end of
+                a straight alignment, on the same horizon). Days are counted from the passage day; intervals that are whole multiples of 13 or 20
+                days are marked, as Šprajc does for the alignment dates of Mesoamerican buildings. Hold or hover on a date for how far
+                the azimuth is from the target that day and how far it moves per day.</p>
+            <div class="data-wrap">
+                <table class="data-table">
+                    <tr><th>Passage</th><th>Event</th><th>Azimuth</th><th>Horizon</th><th>Same azimuth</th><th>Opposite azimuth</th></tr>
+                    @foreach (var l in r.Horizon.Where(x => x.Passage.Zenith || _showNadir))
+                    {
+                        bool rising = l.Rising;
+                        <tr>
+                            <td>@(l.Passage.Zenith ? "Zenith" : "Nadir") @DateShort(l.Passage.Day.Time)</td>
+                            <td>@(rising ? "sunrise" : "sunset") @Clock(l.Event.Time)</td>
+                            <td>@l.Event.AzimuthDeg.ToString("F2", Inv)° <small>δ @Signed(l.Event.DeclinationDeg, "F2")°</small></td>
+                            <td>@l.Event.HorizonAltDeg.ToString("F2", Inv)°</td>
+                            <td>@Matches(l.Same)</td>
+                            <td><small>@(rising ? "sets" : "rises") at @(((l.Event.AzimuthDeg + 180) % 360).ToString("F2", Inv))°:</small> @Matches(l.Opposite)</td>
+                        </tr>
+                    }
+                </table>
+            </div>
+            <p class="note-dim">Azimuths true, from north through east, where the chosen point of the disc meets the horizon (Bennett refraction,
+                1010 hPa and 10 °C; the real value at the horizon varies by about ±0.15°, which here is about half a day). The declination is
+                the Sun's at that moment. A "same azimuth" date near the other passage is not exactly it: the Sun's declination at sunrise
+                differs from its noon value by up to 0.1°.</p>
+        }
+        <p class="note-dim">Times on the observer's clock (@_clockLabel); dates on the @_resultCalendar calendar. The passage day is the noon (or
+            midnight) when the Sun's centre comes closest to the zenith (nadir); "δ = φ at" is the moment its declination (topocentric,
+            apparent, of date) equals the latitude, which is seldom at noon. Altitudes are geometric (no refraction; at the zenith it is
+            nil). A 1 m vertical gnomon's noon shadow is from the Sun's centre; while the Sun's disc (about 32′ across) covers the zenith,
+            the tip's shadow falls on the gnomon's own foot all round. The date does not depend on ΔT: the hour of the transit is fixed by
+            the Sun, and a ΔT error only moves it on the UT scale.</p>
+    }
+
+    <div class="card-title sub">Gnomon and shadow</div>
+    <div class="row">
+        <label class="field-label" title="Height of the gnomon's tip above its foot (any unit; lengths come out in the same unit)">Height <input class="astro-input" style="flex:0 0 5em;width:5em" type="number" step="0.1" min="0.01" @bind="_h" @bind:after="ComputeShadow" /></label>
+        <label class="field-label" title="0 = horizontal; 90 = a vertical wall">Surface slope <input class="astro-input" style="flex:0 0 4.6em;width:4.6em" type="number" step="1" min="0" max="90" @bind="_slope" @bind:after="ComputeShadow" />°</label>
+        <label class="field-label" title="Azimuth the surface faces: its downhill direction, or the direction a wall looks (180 = south)">facing <input class="astro-input" style="flex:0 0 4.6em;width:4.6em" type="number" step="1" min="0" max="360" @bind="_facing" @bind:after="ComputeShadow" />°</label>
+        <label class="check" title="The gnomon stands at right angles to the surface (as on a vertical dial) instead of plumb"><input type="checkbox" @bind="_perpendicular" @bind:after="ComputeShadow" /> gnomon square to the surface</label>
+    </div>
+    <div class="row">
+        <DateFields Value="_when" ValueChanged="SetWhen" />
+        <button class="btn-astro" @onclick="UseSkyTime">Sky's time</button>
+    </div>
+    @if (_shadowMessage != null) { <div class="note">@_shadowMessage</div> }
+    @if (_shadow is { } s)
+    {
+        <div class="sheet-row"><span class="k">Sun <small>(centre, apparent: refraction included)</small></span>
+            <span class="v">alt @s.SunAltApparentDeg.ToString("F2", Inv)° · az @s.SunAzDeg.ToString("F2", Inv)°</span></div>
+        @if (s.Centre is { } c)
+        {
+            <div class="sheet-row"><span class="k">Shadow of the tip <small>(Sun's centre: middle of the penumbra)</small></span>
+                <span class="v">@Len(c.Length) · toward az @(s.DirectionAzDeg is { } d ? d.ToString("F1", Inv) + "°" : "–") · @Ratio(c.Length)</span></div>
+            <div class="sheet-row" title="The end of the full shadow: from here in, all of the Sun's disc is hidden behind the tip (the upper limb's shadow). It looks like the edge."><span class="k">Full shadow ends <small>(upper limb)</small></span>
+                <span class="v">@(s.UpperLimb is { } u ? Len(u.Length) : "–")</span></div>
+            <div class="sheet-row" title="The outer end of the penumbra: beyond it the whole disc is seen (the lower limb's shadow)"><span class="k">Penumbra ends <small>(lower limb)</small></span>
+                <span class="v">@(s.LowerLimb is { } lo ? Len(lo.Length) : "–")</span></div>
+            <div class="sheet-row"><span class="k">On the surface <small>(from the foot; right, up as seen facing it)</small></span>
+                <span class="v">@Len(c.Right) right · @Len(c.Up) up</span></div>
+        }
+        else
+        {
+            <div class="note-dim">No shadow on the surface: the Sun is below the horizon or behind the surface.</div>
+        }
+    }
+    @if (_noons.Count > 0)
+    {
+        <div class="card-title sub">Noon shadow at the solstices and equinoxes <small>(@AstroCalendar.YearText(_when.Year))</small></div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <tr><th>Day</th><th>Noon</th><th>δ</th><th>Sun alt</th><th>Centre</th><th>Full shadow</th><th>Penumbra</th><th>Toward</th></tr>
+                @foreach (var n in _noons)
+                {
+                    <tr><td>@n.Name<br /><small>@Date(n.Time)</small></td><td>@Clock(n.Time)</td><td>@Signed(n.DeclinationDeg, "F2")°</td>
+                        <td>@n.SunAltApparentDeg.ToString("F2", Inv)°</td><td>@(n.Centre is { } c ? Len(c.Length) : "–")</td>
+                        <td>@(n.UpperLimb is { } u ? Len(u.Length) : "–")</td><td>@(n.LowerLimb is { } lo ? Len(lo.Length) : "–")</td>
+                        <td>@(n.DirectionAzDeg is { } d ? d.ToString("F0", Inv) + "°" : "–")</td></tr>
+                }
+            </table>
+        </div>
+        @if (Inferred() is { } inf)
+        {
+            <p class="note-dim">From these noon shadows a horizontal gnomon gives φ = (z<sub>June</sub> + z<sub>Dec</sub>)/2 and ε = (z<sub>Dec</sub> − z<sub>June</sub>)/2:
+                read at the Sun's centre φ @Signed(inf.CentreLat, "F3")°, ε @inf.CentreEps.ToString("F3", Inv)°; read at the edge of the full shadow
+                (upper limb, as a plain gnomon is read) φ @Signed(inf.EdgeLat, "F3")°, ε @inf.EdgeEps.ToString("F3", Inv)°. The difference is the
+                Sun's semi-diameter, the classical error of gnomon latitudes and obliquities that were not corrected for it.</p>
+        }
+    }
+    @if (_plot != null)
+    {
+        @_plot
+        <p class="note-dim">The surface seen from above (@(_slope <= 0.01 ? "north at the top, east on the right" : "facing it, uphill at the top")), gnomon's
+            foot at the cross; scale: the circle is one gnomon height. Day curves of the tip's shadow (Sun's centre, refraction included):
+            yellow June solstice, white the equinoxes (a straight line on any flat surface, as the Sun's path that day is a great circle;
+            refraction bends its far ends slightly),
+            blue December solstice, dashed orange the chosen day; grey hour lines of local apparent (sundial) time, 12 = noon; the orange
+            stroke is the shadow now, with its penumbra drawn thick. Formulas: Savoie 2009, Rohr 1970 (vector form).</p>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private int _year;
+    private string _horizonMode = "skyline";
+    private double _levelAlt;
+    private SunLimb _limb = SunLimb.Centre;
+    private bool _showNadir;
+    private bool _busy;
+    private double _progress;
+    private long _lastTick;
+    private string? _message;
+    private CancellationTokenSource? _cts;
+    private PassageYear? _result;
+    private int _resultYear;
+    private SunLimb _resultLimb;
+    private string _resultCalendar = "", _clockLabel = "";
+    private ObserverClock _clock = new(null, 0);
+    private GeoLocation _where;
+
+    // Gnomon
+    private double _h = 1, _slope, _facing = 180;
+    private bool _perpendicular;
+    private CalendarDate _when;
+    private ShadowAt? _shadow;
+    private List<NoonShadow> _noons = new();
+    private MarkupString? _plot;
+    private string? _shadowMessage;
+
+    protected override void OnInitialized()
+    {
+        _clock = Astronomy.Clock;
+        _where = Astronomy.Where;
+        _when = _clock.Local(Astronomy.Now);
+        _year = _when.Year;
+        if (Astronomy.Horizon == null) _horizonMode = "level";
+        ComputeShadow();
+    }
+
+    public void Dispose() => _cts?.Cancel();
+
+    private void SetYear(int year) => _year = year;
+
+    private async Task Compute()
+    {
+        if (_busy) return;
+        _clock = Astronomy.Clock;
+        _where = Astronomy.Where;
+        var cal = Astronomy.Calendar;
+        var from = _clock.FromLocal(new CalendarDate(_year, 1, 1, 0, 0, 0, cal));
+        var to = _clock.FromLocal(new CalendarDate(_year + 1, 1, 1, 0, 0, 0, cal));
+        var horizon = _horizonMode == "skyline" && Astronomy.Horizon is { } sky ? sky
+            : Math.Abs(_levelAlt) < 1e-9 ? null : new HorizonProfile(new[] { (0.0, _levelAlt), (180.0, _levelAlt) });
+        var where = _where;
+        var limb = _limb;
+        int year = _year;
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _progress, _message) = (true, 0, null);
+        try
+        {
+            // About 0.3 s on a PC (some 1,500 transits and 1,500 sunrise/sunset azimuths): off the UI thread.
+            var r = await Task.Run(() => ZenithPassages.Find(from, to, where, horizon, limb, cts.Token, Progress), cts.Token);
+            if (r.HorizonNote.Length > 0 && horizon != null && _horizonMode != "skyline")
+                r = r with { HorizonNote = $"level horizon at {_levelAlt.ToString("F2", Inv)}°" };
+            (_result, _resultYear, _resultLimb) = (r, year, limb);
+            _resultCalendar = cal == CalendarKind.Auto ? (year < 1582 ? "Julian" : "Gregorian") : cal.ToString();
+            _clockLabel = _clock.Offset(from).Label;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _message = "Cancelled.";
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.ZenithPassages", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private RenderFragment PassageBlock(SolarPassage p) => __builder =>
+    {
+        string kind = p.Zenith ? "Zenith passage" : "Nadir passage";
+        string dir = p.Northward ? "Sun moving north" : "Sun moving south";
+        string target = p.Zenith ? "zenith" : "nadir";
+        <div class="card-title sub">@kind · @(p.Zenith ? Date(p.Day.Time) : NightOf(p.Day.Time)) <small>(@dir)</small></div>
+        <div class="sheet-row"><span class="k">@(p.Zenith ? "Noon" : "Midnight") <small>(Sun's transit)</small></span>
+            <span class="v">@Clock(p.Day.Time) · centre @Arc(Math.Abs(p.Day.OffsetDeg)) @(p.Day.OffsetDeg >= 0 ? "north" : "south") of the @target</span></div>
+        <div class="sheet-row"><span class="k">δ = @(p.Zenith ? "φ" : "−φ") at</span><span class="v">@Date(p.Crossing) @Clock(p.Crossing)</span></div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <tr><th>@(p.Zenith ? "Day" : "Night of")</th><th>@(p.Zenith ? "Noon" : "Midnight")</th><th>Altitude</th><th>Centre off the @target</th>
+                    @if (p.Zenith) { <th>1 m gnomon's shadow</th> }<th></th></tr>
+                @foreach (var d in p.Around)
+                {
+                    bool covers = Math.Abs(d.OffsetDeg) < d.SemiDiameterDeg;
+                    <tr class="@(d == p.Day ? "is-event" : "")">
+                        <td>@(p.Zenith ? DateShort(d.Time) : NightShort(d.Time))</td>
+                        <td>@Clock(d.Time)</td>
+                        <td>@Signed(d.AltitudeDeg, "F3")°</td>
+                        <td>@Arc(Math.Abs(d.OffsetDeg)) @(d.OffsetDeg >= 0 ? "N" : "S")</td>
+                        @if (p.Zenith)
+                        {
+                            <td>@((100 * Math.Tan(Math.Abs(d.OffsetDeg) * Math.PI / 180)).ToString("F1", Inv)) cm @(Math.Abs(d.OffsetDeg) < 1e-6 ? "" : d.OffsetDeg >= 0 ? "to the S" : "to the N")</td>
+                        }
+                        <td>@(covers ? "disc over the " + target : "")</td>
+                    </tr>
+                }
+            </table>
+        </div>
+    };
+
+    private RenderFragment Intervals(string kind, IReadOnlyList<SolarPassage> list, SolarPassage? next) => __builder =>
+    {
+        var all = list.ToList();
+        if (next != null) all.Add(next);
+        <div class="card-title sub">Intervals between @kind passages</div>
+        @for (int i = 0; i + 1 < all.Count; i++)
+        {
+            int days = ZenithPassages.DayNumber(all[i + 1].Day.Time, _where) - ZenithPassages.DayNumber(all[i].Day.Time, _where);
+            string tag = ZenithPassages.Calendrical(days);
+            double exact = all[i + 1].Crossing - all[i].Crossing;
+            <div class="sheet-row" title="Between the moments δ = @(kind == "zenith" ? "φ" : "−φ"): @exact.ToString("F2", Inv) days">
+                <span class="k">@DateShort(all[i].Day.Time) → @DateShort(all[i + 1].Day.Time)@(i + 1 == all.Count - 1 && next != null ? " (next year)" : "")</span>
+                <span class="v">@days days@(tag.Length > 0 ? " = " + tag : "")</span></div>
+        }
+        <p class="note-dim">Whole days between the @kind passage days (local mean solar days, transit to transit). The two intervals add up to 365 or 366
+            days; which day is the passage can change by one from year to year with the leap-year cycle and, near the edge, with ΔT
+            and the latitude's last decimal.</p>
+    };
+
+    private MarkupString Matches(IReadOnlyList<AzimuthMatch> list)
+    {
+        if (list.Count == 0) return new MarkupString("–");
+        var sb = new StringBuilder();
+        foreach (var m in list.OrderBy(x => x.ExactDays))
+        {
+            string tag = ZenithPassages.Calendrical(m.Days);
+            string title = string.Create(Inv, $"{(m.Rising ? "Sunrise" : "Sunset")} {Clock(m.Nearest.Time)}, azimuth {m.Nearest.AzimuthDeg:F2}° ({m.MissDeg:+0.00;−0.00}° from the target; it moves {Math.Abs(m.StepDeg):F2}° a day here); interpolated interval {m.ExactDays:+0.0;−0.0} days");
+            sb.Append("<span title=\"").Append(System.Net.WebUtility.HtmlEncode(title)).Append("\">")
+              .Append(System.Net.WebUtility.HtmlEncode(DateShort(m.Nearest.Time)))
+              .Append(" <small>(").Append(m.Days.ToString("+0;−0", Inv)).Append(" d")
+              .Append(tag.Length > 0 ? $", <b style=\"color:#ffb35c\">{System.Net.WebUtility.HtmlEncode(tag)}</b>" : "")
+              .Append(")</small></span><br />");
+        }
+        return new MarkupString(sb.ToString());
+    }
+
+    // ------------------------------------------------------------ gnomon
+
+    private void SetWhen(CalendarDate d)
+    {
+        _when = d with { Calendar = Astronomy.Calendar };
+        ComputeShadow();
+    }
+
+    private void UseSkyTime()
+    {
+        _when = Astronomy.Clock.Local(Astronomy.Now);
+        ComputeShadow();
+    }
+
+    // A horizontal surface faces nowhere: its axes stay east and north (Inferred and the plot's "N" rely on it), whatever
+    // the facing field still holds from a wall tried before.
+    private GnomonPlane Plane => new(Math.Clamp(_slope, 0, 90), _slope <= 0.01 ? 180 : ((_facing % 360) + 360) % 360, _perpendicular);
+
+    private int _noonYear = int.MinValue;
+    private string _noonKey = "";
+
+    private void ComputeShadow()
+    {
+        _shadowMessage = null;
+        try
+        {
+            _clock = Astronomy.Clock;
+            _where = Astronomy.Where;
+            if (!(_h > 0)) { _shadowMessage = "The height must be above zero."; _shadow = null; _plot = null; return; }
+            var plane = Plane;
+            if (!plane.Perpendicular && plane.SlopeDeg > 89.9)
+            {
+                _shadowMessage = "A plumb gnomon on a vertical wall lies along it: tick \"gnomon square to the surface\".";
+                _shadow = null; _plot = null; return;
+            }
+            var t = _clock.FromLocal(_when with { Calendar = Astronomy.Calendar });
+            _shadow = Gnomon.At(t, _where, _h, plane);
+            string key = string.Create(Inv, $"{_where}|{_h}|{plane}|{Astronomy.Calendar}");
+            if (_when.Year != _noonYear || key != _noonKey)
+            {
+                var from = _clock.FromLocal(new CalendarDate(_when.Year, 1, 1, 0, 0, 0, Astronomy.Calendar));
+                _noons = Gnomon.Seasons(from, _where, _h, plane);
+                (_noonYear, _noonKey) = (_when.Year, key);
+            }
+            _plot = Plot(t, plane);
+        }
+        catch (Exception ex) { _shadowMessage = "Could not compute: " + ex.Message; AppLog.Error("Tools.Gnomon", ex); }
+    }
+
+    private (double CentreLat, double CentreEps, double EdgeLat, double EdgeEps)? Inferred()
+    {
+        if (_slope > 0.01 || _perpendicular) return null;
+        var june = _noons.FirstOrDefault(n => n.Name.StartsWith("June"));
+        var dec = _noons.FirstOrDefault(n => n.Name.StartsWith("December"));
+        if (june?.Centre is null || dec?.Centre is null || june.UpperLimb is null || dec.UpperLimb is null) return null;
+        // Signed zenith distance from a shadow: + when the shadow points north (Sun south of the zenith).
+        double Z(PlanePoint p) => Math.Atan2(p.Up, _h) * 180 / Math.PI;
+        var (cl, ce) = Gnomon.FromSolstices(Z(june.Centre.Value), Z(dec.Centre.Value));
+        var (el, ee) = Gnomon.FromSolstices(Z(june.UpperLimb.Value), Z(dec.UpperLimb.Value));
+        return (cl, Math.Abs(ce), el, Math.Abs(ee));
+    }
+
+    private MarkupString Plot(SkyTime now, GnomonPlane plane)
+    {
+        double lat = _where.LatitudeDeg, hm = _where.HeightM;
+        double longest = _noons.Select(n => n.Centre?.Length ?? 0).DefaultIfEmpty(0).Max();
+        double L = Math.Clamp(longest * 1.5, 2 * _h, 6 * _h);
+        double maxLen = L * 1.45;
+        const double S = 360, M = 14;
+        double Px(double right) => S / 2 + right / L * (S / 2 - M);
+        double Py(double up) => S / 2 - up / L * (S / 2 - M);
+        var sb = new StringBuilder();
+        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:100%;width:{S}px\" viewBox=\"0 0 {S} {S}\" role=\"img\" aria-label=\"Shadow-tip curves of the gnomon\">");
+        sb.Append(Inv, $"<defs><clipPath id=\"gn-clip\"><rect x=\"{M}\" y=\"{M}\" width=\"{S - 2 * M}\" height=\"{S - 2 * M}\"/></clipPath></defs>");
+        sb.Append(Inv, $"<rect x=\"{M}\" y=\"{M}\" width=\"{S - 2 * M}\" height=\"{S - 2 * M}\" fill=\"none\" stroke=\"#22314d\"/>");
+        sb.Append("<g clip-path=\"url(#gn-clip)\">");
+        // One gnomon height.
+        sb.Append(Inv, $"<circle cx=\"{F(Px(0))}\" cy=\"{F(Py(0))}\" r=\"{F(_h / L * (S / 2 - M))}\" fill=\"none\" stroke=\"#22314d\" stroke-dasharray=\"2 3\"/>");
+        // Declinations: the solstices of this year (noon values), the equinox, the chosen day.
+        double decJune = _noons.FirstOrDefault(n => n.Name.StartsWith("June"))?.DeclinationDeg ?? Archaeo.MeanObliquity(now);
+        double decDec = _noons.FirstOrDefault(n => n.Name.StartsWith("December"))?.DeclinationDeg ?? -Archaeo.MeanObliquity(now);
+        // Hour lines of apparent solar time.
+        for (int hr = 4; hr <= 20; hr++)
+        {
+            double ha = (hr - 12) * 15.0;
+            var pts = Gnomon.HourLine(ha, decDec, decJune, lat, hm, _h, plane, maxLen);
+            if (pts.Count < 2) continue;
+            sb.Append("<path fill=\"none\" stroke=\"#4a5f80\" stroke-width=\"0.8\" d=\"");
+            for (int i = 0; i < pts.Count; i++) sb.Append(i == 0 ? 'M' : 'L').Append(F(Px(pts[i].Right))).Append(' ').Append(F(Py(pts[i].Up)));
+            sb.Append("\"/>");
+            // Label at the end farther from the foot along the line, inside the frame.
+            var end = pts.OrderByDescending(p => Math.Abs(Px(p.Right) - S / 2) < S / 2 - M - 8 && Math.Abs(Py(p.Up) - S / 2) < S / 2 - M - 8 ? p.Length : -1).First();
+            Text(sb, Px(end.Right), Py(end.Up) - 3, "#8fa6c6", 9, hr.ToString(Inv), "middle");
+        }
+        Curve(sb, decJune, "#ffcc55", "", Px, Py, lat, hm, plane, maxLen);
+        Curve(sb, 0, "#ffffff", "", Px, Py, lat, hm, plane, maxLen);
+        Curve(sb, decDec, "#7fc4ff", "", Px, Py, lat, hm, plane, maxLen);
+        if (_shadow is { } s)
+        {
+            double decNow = s.DeclinationDeg;
+            Curve(sb, decNow, "#ffb35c", " stroke-dasharray=\"4 3\"", Px, Py, lat, hm, plane, maxLen);
+            if (s.Centre is { } c)
+            {
+                sb.Append(Inv, $"<line x1=\"{F(Px(0))}\" y1=\"{F(Py(0))}\" x2=\"{F(Px(c.Right))}\" y2=\"{F(Py(c.Up))}\" stroke=\"#ffb35c\" stroke-width=\"2\"/>");
+                if (s.UpperLimb is { } u && s.LowerLimb is { } lo)
+                    sb.Append(Inv, $"<line x1=\"{F(Px(u.Right))}\" y1=\"{F(Py(u.Up))}\" x2=\"{F(Px(lo.Right))}\" y2=\"{F(Py(lo.Up))}\" stroke=\"#ffb35c\" stroke-width=\"5\" opacity=\"0.6\"/>");
+            }
+        }
+        sb.Append("</g>");
+        // Foot of the gnomon.
+        sb.Append(Inv, $"<path d=\"M{F(Px(0) - 5)} {F(Py(0))}L{F(Px(0) + 5)} {F(Py(0))}M{F(Px(0))} {F(Py(0) - 5)}L{F(Px(0))} {F(Py(0) + 5)}\" stroke=\"#ffffff\" stroke-width=\"1.5\"/>");
+        if (plane.SlopeDeg <= 0.01)
+        {
+            Text(sb, S / 2, M - 3, "#8fa6c6", 10, "N", "middle");
+            Text(sb, S - 4, S / 2 + 3, "#8fa6c6", 10, "E", "end");
+        }
+        else Text(sb, S / 2, M - 3, "#8fa6c6", 10, "uphill", "middle");
+        sb.Append("</svg>");
+        return new MarkupString(sb.ToString());
+    }
+
+    private void Curve(StringBuilder sb, double dec, string colour, string extra, Func<double, double> px, Func<double, double> py,
+        double lat, double hm, GnomonPlane plane, double maxLen)
+    {
+        foreach (var run in Gnomon.DayCurve(dec, lat, hm, _h, plane, maxLen))
+        {
+            sb.Append(Inv, $"<path fill=\"none\" stroke=\"{colour}\" stroke-width=\"1.4\"{extra} d=\"");
+            for (int i = 0; i < run.Count; i++) sb.Append(i == 0 ? 'M' : 'L').Append(F(px(run[i].P.Right))).Append(' ').Append(F(py(run[i].P.Up)));
+            sb.Append("\"/>");
+        }
+    }
+
+    // ------------------------------------------------------------ text helpers
+
+    private string Date(SkyTime t) => TimeText.DateLine(_clock.Local(t));
+    private string DateShort(SkyTime t) { var d = _clock.Local(t); return $"{d.Day} {TimeText.MonthName(d.Month)}"; }
+    private string Clock(SkyTime t) => TimeText.Clock(_clock.Local(t));
+
+    /// <summary>A midnight as "the night of 21/22 Jan": the evening date before it.</summary>
+    private string NightShort(SkyTime t)
+    {
+        var a = _clock.Local(t.AddHours(-12));
+        var b = _clock.Local(t.AddHours(12));
+        return $"{a.Day}/{b.Day} {TimeText.MonthName(b.Month)}";
+    }
+
+    private string NightOf(SkyTime t) => $"night of {NightShort(t)} {AstroCalendar.YearText(_clock.Local(t.AddHours(12)).Year)}";
+
+    private static string LimbText(SunLimb l) => l switch
+    {
+        SunLimb.UpperLimb => "Sun's upper limb",
+        SunLimb.LowerLimb => "Sun's lower limb",
+        _ => "Sun's centre",
+    };
+
+    private static string Arc(double deg)
+    {
+        double m = deg * 60;
+        return m < 60 ? m.ToString("F1", Inv) + "′" : deg.ToString("F2", Inv) + "°";
+    }
+
+    private string Len(double v) => (v < 0 ? "−" : "") + Math.Abs(v).ToString(_h >= 10 ? "F2" : "F3", Inv);
+    private string Ratio(double v) => $"{(v / _h).ToString("F3", Inv)} × the height";
+    private static string Signed(double v, string f) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString(f, Inv);
+    private static string F(double v) => v.ToString("0.#", Inv);
+    private static void Text(StringBuilder sb, double x, double y, string fill, int size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{F(x)}\" y=\"{F(y)}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+}

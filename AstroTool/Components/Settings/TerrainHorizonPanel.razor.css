@@ -1,0 +1,22 @@
+.terrain { margin-top: 10px; border-top: 1px solid #172742; padding-top: 8px; }
+.terrain summary { cursor: pointer; color: #9fc0e0; font-size: 13px; }
+.t-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 8px; }
+.t-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8fa9c6; min-width: 0; }
+.t-grid .astro-input { min-width: 0; width: 100%; }
+.t-grid label.t-check { flex-direction: row; align-items: center; gap: 6px; grid-column: 1 / -1; }
+.t-est { margin: 0; align-self: center; }
+.t-progress { height: 6px; background: #0f1a2c; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.t-bar { height: 100%; background: #4fa3e0; transition: width 0.2s; }
+.t-preview-box ::deep svg { width: 100%; height: auto; max-height: 260px; margin-top: 8px; background: #050c18; border: 1px solid #172742; border-radius: 6px; display: block; }
+.t-grid-line { stroke: #1a2c47; stroke-width: 0.5; vector-effect: non-scaling-stroke; }
+.t-zero { stroke: #3d5f86; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.t-lab { fill: #6f8db0; font-size: 7px; }
+.t-ground { fill: #1b2a1d; }
+.t-sky { fill: none; stroke: #8fd6a8; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.t-near { fill: none; stroke: #ffb35c; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.t-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.t-key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.t-key-far { background: #8fd6a8; }
+.t-key-near { background: #ffb35c; }
+@media (max-width: 420px) { .t-grid { grid-template-columns: 1fr; } }
+.t-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }

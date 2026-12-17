@@ -1,0 +1,583 @@
+@using System.Globalization
+@using System.Text
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.LocationService Places
+@implements IDisposable
+
+@* Declination curvigram of saved and pasted orientations, with a random-orientation test (AstroTool.Core/Sky/Curvigram.cs). *@
+<section class="card" id="curvigram">
+    <div class="card-title">Curvigram of declinations</div>
+    <p class="note-dim">Each structure becomes a normal curve centred on its declination, as wide as its own uncertainty; the sum is
+        the <b>curvigram</b> (Ruggles 1999; Silva 2017). Peaks show declinations that many structures share. The test asks how often
+        <b>randomly oriented</b> structures, at the same latitudes, on the same horizons and with the same measurement errors, give a
+        curve that strays as far from the random expectation (Monte Carlo, as skyscapeR's <code>randomTest</code>, Silva 2020).</p>
+
+    <div class="card-title sub">Saved sightlines <small>(@_included of @Log.Items.Count chosen)</small></div>
+    @if (Log.Items.Count == 0)
+    {
+        <p class="note-dim">None yet: save sightlines from the Sightline panel (∡ on the sky view), or paste a list below.</p>
+    }
+    else
+    {
+        <details>
+            <summary>Choose sightlines</summary>
+            <div class="row">
+                <button class="btn-astro" @onclick="() => SelectAll(true)">All</button>
+                <button class="btn-astro" @onclick="() => SelectAll(false)">None</button>
+            </div>
+            @foreach (var m in Log.Items)
+            {
+                var mm = m;
+                <label class="check" style="display:flex"><input type="checkbox" checked="@(!_excluded.Contains(mm))" @onchange="e => Toggle(mm, (bool)e.Value!)" />
+                    @SavedName(mm) <small class="note-dim">alt @mm.ApparentAltitudeDeg.ToString("F2", Inv)° ± @mm.AltitudeErrDeg.ToString("0.0#", Inv), az ± @mm.AzimuthErrDeg.ToString("0.0#", Inv) · δ @Dec(mm.DeclinationDeg)</small></label>
+            }
+        </details>
+    }
+
+    <div class="card-title sub">Pasted list <small>(@_pasted.Count rows)</small></div>
+    <p class="note-dim">One structure per line, tab, comma or semicolon separated. <b>name, azimuth, ± azimuth, altitude, ± altitude</b>
+        [, latitude], or <b>name, declination, ± declination</b>; or any columns under a header row (name, az, az_sd, alt, alt_sd,
+        dec, dec_sd, lat), so the field log's CSV can be pasted back. Azimuths true, altitudes apparent, all in degrees. ± values are
+        taken as one standard deviation.</p>
+    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:13px" rows="4" placeholder="Temple 1	112.5	0.5	1.2	0.2" @bind="_pasteText" @bind:after="Reparse" aria-label="Pasted list"></textarea>
+    <div class="row">
+        <button class="btn-astro" @onclick="PasteClipboard">Paste from clipboard</button>
+        <button class="btn-astro" @onclick="ClearPaste" disabled="@(_pasteText.Length == 0)">Clear</button>
+    </div>
+    <div class="row">
+        <label class="field-label" title="For pasted rows without a latitude column">Latitude <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.01" @bind="_pasteLat" @bind:after="Reparse" /></label>
+        <label class="field-label" title="Missing ± azimuth">± az <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" min="0" @bind="_defAz" @bind:after="Reparse" /></label>
+        <label class="field-label" title="Missing ± altitude">± alt <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" min="0" @bind="_defAlt" @bind:after="Reparse" /></label>
+        <label class="field-label" title="Missing ± declination">± δ <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" min="0" @bind="_defDec" @bind:after="Reparse" /></label>
+        <label class="field-label" title="Rows given as declinations have no horizon: the test draws their random azimuths on a level horizon at this apparent altitude">Horizon for δ rows <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" step="0.1" @bind="_nullAlt" @bind:after="Reparse" /></label>
+    </div>
+    @if (Places.IsGuest)
+    {
+        <p class="note-dim">Visiting @(Astronomy.Location.Name ?? "another place"): the latitude above starts at your own site's
+            (@OwnName, @Places.OwnSite.Latitude.ToString("F2", Inv)°), and the skyline option below is your own site's.</p>
+    }
+    @foreach (var p in _pasteProblems.Take(8)) { <div class="note">@p</div> }
+
+    <div class="card-title sub">Target lines</div>
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Epoch year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Epoch era">
+            <option value="CE">CE</option>
+            <option value="BCE">BCE</option>
+        </select>
+        <select class="astro-input" style="flex:0 0 9em" @bind="_limb" @bind:after="Recompute" aria-label="Disc convention">
+            <option value="@DiscLimb.Centre">Sun, Moon: centre</option>
+            <option value="@DiscLimb.Upper">upper limb</option>
+            <option value="@DiscLimb.Lower">lower limb</option>
+        </select>
+        <select class="astro-input" style="flex:0 0 11em" @bind="_moonMode" @bind:after="Recompute" aria-label="Lunar lines">
+            <option value="both">Moon: seen here and geocentric</option>
+            <option value="seen">Moon: seen here (parallax)</option>
+            <option value="geo">Moon: geocentric only</option>
+        </select>
+    </div>
+    <div class="row">
+        <input class="astro-input grow" placeholder="Stars, e.g. Sirius, Capella, Antares" @bind="_starText" @bind:after="Recompute" aria-label="Stars" />
+    </div>
+    @if (_unknownStars.Count > 0) { <div class="note">Not found: @string.Join(", ", _unknownStars)</div> }
+
+    <div class="card-title sub">Random-orientation test</div>
+    <div class="row">
+        <select class="astro-input" style="flex:0 0 8em" @bind="_nsims" aria-label="Simulations">
+            <option value="500">500 runs</option>
+            <option value="1000">1,000 runs</option>
+            <option value="2000">2,000 runs</option>
+            <option value="5000">5,000 runs</option>
+        </select>
+        <select class="astro-input" style="flex:0 0 10em" @bind="_tails" aria-label="Tails">
+            <option value="2">two-tailed 95 %</option>
+            <option value="1">one-tailed 95 %</option>
+        </select>
+        <label class="field-label" title="Random-number seed: the same seed and inputs give the same result">Seed <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" min="0" step="1" @bind="_seed" /></label>
+        <select class="astro-input" style="flex:1 1 12em" @bind="_nullHorizon" @bind:after="Recompute" aria-label="Horizon for random azimuths">
+            <option value="own">Random azimuths: each structure's own altitude all round</option>
+            @if (Places.OwnHorizon != null)
+            {
+                <option value="skyline">Random azimuths: @(Places.IsGuest ? $"your site's skyline ({OwnName}; structures there)" : "this site's skyline (structures here)")</option>
+            }
+            <option value="level">Random azimuths: level horizon, 0° apparent</option>
+        </select>
+    </div>
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Run" disabled="@(_busy || _inputs.Count < 2)">@(_busy ? $"Testing… {_progress * 100:F0} %" : "Run the test")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="Cancel">Cancel</button> }
+        <select class="astro-input" style="flex:0 0 9em" @bind="_range" aria-label="Plot range">
+            <option value="data">Plot: the data</option>
+            <option value="all">Plot: all targets</option>
+        </select>
+    </div>
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @if (_curve != null)
+    {
+        @Plot()
+        <p class="note-dim">@Legend()</p>
+        @if (_test != null)
+        {
+            <div class="sheet-row"><span class="k">Global p <small>(@_test.Simulations.ToString("N0", Inv) runs, seed @_test.Seed, @(_test.Tails == 2 ? "two" : "one")-tailed, 95 % envelope)</small></span>
+                <span class="v">@P(_test.GlobalP)</span></div>
+            @foreach (var c in _test.Clusters)
+            {
+                <div class="sheet-row" title="Adjusted for searching the whole curve: compared with the largest cluster of each random run">
+                    <span class="k">@(c.Excess ? "Excess" : "Deficit") @Dec(c.StartDeg)° to @Dec(c.EndDeg)°</span><span class="v">p @P(c.PValue)</span></div>
+            }
+            @foreach (var pk in _test.Peaks)
+            {
+                var near = Curvigram.Nearest(new ReducedOrientation(pk.DeclinationDeg, 1), _lines).Target;
+                <div class="sheet-row"><span class="k">Peak @Dec(pk.DeclinationDeg)° <small>@(near is null ? "" : $"nearest: {near.Name} {Dec(near.DeclinationDeg)}°")</small></span><span class="v">@pk.Z.ToString("F2", Inv) σ</span></div>
+            }
+            <p class="note-dim">p is the share of random runs (counting this one) that stray from the envelope at least as much: under 0.05 the
+                orientations are unlikely to be random. It does not say which target was meant, and it assumes the structures were
+                oriented independently. The z-score panel gives the curve in standard deviations of the random runs.</p>
+        }
+        <div class="card-title sub">Table</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <tr><th>Structure</th><th>δ</th><th>± σ</th><th>Nearest target</th><th>its δ</th><th>off (σ)</th></tr>
+                @foreach (var r in _rows.Take(200))
+                {
+                    <tr><td>@r.Input.Name</td><td>@Dec(r.Reduced.DeclinationDeg)</td><td>@r.Reduced.SigmaDeg.ToString("F2", Inv)</td>
+                        <td>@(r.Nearest?.Name ?? "")</td><td>@(r.Nearest is { } t ? Dec(t.DeclinationDeg) : "")</td>
+                        <td>@(double.IsFinite(r.DistanceSigma) ? r.DistanceSigma.ToString("+0.0;−0.0", Inv) : "")</td></tr>
+                }
+            </table>
+        </div>
+        <div class="row"><button class="btn-astro" @onclick="CopyTable">Copy table</button></div>
+        <p class="note-dim">δ is the declination of the horizon point (refraction removed: Bennett, at each sightline's pressure and
+            temperature), as in the Sightline panel; σ carries the azimuth and altitude errors through that reduction. Each structure's
+            nearest target is worked out for its own latitude and horizon altitude; the plotted lines are for latitude
+            @_lineLat.ToString("F2", Inv)° and horizon @_lineAlt.ToString("F2", Inv)° (the medians of the set).</p>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private readonly HashSet<Measurement> _excluded = new(ReferenceEqualityComparer.Instance);
+    private string _pasteText = "";
+    private List<OrientationInput> _pasted = new();
+    private List<string> _pasteProblems = new();
+    private double _pasteLat, _defAz = 0.5, _defAlt = 0.2, _defDec = 0.5, _nullAlt;
+    private int _year;
+    private DiscLimb _limb = DiscLimb.Centre;
+    private string _moonMode = "both", _starText = "", _nullHorizon = "own", _range = "data";
+    private List<string> _unknownStars = new();
+    private int _nsims = 1000, _tails = 2;
+    private long _seed = 1;
+    private List<OrientationInput> _inputs = new();
+    private int _included;
+    private CurvigramResult? _curve, _test;
+    private List<DeclinationTarget> _lines = new();
+    private List<CurvigramRow> _rows = new();
+    private EpochDeclinations? _epoch;
+    private string? _epochKey;
+    private string _inputKey = "", _testKey = "";
+    private double _lineLat, _lineAlt;
+    private bool _busy;
+    private double _progress;
+    private long _lastTick;
+    private string? _message;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        // The observer's own site, not a visited (guest) place: pasted structures are most likely the observer's own.
+        _pasteLat = Math.Round(Places.OwnSite.Latitude, 4);
+        _year = Astronomy.Clock.Local(Astronomy.Now).Year;
+        Log.Changed += OnLogChanged;
+        Recompute();
+    }
+
+    public void Dispose() { Log.Changed -= OnLogChanged; _cts?.Cancel(); }
+
+    private void OnLogChanged() => _ = InvokeAsync(() => { Recompute(); StateHasChanged(); });
+
+    private void SelectAll(bool on)
+    {
+        _excluded.Clear();
+        if (!on) foreach (var m in Log.Items) _excluded.Add(m);
+        Recompute();
+    }
+
+    private void Toggle(Measurement m, bool on)
+    {
+        if (on) _excluded.Remove(m); else _excluded.Add(m);
+        Recompute();
+    }
+
+    private void Reparse()
+    {
+        (_pasted, _pasteProblems) = Curvigram.ParseList(_pasteText, _pasteLat, _defAz, _defAlt, _defDec, _nullAlt);
+        Recompute();
+    }
+
+    private async Task PasteClipboard()
+    {
+        try
+        {
+            var text = await Clipboard.Default.GetTextAsync();
+            if (string.IsNullOrWhiteSpace(text)) { _message = "The clipboard has no text."; return; }
+            _pasteText = text;
+            Reparse();
+        }
+        catch (Exception ex) { _message = "Could not read the clipboard: " + ex.Message; }
+    }
+
+    private void ClearPaste() { _pasteText = ""; Reparse(); }
+
+    private void SetYear(int year) { _year = year; Recompute(); }
+
+    private static HorizonProfile Level0 { get; } = new(new[] { (0.0, 0.0), (180.0, 0.0) });
+
+    /// <summary>
+    /// The horizon the test uses for a structure at (lat, lon), by the chosen option; null = its own altitude. The
+    /// skyline is the observer's own site's (also while a guest place is shown), for structures within 0.01° of it.
+    /// </summary>
+    private HorizonProfile? NullSkyline(double? lat, double? lon)
+    {
+        var own = Places.OwnSite;
+        return _nullHorizon switch
+        {
+            "level" => Level0,
+            "skyline" when Places.OwnHorizon is { } h && (lat is null ||
+                (Math.Abs(lat.Value - own.Latitude) < 0.01 && Math.Abs(lon!.Value - own.Longitude) < 0.01)) => h,
+            _ => null,
+        };
+    }
+
+    private string OwnName => Places.OwnSite.Name ?? "your site";
+
+    private string SavedName(Measurement m)
+    {
+        string name = m.Note.Length > 0 && !m.Note.StartsWith("refraction for") ? m.Note : m.Site;
+        return $"{(name.Length > 0 ? name : "Sightline")} az {m.AzimuthDeg.ToString("F2", Inv)}°";
+    }
+
+    /// <summary>Rebuild inputs, curve, lines and table (cheap); a finished test is dropped because it no longer matches.</summary>
+    private void Recompute()
+    {
+        _message = null;
+        try
+        {
+            var inputs = new List<OrientationInput>();
+            foreach (var m in Log.Items)
+            {
+                if (_excluded.Contains(m)) continue;
+                inputs.Add(new OrientationInput(SavedName(m), m.LatitudeDeg, m.AzimuthDeg, m.AzimuthErrDeg, m.ApparentAltitudeDeg,
+                    m.AltitudeErrDeg, PressureHPa: m.PressureHPa, TemperatureC: m.TemperatureC,
+                    Skyline: NullSkyline(m.LatitudeDeg, m.LongitudeDeg)));
+            }
+            _included = inputs.Count;
+            foreach (var p in _pasted) inputs.Add(p with { Skyline = NullSkyline(null, null) });
+            _inputs = inputs;
+            _inputKey = InputKey(inputs);
+            if (_test != null && _testKey != _inputKey) _test = null;
+            if (inputs.Count == 0) { _curve = null; _rows = new(); return; }
+            _curve = Curvigram.Curve(inputs);
+
+            var stars = ResolveStars();
+            string key = $"{_year}|{string.Join(",", stars.Select(s => s.Id))}";
+            if (_epochKey != key)
+            {
+                var t = new SkyTime(AstroCalendar.UtDays(new CalendarDate(_year, 7, 1, 0, 0, 0, Astronomy.Calendar)));
+                _epoch = Curvigram.AtEpoch(t, stars);
+                _epochKey = key;
+            }
+            bool seen = _moonMode != "geo", geo = _moonMode != "seen";
+            _lineLat = Median(inputs.Select(i => i.LatitudeDeg));
+            _lineAlt = Median(inputs.Select(i => i.ApparentAltitudeDeg));
+            _lines = Curvigram.Lines(_epoch!, _lineLat, _lineAlt, _limb, seen, geo);
+            _rows = inputs.Select((o, i) =>
+            {
+                var r = _curve.Reduced[i];
+                var own = Curvigram.Lines(_epoch!, o.LatitudeDeg, o.ApparentAltitudeDeg, _limb, seen, geo, o.PressureHPa, o.TemperatureC);
+                var (near, dist) = Curvigram.Nearest(r, own);
+                return new CurvigramRow(o, r, near, dist);
+            }).ToList();
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Curvigram", ex); }
+    }
+
+    private List<CatalogStar> ResolveStars()
+    {
+        _unknownStars = new();
+        var list = new List<CatalogStar>();
+        foreach (var raw in _starText.Split(',', ';'))
+        {
+            var name = raw.Trim();
+            if (name.Length == 0) continue;
+            var s = SkyCatalog.Stars.FirstOrDefault(x => x.ProperName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    ?? SkyCatalog.Stars.FirstOrDefault(x => x.DisplayName.Equals(name, StringComparison.OrdinalIgnoreCase)
+                                                            || (x.Designation?.Equals(name, StringComparison.OrdinalIgnoreCase) ?? false));
+            if (s is null) _unknownStars.Add(name);
+            else if (!list.Contains(s)) list.Add(s);
+        }
+        return list;
+    }
+
+    /// <summary>What the test depends on (not the epoch or the lines): a finished test stays while only those change.</summary>
+    private static string InputKey(IEnumerable<OrientationInput> inputs) => string.Join(";", inputs.Select(o => string.Create(Inv,
+        $"{o.LatitudeDeg}|{o.AzimuthDeg}|{o.AzimuthSigmaDeg}|{o.ApparentAltitudeDeg}|{o.AltitudeSigmaDeg}|{o.DeclinationDeg}|{o.DeclinationSigmaDeg}|{o.PressureHPa}|{o.TemperatureC}|{o.Skyline?.GetHashCode()}")));
+
+    private static double Median(IEnumerable<double> v)
+    {
+        var a = v.OrderBy(x => x).ToArray();
+        return a.Length == 0 ? 0 : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2;
+    }
+
+    private async Task Run()
+    {
+        if (_busy || _inputs.Count < 2) return;
+        var inputs = _inputs.ToList();
+        string key = _inputKey;
+        var options = new CurvigramOptions(_nsims, (ulong)Math.Max(0, _seed), 0.95, _tails);
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _progress, _message) = (true, 0, null);
+        try
+        {
+            // CPU-bound (about 0.1–0.2 s per 1,000 runs of 37 structures on a PC): off the UI thread, with progress and cancel.
+            var result = await Task.Run(() => Curvigram.Test(inputs, options, Progress, cts.Token), cts.Token);
+            if (key == _inputKey) (_test, _testKey) = (result, key);
+            else _message = "The structures changed while testing: run it again.";
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _message = "Test cancelled.";
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Curvigram.Test", ex); }
+        finally { _busy = false; }
+    }
+
+    private void Progress(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private async Task CopyTable()
+    {
+        var settings = new List<string>
+        {
+            "AstroTool curvigram (sum of normal kernels; skyscapeR 0.2.2 curvigram/sigTest z-scores, 2.0.0 randomTest p-values)",
+            $"Epoch {AstroCalendar.YearText(_year)}; mean obliquity {_epoch?.ObliquityDeg.ToString("F4", Inv)} deg; lines: Sun and Moon {_limb.ToString().ToLowerInvariant()}, Moon {_moonMode}",
+            "declination = horizon point, refraction removed (Bennett); +/- taken as one standard deviation",
+        };
+        string text = Curvigram.TableText(_rows, _test, settings);
+        try
+        {
+            await Clipboard.Default.SetTextAsync(text);
+            _message = $"Copied {_rows.Count} rows to the clipboard.";
+        }
+        catch (Exception ex) { _message = "Could not copy: " + ex.Message; }
+    }
+
+    // ------------------------------------------------------------ plot
+
+    private const double W = 640, XL = 46, XR = 630, PT = 16, PB = 206, ZT = 238, ZB = 354;
+
+    private (double Lo, double Hi) PlotRange()
+    {
+        var c = _test ?? _curve!;
+        double lo = c.DataLoDeg, hi = c.DataHiDeg;
+        if (_range == "all")
+            foreach (var l in _lines) { lo = Math.Min(lo, l.DeclinationDeg - 2); hi = Math.Max(hi, l.DeclinationDeg + 2); }
+        if (hi - lo < 20) { double m = (lo + hi) / 2; lo = m - 10; hi = m + 10; }
+        return (Math.Max(-90, lo), Math.Min(90, hi));
+    }
+
+    private MarkupString Plot()
+    {
+        var c = _test ?? _curve!;
+        var (x0, x1) = PlotRange();
+        bool tested = _test != null;
+        double h = tested ? 384 : 236;
+        double Px(double d) => XL + (d - x0) / (x1 - x0) * (XR - XL);
+        bool In(double d) => d >= x0 && d <= x1;
+
+        double ymax = 0;
+        for (int i = 0; i < c.X.Length; i++)
+            if (In(c.X[i])) ymax = Math.Max(ymax, Math.Max(c.Observed[i], tested ? c.Upper![i] : 0));
+        ymax = ymax <= 0 ? 1 : ymax * 1.1;
+        double Py(double y) => PB - y / ymax * (PB - PT);
+
+        var sb = new StringBuilder();
+        // At least 600 px wide, so its 9–10 px labels stay readable on a phone: there the plot scrolls sideways in its frame.
+        sb.Append("<div class=\"data-wrap\">");
+        sb.Append(Inv, $"<svg class=\"path-sketch\" style=\"max-width:none;min-width:600px\" viewBox=\"0 0 {W} {h}\" role=\"img\" aria-label=\"Curvigram of declinations with target lines\">");
+        // Frame and x ticks.
+        double span = x1 - x0, tick = span > 60 ? 10 : span > 24 ? 5 : 2;
+        foreach (var (top, bottom) in tested ? new[] { (PT, PB), (ZT, ZB) } : new[] { (PT, PB) })
+        {
+            sb.Append(Inv, $"<rect x=\"{XL}\" y=\"{top}\" width=\"{XR - XL}\" height=\"{bottom - top}\" fill=\"none\" stroke=\"#22314d\"/>");
+            for (double d = Math.Ceiling(x0 / tick) * tick; d <= x1; d += tick)
+                sb.Append(Inv, $"<line x1=\"{F(Px(d))}\" y1=\"{bottom}\" x2=\"{F(Px(d))}\" y2=\"{bottom + 4}\" stroke=\"#8fa6c6\"/>");
+        }
+        double axisY = tested ? ZB : PB;
+        for (double d = Math.Ceiling(x0 / tick) * tick; d <= x1; d += tick)
+            Text(sb, Px(d), axisY + 15, "#8fa6c6", 10, d.ToString("+0;−0;0", Inv), "middle");
+        Text(sb, (XL + XR) / 2, axisY + 28, "#8fa6c6", 10, "Declination (°)", "middle");
+        Text(sb, 4, PT + 10, "#8fa6c6", 10, "density", "start");
+
+        // Envelope and random-run mean.
+        if (tested)
+        {
+            sb.Append("<path fill=\"rgba(160,180,210,0.22)\" stroke=\"none\" d=\"");
+            Band(sb, c.X, c.Upper!, c.Lower, In, Px, Py);
+            sb.Append("\"/>");
+            sb.Append("<path fill=\"none\" stroke=\"#a3b9d3\" stroke-width=\"1\" stroke-dasharray=\"4 3\" d=\"");
+            Line(sb, c.X, c.NullMean!, In, Px, Py);
+            sb.Append("\"/>");
+        }
+        Targets(sb, Px, In, PT, PB, labels: true);
+        // Observed curvigram and a rug of the structures.
+        sb.Append("<path fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.8\" d=\"");
+        Line(sb, c.X, c.Observed, In, Px, Py);
+        sb.Append("\"/>");
+        foreach (var r in c.Reduced)
+            if (In(r.DeclinationDeg))
+                sb.Append(Inv, $"<line x1=\"{F(Px(r.DeclinationDeg))}\" y1=\"{PB - 7}\" x2=\"{F(Px(r.DeclinationDeg))}\" y2=\"{PB}\" stroke=\"#ffb35c\" stroke-width=\"1\"/>");
+
+        if (tested)
+        {
+            double zmin = -2, zmax = 3;
+            for (int i = 0; i < c.X.Length; i++)
+            {
+                if (!In(c.X[i])) continue;
+                foreach (var v in new[] { c.Z![i], c.ZUpper![i], c.ZLower?[i] ?? double.NaN })
+                    if (double.IsFinite(v)) { zmin = Math.Min(zmin, v); zmax = Math.Max(zmax, v); }
+            }
+            zmin = Math.Max(zmin, -10); zmax += 0.15 * (zmax - zmin);
+            double Zy(double z) => ZB - (Math.Clamp(z, zmin, zmax) - zmin) / (zmax - zmin) * (ZB - ZT);
+            Text(sb, 4, ZT + 10, "#8fa6c6", 10, "z (σ)", "start");
+            double zt = zmax - zmin > 20 ? 5 : zmax - zmin > 8 ? 2 : 1;
+            for (double z = Math.Ceiling(zmin / zt) * zt; z <= zmax; z += zt)
+            {
+                sb.Append(Inv, $"<line x1=\"{XL - 4}\" y1=\"{F(Zy(z))}\" x2=\"{XL}\" y2=\"{F(Zy(z))}\" stroke=\"#8fa6c6\"/>");
+                Text(sb, XL - 6, Zy(z) + 3, "#8fa6c6", 9, (Math.Abs(z) < 1e-9 ? 0 : z).ToString("0;−0", Inv), "end");
+            }
+            sb.Append("<path fill=\"rgba(160,180,210,0.22)\" stroke=\"none\" d=\"");
+            Band(sb, c.X, c.ZUpper!, c.ZLower, In, Px, Zy, zmin);
+            sb.Append("\"/>");
+            sb.Append(Inv, $"<line x1=\"{XL}\" y1=\"{F(Zy(0))}\" x2=\"{XR}\" y2=\"{F(Zy(0))}\" stroke=\"#a3b9d3\" stroke-dasharray=\"4 3\"/>");
+            Targets(sb, Px, In, ZT, ZB, labels: false);
+            sb.Append("<path fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.6\" d=\"");
+            Line(sb, c.X, c.Z!, In, Px, Zy);
+            sb.Append("\"/>");
+            var placed = new List<(double X0, double X1, double Y)>();
+            foreach (var p in _test!.Peaks)
+            {
+                if (!In(p.DeclinationDeg)) continue;
+                sb.Append(Inv, $"<circle cx=\"{F(Px(p.DeclinationDeg))}\" cy=\"{F(Zy(p.Z))}\" r=\"2.5\" fill=\"#ffb35c\"/>");
+                // Near the right edge the label goes to the left of the peak, or it would run off the plot; a label that
+                // would cover one already drawn moves down a line (about 6 units a character at size 10).
+                string label = $"{Dec(p.DeclinationDeg)}° {p.Z.ToString("F1", Inv)}σ";
+                bool left = Px(p.DeclinationDeg) > XR - 90;
+                double x = Px(p.DeclinationDeg) + (left ? -4 : 4), w = label.Length * 6;
+                double lx0 = left ? x - w : x, lx1 = left ? x : x + w, y = Math.Max(ZT + 10, Zy(p.Z) - 4);
+                while (placed.Any(b => lx0 < b.X1 && b.X0 < lx1 && Math.Abs(b.Y - y) < 11) && y < ZB - 4) y += 12;
+                placed.Add((lx0, lx1, y));
+                Text(sb, x, y, "#ffb35c", 10, label, left ? "end" : "start");
+            }
+        }
+        sb.Append("</svg></div>");
+        return new MarkupString(sb.ToString());
+    }
+
+    private void Targets(StringBuilder sb, Func<double, double> px, Func<double, bool> inRange, double top, double bottom, bool labels)
+    {
+        var shown = new List<(double X, string Name, string Colour)>();
+        foreach (var t in _lines)
+        {
+            if (!inRange(t.DeclinationDeg)) continue;
+            string colour = t.Group switch { "sun" => "#ffcc55", "moon" => "#7fc4ff", _ => "#ff9ad5" };
+            string dash = t.Geocentric ? " stroke-dasharray=\"2 3\"" : "";
+            double x = px(t.DeclinationDeg);
+            string title = System.Net.WebUtility.HtmlEncode($"{t.Name}: {Dec(t.DeclinationDeg)}° ({t.Note})");
+            sb.Append(Inv, $"<line x1=\"{F(x)}\" y1=\"{top}\" x2=\"{F(x)}\" y2=\"{bottom}\" stroke=\"{colour}\" stroke-width=\"1\" opacity=\"0.8\"{dash}><title>{title}</title></line>");
+            shown.Add((x, t.Name, colour));
+        }
+        if (!labels) return;
+        // Rotated labels are about 10 units wide: lines closer than that share one label (names joined, or the first
+        // and a count when that gets longer than the panel), so no two labels are drawn over each other.
+        shown.Sort((a, b) => a.X.CompareTo(b.X));
+        for (int i = 0; i < shown.Count;)
+        {
+            int j = i + 1;
+            while (j < shown.Count && shown[j].X - shown[i].X < LabelGap) j++;
+            var names = shown.Skip(i).Take(j - i).Select(g => g.Name).Distinct().ToList();
+            string text = string.Join(" · ", names);
+            if (text.Length > 38) text = names[0] + $" +{names.Count - 1}";
+            sb.Append(Inv, $"<text transform=\"translate({F(shown[i].X - 2)},{top + 4}) rotate(-90)\" fill=\"{shown[i].Colour}\" font-size=\"9\" text-anchor=\"end\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+            i = j;
+        }
+    }
+
+    private const double LabelGap = 11;
+
+    private static void Line(StringBuilder sb, double[] x, double[] y, Func<double, bool> inRange, Func<double, double> px, Func<double, double> py)
+    {
+        bool pen = false;
+        for (int i = 0; i < x.Length; i++)
+        {
+            if (!inRange(x[i]) || !double.IsFinite(y[i])) { pen = false; continue; }
+            sb.Append(pen ? 'L' : 'M').Append(F(px(x[i]))).Append(' ').Append(F(py(y[i])));
+            pen = true;
+        }
+    }
+
+    /// <summary>Closed outlines between the upper and lower bounds (lower = <paramref name="floor"/> for a one-tailed test).</summary>
+    private static void Band(StringBuilder sb, double[] x, double[] up, double[]? low, Func<double, bool> inRange,
+        Func<double, double> px, Func<double, double> py, double floor = 0)
+    {
+        int i = 0;
+        while (i < x.Length)
+        {
+            if (!inRange(x[i]) || !double.IsFinite(up[i])) { i++; continue; }
+            int a = i;
+            while (i < x.Length && inRange(x[i]) && double.IsFinite(up[i])) i++;
+            int b = i - 1;
+            for (int k = a; k <= b; k++) sb.Append(k == a ? 'M' : 'L').Append(F(px(x[k]))).Append(' ').Append(F(py(up[k])));
+            for (int k = b; k >= a; k--)
+            {
+                double lo = low is null || !double.IsFinite(low[k]) ? floor : low[k];
+                sb.Append('L').Append(F(px(x[k]))).Append(' ').Append(F(py(lo)));
+            }
+            sb.Append('Z');
+        }
+    }
+
+    private static void Text(StringBuilder sb, double x, double y, string fill, int size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{F(x)}\" y=\"{F(y)}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    private string Legend()
+    {
+        var s = "White: the curvigram (sum of the structures' normal curves, per degree); orange ticks: each structure's δ. ";
+        if (_test != null)
+            s += "Grey band: where 95 % of curves fall when the same structures face random azimuths (observed run pooled in, as skyscapeR 2.0); "
+               + "dashed: their mean. Lower panel: the same as z-scores, (curve − mean of the random runs) / their standard deviation (skyscapeR 0.2.2). ";
+        s += "Lines: yellow Sun (solstices, equinox, the two mid-points in time between the solstices), blue Moon (mean standstill limits ε ± i; "
+           + "solid as seen here with the mean parallax, dotted geocentric), pink stars, all at the epoch; hold or hover on a line for its value.";
+        return s;
+    }
+
+    private static string F(double v) => v.ToString("0.#", Inv);
+    private static string Dec(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F2", Inv);
+    private static string P(double p) => p < 0.001 ? p.ToString("0.0000", Inv) : p.ToString("0.000", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+}

@@ -1,10 +1,21 @@
 @inherits LayoutComponentBase
+@using AstroTool.Services
+@inject NavigationManager Nav
+@inject AstronomyService Astronomy
+@inject SkySettings Settings
+@inject LocationService Places
+@inject AlertService Alerts
+@inject UiActions Actions
+@inject TourService Tours
+@inject IJSRuntime JS
+@implements IDisposable
 
-<div class="astro-app">
+<div class="astro-app @(NightVision.Enabled ? "night" : "")">
     <main class="astro-main">
         @Body
     </main>
     <NavMenu />
+    <AstroTool.Components.Tour.TourCard />
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
@@ -12,3 +23,33 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private DotNetObjectReference<UiActions>? _actions;
+
+    protected override void OnInitialized()
+    {
+        Places.Restore();
+        NightVision.Changed += OnNight;
+        _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
+    }
+
+    private void OnNight() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _actions = DotNetObjectReference.Create(Actions);
+            await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
+#if ANDROID
+            // First run on a phone: use where the observer actually is.
+            if (!Places.HasSaved) _ = Places.UseGpsAsync();
+#endif
+        }
+        catch (Exception ex) { AppLog.Error("MainLayout.RegisterActions", ex); }
+    }
+
+    public void Dispose() { _actions?.Dispose(); NightVision.Changed -= OnNight; }
+}

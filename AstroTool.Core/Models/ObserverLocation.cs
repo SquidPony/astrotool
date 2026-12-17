@@ -13,7 +13,8 @@ public class ObserverLocation
         Latitude = 40.7128,   // New York City
         Longitude = -74.0060,
         AltitudeMeters = 10,
-        Name = "New York, NY"
+        Name = "New York, NY",
+        TimeZoneId = "America/New_York",
     };
 
     public override string ToString() =>

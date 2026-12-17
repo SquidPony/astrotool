@@ -1,0 +1,55 @@
+@using AstroTool.Core.Sky
+
+@* Date and time entry that works for any era (DateTime pickers stop at year 1). Year is historical (with BCE). *@
+<div class="datefields">
+    <input class="astro-input df-day" type="number" min="1" max="31" value="@Value.Day" @onchange="e => Set(day: Int(e))" aria-label="Day" />
+    <select class="astro-input df-month" value="@Value.Month" @onchange="e => Set(month: Int(e))" aria-label="Month">
+        @for (int m = 1; m <= 12; m++)
+        {
+            <option value="@m">@TimeText.MonthName(m)</option>
+        }
+    </select>
+    <input class="astro-input df-year" type="number" min="1" max="9999" value="@HistYear" @onchange="e => SetYear(Int(e), Bce)" aria-label="Year" />
+    <select class="astro-input df-era" value="@(Bce ? "BCE" : "CE")" @onchange="SetEra" aria-label="Era">
+        <option value="CE">CE</option>
+        <option value="BCE">BCE</option>
+    </select>
+    <input class="astro-input df-time" type="time" value="@($"{Value.Hour:00}:{Value.Minute:00}")" @onchange="SetTime" aria-label="Time" />
+</div>
+
+@code {
+    /// <summary>Wall-clock date on the observer's clock, astronomical year numbering inside.</summary>
+    [Parameter] public CalendarDate Value { get; set; }
+    [Parameter] public EventCallback<CalendarDate> ValueChanged { get; set; }
+
+    private bool Bce => Value.Year <= 0;
+    private int HistYear => Value.Year <= 0 ? 1 - Value.Year : Value.Year;
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var v) ? v : 1;
+
+    private Task SetYear(int historical, bool bce)
+    {
+        historical = Math.Clamp(historical, 1, 9999);
+        return Set(year: bce ? 1 - historical : historical);
+    }
+
+    private Task SetEra(ChangeEventArgs e) => SetYear(HistYear, e.Value?.ToString() == "BCE");
+
+    private Task SetTime(ChangeEventArgs e)
+    {
+        var parts = (e.Value?.ToString() ?? "").Split(':');
+        if (parts.Length < 2 || !int.TryParse(parts[0], out var h) || !int.TryParse(parts[1], out var m)) return Task.CompletedTask;
+        return Set(hour: h, minute: m);
+    }
+
+    private Task Set(int? year = null, int? month = null, int? day = null, int? hour = null, int? minute = null)
+    {
+        var v = Value with
+        {
+            Year = year ?? Value.Year, Month = Math.Clamp(month ?? Value.Month, 1, 12), Day = Math.Clamp(day ?? Value.Day, 1, 31),
+            Hour = Math.Clamp(hour ?? Value.Hour, 0, 23), Minute = Math.Clamp(minute ?? Value.Minute, 0, 59), Second = 0,
+        };
+        Value = v;
+        return ValueChanged.InvokeAsync(v);
+    }
+}

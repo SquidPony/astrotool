@@ -1,0 +1,79 @@
+@using System.Net
+@using System.Text.RegularExpressions
+@using AstroTool.Services
+@inject TourService Tours
+@inject NavigationManager Nav
+@implements IDisposable
+
+@* Caption card of the running guided tour. Sits over any page; small, and can be folded away. *@
+@if (Tours.Active is { } tour && Tours.Step is { } step)
+{
+    <div class="tour-card @(OnSky ? "on-sky" : "") @(OnSky && step.At == "top" ? "at-top" : "") @(_folded ? "folded" : "")" role="dialog" aria-label="Guided tour">
+        <div class="tour-head">
+            <button class="tour-fold" title="@(_folded ? "Show the caption" : "Fold the caption away")" @onclick="() => _folded = !_folded">
+                <span class="tour-count">@(Tours.Index + 1)/@tour.Steps.Count</span>
+                <span class="tour-title">@step.Title</span>
+                <span class="tour-chev">@(_folded ? "▴" : "▾")</span>
+            </button>
+            @if (_folded)
+            {
+                <button class="tour-btn" title="Back" disabled="@(Tours.Busy || Tours.Index == 0)" @onclick="Tours.Back">‹</button>
+                <button class="tour-btn" title="Next" disabled="@(Tours.Busy || Tours.IsLast)" @onclick="Tours.Next">›</button>
+            }
+            <button class="tour-btn" title="Close the tour and return to your own place and time" @onclick="() => Tours.Close()">✕</button>
+        </div>
+        @if (!_folded)
+        {
+            <div class="tour-text">@((MarkupString)Html(step.Text))</div>
+            @if (Tours.Error != null)
+            {
+                <div class="tour-err">This step could not be shown: @Tours.Error</div>
+            }
+            <div class="tour-foot">
+                <span class="tour-name">@tour.Title</span>
+                <button class="tour-nav" disabled="@(Tours.Busy || Tours.Index == 0)" @onclick="Tours.Back">Back</button>
+                @if (Tours.IsLast)
+                {
+                    <button class="tour-nav" title="End the tour but keep this place, date and layers to explore" @onclick="() => Tours.Close(restore: false)">Stay here</button>
+                    <button class="tour-nav primary" title="End the tour and return to your own place and time" @onclick="() => Tours.Close()">Finish</button>
+                }
+                else
+                {
+                    <button class="tour-nav primary" disabled="@Tours.Busy" @onclick="Tours.Next">Next</button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private bool _folded;
+
+    private bool OnSky
+    {
+        get
+        {
+            string page = Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0];
+            return page is "" or "sky" or "solar-system";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Tours.Changed += OnChanged;
+        Nav.LocationChanged += OnLocation;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private void OnLocation(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    // Captions are plain text; *asterisks* mark control names.
+    private static string Html(string text) =>
+        Regex.Replace(WebUtility.HtmlEncode(text), @"\*([^*\n]+)\*", "<b>$1</b>").Replace("\n", "<br>");
+
+    public void Dispose()
+    {
+        Tours.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocation;
+    }
+}
