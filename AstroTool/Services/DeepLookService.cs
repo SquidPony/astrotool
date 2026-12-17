@@ -4,7 +4,7 @@ namespace AstroTool.Services;
 
 /// <summary>
 /// The famous pictures of the "Famous deep looks" layer (<see cref="DeepLookImageSource"/>), cached in the app's cache
-/// directory under "looks" (64 MB, least recently used dropped first; separate from the survey photos). Fetches only
+/// directory under "looks" (96 MB, least recently used dropped first; separate from the survey photos). Fetches only
 /// when the user taps "Show the picture". The client never follows redirects by itself: the source follows a
 /// redirect only to the same host.
 /// </summary>

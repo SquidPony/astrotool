@@ -34,6 +34,8 @@ public class CreditsTests
     [InlineData("<b>OpenNGC</b> by Mattia Verga (github.com/mattiaverga/OpenNGC), CC BY-SA 4.0")]
     [InlineData("<b>d3-celestial</b> © 2015 Olaf Frohn, BSD 3-Clause licence")]
     [InlineData("pictures from <b>ESA/Hubble</b> (esahubble.org), <b>ESA/Webb</b> (esawebb.org) and <b>ESO</b> (eso.org), each under the Creative Commons Attribution 4.0 licence (CC BY 4.0, creativecommons.org/licenses/by/4.0/) with the credit line its publisher gives")] // famous deep looks
+    [InlineData("The Nancy Grace Roman Space Telescope's first images (released 7 December 2026) are from <b>NASA and STScI</b> (stsci.edu), processed at STScI and Caltech/IPAC: no copyright is claimed on them and they may be used freely as in the public domain (STScI Content Use Policy, stsci.edu/copyright); NASA and STScI ask to be credited, and the full credit line is shown under each picture.")] // Roman's first images
+    [InlineData("Their use here does not imply endorsement by ESA, NASA, CSA, STScI, Caltech/IPAC, ESO or the EHT Collaboration.")]
     public void Settings_names_the_source(string credit) => Assert.Contains(credit, Settings);
 
     [Fact]
