@@ -1366,3 +1366,13 @@ AVM metadata; web/ has the pages read).
   `gridPlanes` now uses each edge's own distance from the view point. Owner confirmed the spot.
 - Bottom tabs: one 40 px row (icon beside label; 11 px labels under 380 px wide). Live-sky bar: one row in portrait.
 - Checked at 411x891, 360x800 and 891x411 in the Windows build (CDP); not yet seen on the phone itself.
+
+## Roman first images in famous deep looks (2026-12-16, owner request; merged ec0d6b6, Fable subagent)
+- 6 of Roman's 7 first images (released 2026-12-07): Carina (Gum 31), Abell 3128, Fornax A, LMC bar, Milky Way core
+  (28 fields, ~3°), Orion Nebula. Centre/size/PA from each JPEG's own WCS, checked against DSS2/2MASS. Beta Carinae
+  (coronagraph video) left out. Licence: STScI content-use policy, public domain with credit. Notes:
+  docs/research/famous-deep-looks.md, DECISIONS.md 2026-12-16. 1019 tests pass; all six pictures download (sizes match).
+- Seen on screen: Roman Orion frame around M42 (Windows, phone size). Other in-app checks: TESTS-DEFERRED.md.
+- Owner questions (defaults applied): 8 MB picture cap for the 6 MB Milky Way core; "Roman: X" names + search bonus only
+  for prefix matches; longer layer label "Famous deep looks (Hubble, Webb, Roman…)".
+- 1.20.1 release: notes in scratchpad body1.md, target cdbb45e; waiting on the owner's OK to push.
