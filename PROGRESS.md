@@ -1360,7 +1360,7 @@ AVM metadata; web/ has the pages read).
   AstroTool.apk SHA-256 ad09be70c16a72ed7338c915ec339fd5bcf41ea320225b0022f5e88fa751ca14, download link verified) and
   installed on the owner's phone 13:56 (versionName 1.20.0; not launched). Next: the phone checks in TESTS-DEFERRED.md.
 
-## Horizon cheated down, slimmer bottom bars (2026-12-16, owner request; 1.20.1 = cdbb45e, on the phone; owner: "Looks right". Release notes ready, waiting on push OK)
+## Horizon cheated down, slimmer bottom bars (2026-12-16, owner request; 1.20.1 = cdbb45e, on the phone; owner: "Looks right". released 2026-12-17)
 - sky.js `VIEW_CHEAT = 0.2`: off the live sky the view direction (crosshair, readout, centring) is drawn 20% of the
   canvas height below the middle, so the horizon sits ~75% down in portrait (~85% in landscape). Live sky/chart: centred.
   `gridPlanes` now uses each edge's own distance from the view point. Owner confirmed the spot.
@@ -1375,4 +1375,4 @@ AVM metadata; web/ has the pages read).
 - Seen on screen: Roman Orion frame around M42 (Windows, phone size). Other in-app checks: TESTS-DEFERRED.md.
 - Owner questions (defaults applied): 8 MB picture cap for the 6 MB Milky Way core; "Roman: X" names + search bonus only
   for prefix matches; longer layer label "Famous deep looks (Hubble, Webb, Roman…)".
-- 1.20.1 release: notes in scratchpad body1.md, target cdbb45e; waiting on the owner's OK to push.
+- 1.20.1 released 2026-12-17 (v1.20.1 on GitHub, latest, AstroTool.apk SHA-256 28d54c4e…; branch pushed through 3f6b2a9).
