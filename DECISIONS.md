@@ -26,6 +26,10 @@ per-entry values: docs/research/famous-deep-looks.md, "Roman Space Telescope fir
 - **Limits raised**: per-picture cap 4 MB → 8 MB (the Milky Way core's smallest full-frame JPEG is 6.0 MB; the other
   five are 2.7 to 3.6 MB), cache 64 MB → 96 MB (26 pictures, about 49 MB). New allowed host: exactly `stsci-opo.org`
   (STScI's outreach image host), same https, port, redirect and content checks.
+- **Names start "Roman: "** ("Roman: Orion Nebula"), with aliases "Roman Orion", "Roman Carina" and so on, and
+  **search now prefers a picture only when its name or alias starts with what was typed**; a match inside the name
+  gets no bonus. Otherwise "Orion Nebula" listed Roman's picture ahead of M42 (catalogued as "Great Orion Nebula").
+  The object's own catalogue names (NGC 1316, Fornax A, Large Magellanic Cloud) are not aliases of the picture.
 - **Frame size limit in the tests raised from 2° to 4°**: the Milky Way core is 2.98° × 3.29°. The sky view builds
   frames on the tangent plane, as the pictures are, so a frame this large is still drawn true. Its DSS comparison is
   capped at 3° (the survey photo's limit), so there the frame outline is not drawn (it would be larger than the photo).
