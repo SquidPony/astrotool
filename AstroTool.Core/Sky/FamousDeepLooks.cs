@@ -16,7 +16,8 @@ public sealed record LookPublisher(string Name, string Host, string TermsUrl);
 
 /// <summary>
 /// One famous deep picture: where it was taken (J2000/ICRS centre of the picture, its size and turn), why it is famous,
-/// and the publisher's picture with the exact credit line and licence. Sources for every value:
+/// and the publisher's picture with the exact credit line and licence (CC BY 4.0, or public domain with a credit
+/// requested for NASA/STScI's Roman pictures). Sources for every value:
 /// docs/research/famous-deep-looks.md.
 /// </summary>
 /// <param name="Key">Short id; the sky view and the details sheet use <see cref="Id"/> ("look:" + key).</param>
@@ -32,7 +33,7 @@ public sealed record LookPublisher(string Name, string Host, string TermsUrl);
 /// <param name="Facts">One or two plain sentences on why it is famous (facts from <see cref="FactsSource"/> only).</param>
 /// <param name="PositionSource">Where the centre, size and turn come from.</param>
 /// <param name="ImageUrl">The publisher's JPEG (downloaded only when the user taps; never bundled).</param>
-/// <param name="ImageBytes">Size of that JPEG when it was checked (2026-12-12), for the "~N MB" on the button.</param>
+/// <param name="ImageBytes">Size of that JPEG when it was checked (2026-12-12; Roman 2026-12-16), for the "~N MB" on the button.</param>
 /// <param name="Credit">The credit line exactly as the publisher gives it under the picture.</param>
 /// <param name="PageUrl">The publisher's page for the picture (caption, credit, other sizes).</param>
 public sealed record DeepLook(
@@ -75,8 +76,10 @@ public sealed record DeepLook(
 
 /// <summary>
 /// The famous deep pictures for the optional "Famous deep looks" sky layer (off by default; DECISIONS.md 2026-12-12).
-/// Pictures only from publishers whose terms allow reuse with a credit line: ESA/Hubble, ESA/Webb and ESO, all
-/// Creative Commons Attribution 4.0. The picture is fetched only when the user asks (<see cref="DeepLookImageSource"/>).
+/// Pictures only from publishers whose terms allow reuse with a credit line: ESA/Hubble, ESA/Webb and ESO (all
+/// Creative Commons Attribution 4.0) and NASA/STScI for the Roman Space Telescope's first images (no copyright claimed,
+/// "may be freely used as in the public domain", credit requested; DECISIONS.md 2026-12-16). The picture is fetched
+/// only when the user asks (<see cref="DeepLookImageSource"/>).
 /// </summary>
 public static class FamousDeepLooks
 {
@@ -84,13 +87,20 @@ public static class FamousDeepLooks
     public static readonly LookPublisher EsaWebb = new("ESA/Webb", "cdn.esawebb.org", "https://esawebb.org/copyright/");
     public static readonly LookPublisher Eso = new("ESO", "cdn.eso.org", "https://www.eso.org/public/outreach/copyright/");
 
+    /// <summary>STScI's outreach pictures (Roman): the image pages are on www.stsci.edu, the files on stsci-opo.org.</summary>
+    public static readonly LookPublisher NasaStsci = new("NASA/STScI", "stsci-opo.org", "https://www.stsci.edu/copyright");
+
     public const string CcBy4 = "CC BY 4.0";
     public const string CcBy4Url = "https://creativecommons.org/licenses/by/4.0/";
+    /// <summary>STScI's Content Use Policy: no copyright claimed, free to use as in the public domain, NASA and STScI to be acknowledged.</summary>
+    public const string PublicDomainCredit = "Public domain (credit requested)";
+    public const string StsciPolicyUrl = "https://www.stsci.edu/copyright";
 
     /// <summary>The only hosts pictures are fetched from (exact names, https only).</summary>
-    public static readonly IReadOnlyList<string> ImageHosts = [EsaHubble.Host, EsaWebb.Host, Eso.Host];
+    public static readonly IReadOnlyList<string> ImageHosts = [EsaHubble.Host, EsaWebb.Host, Eso.Host, NasaStsci.Host];
 
     private const string Hst = "Hubble Space Telescope", Jwst = "James Webb Space Telescope", Eht = "Event Horizon Telescope";
+    private const string RomanTelescope = "Nancy Grace Roman Space Telescope";
     private const string AvmHubble = "ESA/Hubble image page, Coordinates (the picture's own position, field of view and orientation)";
     private const string AvmWebb = "ESA/Webb image page, Coordinates (the picture's own position, field of view and orientation)";
 
@@ -107,10 +117,28 @@ public static class FamousDeepLooks
             $"The picture's frame, {size} (ESA/Webb image metadata).", facts, factsSource, AvmWebb,
             url, bytes, credit, CcBy4, CcBy4Url, page, EsaWebb);
 
+    /// <summary>
+    /// One of Roman's first images (released 7 December 2026). Centre, size and turn from the WCS in the JPEG's own
+    /// metadata (the frame's middle pixel, not the reference pixel), each checked against a survey cutout: research doc.
+    /// <paramref name="page"/> and <paramref name="file"/> are STScI's ids of the image page and of the 2000-pixel JPEG.
+    /// Names start "Roman: " so that a search for the object itself ("Orion Nebula", "Fornax A") lists the object first.
+    /// </summary>
+    private static DeepLook Roman(string key, string name, string[] aka, string ra, string dec, double w, double h, double pa,
+        string facts, string size, string page, string file, long bytes, string credit) =>
+        new("roman-" + key, name, aka, 2026, RomanTelescope, "WFI (Wide Field Instrument)", ra, dec, LookShape.Rectangle, w, h, Norm(pa),
+            $"The picture's whole frame, {size} (from the coordinates stored in the picture file); the mosaic leaves the frame's corners empty.",
+            facts, "STScI/NASA release of 7 December 2026 (the image page's caption and Fast Facts)",
+            "The picture's own world coordinates (metadata in STScI's JPEG): the frame's centre and the direction of its top, checked against DSS2/2MASS",
+            $"https://stsci-opo.org/STScI-{file}.jpg", bytes, credit, PublicDomainCredit, StsciPolicyUrl,
+            $"https://www.stsci.edu/contents/media/images/{page}", NasaStsci);
+
+    private const string RomanCredit = "NASA, STScI, Caltech/IPAC; Image Processing: ";
+
     private static double Norm(double pa) => ((pa % 360) + 360) % 360;
 
     /// <summary>
-    /// The list, deepest fields first, then the clusters, the Webb and Hubble showpieces and the two black holes.
+    /// The list, deepest fields first, then the clusters, the Webb and Hubble showpieces, the two black holes and
+    /// Roman's first images.
     /// Position angles: the publishers' pages say "North is X° left/right of vertical"; the picture's top is then at
     /// PA −X (left) or +X (right), east of north (checked on Stephan's Quintet and the Andromeda panorama: research doc).
     /// </summary>
@@ -251,6 +279,36 @@ public static class FamousDeepLooks
             "SIMBAD, NAME Sgr A* (VLBI position 17 45 40.036 -29 00 28.17)",
             "https://cdn.eso.org/images/large/eso2208-eht-mwa.jpg", 571_188,
             "EHT Collaboration", CcBy4, CcBy4Url, "https://www.eso.org/public/images/eso2208-eht-mwa/", Eso),
+        Roman("carina", "Roman: Carina Nebula Complex (Gum 31)", ["Roman Carina", "Roman Carina Nebula", "Gum 31", "Carina Nebula Complex", "Roman first images"],
+            "10 38 13.23", "-58 34 35.1", 83.75, 52.08, 79.7,
+            "One of Roman's first images (released 7 December 2026), taken on 23 October 2026 during commissioning: a billion-pixel mosaic of part of the Carina Nebula Complex, made in 9 hours, with the bubble Gum 31, carved by massive stars, near its centre. A preview of Roman's Galactic Plane Survey.",
+            "83.75′ × 52.08′", "01M8PNH1R695ME1QFH6XFKF164", "01M8XXBV6589HK6PDE6W0Q163B", 3_561_588,
+            RomanCredit + "Joseph DePasquale (STScI), Alyssa Pagan (STScI), Robert L. Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)"),
+        Roman("abell3128", "Roman: Abell 3128", ["Roman Abell 3128", "Abell 3128", "ACO 3128", "Roman deep field", "Roman first images"],
+            "03 30 35.91", "-52 35 29.6", 56.19, 38.06, 284.5,
+            "One of Roman's first images (released 7 December 2026), taken on 26 and 27 October 2026 during commissioning: a deep field centred on Abell 3128, a cluster of a few hundred galaxies about 800 million light-years away, with hundreds of thousands of galaxies behind it. A preview of the High-Latitude Wide-Area Survey.",
+            "56.19′ × 38.06′", "01M8PR7VW15VN734N59F9GHHET", "01M8YEMK659BN4196TCBV7WECY", 2_747_812,
+            "NASA, Caltech/IPAC, STScI; Image Processing: Robert L. Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Joseph DePasquale (STScI), Dario Fadda (STScI), Vihang Mehta (Caltech/IPAC), Maxime Rizzo (NASA-GSFC)"),
+        Roman("fornax-a", "Roman: Fornax A (NGC 1316)", ["Roman Fornax A", "Roman NGC 1316", "Roman first images"],
+            "03 22 43.61", "-37 14 49.9", 55.43, 36.62, 303.0,
+            "One of Roman's first images (released 7 December 2026), taken on 10 November 2026 during commissioning: the lenticular galaxy NGC 1316 (Fornax A), about 65 million light-years away, with the haze of stars and concentric shells that tell of past mergers, and the spiral NGC 1317 beside it, in a single 9-hour frame.",
+            "55.43′ × 36.62′", "01M8PPJS9E6ZSF1JZAN96VHMBM", "01M8Y2ZAZZD6E7TYB794ZE8H14", 2_679_642,
+            RomanCredit + "Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert L. Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)"),
+        Roman("lmc", "Roman: Large Magellanic Cloud bar", ["Roman LMC", "Roman Large Magellanic Cloud", "LMC bar", "Roman first images"],
+            "05 21 21.09", "-69 30 23.9", 95.71, 57.15, 82.1,
+            "One of Roman's first images (released 7 December 2026), taken on 9 and 10 November 2026 during commissioning, at first for calibration: the dense bar of stars of the Large Magellanic Cloud, 163,000 light-years away. About 28 hours of observing caught 10 to 15 million stars, among them variable stars and dense clusters.",
+            "95.71′ × 57.15′", "01M8PM9JKER78TDVV13JWZ9ATC", "01M8XVRSQTP6S92R908DYATP5C", 3_627_264,
+            RomanCredit + "Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert L. Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC), Rachel Akeson (Caltech/IPAC), Andrea Bellini (STScI)"),
+        Roman("galactic-centre", "Roman: Milky Way core", ["Roman Galactic Center", "Roman Galactic Centre", "Roman Milky Way", "Roman first images"],
+            "17 47 59.78", "-28 56 52.0", 178.75, 197.67, 120.5,
+            "The largest of Roman's first images (released 7 December 2026): 28 fields of view, taken in October 2026 during commissioning, stitched into a mosaic of about 300 million stars around the centre of the Milky Way. Roman will come back to part of this region again and again for its Galactic Bulge Time-Domain Survey.",
+            "178.75′ × 197.67′ (2.98° × 3.29°)", "01M8PYYY8JHFNCGTSHXPYW0YYF", "01M8YHP1KXHR8VGPNA6DAGXQP4", 6_009_604,
+            RomanCredit + "Alyssa Pagan (STScI), Joseph DePasquale (STScI), Robert L. Hurt (Caltech/IPAC), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)"),
+        Roman("orion", "Roman: Orion Nebula", ["Roman Orion", "Roman Orion Nebula", "Roman first images"],
+            "05 35 25.14", "-05 24 59.5", 101.42, 106.05, 29.9,
+            "One of Roman's first images (released 7 December 2026): eight fields of view, taken on 8 October 2026 in an opening in the commissioning schedule, stitched into a view of the Orion Nebula, a busy hub of star and planet formation about 1,400 light-years away.",
+            "101.42′ × 106.05′", "01M8PTXZE1G93VD0VKC93WE705", "01M8YFK0EKRK36T3ECFDYEQGRN", 3_550_437,
+            RomanCredit + "Joseph DePasquale (STScI), Robert L. Hurt (Caltech/IPAC), Alyssa Pagan (STScI), Dario Fadda (STScI), Maxime Rizzo (NASA-GSFC)"),
     ];
 
     private static readonly Dictionary<string, DeepLook> ById = All.ToDictionary(l => l.Id, StringComparer.Ordinal);

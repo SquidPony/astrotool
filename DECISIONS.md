@@ -2,6 +2,38 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-16 Famous deep looks: Roman's first images added
+Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
+per-entry values: docs/research/famous-deep-looks.md, "Roman Space Telescope first images".
+- **Six of the seven added** (the Wide Field Instrument pictures): Carina Nebula Complex (Gum 31), Abell 3128,
+  Fornax A, the Large Magellanic Cloud bar, the Milky Way core (28 fields) and the Orion Nebula. **Beta Carinae left
+  out**: a coronagraph video of starlight being suppressed, with no still picture, field or orientation published.
+- **Licence: public domain, credit requested.** STScI's Content Use Policy (stsci.edu/copyright, linked from every
+  image page and named in each JPEG's metadata): no copyright claimed, "may be freely used as in the public domain",
+  NASA and STScI to be acknowledged; NASA's media guidelines say the same. All six are credited only to NASA, STScI
+  and Caltech/IPAC staff, with no third-party notice. So the 12 December rule "only CC BY 4.0 pictures" becomes
+  "only pictures whose publisher's terms allow reuse with a credit": each entry carries its own licence name and
+  link, and the sheet shows "Public domain (credit requested)" for these.
+- **Frames from each JPEG's own WCS** (AVM metadata in the file: reference value and pixel, full-resolution
+  dimension, 0.11″ scale, rotation), because STScI's pages state no orientation. Centre = the frame's middle pixel
+  through that WCS (the reference pixel is far off-centre); PA of the top computed at the centre. Each was resampled
+  north-up and compared with a DSS2 or 2MASS cutout: all six match. The frame is the whole published rectangle,
+  including the corners the mosaic leaves black.
+- **Full frames, not the cropped versions**: only the full JPEGs carry a complete WCS, and Abell 3128's cropped file
+  has its rotation wrong by 180°.
+- **Called what they are**: "one of Roman's first images", taken during commissioning (October to November 2026),
+  before science operations (from 1 January 2027). Not "raw" (Wikipedia's word): they are finished colour mosaics.
+- **Limits raised**: per-picture cap 4 MB → 8 MB (the Milky Way core's smallest full-frame JPEG is 6.0 MB; the other
+  five are 2.7 to 3.6 MB), cache 64 MB → 96 MB (26 pictures, about 49 MB). New allowed host: exactly `stsci-opo.org`
+  (STScI's outreach image host), same https, port, redirect and content checks.
+- **Names start "Roman: "** ("Roman: Orion Nebula"), with aliases "Roman Orion", "Roman Carina" and so on, and
+  **search now prefers a picture only when its name or alias starts with what was typed**; a match inside the name
+  gets no bonus. Otherwise "Orion Nebula" listed Roman's picture ahead of M42 (catalogued as "Great Orion Nebula").
+  The object's own catalogue names (NGC 1316, Fornax A, Large Magellanic Cloud) are not aliases of the picture.
+- **Frame size limit in the tests raised from 2° to 4°**: the Milky Way core is 2.98° × 3.29°. The sky view builds
+  frames on the tangent plane, as the pictures are, so a frame this large is still drawn true. Its DSS comparison is
+  capped at 3° (the survey photo's limit), so there the frame outline is not drawn (it would be larger than the photo).
+
 ## 2026-12-12 Famous deep looks: an optional layer of the famous deep pictures
 Owner request: mark where the famous deep images were taken (Hubble Deep Field and its Webb successors…), tap to see
 the published picture. Sources and per-entry values: docs/research/famous-deep-looks.md.

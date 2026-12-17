@@ -311,6 +311,15 @@ Sky-view checks assume the default site unless a line names another.
 - Tools › Egyptian decans at phone width (411 px) on the phone itself. [Tier 3] (Windows at 411 and 360 px emulation: both tables scroll sideways inside the card, no page overflow, the identifications table opens: passed 2026-12-11.)
 - An update install over 1.18.x starts with the decan layer off (save-compat unit test passes). [Tier 3] (Windows: the owner's 1.18-era preferences, without the key, started with the layer off and decans.json not fetched: passed 2026-12-11.)
 
+### Famous deep looks: Roman's first images (subagent, 2026-12-16; FamousDeepLooksTests and DeepLookImageTests pass; Windows build compiles; the app was not run)
+- With the layer on, each of the six Roman frames is drawn at the right place, size and turn: Orion's (101′ × 106′, top at PA 30°) centred on the Trapezium with M43 and ι Ori inside it; the Milky Way core's (2.98° × 3.29°, PA 120.5°) with Sgr A*'s own diamond (the EHT entry) inside it, 31′ west of the frame's centre; Fornax A's around NGC 1316; the LMC bar's lying along the bar; Carina's north-west of the Carina Nebula (NGC 3372) around NGC 3324 with Webb's Cosmic Cliffs frame inside it; Abell 3128's in Horologium. [needs app] (Core tests check centre, size, PA and corners against each picture's own WCS, and the objects named here.)
+- The Milky Way core frame (over 3° across) stays a true four-sided frame when zoomed out to the whole sky and near the screen's edge (it is built on the tangent plane with 4 points a side; nothing this large was in the layer before). [needs app]
+- "Show the picture" downloads each of the six from stsci-opo.org (button says ~2.7 to ~3.6 MB, and ~6.0 MB for the Milky Way core), shows it, and the line under it reads "Credit: NASA, STScI, Caltech/IPAC; Image Processing: … · Licence: Public domain (credit requested) · NASA/STScI (terms)"; the licence and terms links open stsci.edu/copyright and the publisher link opens the picture's STScI page, in the system browser. [needs app: the first real download through DeepLookImageSource from this host; fetched by hand 2026-12-16: 200, image/jpeg, no redirect, sizes as listed]
+- The picture as shown has the same orientation as the frame drawn on the sky (the picture's top toward the frame's PA): compare Orion's picture (M43 above the Trapezium) and Fornax A's (NGC 1317 upper left of NGC 1316) with their frames. [needs app]
+- The DSS comparison under a Roman picture: frame outlined for five (Orion's fills over half of the 3° photo); for the Milky Way core no outline is drawn (the frame is larger than the 3° survey photo) and the caption still reads sensibly. [needs app]
+- Search: "Roman" lists the six; "Orion Nebula" lists M42 first and "Roman: Orion Nebula" after it; "Roman Orion" opens the Roman entry; choosing one with the layer off draws only that frame. [needs app] (Core search tests pass.)
+- Settings → credits shows the new NASA/STScI sentence for Roman, and the layer's checkbox reads "Famous deep looks (Hubble, Webb, Roman…)" without wrapping badly at 360 px. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -332,6 +341,8 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 ### Famous deep looks (subagent, 2026-12-12)
 - Phone: the largest pictures (Webb's First Deep Field 3920×4000, JADES, ~3.2 MB each, ~60 MB once decoded) show without stutter in the sheet and memory drops back after another object is picked (the blob URL is released). [needs the phone]
 - Phone portrait at 360–411 px: layer label, sheet, picture, credit and DSS comparison fit without sideways scrolling (Windows 360 px emulation passed 2026-12-12: no overflow). [needs owner: phone upright]
+- Phone: the Milky Way core picture (6.0 MB download, 1809 × 2000) downloads within the 90 s limit on mobile data and shows without stutter; a cache that already holds the 20 earlier pictures keeps them (96 MB cap; all 26 are about 49 MB). [needs the phone] (added 2026-12-16)
+- Phone: after an update install, pictures cached by 1.20.x are still found (same file names: hash of the URL) and the larger caps do not disturb them. [needs an update install] (added 2026-12-16)
 - An update install over 1.19.x starts with the famous-deep-looks layer off (the options class defaults it to false; the Windows app started on the owner's preferences without the key with it off, 2026-12-12). [needs an update install]
 
 ### Record performance switch (1.7.1, 2026-12-09)
@@ -440,9 +451,9 @@ These lines were exact (or near-exact) copies of a line above; their text is kep
 | --- | --- | --- | --- |
 | 0 data and machine | 34 (3 added 2026-12-12) | 1 | about half a day (read-only inspection plus a few loads of old saved files) |
 | 1 Core unit tests | 258 | 24 | about 3 working days: 18 groups, roughly 1.5 h each, many already specified to the digit; the first hour is the stale pins |
-| 2 Windows app | 217 | 9 | about 1.5 days for one person driving the Windows app (about 2 min per check; the long cards take longer) |
-| 3 phone | 41 (28 left after the 2026-12-11 night run; 3 added 2026-12-12) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
+| 2 Windows app | 224 (7 added 2026-12-16) | 9 | about 1.5 days for one person driving the Windows app (about 2 min per check; the long cards take longer) |
+| 3 phone | 43 (28 left after the 2026-12-11 night run; 3 added 2026-12-12; 2 added 2026-12-16) | 1 | about half a day on the phone (cold starts and perf runs dominate); the Android compile is done (1.18.0 runs on the phone) |
 | 4 source or owner | 11 | 1 | owner dependent; about 1 h per item once the source or answer is there |
-| Total kept | 561 | 36 | about 7 working days all told |
+| Total kept | 570 | 36 | about 7 working days all told |
 | Merged duplicates (listed above) | 14 | | |
-| Total accounted for | 575 | | the 569 checks in the file before triage plus 6 added 2026-12-12 (famous deep looks) |
+| Total accounted for | 584 | | the 569 checks in the file before triage plus 6 added 2026-12-12 (famous deep looks) and 9 added 2026-12-16 (Roman's first images) |

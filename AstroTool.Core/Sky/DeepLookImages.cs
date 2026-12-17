@@ -25,10 +25,13 @@ public sealed record LookImageResult(SurveyImageStatus Status, byte[]? Bytes, st
 /// </summary>
 public sealed class DeepLookImageSource
 {
-    /// <summary>Largest picture accepted (the list's largest is ~3.2 MB).</summary>
-    public const int MaxResponseBytes = 4 * 1024 * 1024;
-    /// <summary>Room for every picture in the list (~27 MB) twice over.</summary>
-    public const long DefaultCacheCapBytes = 64L * 1024 * 1024;
+    /// <summary>
+    /// Largest picture accepted. The list's largest is Roman's Milky Way core, 6.0 MB (its smallest full-frame JPEG);
+    /// the next are ~3.6 MB.
+    /// </summary>
+    public const int MaxResponseBytes = 8 * 1024 * 1024;
+    /// <summary>Room for every picture in the list (~49 MB) nearly twice over.</summary>
+    public const long DefaultCacheCapBytes = 96L * 1024 * 1024;
     public const int MaxRedirects = 3;
 
     private static readonly Regex CacheName = new("^look-[0-9a-f]{32}\\.(jpg|png)$", RegexOptions.CultureInvariant);
@@ -40,7 +43,7 @@ public sealed class DeepLookImageSource
     private readonly HashSet<string> _hosts;
 
     public long CacheCapBytes { get; }
-    /// <summary>Per-picture time limit (on top of the HttpClient's own): a 3 MB picture on a slow phone link.</summary>
+    /// <summary>Per-picture time limit (on top of the HttpClient's own): a 3 to 6 MB picture on a slow phone link.</summary>
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(90);
     public string CacheDirectory => _dir;
     public IReadOnlyCollection<string> AllowedHosts => _hosts;

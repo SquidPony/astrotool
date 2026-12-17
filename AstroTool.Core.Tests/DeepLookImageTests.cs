@@ -96,6 +96,12 @@ public sealed class DeepLookImageTests : IDisposable
     [Theory]
     [InlineData("https://cdn.esahubble.org/archives/images/screen/x.jpg", "jpg")]
     [InlineData("https://CDN.ESAWEBB.ORG/archives/images/screen/x.JPEG", "jpg")]
+    [InlineData("https://stsci-opo.org/STScI-01M8XXBV6589HK6PDE6W0Q163B.jpg", "jpg")] // STScI's outreach image host (Roman)
+    [InlineData("https://www.stsci-opo.org/STScI-x.jpg", null)]                       // not exactly the allowed host
+    [InlineData("https://stsci-opo.org.evil.example/STScI-x.jpg", null)]
+    [InlineData("https://www.stsci.edu/contents/media/images/01M8PNH1R695ME1QFH6XFKF164", null)] // the page, not a picture
+    [InlineData("http://stsci-opo.org/STScI-x.jpg", null)]                            // not https
+    [InlineData("https://stsci-opo.org/STScI-x.tif", null)]                           // the 2 GB print files are never fetched
     [InlineData("https://cdn.eso.org/images/large/eso1907a.png", "png")]
     [InlineData("https://cdn.eso.org:443/images/large/eso1907a.jpg", "jpg")]
     [InlineData("http://cdn.esahubble.org/archives/images/screen/x.jpg", null)]       // not https
@@ -122,7 +128,7 @@ public sealed class DeepLookImageTests : IDisposable
     public void Allowed_hosts_are_the_lists_three_by_default_and_must_be_bare_names()
     {
         var (src, _) = Make(_ => Ok(Jpeg()));
-        Assert.Equal(["cdn.esahubble.org", "cdn.esawebb.org", "cdn.eso.org"], src.AllowedHosts.Order());
+        Assert.Equal(["cdn.esahubble.org", "cdn.esawebb.org", "cdn.eso.org", "stsci-opo.org"], src.AllowedHosts.Order());
         Assert.Throws<ArgumentException>(() => new DeepLookImageSource(new HttpClient(), _cache, allowedHosts: ["https://cdn.eso.org"]));
         Assert.Throws<ArgumentException>(() => new DeepLookImageSource(new HttpClient(), _cache, allowedHosts: []));
         Assert.Throws<ArgumentOutOfRangeException>(() => new DeepLookImageSource(new HttpClient(), _cache, 0));

@@ -351,10 +351,12 @@ public class AstronomyService
             if (m.CommonName.Length > 0) Consider(m.CommonName, m.Id, $"{m.Id} · {m.TypeName}", messier ? 5 : 0);
         }
         // Famous deep pictures (the "Famous deep looks" layer), found whether or not the layer is on.
+        // A picture is preferred only when its name starts with what was typed ("Roman Orion", "HUDF"): typed as part of
+        // a name ("Orion Nebula" in "Roman: Orion Nebula") it is listed after the object itself (M42, "Great Orion Nebula").
         foreach (var l in FamousDeepLooks.All)
         {
-            Consider(l.Name, l.Id, $"Famous picture · {l.Year} · {l.Telescope}", 12);
-            foreach (var a in l.Aliases) Consider(a, l.Id, $"{l.Name} · {l.Year}", 6);
+            Consider(l.Name, l.Id, $"Famous picture · {l.Year} · {l.Telescope}", l.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 12 : 0);
+            foreach (var a in l.Aliases) Consider(a, l.Id, $"{l.Name} · {l.Year}", a.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 6 : 0);
         }
         return hits.OrderBy(h => h.Score).Select(h => h.R).DistinctBy(r => r.Id).Take(max).ToList();
     }
