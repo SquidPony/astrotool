@@ -39,8 +39,9 @@ public sealed record PrefValue(string Key, PrefKind Kind, string Value)
 /// MAUI Preferences cannot list their keys on every platform, so the keys are named here: when a feature adds a saved
 /// setting, add its key to <see cref="Settings"/> (BackupTests checks the list against the source). Not backed up:
 /// caches (survey and deep-look pictures, terrain tiles), logs (perf.log, the app log), the alarms scheduled for
-/// alerts (made again from <c>alerts.v1</c>), the web view's copy of night mode, and this device's own backup note
-/// (<see cref="LastBackup"/>).
+/// alerts (made again from <c>alerts.v1</c>), the web view's copy of night mode, this device's own backup note
+/// (<see cref="LastBackup"/>) and its identity for the backup (<see cref="DeviceIdKey"/>). Settings that calibrate one
+/// device's sensors (<see cref="DeviceBound"/>) are backed up but restored only onto the same device.
 /// </summary>
 public static class BackupKeys
 {
@@ -53,8 +54,38 @@ public static class BackupKeys
     /// <summary>Sky options (layers, display, my lines, instruments), JSON.</summary>
     public const string SkyOptions = "sky.options.v1";
 
+    /// <summary>The instrument-reduction session in progress (typed Sun sights and targets), JSON.</summary>
+    public const string InstrumentSession = "instrument.session";
+
+    /// <summary>JSON values the app keeps through <see cref="GuardedJson{T}"/>, with a previous copy under
+    /// <c>&lt;key&gt;.prev</c>: a restore sets or removes that copy with the value (review 2 #3, #6), and the reader
+    /// leaves out a setting among them that is not a JSON object.</summary>
+    public static readonly IReadOnlySet<string> Guarded = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Measurements, SurveySets, Orphans, SkyOptions, InstrumentSession,
+    };
+
     /// <summary>When this device last wrote a backup, and what it held (<see cref="BackupNote"/>); never backed up.</summary>
     public const string LastBackup = "backup.last.v1";
+
+    /// <summary>Where a device without a platform identity keeps a random one for <see cref="BackupManifest.DeviceId"/>;
+    /// never backed up (it names this installation).</summary>
+    public const string DeviceIdKey = "device.id.v1";
+
+    /// <summary>
+    /// Calibrations of one device's magnetometer, tilt sensor and camera (review 2 #2): the Sun-sight / horizon-match
+    /// corrections, their origins, the last compass calibration record, the camera field-of-view scale and the heading
+    /// source (compass or gyro, a choice made for that phone's sensors). A restore sets them only when the backup was
+    /// made on this device (<see cref="BackupManifest.DeviceId"/>); otherwise this device keeps its own and the preview
+    /// says so. Applied to another phone they would bias every live azimuth and mislabel each sightline as calibrated.
+    /// </summary>
+    public static readonly IReadOnlySet<string> DeviceBound = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "camera.scale",
+        "sensor.headingCorrection", "sensor.altitudeCorrection", "sensor.rollCorrection",
+        "sensor.headingCorrectionOrigin", "sensor.tiltCorrectionOrigin",
+        "sensor.calibration", "sensor.headingSource",
+    };
 
     /// <summary>Saved settings other than the field log, with their kinds.</summary>
     public static readonly IReadOnlyDictionary<string, PrefKind> Settings = new Dictionary<string, PrefKind>(StringComparer.Ordinal)
@@ -68,7 +99,7 @@ public static class BackupKeys
         // Alerts
         ["alerts.v1"] = PrefKind.String,
         // Instrument reductions (theodolite / total station session)
-        ["instrument.session"] = PrefKind.String,
+        [InstrumentSession] = PrefKind.String,
         // Sightline panel memory
         ["sightline.methodKind"] = PrefKind.String,
         ["sightline.instrument"] = PrefKind.String,
@@ -143,6 +174,22 @@ public interface IBackupStore
     void WriteSites(SiteBook book);
     /// <summary>The app's photo folder (a full path; it may not exist yet).</summary>
     string PhotoFolder { get; }
+
+    /// <summary>This device's identity for <see cref="BackupManifest.DeviceId"/> ("" when unknown: then no backup's
+    /// <see cref="BackupKeys.DeviceBound"/> settings are restored).</summary>
+    string DeviceId { get; }
+
+    /// <summary>
+    /// A field-log value (<see cref="BackupKeys.FieldLog"/>) as the app holds it now, serialized as it is saved, or null
+    /// when there is none. In the app this is the in-memory list (what is on screen), which differs from the stored text
+    /// when that did not read (the app then shows its previous copy) or a save failed (review 2 #1). By default the stored
+    /// text.
+    /// </summary>
+    string? HeldText(string key) => Get(key, PrefKind.String)?.Value;
+
+    /// <summary>The folders of copies the app keeps aside (<see cref="KeptCopies.Folders"/> → full path), backed up and
+    /// put back when missing (review 2 #5). By default none.</summary>
+    IReadOnlyDictionary<string, string> KeptFolders => new Dictionary<string, string>();
 }
 
 /// <summary>A backup or restore that cannot go ahead; <see cref="Exception.Message"/> is for the user.</summary>
@@ -157,7 +204,7 @@ public sealed class BackupSnapshot
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     internal static readonly JsonSerializerOptions JsonIndented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    /// <summary>The field log keys as stored (null when not saved).</summary>
+    /// <summary>The field log keys as the app holds them (<see cref="IBackupStore.HeldText"/>; null when there is none).</summary>
     public string? MeasurementsJson { get; init; }
     public string? SurveySetsJson { get; init; }
     public string? OrphansJson { get; init; }
@@ -170,6 +217,21 @@ public sealed class BackupSnapshot
     public string PhotoFolder { get; init; } = "";
     /// <summary>Settings that could not be read (left out, named in the manifest).</summary>
     public IReadOnlyList<string> Unreadable { get; init; } = Array.Empty<string>();
+    /// <summary>Field-log keys whose stored text does not read (the app shows its previous copy, or nothing): that text
+    /// as stored, kept in the backup as its own member beside what the app holds (review 2 #1).</summary>
+    public IReadOnlyDictionary<string, string> UnreadableStored { get; init; } = new Dictionary<string, string>();
+    /// <summary>What the backup should say about how the snapshot was taken.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+    /// <summary>Copies the app kept aside (set-aside files, unreadable site files), review 2 #5.</summary>
+    public IReadOnlyList<KeptFile> Kept { get; init; } = Array.Empty<KeptFile>();
+
+    /// <summary>The same, without the photos (the safety copy before an Add, which changes no photo).</summary>
+    public BackupSnapshot WithoutPhotos() => new()
+    {
+        MeasurementsJson = MeasurementsJson, SurveySetsJson = SurveySetsJson, OrphansJson = OrphansJson,
+        Settings = Settings, Sites = Sites, PhotoFolder = PhotoFolder, Unreadable = Unreadable,
+        UnreadableStored = UnreadableStored, Notes = Notes, Kept = Kept,
+    };
 
     /// <summary>The field log parsed (empty when there is none), or null when the saved text does not read.</summary>
     public List<Measurement>? Measurements() => Parse<List<Measurement>>(MeasurementsJson, new());
@@ -184,6 +246,32 @@ public sealed class BackupSnapshot
         catch (NotSupportedException) { return null; }
     }
 
+    /// <summary>True when stored text of a field-log key reads as the app reads it (<see cref="GuardedJson{T}"/>: a value,
+    /// not null, without an error).</summary>
+    internal static bool Reads(string key, string text)
+    {
+        try
+        {
+            return key switch
+            {
+                BackupKeys.Measurements => JsonSerializer.Deserialize<List<Measurement>>(text, Json) != null,
+                BackupKeys.SurveySets => JsonSerializer.Deserialize<SurveyBook>(text, Json) != null,
+                BackupKeys.Orphans => JsonSerializer.Deserialize<List<OrphanPhoto>>(text, Json) != null,
+                _ => true,
+            };
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    /// <summary>"The field log", "The survey sets", "The list of kept photos of deleted sightlines".</summary>
+    public static string What(string key) => key switch
+    {
+        BackupKeys.Measurements => "The field log",
+        BackupKeys.SurveySets => "The survey sets",
+        BackupKeys.Orphans => "The list of kept photos of deleted sightlines",
+        _ => key,
+    };
+
     /// <summary>Read everything the backup covers from <paramref name="store"/>.</summary>
     public static BackupSnapshot Take(IBackupStore store)
     {
@@ -197,10 +285,22 @@ public sealed class BackupSnapshot
         foreach (var (key, kind) in BackupKeys.Settings.OrderBy(k => k.Key, StringComparer.Ordinal)) Read(key, kind);
         foreach (var key in store.DynamicKeys().Where(BackupKeys.IsDynamic).Distinct().OrderBy(k => k, StringComparer.Ordinal)) Read(key, PrefKind.String);
 
-        string? Text(string key)
+        // The field log as the app holds it (what is on screen), and the stored text too when that does not read.
+        var unreadableStored = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var notes = new List<string>();
+        var held = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var key in BackupKeys.FieldLog)
         {
-            try { return store.Get(key, PrefKind.String)?.Value; }
-            catch (Exception ex) { throw new BackupException($"The saved {key} could not be read: {ex.Message}", ex); }
+            try { held[key] = store.HeldText(key); }
+            catch (Exception ex) { throw new BackupException($"{What(key)} could not be read for the backup: {ex.Message}", ex); }
+            string? raw;
+            try { raw = store.Get(key, PrefKind.String)?.Value; }
+            catch (Exception ex)
+            {
+                notes.Add($"{What(key)} as stored on the phone could not be read from the app's settings ({ex.Message}); the backup holds what the app showed.");
+                continue;
+            }
+            if (raw != null && raw != held[key] && !Reads(key, raw)) unreadableStored[key] = raw;
         }
 
         string folder = store.PhotoFolder;
@@ -210,16 +310,26 @@ public sealed class BackupSnapshot
                 .OrderBy(n => n, StringComparer.Ordinal).ToList()
             : new List<string>();
 
+        var kept = new List<KeptFile>();
+        foreach (var k in KeptCopies.List(store.KeptFolders))
+        {
+            if (k.Bytes <= KeptCopies.MaxBytes) kept.Add(k);
+            else notes.Add($"The kept copy {k.Name} is larger than {BackupWriter.Mb(KeptCopies.MaxBytes)} MB and is not in the backup; share it from Settings › Backup › Kept copies.");
+        }
+
         return new BackupSnapshot
         {
-            MeasurementsJson = Text(BackupKeys.Measurements),
-            SurveySetsJson = Text(BackupKeys.SurveySets),
-            OrphansJson = Text(BackupKeys.Orphans),
+            Kept = kept,
+            MeasurementsJson = held[BackupKeys.Measurements],
+            SurveySetsJson = held[BackupKeys.SurveySets],
+            OrphansJson = held[BackupKeys.Orphans],
             Settings = settings,
             Sites = store.ReadSites(),
             PhotoFiles = photos,
             PhotoFolder = folder,
             Unreadable = bad,
+            UnreadableStored = unreadableStored,
+            Notes = notes,
         };
     }
 }

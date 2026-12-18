@@ -214,20 +214,24 @@ public static class MethodsParagraph
     // computed from the heights, with the curvature and refraction model.
     private static IEnumerable<string> TwoPointSentences(List<Measurement> g, string forN, string instruments)
     {
-        var pairs = g.Select(m => m.Method?.PointPair).ToList();
-        int missing = pairs.Count(p => p == null);
-        yield return $"Azimuths{forN} were computed from the positions of two surveyed points, the observer's station and the foresight " +
-                     $"(positions from {instruments}; WGS84), as the geodesic azimuth from the first to the second at the first by Vincenty's (1975) inverse method; " +
-                     "each azimuth's uncertainty is σ_az = atan(√(σA² + σB²)/d), where σA and σB are the two points' stated horizontal uncertainties, " +
-                     "taken as their errors across the line, and d is their distance.";
-        var known = pairs.Where(p => p != null).Select(p => p!).ToList();
+        var known = g.Select(m => m.Method?.PointPair).Where(p => p != null).Select(p => p!).ToList();
+        int missing = g.Count - known.Count;
+        // Only rows that carry their points are said to have been computed from them (review 2 #4): a row with the kind
+        // but no points may be a reading typed after the points stopped applying, in an earlier version.
         if (known.Count > 0)
         {
+            string forKnown = missing == 0 ? forN : $" ({Count(known.Count, "sightline")})";
+            yield return $"Azimuths{forKnown} were computed from the positions of two surveyed points, the observer's station and the foresight " +
+                         $"(positions from {instruments}; WGS84), as the geodesic azimuth from the first to the second at the first by Vincenty's (1975) inverse method; " +
+                         "each azimuth's uncertainty is σ_az = atan(√(σA² + σB²)/d), where σA and σB are the two points' stated horizontal uncertainties, " +
+                         "taken as their errors across the line, and d is their distance.";
             string dist = known.Count == 1 ? $"{known[0].DistanceM.ToString("0.#", Inv)} m"
                 : $"{known.Min(p => p.DistanceM).ToString("0.#", Inv)} m to {known.Max(p => p.DistanceM).ToString("0.#", Inv)} m";
-            yield return $"The points were {dist} apart" + (missing > 0 ? $"; for {Count(missing, "sightline")} the points were not recorded." : ".");
+            yield return $"The points were {dist} apart.";
         }
-        else yield return "The points themselves were not recorded with the sightlines.";
+        if (missing > 0)
+            yield return $"For {Count(missing, "sightline")} the two-point kind was recorded but the points were not stored, " +
+                         $"so how {(missing == 1 ? "its azimuth was" : "their azimuths were")} obtained is not stated here (instrument as recorded: {instruments}).";
         var alt = known.Where(p => p.AltitudeFromHeights).ToList();
         if (alt.Count > 0)
         {

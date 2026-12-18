@@ -61,8 +61,8 @@ public class MeasurementSaveCompatTests
         Assert.Contains(",note,declination_moon_centre_deg,pressure_hpa,temperature_c,method,", csv[0]);
         Assert.Equal(3, csv.Length);
         // Both old rows: the standard atmosphere, then empty method cells (not recorded); the quoted site and the note kept.
-        Assert.EndsWith(",1010,10" + new string(',', SightlineMethods.CsvColumns.Length), csv[1]);
-        Assert.EndsWith(",1010,10" + new string(',', SightlineMethods.CsvColumns.Length), csv[2]);
+        Assert.EndsWith(",1010,10" + new string(',', SightlineMethods.CsvColumns.Length + SightlineMethods.CsvPointColumns.Length), csv[1]);
+        Assert.EndsWith(",1010,10" + new string(',', SightlineMethods.CsvColumns.Length + SightlineMethods.CsvPointColumns.Length), csv[2]);
         Assert.Contains("\"Callanish \"\"main\"\"\"", csv[1]);
         Assert.Contains("Old entry, ünïcödé", csv[1]);
     }

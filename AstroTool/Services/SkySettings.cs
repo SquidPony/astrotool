@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AstroTool.Core.Services;
 
 namespace AstroTool.Services;
 
@@ -62,17 +63,35 @@ public sealed class SkyOptions
     public string FovName => Picked?.Label() ?? "";
 }
 
-/// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform).</summary>
+/// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform). The sky options, which hold
+/// her own lines and instruments, are guarded as the field log is (<see cref="GuardedJson{T}"/>, review 2 #6): stored
+/// options that do not read are set aside before anything is saved over them, and the previous copy is used.</summary>
 public sealed class SkySettings
 {
     private const string Key = "sky.options.v1";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const string What = "The sky options (my lines, instruments and layers)";
+
+    private GuardedJson<SkyOptions> _guard;
 
     public SkyOptions Options { get; private set; }
 
+    /// <summary>Where unreadable values are copied (the app's data folder; shared with the field log and horizons).</summary>
+    public static string SetAsideFolder => Path.Combine(FileSystem.AppDataDirectory, "set-aside");
+
+    /// <summary>A JSON value of the app's settings guarded as the field log is (set aside when unreadable, previous copy
+    /// kept, a failed save reported), review 2 #6.</summary>
+    public static GuardedJson<T> Guard<T>(string key, string what) where T : class =>
+        new(key, what, k => Preferences.Default.Get<string?>(k, null), (k, v) => Preferences.Default.Set(k, v), SetAsideFolder, Json);
+
+    /// <summary>What happened when the options were loaded (set aside, previous copy used), and why the last save failed.</summary>
+    public IReadOnlyList<string> Notices => _guard.LastError is { } e ? _guard.Notes.Append(e).ToList() : _guard.Notes;
+
     public SkySettings()
     {
-        Options = Load<SkyOptions>(Key) ?? new SkyOptions();
+        _guard = Guard<SkyOptions>(Key, What);
+        Options = _guard.Load() ?? new SkyOptions();
+        foreach (var n in _guard.Notes) AppLog.Info("Sky options: " + n);
 #if MEASURE_BUILD
         Options.Perf = true; // measuring build: record from launch, whatever was saved
 #endif
@@ -88,7 +107,24 @@ public sealed class SkySettings
 
     private const string DefaultsV2Key = "sky.defaults.v2";
 
-    public void Save() => Store(Key, Options);
+    public void Save()
+    {
+        if (_guard.Save(Options) is { } error) AppLog.Info("Sky options: " + error);
+    }
+
+    /// <summary>Read the options again from storage (after a restore wrote them: BackupService), through a fresh guard.
+    /// The same <see cref="Options"/> object is updated in place (the views hold it): with the stored options, or the
+    /// defaults when there are none or they do not read (then set aside), never the ones in memory from before, which the
+    /// next save would write over the restored ones (review 2 #6). Nothing is saved.</summary>
+    public void Reload()
+    {
+        var guard = Guard<SkyOptions>(Key, What);
+        var fresh = guard.Load() ?? new SkyOptions();
+        foreach (var n in guard.Notes) AppLog.Info("Sky options: " + n);
+        foreach (var p in typeof(SkyOptions).GetProperties().Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0))
+            p.SetValue(Options, p.GetValue(fresh));
+        _guard = guard;
+    }
 
     private const string DeltaTKey = "deltat.model.v1";
 

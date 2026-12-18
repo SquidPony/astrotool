@@ -3346,3 +3346,86 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   the almanac's upper limb? Default: almanac, so the times match the event list. (2) Should the card remember its object,
   window and step? Default: no (the sheet passes the object; the Tools card starts on the Moon). (3) Is a 5,000-row cap
   enough (1-min step = 3.5 days)? Default: yes.
+
+## 2026-12-18: Second review fixes (docs/research/review2-2026-12-18.md)
+- **#1 A backup holds what the app holds, and is checked as a restore reads it.** When a stored field-log value did not
+  read, the app showed its previous copy but the key kept the bad text, and the backup copied that text, so Restore
+  refused the whole file. Two ways were possible: back up the in-memory lists, or have `GuardedJson` write the recovered
+  value back after a fallback. The in-memory lists are safer and were chosen: they also cover a Blocked store and a failed
+  save (sightlines that exist only on screen), which writing back cannot, and they write nothing to the phone's settings
+  while loading. `IBackupStore.HeldText` (the app: `MeasurementStore.HeldJson`, read on the main thread) gives each
+  field-log value as held; when the stored text differs and does not read, it goes into the ZIP as its own member
+  `unreadable/<key>.txt` (kind `unreadable`), named in the README and in a manifest note. The reader never parses such a
+  member, restores everything else and says so in the preview; the text stays in the backup file. A backup written
+  before this fix (the unreadable text as `data/measurements.v1.json` with its note) is no longer refused: that member is
+  set apart only when the manifest's own note flags it (unflagged damage is still refused), and Replace then keeps the
+  phone's own value and its photos. `BackupReader.Verify` now runs the reader's full parse (photos hashed, not
+  extracted; `BackupReader.Check`), so "Back up everything" and the safety copy before a restore cannot report success
+  for a file Restore would refuse; the backup is also refused if it reads back a different number of sightlines. The
+  "last backup" note takes its sightline keys from the file as read back, not from the screen. Backup messages now show
+  the manifest's notes.
+- **#2 Calibration stays with its device.** `BackupKeys.DeviceBound` names the settings that calibrate one phone's
+  sensors: `sensor.headingCorrection`, `.altitudeCorrection`, `.rollCorrection`, `.headingCorrectionOrigin`,
+  `.tiltCorrectionOrigin`, `.calibration`, `camera.scale`, and `sensor.headingSource` (compass or gyro, chosen for that
+  phone's sensors; gyro anchors are not persisted, so there is nothing else). They are still backed up, but Add and
+  Replace set them only when the backup's new `manifest.deviceId` equals this device's; otherwise this device keeps its
+  own (Replace neither sets nor removes them) and the preview says "Sensor calibration … left out, because the backup
+  was made on another device (…)" or "does not say which device it was made on" (every backup before this fix). The
+  model string in `manifest.device` was not used for the match: the likely replacement for a lost phone is the same
+  model. The identity is a hash of ANDROID_ID on Android (survives a reinstall, differs on another phone, not copied by
+  Android's own app-data backup) and elsewhere a random id under `device.id.v1`, which is never backed up. After a
+  restore `SensorService.ReloadCorrections` re-reads the corrections, so the live sky applies what Settings shows at
+  once. Remaining gap, not changed here: `android:allowBackup="true"` lets Android's own backup carry all preferences,
+  calibration included, to a new phone restored from a Google account.
+- **#3 A restore starts the field log afresh, never drops what is only on screen, and moves `.prev` with it.**
+  `MeasurementStore.Reload` now makes new `GuardedJson` guards and loads through them: the notices, save error and
+  Blocked state from before the restore go (fresh ones are shown), and the next save keeps the restored value as the
+  previous copy. A restore (preview and commit, `BackupService.RefuseWhileUnsaved`) is refused while
+  `MeasurementStore.UnsavedReason` is set (a failed save, or a value that could not be read or set aside so saving is
+  refused), with what to do: Back up everything first (since #1 it holds what is on screen), free space and make a change
+  so it saves, or restart; then restore. Refusing was preferred to only relying on the safety copy (which, since #1,
+  holds the in-memory items too): with the refusal nothing on screen can vanish silently. `BackupRestore.Commit` now
+  writes `<key>.prev` with each field-log key (set to the restored value, or removed with it), undone with it on
+  failure, so a later fallback to the previous copy cannot bring back the data from before the restore. Unchanged
+  settings are no longer rewritten by a restore.
+- **#4 The two-points kind holds only with its points.** The Sightline panel never remembers "Two GNSS or surveyed
+  points" as the kind for the next reading (`SightlineMethods.RememberableKind`: an instrument, a map or other; a
+  two-points kind remembered by the build before this reads as an instrument). When the azimuth, its ± or the north no
+  longer match what the points gave, the points are dropped and the kind goes back to the remembered one, so a reading
+  typed afterwards is saved with its own kind. The two-points option shows in the picker only while the points are in
+  use (it cannot be picked by hand), and picking another kind drops them. In the field-log editor, changing a row's kind
+  away from two points drops its points (`SightlineMethods.WithKind`), so Summary and the CSV no longer list them; the
+  option stays there, for correcting a row's kind by hand. The methods paragraph says a row was computed from two points
+  by Vincenty's method only when the row carries its points; for rows of that kind without points it says "the two-point
+  kind was recorded but the points were not stored, so how its azimuth was obtained is not stated here".
+- **#5 Kept copies are backed up and can be reached.** The full backup now holds the files of the set-aside folder
+  (replaced horizon surveys, unreadable field-log values) and the saved-site files moved aside as unreadable
+  (`sites.v1.json.unreadable-*` beside the site file), byte for byte under `kept/set-aside/` and `kept/sites/`
+  (`KeptCopies`, member kind `kept`, counted in `manifest.counts.keptCopies`, named in the README). Only names the app
+  writes are taken (ASCII letters, digits, `.-_`; in the site folder only the unreadable copies; never the live
+  `sites.v1.json`, a link or a `.tmp`), and the reader refuses any other `kept/` path. Add and Replace alike put a copy
+  back only where no file of that name is; a different file of that name stays and the preview says so. Settings ›
+  Backup has a "Kept copies…" list of every set-aside file, unreadable site file and safety copy (`backups/`), with what
+  each is, its date and size, Share (Windows: copy to the export folder) and on Windows Show in folder. A copy is shared
+  through the cache under `astrotool-export-kept-<name>.{txt,json}` (the export kinds gain `txt` and `json`), or as the
+  safety copy ZIP it is. Safety copies are listed but not put into backups (each is itself a backup).
+- **#6 Sky options and the instrument session are guarded.** `sky.options.v1` (my lines, instruments, layers) and
+  `instrument.session` (the typed Sun sights of a set-up in progress) now go through `GuardedJson` as the field log does
+  (`SkySettings.Guard`): stored text that does not read is copied to `set-aside/` before anything is saved over it, the
+  previous good copy (`<key>.prev`) is used if it reads, a failed save is logged, and if the copy cannot be written
+  saving is refused. The sky options' notes show at the top of Settings › Backup (the copy is under Kept copies); the
+  instrument card shows its own above its rows. After a restore `SkySettings.Reload` loads through a fresh guard and
+  puts the stored options, or the defaults when there are none or they do not read, into the same `Options` object, so
+  the options from before the restore can no longer be saved over the restored ones. The backup reader leaves out
+  (as "not one this version uses") a `sky.options.v1` or `instrument.session` that is not a JSON object, and a restore
+  sets or removes their `.prev` with them (`BackupKeys.Guarded`).
+- **#7 The two points as numbers in the CSV.** Ten columns, `point_from_lat_deg`, `point_from_lon_deg`,
+  `point_from_err_m`, `point_from_height_m`, `point_from_height_err_m` and the same for `point_to`
+  (`SightlineMethods.CsvPointColumns`): WGS84 degrees to 8 decimals, metres, invariant culture, ASCII minus, empty when
+  not recorded. They are added after every other column of each CSV the app writes (the field log, the backup's
+  readable copy, the bundles with their photo columns and the survey-set CSV with its set columns), so no column
+  written before them moves; positional readers keep working and readers by header name (skyscapeR, QGIS, the
+  Curvigram list) find them. `point_from` and `point_to` keep their readable descriptions (with the point's label),
+  `point_distance_m` and `altitude_from_heights` are unchanged. The app's own field-data import reads GeoJSON/JSON
+  (the full saved record), not the CSV, so it needed no change; the Curvigram's CSV reader finds its columns by name
+  and was checked by its test.

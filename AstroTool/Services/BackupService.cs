@@ -10,8 +10,13 @@ namespace AstroTool.Services;
 /// settings (Android's default shared preferences, which MAUI uses; on Windows MAUI's preferences.dat), plus the
 /// positions of the saved sites and the current place, in case listing fails.
 /// </summary>
-public sealed class DeviceBackupStore(LocationService places, AstronomyService astro) : IBackupStore
+public sealed class DeviceBackupStore(LocationService places, AstronomyService astro, MeasurementStore log) : IBackupStore
 {
+    /// <summary>The field log as the app holds it (review 2 #1), read on the main thread, where it changes.</summary>
+    public string? HeldText(string key) => MainThread.IsMainThread
+        ? log.HeldJson(key)
+        : MainThread.InvokeOnMainThreadAsync(() => log.HeldJson(key)).GetAwaiter().GetResult();
+
     public PrefValue? Get(string key, PrefKind kind)
     {
         var p = Preferences.Default;
@@ -77,6 +82,12 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
         (places.Store ?? throw new InvalidOperationException("The saved-site list cannot be used on this device.")).ReplaceAll(book);
 
     public string PhotoFolder => SightlinePhotoService.Folder;
+
+    public string DeviceId => BackupService.DeviceId();
+
+    /// <summary>The set-aside folder (replaced horizon surveys, unreadable field-log values) and the folder of the
+    /// saved-site file (its unreadable copies), review 2 #5.</summary>
+    public IReadOnlyDictionary<string, string> KeptFolders => BackupService.KeptFolders;
 }
 
 /// <summary>
@@ -87,11 +98,11 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
 /// copy of the phone's data goes into the app's own <c>backups</c> folder first. Afterwards the services that hold
 /// data in memory read it again.
 /// </summary>
-public sealed class BackupService(MeasurementStore log, SkySettings sky, LocationService places, AstronomyService astro, AlertService alerts)
+public sealed class BackupService(MeasurementStore log, SkySettings sky, LocationService places, AstronomyService astro, AlertService alerts, SensorService sensors)
 {
     public const string SafetyFolderName = "backups";
 
-    private readonly DeviceBackupStore _store = new(places, astro);
+    private readonly DeviceBackupStore _store = new(places, astro, log);
 
     public IBackupStore Store => _store;
 
@@ -113,38 +124,63 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
         catch (Exception) { return "unknown device"; }
     }
 
+    /// <summary>
+    /// An opaque identity of this device for <see cref="BackupManifest.DeviceId"/> (review 2 #2): on Android a hash of the
+    /// app's ANDROID_ID (kept across reinstalls, different on another phone even of the same model, and not carried by
+    /// Android's own app-data backup, which would copy a stored id along with the calibrations); elsewhere a random id
+    /// kept under <see cref="BackupKeys.DeviceIdKey"/> (never backed up). "" when neither can be had.
+    /// </summary>
+    public static string DeviceId()
+    {
+        try
+        {
+#if ANDROID
+            string? id = Android.Provider.Settings.Secure.GetString(Android.App.Application.Context.ContentResolver, Android.Provider.Settings.Secure.AndroidId);
+            if (!string.IsNullOrEmpty(id))
+                return "a-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("astrotool-backup-device:" + id)))[..20];
+#endif
+            string? kept = Preferences.Default.Get<string?>(BackupKeys.DeviceIdKey, null);
+            if (string.IsNullOrEmpty(kept))
+            {
+                kept = "i-" + Guid.NewGuid().ToString("N")[..20];
+                Preferences.Default.Set(BackupKeys.DeviceIdKey, kept);
+            }
+            return kept;
+        }
+        catch (Exception ex) { AppLog.Error("Backup.DeviceId", ex); return ""; }
+    }
+
     private BackupWriter.Info Info(DateTimeOffset now)
     {
         var s = places.OwnSite;
         var site = new FieldSite(s.Name is { Length: > 0 } n ? n : "Observer's site", s.Latitude, s.Longitude, s.AltitudeMeters, places.OwnHorizon?.ToText());
-        return new BackupWriter.Info(AppInfo.Current.VersionString, DeviceName(), now, site);
+        return new BackupWriter.Info(AppInfo.Current.VersionString, DeviceName(), now, site, DeviceId: DeviceId());
     }
 
     /// <summary>Write a backup of everything into <paramref name="directory"/> under <c>astrotool-export-{stem}.zip</c>,
-    /// refusing above <paramref name="maxBytes"/>, and check it by reading it back. Returns the path and manifest.</summary>
-    private (string Path, BackupManifest Manifest) WriteChecked(string directory, string stem, bool withPhotos, long maxBytes)
+    /// refusing above <paramref name="maxBytes"/>, and check it by reading it back as a restore would (every member's hash
+    /// and all its data parsed, review 2 #1). Returns the path, the manifest and the keys of the sightlines it holds.</summary>
+    private (string Path, BackupManifest Manifest, IReadOnlyList<string> Keys) WriteChecked(string directory, string stem, bool withPhotos, long maxBytes)
     {
         var snap = BackupSnapshot.Take(_store);
-        if (!withPhotos) snap = new BackupSnapshot
-        {
-            MeasurementsJson = snap.MeasurementsJson, SurveySetsJson = snap.SurveySetsJson, OrphansJson = snap.OrphansJson,
-            Settings = snap.Settings, Sites = snap.Sites, PhotoFolder = snap.PhotoFolder, Unreadable = snap.Unreadable,
-        };
+        if (!withPhotos) snap = snap.WithoutPhotos();
         if (BackupWriter.Check(BackupWriter.Estimate(snap), maxBytes) is { } why) throw new BackupException(why);
         Directory.CreateDirectory(directory);
         BackupManifest? manifest = null;
         var now = DateTimeOffset.UtcNow;
         string path = ExportFiles.WriteStream(directory, stem, "zip", s => manifest = BackupWriter.Write(s, snap, Info(now)));
-        BackupReader.Verify(path);
-        return (path, manifest!);
+        using var back = BackupReader.Check(path);
+        if (back.Measurements.Count != manifest!.Counts.Sightlines)
+            throw new BackupException($"The backup was written but read back {back.Measurements.Count} sightlines instead of {manifest.Counts.Sightlines}: do not rely on it; tell the developer.");
+        return (path, manifest, back.Measurements.Select(SightlinePhotos.Key).ToList());
     }
 
     /// <summary>Back up everything, check the file, note it, and share it (Windows: the caller says where it is).</summary>
     public async Task<(string Path, BackupManifest Manifest)> BackupAsync()
     {
         string stem = "backup-" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var (path, manifest) = await Task.Run(() => WriteChecked(FileSystem.CacheDirectory, stem, withPhotos: true, BackupWriter.MaxBytes));
-        var keys = log.Items.Select(SightlinePhotos.Key).ToList();
+        var (path, manifest, keys) = await Task.Run(() => WriteChecked(FileSystem.CacheDirectory, stem, withPhotos: true, BackupWriter.MaxBytes));
+        // The note is made from what the file holds (read back), not from the screen.
         SkySettings.Store(BackupKeys.LastBackup, new BackupNote
         {
             WrittenUtc = manifest.CreatedUtc, Sightlines = manifest.Counts.Sightlines, Photos = manifest.Counts.Photos,
@@ -202,13 +238,28 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
         catch (Exception ex) { AppLog.Error("Backup.CleanStaging", ex); }
     }
 
-    public Task<RestorePlan> PlanAsync(BackupContent content, RestoreMode mode) =>
-        Task.Run(() => BackupRestore.Plan(content, _store, mode, DateTimeOffset.UtcNow));
+    public Task<RestorePlan> PlanAsync(BackupContent content, RestoreMode mode)
+    {
+        RefuseWhileUnsaved();
+        return Task.Run(() => BackupRestore.Plan(content, _store, mode, DateTimeOffset.UtcNow));
+    }
+
+    /// <summary>A restore reloads the field log from storage, which would drop sightlines that are only on screen (a
+    /// failed save, or a store that refuses to save): refused meanwhile, saying what to do (review 2 #3).</summary>
+    private void RefuseWhileUnsaved()
+    {
+        if (log.UnsavedReason is not { } why) return;
+        throw new BackupException($"Not restored: {why}. Some of what is on screen may exist only in memory, and a restore would " +
+            "drop it. First tap Back up everything (the backup holds what is on screen) and keep that file. Then free some storage " +
+            "space and make any change in the field log so it saves again, or restart the app; then restore (Add, from that backup too " +
+            "if anything is missing).");
+    }
 
     /// <summary>Restore, then have every service read its data again. The safety copy goes into <see cref="SafetyFolder"/>
     /// (with photos for Replace; without for Add, which changes no photo).</summary>
     public async Task<RestoreResult> RestoreAsync(BackupContent content, RestoreMode mode)
     {
+        RefuseWhileUnsaved();
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         var result = await Task.Run(() => BackupRestore.Commit(content, _store, mode, DateTimeOffset.UtcNow,
             withPhotos => WriteChecked(SafetyFolder, "before-restore-" + stamp, withPhotos, long.MaxValue).Path));
@@ -219,14 +270,12 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
     private void Reload(RestoreMode mode)
     {
         try { log.Reload(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Log", ex); }
-        try
-        {
-            if (SkySettings.Load<SkyOptions>(BackupKeys.SkyOptions) is { } fresh)
-                foreach (var p in typeof(SkyOptions).GetProperties().Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0))
-                    p.SetValue(sky.Options, p.GetValue(fresh));
-        }
+        // The restored options (or the defaults, when the restore removed them), never the stale ones in memory (review 2 #6).
+        try { sky.Reload(); }
         catch (Exception ex) { AppLog.Error("Backup.Reload.Sky", ex); }
         try { places.Restore(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Places", ex); }
+        // The live sky applies the restored corrections now, not at the next start (review 2 #2).
+        try { sensors.ReloadCorrections(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Sensors", ex); }
         try
         {
             var a = SkySettings.Load<AlertSettings>("alerts.v1") ?? new AlertSettings();
@@ -246,6 +295,53 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
             }
             catch (Exception ex) { AppLog.Error("Backup.Reload.Screen", ex); }
         }
+    }
+
+    /// <summary>Where the app keeps copies aside (<see cref="KeptCopies"/>); the set-aside folder is the same one
+    /// MeasurementStore and LocationService write to.</summary>
+    public static IReadOnlyDictionary<string, string> KeptFolders => new Dictionary<string, string>
+    {
+        [KeptCopies.SetAside] = LocationService.SetAsideFolder,
+        [KeptCopies.Sites] = FileSystem.AppDataDirectory,
+    };
+
+    /// <summary>One copy kept on this device, for Settings › Backup › Kept copies: what it is and where.</summary>
+    public sealed record KeptEntry(string What, string Name, string Path, long Bytes, DateTime WrittenUtc, bool SafetyCopy = false);
+
+    /// <summary>Every copy the app keeps on this device, newest first: set-aside files, unreadable site files, and the
+    /// safety copies written before a restore (review 2 #5).</summary>
+    public static List<KeptEntry> KeptList()
+    {
+        var list = KeptCopies.List(KeptFolders).Select(k => new KeptEntry(
+            k.Folder == KeptCopies.Sites ? "saved-site file that could not be read"
+                : k.Name.StartsWith("horizon-", StringComparison.Ordinal) ? "replaced horizon survey"
+                : "stored value that could not be read", k.Name, k.Path, k.Bytes, k.WrittenUtc)).ToList();
+        try
+        {
+            if (Directory.Exists(SafetyFolder))
+                foreach (var f in Directory.EnumerateFiles(SafetyFolder, ExportFiles.Prefix + "*.zip"))
+                {
+                    var info = new FileInfo(f);
+                    if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    list.Add(new KeptEntry("safety copy before a restore", info.Name, f, info.Length, info.LastWriteTimeUtc, SafetyCopy: true));
+                }
+        }
+        catch (Exception ex) { AppLog.Error("Backup.KeptList", ex); }
+        return list.OrderByDescending(k => k.WrittenUtc).ToList();
+    }
+
+    /// <summary>Offer a kept copy through the share sheet (Windows: copied to the export folder): copied into the cache
+    /// first, as only the cache is shared. Returns the copy's path.</summary>
+    public async Task<string> ShareKeptAsync(KeptEntry k)
+    {
+        if (k.SafetyCopy) return await ShareSafetyCopyAsync(k.Path);
+        string shared = await Task.Run(() => ExportFiles.WriteStream(FileSystem.CacheDirectory, KeptCopies.ShareStem(k.Name), KeptCopies.ShareExtension(k.Name), s =>
+        {
+            using var f = File.OpenRead(k.Path);
+            f.CopyTo(s);
+        }));
+        await FileTransfer.ShareAsync("AstroTool kept copy: " + k.Name, new[] { shared });
+        return shared;
     }
 
     /// <summary>Offer a safety copy through the share sheet: copied into the cache first (only the cache is shared).</summary>

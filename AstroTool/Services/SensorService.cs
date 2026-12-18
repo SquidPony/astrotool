@@ -44,6 +44,15 @@ public class SensorService : IDisposable
         if (tiltOrigin) TiltCorrectionOrigin = Origin(altitude == 0 && roll == 0 ? 0 : 1, origin);
     }
 
+    /// <summary>Read the persisted corrections again (after a restore from backup wrote them: BackupService), so the live
+    /// sky applies what Settings shows from the next reading.</summary>
+    public void ReloadCorrections()
+    {
+        _correction = HeadingCorrection;
+        _altCorrection = AltitudeCorrection;
+        _rollCorrection = RollCorrection;
+    }
+
     public void ResetCorrections()
     {
         SetCorrections(0, 0, 0);

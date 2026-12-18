@@ -24,10 +24,14 @@
         <label title="Air pressure at the site (not reduced to sea level). Blank: 1010 hPa, the refraction formula's standard. Refraction scales with it.">Pressure (hPa)<input class="astro-input" type="number" step="5" min="300" max="1100" placeholder="1010" @bind="Pressure" @bind:after="Compute" /></label>
         <label title="Air temperature. Blank: 10 °C, the refraction formula's standard. Colder air refracts more.">Temperature (°C)<input class="astro-input" type="number" step="1" min="-60" max="60" placeholder="10" @bind="Temperature" @bind:after="Compute" /></label>
         <label title="How this azimuth was measured; saved with the sightline for the methods paragraph (Tools › Field log). Remembered for the next one.">Measured with
-            <select class="astro-input" @bind="Kind" @bind:after="Remember">
+            <select class="astro-input" @bind="Kind" @bind:after="KindChanged">
                 <option value="@SightlineMethods.Instrument">@SightlineMethods.Label(SightlineMethods.Instrument)</option>
                 <option value="@SightlineMethods.Map">@SightlineMethods.Label(SightlineMethods.Map)</option>
-                <option value="@SightlineMethods.TwoPoints">@SightlineMethods.Label(SightlineMethods.TwoPoints)</option>
+                @* Only with the points (From two points… › Use these): a two-points kind without them would misstate the method (review 2 #4). *@
+                @if (Kind == SightlineMethods.TwoPoints)
+                {
+                    <option value="@SightlineMethods.TwoPoints">@SightlineMethods.Label(SightlineMethods.TwoPoints)</option>
+                }
                 <option value="@SightlineMethods.Other">@SightlineMethods.Label(SightlineMethods.Other)</option>
             </select></label>
         <label title="The compass, theodolite or total station; for a map or imagery its source and date. Remembered for the next one.">Instrument, or map and date
@@ -197,12 +201,23 @@
     private string? _saved;
 
     // How typed readings are measured, remembered between sightlines (she often takes many with one instrument).
-    private string Kind = Preferences.Default.Get("sightline.methodKind", SightlineMethods.Instrument);
+    private string Kind = RememberedKind();
     private string? Instrument = Preferences.Default.Get<string?>("sightline.instrument", null);
+
+    // Two points is never the remembered kind (review 2 #4): it holds only for the sightline its points were used for.
+    // An earlier version could remember it; that reads as an instrument.
+    private static string RememberedKind() => SightlineMethods.RememberableKind(Preferences.Default.Get("sightline.methodKind", SightlineMethods.Instrument));
+
+    // Another kind picked by hand: the two points no longer describe this reading.
+    private void KindChanged()
+    {
+        if (Kind != SightlineMethods.TwoPoints) _pair = null;
+        Remember();
+    }
 
     private void Remember()
     {
-        Preferences.Default.Set("sightline.methodKind", Kind);
+        if (Kind != SightlineMethods.TwoPoints) Preferences.Default.Set("sightline.methodKind", Kind);
         if (string.IsNullOrWhiteSpace(Instrument)) Preferences.Default.Remove("sightline.instrument");
         else Preferences.Default.Set("sightline.instrument", Instrument.Trim());
     }
@@ -222,7 +237,7 @@
             {
                 North = _north?.Reference,
                 // From two points and not typed over: the points go with it (the altitude only if it is still theirs).
-                PointPair = PairInUse ? _pair! with { AltitudeFromHeights = AltFromPair } : null,
+                PointPair = PairInUse && Kind == SightlineMethods.TwoPoints ? _pair! with { AltitudeFromHeights = AltFromPair } : null,
             };
         string source = !fromView ? "manual" : SightlineMethods.IsPhone(method.Kind) ? _viewSource! : "sky chart view centre";
         var when = fromView && SightlineMethods.IsPhone(method.Kind) ? _viewTime : Astronomy.Now; // a phone reading: when it was read
@@ -459,6 +474,10 @@
 
     private void Compute()
     {
+        // The azimuth, its ± or the north changed from what the two points gave: they no longer apply, and neither does
+        // their kind (review 2 #4); back to the remembered one.
+        if (_pair != null && !PairInUse) _pair = null;
+        if (Kind == SightlineMethods.TwoPoints && _pair == null) Kind = RememberedKind();
         _north = ConvertNorth(); // first: the linked horizon is read at the true azimuth
         if (_linked)
         {

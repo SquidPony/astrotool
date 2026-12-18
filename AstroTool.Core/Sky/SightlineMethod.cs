@@ -92,6 +92,16 @@ public static class SightlineMethods
     /// <summary>The kinds in the order a picker shows them.</summary>
     public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, TwoPoints, Other };
 
+    /// <summary>The kind the Sightline panel may remember for the next typed reading: an instrument, a map or other.
+    /// Never <see cref="TwoPoints"/> (it holds only for the sightline whose points were used, review 2 #4) nor a phone
+    /// kind; anything else, including a two-points kind remembered by an earlier version, reads as an instrument.</summary>
+    public static string RememberableKind(string? kind) => kind is Instrument or Map or Other ? kind : Instrument;
+
+    /// <summary>A method with its kind changed by hand (the field-log editor): the two points go with any kind but
+    /// <see cref="TwoPoints"/>, as they no longer describe how the azimuth was obtained (review 2 #4).</summary>
+    public static SightlineMethod WithKind(SightlineMethod method, string kind) =>
+        method with { Kind = kind, PointPair = kind == TwoPoints ? method.PointPair : null };
+
     public static string Label(string? kind) => kind switch
     {
         PhoneSensor => "Phone sensor",
@@ -255,5 +265,29 @@ public static class SightlineMethods
             m.PointPair is { } p2 ? (p2.AltitudeFromHeights ? "yes" : "no") : "",
         };
 
+    /// <summary>
+    /// The two surveyed points as numbers (review 2 #7), for skyscapeR, QGIS or a spreadsheet: for each point its
+    /// latitude and longitude (degrees, WGS84), horizontal ± (m), height and height ± (m); invariant culture, ASCII minus,
+    /// empty when not recorded. <c>point_from</c> and <c>point_to</c> keep their readable descriptions. These columns come
+    /// after every other column of each CSV (<see cref="Measurements.ToCsv(IEnumerable{Measurement}, IReadOnlyList{string}, Func{Measurement, IEnumerable{string}}?)"/>),
+    /// so no column written before them moves.
+    /// </summary>
+    public static readonly string[] CsvPointColumns =
+    {
+        "point_from_lat_deg", "point_from_lon_deg", "point_from_err_m", "point_from_height_m", "point_from_height_err_m",
+        "point_to_lat_deg", "point_to_lon_deg", "point_to_err_m", "point_to_height_m", "point_to_height_err_m",
+    };
+
+    /// <summary>The cells for <see cref="CsvPointColumns"/> (empty = not recorded).</summary>
+    public static string[] CsvPointCells(SightlineMethod? m)
+    {
+        static IEnumerable<string> Point(SurveyPoint? p) => p is null ? new[] { "", "", "", "", "" } : new[]
+        {
+            Num(p.LatDeg, "F8"), Num(p.LonDeg, "F8"), Num(p.HorizontalErrM, "0.###"), N(p.HeightM, "0.###"), N(p.HeightErrM, "0.###"),
+        };
+        return Point(m?.PointPair?.From).Concat(Point(m?.PointPair?.To)).ToArray();
+    }
+
+    private static string Num(double x, string format) => double.IsFinite(x) ? x.ToString(format, Inv) : "";
     private static string N(double? x, string format) => x is { } v ? v.ToString(format, Inv) : "";
 }

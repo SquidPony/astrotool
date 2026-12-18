@@ -9,6 +9,9 @@ namespace AstroTool.Core.Services;
 /// <summary>A photo taken out of a backup into the staging folder, its size and SHA-256 checked.</summary>
 public sealed record StagedPhoto(string File, string Path, long Bytes, string Sha256);
 
+/// <summary>A kept copy (<see cref="KeptCopies"/>) taken out of a backup into the staging folder, checked.</summary>
+public sealed record StagedKept(string Folder, string Name, string Path, long Bytes, string Sha256);
+
 /// <summary>
 /// A backup read and checked: every member the manifest names was there with its size and SHA-256, the data read as
 /// the app's own types, and the photos copied into a staging folder (deleted again by <see cref="Dispose"/>).
@@ -28,14 +31,33 @@ public sealed class BackupContent : IDisposable
     /// <summary>Settings in the backup that are left out: unknown keys (from another version) or values that do not read.</summary>
     public IReadOnlyList<string> SkippedSettings { get; init; } = Array.Empty<string>();
     public IReadOnlyDictionary<string, StagedPhoto> Photos { get; init; } = new Dictionary<string, StagedPhoto>();
+    /// <summary>Copies the phone kept aside (review 2 #5); empty from <see cref="BackupReader.Check"/>, which extracts nothing.</summary>
+    public IReadOnlyList<StagedKept> Kept { get; init; } = Array.Empty<StagedKept>();
     /// <summary>Files in the ZIP the manifest does not name: never read.</summary>
     public IReadOnlyList<string> Extras { get; init; } = Array.Empty<string>();
+    /// <summary>Field-log keys whose text could not be read on the phone the backup was made on: that text, never parsed
+    /// and never restored (review 2 #1). Either its own member (<see cref="BackupWriter.UnreadableDir"/>, beside what the
+    /// app held), or, in a backup made before that, the data member itself (then <see cref="MeasurementsJson"/> and so on
+    /// are null for that key and a Replace keeps the phone's own).</summary>
+    public IReadOnlyDictionary<string, string> UnreadableText { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The backup's own text of a field-log key, or null.</summary>
+    public string? FieldLogJson(string key) => key switch
+    {
+        BackupKeys.Measurements => MeasurementsJson,
+        BackupKeys.SurveySets => SurveySetsJson,
+        BackupKeys.Orphans => OrphansJson,
+        _ => null,
+    };
+
+    /// <summary>The backup's data for that key did not read (a backup made before review 2 #1): restore leaves it out.</summary>
+    public bool DataUnreadable(string key) => FieldLogJson(key) == null && UnreadableText.ContainsKey(key);
     public string StagingFolder { get; init; } = "";
 
     public void Dispose()
     {
-        foreach (var p in Photos.Values)
-            try { if (File.Exists(p.Path)) File.Delete(p.Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (var path in Photos.Values.Select(p => p.Path).Concat(Kept.Select(k => k.Path)))
+            try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         try { if (Directory.Exists(StagingFolder) && !Directory.EnumerateFileSystemEntries(StagingFolder).Any()) Directory.Delete(StagingFolder); }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
@@ -45,44 +67,67 @@ public sealed class BackupContent : IDisposable
 /// Reads a backup written by <see cref="BackupWriter"/>. Refuses (with <see cref="BackupException"/>, nothing kept) a
 /// file that is not a ZIP, has no manifest or one of another format or a newer version, names a member that is not
 /// there, is there twice, has another size or SHA-256, has a path the format does not use, or whose data does not
-/// read. Files the manifest does not name are listed and never read.
+/// read. Files the manifest does not name are listed and never read. The one exception (review 2 #1): field-log text
+/// the backup itself says could not be read on the phone it was made on is set apart (<see cref="BackupContent.UnreadableText"/>)
+/// and everything else is restored.
 /// </summary>
 public static class BackupReader
 {
     public const long MaxManifestBytes = 16L * 1024 * 1024, MaxDataBytes = 64L * 1024 * 1024, MaxPhotoBytes = 64L * 1024 * 1024;
 
-    private static readonly string[] DataPaths =
+    private static readonly string[] DataPaths = new[]
     {
         BackupWriter.MeasurementsPath, BackupWriter.SurveySetsPath, BackupWriter.OrphansPath, BackupWriter.SitesPath,
         BackupWriter.SettingsPath, BackupWriter.CsvPath, BackupWriter.GeoJsonPath, BackupWriter.ReadmePath,
-    };
+    }.Concat(BackupKeys.FieldLog.Select(BackupWriter.UnreadablePath)).ToArray();
 
-    /// <summary>Check every member's size and SHA-256 (nothing is extracted). Returns the manifest.</summary>
+    /// <summary>Check a backup as a restore reads it: every member's size and SHA-256, and all its data parsed (photos
+    /// are hashed, not extracted). Returns the manifest; throws <see cref="BackupException"/> for a file
+    /// <see cref="Open"/> would refuse.</summary>
     public static BackupManifest Verify(string zipPath)
     {
-        using var zip = OpenZip(zipPath);
-        var manifest = ReadManifest(zip, out var entries);
-        foreach (var m in manifest.Members) Read(entries, m, Stream.Null);
-        return manifest;
+        using var c = Check(zipPath);
+        return c.Manifest;
     }
+
+    /// <summary>As <see cref="Verify"/>, returning what was read (its <see cref="BackupContent.Photos"/> empty: nothing is
+    /// extracted).</summary>
+    public static BackupContent Check(string zipPath) => Load(zipPath, null);
 
     /// <summary>Read and check a backup; photos are copied into a new folder under <paramref name="stagingRoot"/>.</summary>
     public static BackupContent Open(string zipPath, string stagingRoot)
     {
         if (string.IsNullOrWhiteSpace(stagingRoot) || !Path.IsPathRooted(stagingRoot)) throw new ArgumentException("The staging folder must be a full path", nameof(stagingRoot));
+        return Load(zipPath, stagingRoot);
+    }
+
+    private static BackupContent Load(string zipPath, string? stagingRoot)
+    {
         using var zip = OpenZip(zipPath);
         var manifest = ReadManifest(zip, out var entries);
 
-        string staging = Path.Combine(stagingRoot, "restore-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(staging);
+        string staging = stagingRoot == null ? "" : Path.Combine(stagingRoot, "restore-" + Guid.NewGuid().ToString("N"));
+        if (stagingRoot != null) Directory.CreateDirectory(staging);
         var photos = new Dictionary<string, StagedPhoto>(StringComparer.Ordinal);
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        var unreadable = new Dictionary<string, string>(StringComparer.Ordinal);
+        var kept = new List<StagedKept>();
         try
         {
             foreach (var m in manifest.Members)
             {
+                if (KeptCopies.TryParseZipPath(m.Path, out var keptFolder, out var keptName))
+                {
+                    if (stagingRoot == null) { Read(entries, m, Stream.Null); continue; }
+                    // Flat in the staging folder: "kept-<folder>-<name>" never meets a photo's "sl-…" name.
+                    string path = Path.Combine(staging, "kept-" + keptFolder + "-" + keptName);
+                    kept.Add(new StagedKept(keptFolder, keptName, path, m.Bytes, m.Sha256));
+                    using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) Read(entries, m, f);
+                    continue;
+                }
                 if (m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal))
                 {
+                    if (stagingRoot == null) { Read(entries, m, Stream.Null); continue; }
                     string name = m.Path[BackupWriter.PhotoDir.Length..];
                     string path = Path.Combine(staging, name);
                     using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) Read(entries, m, f);
@@ -92,6 +137,13 @@ public static class BackupReader
                 {
                     var ms = new MemoryStream();
                     Read(entries, m, ms);
+                    if (m.Path.StartsWith(BackupWriter.UnreadableDir, StringComparison.Ordinal))
+                    {
+                        // Kept as it was stored, never parsed: any bytes are accepted (invalid UTF-8 shows as U+FFFD).
+                        string key = m.Path[BackupWriter.UnreadableDir.Length..^".txt".Length];
+                        unreadable[key] = new UTF8Encoding(false, throwOnInvalidBytes: false).GetString(ms.ToArray());
+                        continue;
+                    }
                     try { texts[m.Path] = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(ms.ToArray()); }
                     catch (DecoderFallbackException) { throw new BackupException($"{m.Path} in the backup is not text."); }
                 }
@@ -103,6 +155,16 @@ public static class BackupReader
             texts.TryGetValue(BackupWriter.MeasurementsPath, out var log);
             texts.TryGetValue(BackupWriter.SurveySetsPath, out var sets);
             texts.TryGetValue(BackupWriter.OrphansPath, out var orphans);
+            // A field-log member the backup's own notes say could not be read on its phone is set apart, not refused.
+            string? Flagged(string key, string? text)
+            {
+                if (text == null || manifest.Notes?.Contains(BackupWriter.UnreadableNotes[key]) != true || BackupSnapshot.Reads(key, text)) return text;
+                unreadable.TryAdd(key, text);
+                return null;
+            }
+            log = Flagged(BackupKeys.Measurements, log);
+            sets = Flagged(BackupKeys.SurveySets, sets);
+            orphans = Flagged(BackupKeys.Orphans, orphans);
             var measurements = Parse<List<Measurement>>(log, new(), "field log");
             var book = Parse(sets, new SurveyBook(), "survey sets");
             var orphanList = Parse<List<OrphanPhoto>>(orphans, new(), "list of photos kept from deleted sightlines");
@@ -121,7 +183,10 @@ public static class BackupReader
             {
                 if (p?.Key == null) { skipped.Add("(unnamed)"); continue; }
                 bool known = BackupKeys.KindOf(p.Key) is { } kind && kind == p.Kind && !BackupKeys.FieldLog.Contains(p.Key);
-                if (known && p.Value != null && p.IsValid && good.All(g => g.Key != p.Key)) good.Add(p);
+                // Sky options and the instrument session must at least be JSON objects (review 2 #6): anything else would
+                // be set aside on the next start and replaced by the defaults.
+                bool reads = p.Value != null && (!BackupKeys.Guarded.Contains(p.Key) || IsJsonObject(p.Value));
+                if (known && reads && p.IsValid && good.All(g => g.Key != p.Key)) good.Add(p);
                 else skipped.Add(p.Key);
             }
 
@@ -134,14 +199,19 @@ public static class BackupReader
                 Photos = photos,
                 Extras = entries.Keys.Where(k => k != BackupWriter.ManifestPath && manifest.Members.All(m => m.Path != k)).OrderBy(k => k, StringComparer.Ordinal).ToList(),
                 StagingFolder = staging,
+                UnreadableText = unreadable,
+                Kept = kept,
             };
         }
         catch
         {
-            new BackupContent { Photos = photos, StagingFolder = staging }.Dispose();
-            foreach (var f in Directory.Exists(staging) ? Directory.EnumerateFiles(staging).ToList() : new List<string>())
-                try { File.Delete(f); } catch (IOException) { }
-            try { if (Directory.Exists(staging)) Directory.Delete(staging); } catch (IOException) { }
+            if (stagingRoot != null)
+            {
+                new BackupContent { Photos = photos, Kept = kept, StagingFolder = staging }.Dispose();
+                foreach (var f in Directory.Exists(staging) ? Directory.EnumerateFiles(staging).ToList() : new List<string>())
+                    try { File.Delete(f); } catch (IOException) { }
+                try { if (Directory.Exists(staging)) Directory.Delete(staging); } catch (IOException) { }
+            }
             throw;
         }
     }
@@ -186,7 +256,7 @@ public static class BackupReader
         {
             if (m?.Path == null || m.Sha256 == null || m.Bytes < 0) throw new BackupException("The backup's manifest is damaged (a member without a name, size or hash).");
             bool photo = m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal) && SightlinePhotos.IsOwnFileName(m.Path[BackupWriter.PhotoDir.Length..]);
-            if (!photo && !DataPaths.Contains(m.Path)) throw new BackupException($"The backup names {m.Path}, which is not a file this app writes: not restored.");
+            if (!photo && !DataPaths.Contains(m.Path) && !KeptCopies.TryParseZipPath(m.Path, out _, out _)) throw new BackupException($"The backup names {m.Path}, which is not a file this app writes: not restored.");
             if (!seen.Add(m.Path)) throw new BackupException($"The backup's manifest names {m.Path} twice.");
             if (m.Bytes > (photo ? MaxPhotoBytes : MaxDataBytes)) throw new BackupException($"{m.Path} in the backup is too large to be one this app wrote.");
             if (!entries.ContainsKey(m.Path)) throw new BackupException($"The backup is incomplete: {m.Path} is missing.");
@@ -224,6 +294,12 @@ public static class BackupReader
             to.Write(buf, 0, k);
         }
         return total;
+    }
+
+    private static bool IsJsonObject(string text)
+    {
+        try { return System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject; }
+        catch (JsonException) { return false; }
     }
 
     private static T Parse<T>(string? json, T empty, string what) where T : class

@@ -23,6 +23,9 @@ public sealed class RestorePlan
     public List<string> PhotosToAdd { get; } = new();
     /// <summary>Replace only: photos on the phone of the same name but other content, replaced by the backup's.</summary>
     public List<string> PhotosToReplace { get; } = new();
+    /// <summary>Kept copies from the backup to put back (no file of that name here), in Add and Replace alike (review 2 #5).</summary>
+    public List<StagedKept> KeptToAdd { get; } = new();
+    public int KeptInBackup, KeptHere;
 
     public int SightlinesInBackup, SightlinesAdded, SightlinesHere, PhotoRecordsAttached;
     public int SetsInBackup, SetsAdded, SetsHere;
@@ -30,12 +33,16 @@ public sealed class RestorePlan
     public int PhotosInBackup, PhotosHere, OrphansAdded;
     public int LinesAdded, LinesHere, InstrumentsAdded, InstrumentsHere;
     public int SettingsSet, SettingsKept, SettingsRemoved, PhotosKeptAsOrphans;
+    /// <summary>Calibration settings of the backup's device left out because this is another device (review 2 #2).</summary>
+    public int DeviceBoundLeftOut;
+    /// <summary>Why they were left out ("made on another device, …"), or null.</summary>
+    public string? DeviceBoundWhy;
 
     /// <summary>Things the user should know: what was not added and why.</summary>
     public List<string> Conflicts { get; } = new();
     public List<string> Notes { get; } = new();
 
-    public bool HasChanges => Changes.Count > 0 || Sites != null || PhotosToAdd.Count > 0 || PhotosToReplace.Count > 0;
+    public bool HasChanges => Changes.Count > 0 || Sites != null || PhotosToAdd.Count > 0 || PhotosToReplace.Count > 0 || KeptToAdd.Count > 0;
 
     /// <summary>Plain-English lines for the preview.</summary>
     public IReadOnlyList<string> Describe()
@@ -59,6 +66,11 @@ public sealed class RestorePlan
             if (PhotosKeptAsOrphans > 0)
                 l.Add($"{N(PhotosKeptAsOrphans, "photo", "photos")} on this phone but not in the backup {(PhotosKeptAsOrphans == 1 ? "is" : "are")} kept, listed under Kept photos of deleted sightlines.");
         }
+        if (KeptInBackup > 0)
+            l.Add($"Kept copies (replaced horizon surveys, unreadable stored values or site files): {KeptToAdd.Count} put back, {KeptHere} already here (never overwritten).");
+        if (DeviceBoundWhy != null)
+            l.Add($"Sensor calibration (compass and tilt corrections, the Sun-sight record, camera scale, heading source): left out, because {DeviceBoundWhy}. " +
+                  "This phone keeps its own; calibrate it here (Sun sight or horizon match) before measuring.");
         return l;
     }
 }
@@ -81,8 +93,27 @@ public static class BackupRestore
 {
     private static readonly JsonSerializerOptions Json = BackupSnapshot.Json;
 
-    public static RestorePlan Plan(BackupContent b, IBackupStore store, RestoreMode mode, DateTimeOffset nowUtc) =>
-        mode == RestoreMode.Add ? PlanAdd(b, store) : PlanReplace(b, store, nowUtc);
+    public static RestorePlan Plan(BackupContent b, IBackupStore store, RestoreMode mode, DateTimeOffset nowUtc)
+    {
+        var plan = mode == RestoreMode.Add ? PlanAdd(b, store) : PlanReplace(b, store, nowUtc);
+        PlanKept(plan, b, store);
+        return plan;
+    }
+
+    /// <summary>True when the backup was made on this device, so its calibration settings apply here (review 2 #2).</summary>
+    public static bool SameDevice(BackupManifest m, IBackupStore store) =>
+        !string.IsNullOrEmpty(m.DeviceId) && string.Equals(m.DeviceId, store.DeviceId, StringComparison.Ordinal);
+
+    /// <summary>Whether a backup setting is left out as another device's calibration; counts it and says why once.</summary>
+    private static bool LeaveOut(string key, BackupContent b, IBackupStore store, RestorePlan plan)
+    {
+        if (!BackupKeys.DeviceBound.Contains(key) || SameDevice(b.Manifest, store)) return false;
+        plan.DeviceBoundLeftOut++;
+        plan.DeviceBoundWhy ??= string.IsNullOrEmpty(b.Manifest.DeviceId)
+            ? $"the backup does not say which device it was made on ({(b.Manifest.Device is { Length: > 0 } d ? d : "unknown")}), so it may be another"
+            : $"the backup was made on another device ({(b.Manifest.Device is { Length: > 0 } d2 ? d2 : "unknown")})";
+        return true;
+    }
 
     // ------------------------------------------------------------------------------------------------ Add
 
@@ -180,6 +211,7 @@ public static class BackupRestore
         // Settings: only those the phone does not have; sky options gain my lines and instruments.
         foreach (var p in b.Settings)
         {
+            if (LeaveOut(p.Key, b, store, plan)) continue;
             var mine = store.Get(p.Key, p.Kind);
             if (mine == null) { plan.Changes.Add((p.Key, p)); plan.SettingsSet++; continue; }
             if (p.Key == BackupKeys.SkyOptions && MergeSky(mine.Value, p.Value, plan) is { } merged)
@@ -248,9 +280,11 @@ public static class BackupRestore
         // Photos on the phone the backup does not have: kept, and listed as kept photos (never deleted).
         var devLog = BackupSnapshot.Parse<List<Measurement>>(store.Get(BackupKeys.Measurements, PrefKind.String)?.Value, new()) ?? new();
         var devOrphans = BackupSnapshot.Parse<List<OrphanPhoto>>(store.Get(BackupKeys.Orphans, PrefKind.String)?.Value, new()) ?? new();
-        var backupNamed = b.Measurements.SelectMany(m => m?.Photos ?? Array.Empty<SightlinePhoto>()).Select(p => p.File)
-            .Concat(b.Orphans.Select(o => o.Photo.File)).ToHashSet(StringComparer.Ordinal);
-        var orphans = b.Orphans.ToList();
+        // A field-log value the backup has none readable of stays as the phone has it (review 2 #1), with its photos.
+        var keptLog = b.DataUnreadable(BackupKeys.Measurements) ? devLog : new List<Measurement>();
+        var orphans = b.DataUnreadable(BackupKeys.Orphans) ? devOrphans.ToList() : b.Orphans.ToList();
+        var backupNamed = b.Measurements.Concat(keptLog).SelectMany(m => m?.Photos ?? Array.Empty<SightlinePhoto>()).Select(p => p.File)
+            .Concat(orphans.Select(o => o.Photo.File)).ToHashSet(StringComparer.Ordinal);
         string folder = store.PhotoFolder;
         var devFiles = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder).Select(Path.GetFileName).Where(SightlinePhotos.IsOwnFileName).Select(n => n!).OrderBy(n => n, StringComparer.Ordinal).ToList()
@@ -271,6 +305,7 @@ public static class BackupRestore
         void Put(string key, string? text)
         {
             if (text != null) { plan.Changes.Add((key, PrefValue.Of(key, text))); }
+            else if (b.DataUnreadable(key)) { /* the backup has none that reads: the phone's own is kept (Counted says so) */ }
             else if (store.Get(key, PrefKind.String) != null) plan.Changes.Add((key, null));
         }
         Put(BackupKeys.Orphans, plan.PhotosKeptAsOrphans > 0 ? JsonSerializer.Serialize(orphans, Json) : b.OrphansJson);
@@ -282,6 +317,12 @@ public static class BackupRestore
             .Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal);
         foreach (var key in keys)
         {
+            // Another device's calibration is neither set nor removed: this device keeps its own (review 2 #2).
+            if (BackupKeys.DeviceBound.Contains(key) && !SameDevice(b.Manifest, store))
+            {
+                if (theirs.ContainsKey(key)) LeaveOut(key, b, store, plan);
+                continue;
+            }
             var kind = BackupKeys.KindOf(key)!.Value;
             PrefValue? mine;
             try { mine = store.Get(key, kind); } catch (Exception) { mine = null; }
@@ -306,6 +347,26 @@ public static class BackupRestore
         return plan;
     }
 
+    /// <summary>Kept copies: put back only where no file of that name is (a different one of that name stays as it is).</summary>
+    private static void PlanKept(RestorePlan plan, BackupContent b, IBackupStore store)
+    {
+        var folders = store.KeptFolders;
+        foreach (var k in b.Kept)
+        {
+            plan.KeptInBackup++;
+            if (!folders.TryGetValue(k.Folder, out var dir) || string.IsNullOrEmpty(dir))
+            {
+                plan.Notes.Add($"Kept copy {k.Name}: this device has no {k.Folder} folder for it; it stays in the backup file.");
+                continue;
+            }
+            string here = Path.Combine(dir, k.Name);
+            if (!File.Exists(here) && !Directory.Exists(here)) { plan.KeptToAdd.Add(k); continue; }
+            if (File.Exists(here) && Sha256(here) == k.Sha256.ToLowerInvariant()) { plan.KeptHere++; continue; }
+            plan.KeptHere++;
+            plan.Conflicts.Add($"Kept copy {k.Name} differs from the one of that name on this phone: the phone's is kept (the backup's stays in the backup file).");
+        }
+    }
+
     private static RestorePlan Counted(RestorePlan plan, BackupContent b)
     {
         plan.SightlinesInBackup = b.Measurements.Count;
@@ -316,6 +377,12 @@ public static class BackupRestore
         if (b.Extras.Count > 0) plan.Notes.Add($"{b.Extras.Count} file(s) in the ZIP are not part of the backup and were not read.");
         if (b.Manifest.MissingPhotos.Count > 0)
             plan.Notes.Add($"{b.Manifest.MissingPhotos.Count} photo(s) named in the backup's data were already missing on the phone it was made on.");
+        foreach (var key in b.UnreadableText.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            plan.Notes.Add(b.DataUnreadable(key)
+                ? $"{BackupSnapshot.What(key)} in this backup could not be read (it could not be read on the phone it was made on either): it is left out" +
+                  (plan.Mode == RestoreMode.Replace ? " and this phone's own is kept" : "") + "; everything else is restored. The text stays in the backup file."
+                : $"{BackupSnapshot.What(key)} as stored on the phone the backup was made on could not be read there; the backup holds what that phone showed, " +
+                  $"which is restored. The unreadable text is left out; it stays in the backup file ({BackupWriter.UnreadablePath(key)}).");
         return plan;
     }
 
@@ -365,6 +432,12 @@ public static class BackupRestore
                 CopyIn(b.Photos[name], here, undo);
             }
             foreach (var name in plan.PhotosToAdd) CopyIn(b.Photos[name], SightlinePhotos.OwnPath(folder, name)!, undo);
+            foreach (var k in plan.KeptToAdd)
+            {
+                string dir = store.KeptFolders[k.Folder];
+                if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); undo.Push(("remove the folder " + k.Folder, () => { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); })); }
+                CopyIn(new StagedPhoto(k.Name, k.Path, k.Bytes, k.Sha256), Path.Combine(dir, k.Name), undo);
+            }
 
             if (plan.Sites != null)
             {
@@ -373,13 +446,25 @@ public static class BackupRestore
                 undo.Push(("put back the saved sites", () => store.WriteSites(old)));
             }
 
-            foreach (var (key, value) in plan.Changes)
+            void Apply(string key, PrefValue? value)
             {
                 var kind = value?.Kind ?? BackupKeys.KindOf(key) ?? PrefKind.String;
                 PrefValue? old;
                 try { old = store.Get(key, kind); } catch (Exception) { old = null; }
+                if (old == value) return;
                 if (value == null) store.Remove(key); else store.Set(value);
                 undo.Push(("put back setting " + key, () => { if (old == null) store.Remove(key); else store.Set(old); }));
+            }
+            foreach (var (key, value) in plan.Changes)
+            {
+                Apply(key, value);
+                // A guarded value's previous copy goes with it (review 2 #3, #6): set to what was restored, or removed
+                // with it, so a later fallback to the previous copy can never bring back the data from before the restore.
+                if (BackupKeys.Guarded.Contains(key))
+                {
+                    string prev = key + GuardedJson<object>.PrevSuffix;
+                    Apply(prev, value == null ? null : PrefValue.Of(prev, value.Value));
+                }
             }
         }
         catch (Exception ex)

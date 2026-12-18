@@ -19,40 +19,91 @@ public sealed class MeasurementStore
     private const string SetsKey = "surveysets.v1";
     private const string OrphansKey = "photoorphans.v1";
     private readonly List<Measurement> _items;
-    private SurveyBook _book;
-    private List<OrphanPhoto> _orphans;
-    private readonly GuardedJson<List<Measurement>> _logStore;
-    private readonly GuardedJson<SurveyBook> _setStore;
-    private readonly GuardedJson<List<OrphanPhoto>> _orphanStore;
+    private SurveyBook _book = new();
+    private List<OrphanPhoto> _orphans = new();
+    // Replaced as a whole by Reload, so a restore starts with fresh guards (review 2 #3).
+    private GuardedJson<List<Measurement>> _logStore;
+    private GuardedJson<SurveyBook> _setStore;
+    private GuardedJson<List<OrphanPhoto>> _orphanStore;
 
     /// <summary>Where unreadable values are copied (the app's data folder; shared with replaced horizon surveys).</summary>
     public static string SetAsideFolder => Path.Combine(FileSystem.AppDataDirectory, "set-aside");
 
     public MeasurementStore()
     {
+        _items = new();
+        Open(out _logStore, out _setStore, out _orphanStore);
+    }
+
+    // New guards over the stored values, and the values loaded through them.
+    private void Open(out GuardedJson<List<Measurement>> log, out GuardedJson<SurveyBook> sets, out GuardedJson<List<OrphanPhoto>> orphans)
+    {
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web); // as SkySettings wrote these values
         string? Get(string k) => Preferences.Default.Get<string?>(k, null);
         void Set(string k, string v) => Preferences.Default.Set(k, v);
         string dir = SetAsideFolder;
-        _logStore = new(Key, "The field log", Get, Set, dir, json);
-        _setStore = new(SetsKey, "The survey sets", Get, Set, dir, json);
-        _orphanStore = new(OrphansKey, "The list of photos kept from deleted sightlines", Get, Set, dir, json);
-        _items = _logStore.Load() ?? new();
-        _book = _setStore.Load() ?? new SurveyBook();
-        _orphans = _orphanStore.Load() ?? new();
-        foreach (var n in Notices) AppLog.Info("Field log: " + n);
+        log = new(Key, "The field log", Get, Set, dir, json);
+        sets = new(SetsKey, "The survey sets", Get, Set, dir, json);
+        orphans = new(OrphansKey, "The list of photos kept from deleted sightlines", Get, Set, dir, json);
+        var items = log.Load() ?? new();
+        _items.Clear();
+        _items.AddRange(items);
+        _book = sets.Load() ?? new SurveyBook();
+        _orphans = orphans.Load() ?? new();
+        foreach (var n in log.Notes.Concat(sets.Notes).Concat(orphans.Notes)) AppLog.Info("Field log: " + n);
     }
 
     /// <summary>Read the log, its survey sets and the kept-photo list again from storage, as a new store would (after a
-    /// restore from backup wrote them: BackupService). Nothing is saved.</summary>
+    /// restore from backup wrote them: BackupService). Nothing is saved. The guards are new too (review 2 #3): notices,
+    /// a save error or a refusal to save that belonged to the data before the restore go, and the next save keeps the
+    /// restored value (not the one before it) as the previous copy.</summary>
     public void Reload()
     {
-        var fresh = new MeasurementStore();
-        _items.Clear();
-        _items.AddRange(fresh._items);
-        _book = fresh._book;
-        _orphans = fresh._orphans;
+        Open(out _logStore, out _setStore, out _orphanStore);
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Why sightlines (or sets, or kept photos) on screen may not be saved on the device, or null when everything shown
+    /// is saved: the last save failed, or a stored value could not be read or set aside, so saving is refused. A restore
+    /// is refused meanwhile (BackupService, review 2 #3): reloading would drop what is only in memory.
+    /// </summary>
+    public string? UnsavedReason
+    {
+        get
+        {
+            var guards = new (string What, bool Blocked, string? Error)[]
+            {
+                (_logStore.What, _logStore.Blocked, _logStore.LastError),
+                (_setStore.What, _setStore.Blocked, _setStore.LastError),
+                (_orphanStore.What, _orphanStore.Blocked, _orphanStore.LastError),
+            };
+            foreach (var (what, blocked, error) in guards)
+            {
+                if (blocked) return $"{what.ToLowerInvariant()} stored on this phone could not be read or kept aside, so nothing in it is being saved";
+                if (error != null) return $"the last save of {what.ToLowerInvariant()} failed: {error}";
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// A field-log value as this store holds it (what is on screen), serialized as it is saved, for the backup (review 2
+    /// #1): it differs from the stored text when that did not read (the previous copy is shown) or a save failed. Null when
+    /// it is empty and nothing is stored under the key.
+    /// </summary>
+    public string? HeldJson(string key)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        (object value, bool empty) = key switch
+        {
+            Key => ((object)_items, _items.Count == 0),
+            SetsKey => (_book, _book.Sets.Count == 0 && _book.ActiveId == null),
+            OrphansKey => (_orphans, _orphans.Count == 0),
+            _ => throw new ArgumentException("Not a field-log key: " + key, nameof(key)),
+        };
+        if (empty && Preferences.Default.Get<string?>(key, null) == null) return null;
+        return JsonSerializer.Serialize(value, value.GetType(), json);
     }
 
     /// <summary>What happened when the log was loaded (a value set aside, a previous copy used), for the field-log card.</summary>

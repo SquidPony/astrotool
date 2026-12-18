@@ -368,9 +368,9 @@
             // Keep what the app filled in (version); nothing typed and no kind picked leaves the method not recorded.
             edited = edited with
             {
-                Method = !any ? null : (original.Method ?? new SightlineMethod()) with
+                // WithKind: changing the kind away from two points drops the points (review 2 #4).
+                Method = !any ? null : SightlineMethods.WithKind(original.Method ?? new SightlineMethod(), kind) with
                 {
-                    Kind = kind,
                     Instrument = b(_instrument), MagneticModel = b(_magModel), MagneticDeclinationDeg = _declination,
                     CorrectionSource = b(_correction), PositionSource = b(_position), GpsAccuracyM = _gpsAcc, Datum = b(_datum),
                     HorizonSource = b(_horizon),

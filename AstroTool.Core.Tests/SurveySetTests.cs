@@ -344,17 +344,19 @@ public class SurveySetTests
     {
         var v = ViewOf(3, (1, "modern wall, rebuilt"));
         var rows = SurveySetExport.ToCsv(v).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
-        string logHeader = Measurements.ToCsv(Array.Empty<Measurement>()).TrimEnd('\r', '\n');
-        Assert.Equal(logHeader + "," + string.Join(",", SurveySetExport.CsvColumns), rows[0]);
+        // The set's columns follow the field log's; only the two points' numbers (review 2 #7) come after them.
+        string points = "," + string.Join(",", SightlineMethods.CsvPointColumns), none = new string(',', SightlineMethods.CsvPointColumns.Length);
+        string logHeader = Measurements.ToCsv(Array.Empty<Measurement>()).TrimEnd('\r', '\n')[..^points.Length];
+        Assert.Equal(logHeader + "," + string.Join(",", SurveySetExport.CsvColumns) + points, rows[0]);
         Assert.Equal("survey_set,survey_rules,survey_rules_written_utc,survey_rules_versions,survey_set_closed_utc,joined_utc,included,exclusion_reason,excluded_utc",
             string.Join(",", SurveySetExport.CsvColumns));
         Assert.Equal(4, rows.Length); // the 3 members, the excluded one too; not the sightline outside the set
         string rules = SurveySets.RulesText(Rules); // no comma in it, so not quoted
-        Assert.EndsWith($",Valley huts,{rules},2026-06-20T08:00:00Z,1,,2026-06-20T10:00:00Z,yes,,", rows[1]);
-        Assert.EndsWith($",Valley huts,{rules},2026-06-20T08:00:00Z,1,,2026-06-20T11:00:00Z,no,\"modern wall, rebuilt\",2026-06-21T08:00:00Z", rows[2]);
+        Assert.EndsWith($",Valley huts,{rules},2026-06-20T08:00:00Z,1,,2026-06-20T10:00:00Z,yes,," + none, rows[1]);
+        Assert.EndsWith($",Valley huts,{rules},2026-06-20T08:00:00Z,1,,2026-06-20T11:00:00Z,no,\"modern wall, rebuilt\",2026-06-21T08:00:00Z" + none, rows[2]);
         // Each row starts with the field log's own cells for that sightline.
         var plain = Measurements.ToCsv(new[] { v.Members[0] }).Split('\n')[1].TrimEnd('\r');
-        Assert.StartsWith(plain + ",", rows[1]);
+        Assert.StartsWith(plain[..^none.Length] + ",", rows[1]);
     }
 
     [Fact]

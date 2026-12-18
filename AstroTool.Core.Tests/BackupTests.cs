@@ -20,6 +20,7 @@ public sealed class BackupTests : IDisposable
     private static readonly GeoLocation Where = new(51.1789, -1.8262, 100);
     private static readonly DateTimeOffset Now = new(2026, 12, 18, 14, 3, 12, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private const string TestDevice = "i-testphone0000000001";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "astrotool-backuptest-" + Guid.NewGuid().ToString("N"));
 
     public BackupTests() => Directory.CreateDirectory(_root);
@@ -36,6 +37,11 @@ public sealed class BackupTests : IDisposable
         public int FailOnWrite = -1;
         public int Writes;
         public string PhotoFolder { get; } = photoFolder;
+        /// <summary>The folders of kept copies (review 2 #5): none unless a test sets them.</summary>
+        public Dictionary<string, string> Kept { get; } = new(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, string> KeptFolders => Kept;
+        /// <summary>The device the backups in these tests are made on, unless a test says otherwise.</summary>
+        public string DeviceId { get; set; } = TestDevice;
 
         public PrefValue? Get(string key, PrefKind kind) =>
             Prefs.TryGetValue(key, out var v) ? v.Kind == kind ? v : throw new InvalidCastException(key) : null;
@@ -46,17 +52,22 @@ public sealed class BackupTests : IDisposable
         public void WriteSites(SiteBook book) { Tick(); Book = new SiteBook { Format = book.Format, CurrentId = book.CurrentId, Sites = book.Sites.ToList() }; }
         private void Tick() { if (++Writes == FailOnWrite) throw new IOException("disk full (test)"); }
 
+        /// <summary>What the app holds in memory for a field-log key, when it differs from the stored text (review 2 #1).</summary>
+        public readonly Dictionary<string, string?> Held = new(StringComparer.Ordinal);
+        public string? HeldText(string key) => Held.TryGetValue(key, out var h) ? h : Text(key);
+
         public void Put(string key, string json) => Prefs[key] = PrefValue.Of(key, json);
         public string? Text(string key) => Prefs.TryGetValue(key, out var v) ? v.Value : null;
         public List<Measurement> Log() => JsonSerializer.Deserialize<List<Measurement>>(Text(BackupKeys.Measurements) ?? "[]", Web)!;
         public SurveyBook Sets() => JsonSerializer.Deserialize<SurveyBook>(Text(BackupKeys.SurveySets) ?? "{}", Web)!;
         public List<OrphanPhoto> Orphans() => JsonSerializer.Deserialize<List<OrphanPhoto>>(Text(BackupKeys.Orphans) ?? "[]", Web)!;
 
-        /// <summary>Everything, as text, for "nothing changed" checks.</summary>
-        public string Fingerprint()
+        /// <summary>Everything, as text, for "nothing changed" checks (without the field log's previous copies, which a
+        /// restore sets: review 2 #3, when <paramref name="withPrev"/> is false).</summary>
+        public string Fingerprint(bool withPrev = true)
         {
             var sb = new StringBuilder();
-            foreach (var (k, v) in Prefs.OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append(k).Append('=').Append(v.Kind).Append(':').Append(v.Value).Append('\n');
+            foreach (var (k, v) in Prefs.Where(p => withPrev || !p.Key.EndsWith(".prev", StringComparison.Ordinal)).OrderBy(p => p.Key, StringComparer.Ordinal)) sb.Append(k).Append('=').Append(v.Kind).Append(':').Append(v.Value).Append('\n');
             sb.Append(JsonSerializer.Serialize(Book, Web)).Append('\n');
             if (Directory.Exists(PhotoFolder))
                 foreach (var f in Directory.EnumerateFiles(PhotoFolder).OrderBy(f => f, StringComparer.Ordinal))
@@ -125,7 +136,7 @@ public sealed class BackupTests : IDisposable
     {
         string path = Path.Combine(_root, file);
         using var f = File.Create(path);
-        BackupWriter.Write(f, BackupSnapshot.Take(s), new BackupWriter.Info("1.24.0", "Test phone (Android 15)", Now, new FieldSite("Stonehenge", 51.1789, -1.8262, 101)));
+        BackupWriter.Write(f, BackupSnapshot.Take(s), new BackupWriter.Info("1.24.0", "Test phone (Android 15)", Now, new FieldSite("Stonehenge", 51.1789, -1.8262, 101), DeviceId: s.DeviceId));
         return path;
     }
 
@@ -136,11 +147,7 @@ public sealed class BackupTests : IDisposable
     {
         seen.Add(s.Fingerprint());
         var snap = BackupSnapshot.Take(s);
-        if (!withPhotos) snap = new BackupSnapshot
-        {
-            MeasurementsJson = snap.MeasurementsJson, SurveySetsJson = snap.SurveySetsJson, OrphansJson = snap.OrphansJson,
-            Settings = snap.Settings, Sites = snap.Sites, PhotoFolder = snap.PhotoFolder,
-        };
+        if (!withPhotos) snap = snap.WithoutPhotos();
         string path = Path.Combine(_root, "safety-" + seen.Count + ".zip");
         using var f = File.Create(path);
         BackupWriter.Write(f, snap, new BackupWriter.Info("1.24.0", "Test phone", Now));
@@ -253,7 +260,8 @@ public sealed class BackupTests : IDisposable
         var r = BackupRestore.Commit(content, fresh, RestoreMode.Replace, Now, Safety(fresh, seen));
         Assert.Single(seen);
         Assert.NotNull(r.SafetyCopy);
-        Assert.Equal(phone.Fingerprint(), fresh.Fingerprint());
+        Assert.Equal(phone.Fingerprint(), fresh.Fingerprint(withPrev: false));
+        foreach (var k in BackupKeys.FieldLog) Assert.Equal(fresh.Text(k), fresh.Text(k + ".prev"));
     }
 
     [Fact]
@@ -343,6 +351,90 @@ public sealed class BackupTests : IDisposable
         Assert.Contains("field log", Assert.Throws<BackupException>(() => Open(bad)).Message);
         string bad2 = TamperConsistently(zip, BackupWriter.SitesPath, _ => "{\"sites\":[{\"name\":\"x\",\"id\":\"\"}]}");
         Assert.Contains("site", Assert.Throws<BackupException>(() => Open(bad2)).Message);
+    }
+
+    [Fact]
+    public void Verify_ParsesTheData_NotOnlyTheHashes()
+    {
+        // Review 2 #1: the check after writing must refuse whatever a restore would refuse.
+        string zip = Backup(FullStore());
+        Assert.Equal(3, BackupReader.Verify(zip).Counts.Sightlines);
+        string bad = TamperConsistently(zip, BackupWriter.SitesPath, _ => "{\"sites\":[{\"name\":\"x\",\"id\":\"\"}]}");
+        Assert.Contains("site", Assert.Throws<BackupException>(() => BackupReader.Verify(bad)).Message);
+        string bad2 = TamperConsistently(zip, BackupWriter.MeasurementsPath, t => t[..(t.Length / 2)]);
+        Assert.Throws<BackupException>(() => BackupReader.Verify(bad2));
+        using var c = BackupReader.Check(zip);
+        Assert.Equal(3, c.Measurements.Count);
+        Assert.Empty(c.Photos);
+    }
+
+    // ------------------------------------------------------------------------------------------ an unreadable stored log (review 2 #1)
+
+    [Fact]
+    public void Backup_WhileTheStoredLogDoesNotRead_HoldsWhatTheAppShows_AndTheStoredTextApart()
+    {
+        var phone = FullStore("unreadable");
+        var shown = phone.Log();                      // the app fell back to its previous copy: these are on screen
+        const string broken = "[{\"ut\": 9473.25, \"azimuthDeg\": 12";
+        phone.Held[BackupKeys.Measurements] = JsonSerializer.Serialize(shown, Web);
+        phone.Put(BackupKeys.Measurements, broken);
+
+        string zip = Backup(phone);
+        var manifest = BackupReader.Verify(zip);      // what "Back up everything" checks: it must read as a restore reads it
+        Assert.Equal(3, manifest.Counts.Sightlines);
+        var member = Assert.Single(manifest.Members, m => m.Kind == BackupWriter.KindUnreadable);
+        Assert.Equal(BackupWriter.UnreadablePath(BackupKeys.Measurements), member.Path);
+        Assert.Contains(manifest.Notes, n => n.Contains("could not be read") && n.Contains("3 sightlines"));
+
+        using var c = Open(zip);
+        Assert.Equal(3, c.Measurements.Count);
+        Assert.Equal(broken, c.UnreadableText[BackupKeys.Measurements]);
+        Assert.False(c.DataUnreadable(BackupKeys.Measurements));
+
+        var fresh = NewStore("fresh");
+        var r = BackupRestore.Commit(c, fresh, RestoreMode.Replace, Now, Safety(fresh, new List<string>()));
+        Assert.Equal(shown.Select(SightlinePhotos.Key), fresh.Log().Select(SightlinePhotos.Key));
+        Assert.Equal(2, fresh.Book.Sites.Count);
+        Assert.Contains(r.Plan.Notes, n => n.Contains("could not be read") && n.Contains(BackupWriter.UnreadablePath(BackupKeys.Measurements)));
+        Assert.DoesNotContain(fresh.Prefs.Values, v => v.Value == broken);
+    }
+
+    [Fact]
+    public void Backup_FromABlockedStore_HoldsTheSightlinesOnlyInMemory()
+    {
+        // A save failed (or the store was blocked): the sightlines exist only on screen. The backup must hold them.
+        var phone = FullStore("blocked");
+        var onScreen = phone.Log().Append(M(300.5, 9480)).ToList();
+        phone.Held[BackupKeys.Measurements] = JsonSerializer.Serialize(onScreen, Web);
+        string zip = Backup(phone);
+        using var c = Open(zip);
+        Assert.Equal(4, c.Measurements.Count);
+        Assert.Empty(c.UnreadableText);                // the stored text reads: it is older, not unreadable
+    }
+
+    [Fact]
+    public void OldBackup_WhoseFieldLogIsTheUnreadableText_RestoresEverythingElse()
+    {
+        // A backup written before review 2 #1 kept the unreadable stored text as the field log itself, with a note.
+        var phone = FullStore("old-unreadable");
+        phone.Put(BackupKeys.Measurements, "[{\"ut\": 9473.25, \"azimuthDeg\": 12");
+        string zip = Backup(phone);                    // the default HeldText is the stored text: as the old app wrote it
+        Assert.Contains(BackupWriter.UnreadableNotes[BackupKeys.Measurements], BackupReader.Verify(zip).Notes);
+
+        using var c = Open(zip);
+        Assert.Empty(c.Measurements);
+        Assert.True(c.DataUnreadable(BackupKeys.Measurements));
+        Assert.Equal(2, c.Sites.Sites.Count);
+        Assert.Equal(3, c.Photos.Count);
+
+        // Replace keeps the phone's own field log (the backup has none that reads) and restores the rest.
+        var other = FullStore("other");
+        other.Book = new SiteBook();
+        string before = other.Text(BackupKeys.Measurements)!;
+        var r = BackupRestore.Commit(c, other, RestoreMode.Replace, Now, Safety(other, new List<string>()));
+        Assert.Equal(before, other.Text(BackupKeys.Measurements));
+        Assert.Equal(2, other.Book.Sites.Count);
+        Assert.Contains(r.Plan.Notes, n => n.Contains("left out") && n.Contains("this phone's own is kept"));
     }
 
     [Fact]
@@ -460,6 +552,181 @@ public sealed class BackupTests : IDisposable
         Assert.Equal("Theodolite", (string?)sky["instruments"]![0]!["name"]);
         Assert.Equal(1, r.Plan.LinesHere);
         Assert.Equal(1, r.Plan.InstrumentsAdded);
+    }
+
+    [Fact]
+    public void Restore_SetsTheFieldLogsPreviousCopyWithIt_SoAFallbackCannotUndoTheRestore()
+    {
+        // Review 2 #3: the phone's .prev held the log from before the restore; if the restored key later failed to
+        // read, the app would "restore from the previous copy" and silently undo the restore.
+        string zip = Backup(FullStore("old"));
+        var phone = NewStore("phone");
+        var before = new List<Measurement> { M(300, 9500) };
+        phone.Put(BackupKeys.Measurements, JsonSerializer.Serialize(before, Web));
+        phone.Put(BackupKeys.Measurements + ".prev", JsonSerializer.Serialize(new List<Measurement>(), Web));
+        phone.Put(BackupKeys.Orphans + ".prev", "[]");
+        using var c = Open(zip);
+        BackupRestore.Commit(c, phone, RestoreMode.Replace, Now, Safety(phone, new List<string>()));
+        Assert.Equal(phone.Text(BackupKeys.Measurements), phone.Text(BackupKeys.Measurements + ".prev"));
+        Assert.Equal(phone.Text(BackupKeys.SurveySets), phone.Text(BackupKeys.SurveySets + ".prev"));
+        Assert.Equal(phone.Text(BackupKeys.Orphans), phone.Text(BackupKeys.Orphans + ".prev"));
+
+        // The restored key is then damaged: the fallback gives the restored sightlines, not the phone's old one.
+        phone.Put(BackupKeys.Measurements, "[{\"ut\": 1, broken");
+        var g = new GuardedJson<List<Measurement>>(BackupKeys.Measurements, "The field log", phone.Text, (k, v) => phone.Put(k, v),
+            Path.Combine(_root, "set-aside"), Web);
+        Assert.Equal(3, g.Load()!.Count);
+
+        // A Replace from a backup without survey sets removes the key and its previous copy together.
+        var noSets = NewStore("no-sets");
+        noSets.Put(BackupKeys.Measurements, "[]");
+        string zip2 = Backup(noSets, "nosets.zip");
+        var phone2 = FullStore("phone2");
+        phone2.Put(BackupKeys.SurveySets + ".prev", phone2.Text(BackupKeys.SurveySets)!);
+        using var c2 = Open(zip2);
+        BackupRestore.Commit(c2, phone2, RestoreMode.Replace, Now, Safety(phone2, new List<string>()));
+        Assert.Null(phone2.Text(BackupKeys.SurveySets));
+        Assert.Null(phone2.Text(BackupKeys.SurveySets + ".prev"));
+    }
+
+    [Fact]
+    public void SkyOptionsOrASessionThatAreNotJsonObjects_AreLeftOut_AndTheirPrevMovesWithThem()
+    {
+        // Review 2 #6: the reader took any string for these, which the app would then replace by its defaults.
+        var old = FullStore("old");
+        old.Put(BackupKeys.InstrumentSession, "garbage");
+        using (var c = Open(Backup(old)))
+        {
+            Assert.Contains(BackupKeys.InstrumentSession, c.SkippedSettings);
+            Assert.Contains(c.Settings, p => p.Key == BackupKeys.SkyOptions);
+        }
+        old.Put(BackupKeys.InstrumentSession, """{"sights":[]}""");
+        var phone = NewStore("phone");
+        phone.Put(BackupKeys.SkyOptions + ".prev", "{}");
+        using var c2 = Open(Backup(old, "good.zip"));
+        BackupRestore.Commit(c2, phone, RestoreMode.Replace, Now, Safety(phone, new List<string>()));
+        Assert.Equal(phone.Text(BackupKeys.SkyOptions), phone.Text(BackupKeys.SkyOptions + ".prev"));
+        Assert.Equal(phone.Text(BackupKeys.InstrumentSession), phone.Text(BackupKeys.InstrumentSession + ".prev"));
+    }
+
+    // ------------------------------------------------------------------------------------------ kept copies (review 2 #5)
+
+    private MemStore WithKeptFolders(MemStore s)
+    {
+        string root = Path.GetDirectoryName(s.PhotoFolder)!;
+        s.Kept[KeptCopies.SetAside] = Path.Combine(root, "set-aside");
+        s.Kept[KeptCopies.Sites] = Path.Combine(root, "data");
+        return s;
+    }
+
+    [Fact]
+    public void KeptCopies_AreBackedUp_AndPutBackOnlyWhereMissing()
+    {
+        var old = WithKeptFolders(FullStore("old"));
+        Directory.CreateDirectory(old.Kept[KeptCopies.SetAside]);
+        Directory.CreateDirectory(old.Kept[KeptCopies.Sites]);
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.SetAside], "horizon-callanish-20261218-101500.txt"), "# replaced survey\n90,1.5\n");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.SetAside], "measurements.v1-unreadable-20261218-213000.json"), "[{\"ut\": 1, broken");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "sites.v1.json.unreadable-20261218-090000"), "{not json");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "sites.v1.json"), "{}");       // the live site file: not a kept copy
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "notes.txt"), "someone else's");  // not the app's
+        string zip = Backup(old);
+
+        var manifest = BackupReader.Verify(zip);
+        Assert.Equal(3, manifest.Counts.KeptCopies);
+        Assert.Equal(3, manifest.Members.Count(m => m.Kind == BackupWriter.KindKept));
+        Assert.Contains(manifest.Members, m => m.Path == "kept/sites/sites.v1.json.unreadable-20261218-090000");
+        Assert.DoesNotContain(manifest.Members, m => m.Path.EndsWith("notes.txt") || m.Path == "kept/sites/sites.v1.json");
+
+        // The new phone already has one of them with other content: kept as it is; the other two are put back.
+        var phone = WithKeptFolders(NewStore("phone"));
+        Directory.CreateDirectory(phone.Kept[KeptCopies.SetAside]);
+        string mine = Path.Combine(phone.Kept[KeptCopies.SetAside], "horizon-callanish-20261218-101500.txt");
+        File.WriteAllText(mine, "the phone's own");
+        using var c = Open(zip);
+        Assert.Equal(3, c.Kept.Count);
+        var r = BackupRestore.Commit(c, phone, RestoreMode.Add, Now, null);
+        Assert.Equal(2, r.Plan.KeptToAdd.Count);
+        Assert.Equal("the phone's own", File.ReadAllText(mine));
+        Assert.Equal("[{\"ut\": 1, broken", File.ReadAllText(Path.Combine(phone.Kept[KeptCopies.SetAside], "measurements.v1-unreadable-20261218-213000.json")));
+        Assert.Equal("{not json", File.ReadAllText(Path.Combine(phone.Kept[KeptCopies.Sites], "sites.v1.json.unreadable-20261218-090000")));
+        Assert.Contains(r.Plan.Conflicts, x => x.Contains("horizon-callanish") && x.Contains("the phone's is kept"));
+        Assert.Contains(r.Plan.Describe(), l => l.StartsWith("Kept copies") && l.Contains("2 put back"));
+    }
+
+    [Theory]
+    [InlineData("kept/set-aside/../sites.v1.json")]
+    [InlineData("kept/sites/sites.v1.json")]
+    [InlineData("kept/other/x.txt")]
+    [InlineData("kept/set-aside/.hidden")]
+    public void KeptCopyPaths_AreRecognisedStrictly(string path) => Assert.False(KeptCopies.TryParseZipPath(path, out _, out _));
+
+    [Fact]
+    public void KeptCopy_ShareNames_AreExportNames()
+    {
+        Assert.Equal("astrotool-export-kept-measurements-v1-unreadable-20261218-213000-json.json",
+            ExportFiles.FileName(KeptCopies.ShareStem("measurements.v1-unreadable-20261218-213000.json"), KeptCopies.ShareExtension("measurements.v1-unreadable-20261218-213000.json")));
+        Assert.Equal("txt", KeptCopies.ShareExtension("sites.v1.json.unreadable-20261218-090000"));
+        Assert.True(KeptCopies.ShareStem(new string('a', 200)).Length <= 80);
+    }
+
+    // ------------------------------------------------------------------------------------------ calibration of one device (review 2 #2)
+
+    [Theory]
+    [InlineData(RestoreMode.Add)]
+    [InlineData(RestoreMode.Replace)]
+    public void AnotherDevicesCalibration_IsNotRestored_AndThePreviewSaysSo(RestoreMode mode)
+    {
+        var old = FullStore("old");
+        old.Prefs["sensor.altitudeCorrection"] = PrefValue.Of("sensor.altitudeCorrection", 0.75);
+        old.Put("sensor.calibration", """{"unixMs":1,"method":"Sun sight"}""");
+        old.Put("sensor.headingCorrectionOrigin", "Sun sight, 2026-06-21 05:00 UT");
+        string zip = Backup(old);
+
+        var phone = NewStore("new-phone");
+        phone.DeviceId = "a-0123456789abcdef0123";      // another phone, maybe of the same model
+        phone.Prefs["camera.scale"] = PrefValue.Of("camera.scale", 0.98);
+        using var c = Open(zip);
+        var r = BackupRestore.Commit(c, phone, mode, Now, Safety(phone, new List<string>()));
+        foreach (var k in new[] { "sensor.headingCorrection", "sensor.altitudeCorrection", "sensor.calibration", "sensor.headingCorrectionOrigin" })
+            Assert.False(phone.Prefs.ContainsKey(k), k + " was restored onto another device");
+        Assert.Equal(0.98, phone.Prefs["camera.scale"].AsDouble());   // this phone's own, kept by Replace too
+        Assert.Equal(30, phone.Prefs["sightline.utmZone"].AsInt());   // settings that are not calibration still come back
+        Assert.Equal(5, r.Plan.DeviceBoundLeftOut);
+        Assert.Contains(r.Plan.Describe(), l => l.StartsWith("Sensor calibration") && l.Contains("another device"));
+    }
+
+    [Fact]
+    public void ABackupThatDoesNotNameItsDevice_LeavesCalibrationOut_TheSameDeviceRestoresIt()
+    {
+        var old = FullStore("old");
+        old.DeviceId = "";                              // a backup made before the device was named
+        string unnamed = Backup(old, "unnamed.zip");
+        var phone = NewStore("same");
+        using (var c = Open(unnamed))
+        {
+            var r = BackupRestore.Commit(c, phone, RestoreMode.Add, Now, null);
+            Assert.False(phone.Prefs.ContainsKey("sensor.headingCorrection"));
+            Assert.Contains(r.Plan.Describe(), l => l.Contains("does not say which device"));
+        }
+
+        old.DeviceId = phone.DeviceId;                  // the same device: its calibration comes back
+        string named = Backup(old, "named.zip");
+        var again = NewStore("same-again");
+        using var c2 = Open(named);
+        var r2 = BackupRestore.Commit(c2, again, RestoreMode.Add, Now, null);
+        Assert.Equal(-2.125, again.Prefs["sensor.headingCorrection"].AsDouble());
+        Assert.Equal(1.0375, again.Prefs["camera.scale"].AsDouble());
+        Assert.Equal(0, r2.Plan.DeviceBoundLeftOut);
+        Assert.Null(r2.Plan.DeviceBoundWhy);
+    }
+
+    [Fact]
+    public void DeviceBoundKeys_AreAllBackedUpSettings()
+    {
+        foreach (var k in BackupKeys.DeviceBound) Assert.True(BackupKeys.Settings.ContainsKey(k), k);
+        Assert.Contains("sensor.headingCorrection", BackupKeys.DeviceBound);
+        Assert.DoesNotContain("sensor.liveMode", BackupKeys.DeviceBound); // a choice, not a calibration
     }
 
     [Fact]
@@ -629,6 +896,7 @@ public sealed class BackupTests : IDisposable
         {
             "alerts.scheduledCount", "alerts.pending.v1", // Android's alarm list, made again from alerts.v1
             BackupKeys.LastBackup,                         // this phone's own note
+            BackupKeys.DeviceIdKey,                        // this installation's identity
         };
         var call = new Regex("""\.(?:Get|Set|Remove|ContainsKey)(?:<[^>]*>)?\(\s*"([a-z][A-Za-z0-9]*\.[A-Za-z0-9.]+)"\s*[,)]""");
         var constant = new Regex("""const string \w*Key\w*\s*=\s*"([a-z][A-Za-z0-9]*\.[A-Za-z0-9.]+)"\s*;""");
@@ -708,6 +976,91 @@ public sealed class BackupStoreReloadTests
             prefs.Set<string?>(BackupKeys.Measurements, null);
             prefs.Set<string?>(BackupKeys.SurveySets, null);
             prefs.Set<string?>(BackupKeys.Orphans, null);
+        }
+    }
+
+    [Fact]
+    public void Reload_StartsWithFreshGuards_ClearingABlockedStoreAndItsNotices()
+    {
+        // Review 2 #3: Reload kept the old guards, so a store blocked before the restore went on refusing every save.
+        var prefs = AstroTool.Services.Preferences.Default;
+        string dir = Path.Combine(Path.GetTempPath(), "astrotool-reload-" + Guid.NewGuid().ToString("N"));
+        string before = AstroTool.Services.FileSystem.AppDataDirectory;
+        lock (prefs)
+        {
+            try
+            {
+                // The app data folder is a file, so the unreadable log cannot be set aside: the store is blocked.
+                Directory.CreateDirectory(dir);
+                string notAFolder = Path.Combine(dir, "file");
+                File.WriteAllText(notAFolder, "x");
+                AstroTool.Services.FileSystem.AppDataDirectory = notAFolder;
+                prefs.Set<string?>(BackupKeys.Measurements, "[{\"ut\": 1, broken");
+                prefs.Set<string?>(BackupKeys.Measurements + ".prev", null);
+                prefs.Set<string?>(BackupKeys.SurveySets, null);
+                prefs.Set<string?>(BackupKeys.Orphans, null);
+                var store = new AstroTool.Services.MeasurementStore();
+                Assert.NotEmpty(store.Notices);
+                Assert.Contains("could not be read or kept aside", store.UnsavedReason);
+                var m = Measurements.Reduce(new SkyTime(9473.25), new GeoLocation(51.18, -1.83, 100), "Stonehenge", 49.9, 0.6, 1, 0.25, "manual");
+                store.Add(m);
+                Assert.NotNull(store.SaveError);              // refused: the unreadable text is not overwritten
+
+                // A restore writes a good log; Reload starts afresh.
+                AstroTool.Services.FileSystem.AppDataDirectory = dir;
+                prefs.Set<string?>(BackupKeys.Measurements, JsonSerializer.Serialize(new List<Measurement> { m, m with { AzimuthDeg = 50 } }, Web));
+                store.Reload();
+                Assert.Equal(2, store.Items.Count);
+                Assert.Empty(store.Notices);
+                Assert.Null(store.SaveError);
+                Assert.Null(store.UnsavedReason);
+                store.Add(m with { AzimuthDeg = 51 });
+                Assert.Null(store.SaveError);
+                Assert.Equal(3, JsonSerializer.Deserialize<List<Measurement>>(prefs.Get<string?>(BackupKeys.Measurements, null)!, Web)!.Count);
+                // The previous copy is the restored log, not the text from before the restore.
+                Assert.Equal(2, JsonSerializer.Deserialize<List<Measurement>>(prefs.Get<string?>(BackupKeys.Measurements + ".prev", null)!, Web)!.Count);
+            }
+            finally
+            {
+                AstroTool.Services.FileSystem.AppDataDirectory = before;
+                prefs.Set<string?>(BackupKeys.Measurements, null);
+                prefs.Set<string?>(BackupKeys.Measurements + ".prev", null);
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }
+    }
+
+    [Fact]
+    public void HeldJson_IsWhatTheStoreShows_WhenTheStoredLogDoesNotRead()
+    {
+        // Review 2 #1: the backup takes the field log from here, not from the unreadable stored text.
+        var prefs = AstroTool.Services.Preferences.Default;
+        string dir = Path.Combine(Path.GetTempPath(), "astrotool-held-" + Guid.NewGuid().ToString("N"));
+        string before = AstroTool.Services.FileSystem.AppDataDirectory;
+        lock (prefs)
+        {
+            try
+            {
+                AstroTool.Services.FileSystem.AppDataDirectory = dir;
+                var m = Measurements.Reduce(new SkyTime(9473.25), new GeoLocation(51.18, -1.83, 100), "Stonehenge", 49.9, 0.6, 1, 0.25, "manual");
+                prefs.Set<string?>(BackupKeys.Measurements, "[{\"ut\": 1, broken");
+                prefs.Set<string?>(BackupKeys.Measurements + ".prev", JsonSerializer.Serialize(new List<Measurement> { m }, Web));
+                prefs.Set<string?>(BackupKeys.SurveySets, null);
+                prefs.Set<string?>(BackupKeys.Orphans, null);
+                var store = new AstroTool.Services.MeasurementStore();
+                Assert.Single(store.Items);
+                var held = JsonSerializer.Deserialize<List<Measurement>>(store.HeldJson(BackupKeys.Measurements)!, Web)!;
+                Assert.Equal(SightlinePhotos.Key(m), SightlinePhotos.Key(Assert.Single(held)));
+                Assert.Null(store.HeldJson(BackupKeys.SurveySets));
+                Assert.Null(store.HeldJson(BackupKeys.Orphans));
+            }
+            finally
+            {
+                AstroTool.Services.FileSystem.AppDataDirectory = before;
+                prefs.Set<string?>(BackupKeys.Measurements, null);
+                prefs.Set<string?>(BackupKeys.Measurements + ".prev", null);
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
         }
     }
 }

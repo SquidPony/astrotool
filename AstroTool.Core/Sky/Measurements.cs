@@ -57,18 +57,21 @@ public static class Measurements
     /// Julian calendar before 15 Oct 1582, marked) and JD. <c>declination_deg</c> is that of the horizon point
     /// (refraction removed, no parallax); <c>declination_moon_centre_deg</c> is the geocentric declination of a Moon
     /// whose centre is seen there (mean parallax); then the atmosphere used for the refraction. The method columns
-    /// (<see cref="SightlineMethods.CsvColumns"/>, empty = not recorded) come last, so readers of the older file keep theirs.
+    /// (<see cref="SightlineMethods.CsvColumns"/>, empty = not recorded) come next, so readers of the older file keep theirs;
+    /// the two surveyed points as numbers (<see cref="SightlineMethods.CsvPointColumns"/>) come last of all.
     /// </summary>
     public static string ToCsv(IEnumerable<Measurement> list) => ToCsv(list, Array.Empty<string>(), null);
 
-    /// <summary>The same CSV with <paramref name="extraColumns"/> after all the others, each row's cells from
-    /// <paramref name="extraCells"/> (quoted as needed here).</summary>
+    /// <summary>The same CSV with <paramref name="extraColumns"/> after the method columns, each row's cells from
+    /// <paramref name="extraCells"/> (quoted as needed here); then the point columns, added last (review 2 #7) so that no
+    /// column written before them moves, extras included.</summary>
     public static string ToCsv(IEnumerable<Measurement> list, IReadOnlyList<string> extraColumns, Func<Measurement, IEnumerable<string>>? extraCells)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine("time_ut,jd_ut,site,latitude_deg,longitude_deg,height_m,azimuth_deg,azimuth_err_deg,apparent_altitude_deg,altitude_err_deg,declination_deg,declination_min_deg,declination_max_deg,source,note,declination_moon_centre_deg,pressure_hpa,temperature_c,"
-            + string.Join(",", SightlineMethods.CsvColumns) + (extraColumns.Count > 0 ? "," + string.Join(",", extraColumns) : ""));
+            + string.Join(",", SightlineMethods.CsvColumns) + (extraColumns.Count > 0 ? "," + string.Join(",", extraColumns) : "")
+            + "," + string.Join(",", SightlineMethods.CsvPointColumns));
         foreach (var m in list)
         {
             var t = new SkyTime(m.Ut);
@@ -83,7 +86,8 @@ public static class Measurements
                 Q(m.Source), Q(m.Note),
                 r.Moon.CentreDeg.ToString("F3", inv), m.PressureHPa.ToString("F0", inv), m.TemperatureC.ToString("F0", inv))
                 + "," + string.Join(",", SightlineMethods.CsvCells(m.Method).Select(Q))
-                + (extraColumns.Count > 0 ? "," + string.Join(",", (extraCells?.Invoke(m) ?? Enumerable.Repeat("", extraColumns.Count)).Select(Q)) : ""));
+                + (extraColumns.Count > 0 ? "," + string.Join(",", (extraCells?.Invoke(m) ?? Enumerable.Repeat("", extraColumns.Count)).Select(Q)) : "")
+                + "," + string.Join(",", SightlineMethods.CsvPointCells(m.Method)));
         }
         return sb.ToString();
     }
