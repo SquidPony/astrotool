@@ -316,6 +316,18 @@ public class SurveySetTests
     }
 
     [Fact]
+    public void Paragraph_does_not_double_the_full_stop_after_rules_that_end_in_one()
+    {
+        // QA 2026-12-18: criteria typed as a sentence read "…at least 3 m..".
+        var set = SurveySets.Create("Stops", new SurveyRules { Criteria = "Passages of at least 3 m." }, T0, "st");
+        set = SurveySets.Amend(set, new SurveyRules { Criteria = "Passages of at least 2 m." }, 0, T0.AddDays(1), out _)!;
+        string p = MethodsParagraph.Write(SurveySets.View(set, new[] { M(90) }), "1", DeltaTModel.EspenakMeeus);
+        Assert.Contains("criteria: Passages of at least 3 m. ", p);
+        Assert.Contains("criteria: Passages of at least 2 m. ", p);
+        Assert.DoesNotContain("m..", p);
+    }
+
+    [Fact]
     public void Paragraph_for_an_empty_set()
     {
         var set = SurveySets.Create("Empty", Rules, T0, "e");

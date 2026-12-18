@@ -166,8 +166,11 @@ public static class NorthTypes
     // warning, not a refusal.
     private static string? OutsideNationalGrid(string type, GeoLocation w)
     {
+        // The OS grid's box takes in most of Ireland, where it is not used: carve the island out (west of 5.85° W
+        // below 55.45° N keeps the Mull of Kintyre, Galloway and Islay in Great Britain; QA 2026-12-18).
+        bool ireland = w.LatitudeDeg is >= 51.2 and <= 55.45 && w.LongitudeDeg is >= -10.7 and <= -5.85;
         bool inside = type == Osgb
-            ? w.LatitudeDeg is >= 49.5 and <= 61.5 && w.LongitudeDeg is >= -9.5 and <= 2.5
+            ? w.LatitudeDeg is >= 49.5 and <= 61.5 && w.LongitudeDeg is >= -9.5 and <= 2.5 && !ireland
             : w.LatitudeDeg is >= 51 and <= 56 && w.LongitudeDeg is >= -11 and <= -5;
         return inside ? null : $"The site is outside the area {Label(type)} is used for: check the plan's grid.";
     }

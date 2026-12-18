@@ -221,6 +221,16 @@ public class SightlineMethodTests
     }
 
     [Fact]
+    public void Paragraph_reads_well_when_every_position_was_typed()
+    {
+        // QA 2026-12-18: read "Observer positions came entered by hand or chosen from a list".
+        string p = MethodsParagraph.Write(new List<Measurement> { Typed(), Typed() }, "1.23.0", DeltaTModel.StephensonMorrisonHohenkerk);
+        Assert.Contains("Observer positions came from coordinates entered by hand or chosen from a list (datum and accuracy not recorded).", p);
+        var own = Typed() with { Method = Typed().Method! with { PositionSource = "handheld GPS" } };
+        Assert.Contains("Observer positions came from handheld GPS (", MethodsParagraph.Write(new List<Measurement> { own }, "1.23.0", DeltaTModel.StephensonMorrisonHohenkerk));
+    }
+
+    [Fact]
     public void Paragraph_states_what_phone_and_instrument_sightlines_recorded()
     {
         var list = new List<Measurement> { Phone(), Phone(9473.3), Typed() };

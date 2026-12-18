@@ -2,6 +2,7 @@
 @using System.Globalization
 @inject AstronomyService Astronomy
 @inject LocationService Places
+@implements IDisposable
 
 @* The horizon profile's sources inside Settings' horizon-profile card (feature-gaps 2026-12 item 12): which source is in
    force over which azimuths and with what ±; measured points added on top of a terrain or imported skyline; a source
@@ -89,6 +90,12 @@
 @code {
     /// <summary>Called after the profile changed, so the card around refreshes its summary and text box.</summary>
     [Parameter] public EventCallback Saved { get; set; }
+
+    // Redraw when the site or its horizon changes (Use, the sky view's picker, a profile saved in the card): the page's
+    // own redraw does not reach this component, whose only parameter is an unchanged callback (QA 2026-12-18).
+    protected override void OnInitialized() => Places.Changed += OnPlacesChanged;
+    public void Dispose() => Places.Changed -= OnPlacesChanged;
+    private void OnPlacesChanged() => _ = InvokeAsync(StateHasChanged);
 
     private const string Placeholder = "az, alt[, ±] in degrees, one per line\n92.5, 1.84, 0.02\n95.0, 2.10\n…";
     private string _instrument = "theodolite", _detail = "", _text = "";

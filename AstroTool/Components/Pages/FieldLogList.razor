@@ -4,6 +4,7 @@
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.MeasurementStore Log
 @inject AstroTool.Services.SightlinePhotoService Photos
+@implements IDisposable
 
 @* The field log's sightlines inside the Tools page's Field log card: tap one to edit its note, ± and (for typed ones)
    how it was measured, and to add or view its photos; tick some and write a methods paragraph for a paper. Core:
@@ -203,6 +204,12 @@
 @code {
     /// <summary>Called after a change, so the page around redraws (the card title's count).</summary>
     [Parameter] public EventCallback Changed { get; set; }
+
+    // Redraw when the log changes elsewhere (an import in the card below, a survey set's exclusion): the page's own
+    // redraw does not reach this component, whose only parameter is an unchanged callback.
+    protected override void OnInitialized() => Log.Changed += OnLogChanged;
+    public void Dispose() => Log.Changed -= OnLogChanged;
+    private void OnLogChanged() => _ = InvokeAsync(StateHasChanged);
 
     private readonly HashSet<Measurement> _selected = new(ReferenceEqualityComparer.Instance);
     private Measurement? _editing;

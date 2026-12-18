@@ -7,3 +7,13 @@
 .hs-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8fa9c6; min-width: 0; }
 .hs-grid .astro-input { min-width: 0; width: 100%; }
 @media (max-width: 420px) { .hs-grid { grid-template-columns: 1fr; } }
+/* Phones: one source per block (name and label across, then where it is in force and its ±, then Remove) instead of four
+   columns squeezed until "1440 points" broke as "point s" (QA 2026-12-18, 360 and 411 px). */
+@media (max-width: 480px) {
+    .hs-table thead { display: none; }
+    .hs-table tr { display: grid; grid-template-columns: minmax(6em, 1fr) 2fr; column-gap: 6px; border-bottom: 1px solid #10203a; padding: 4px 0; }
+    .hs-table td { border-bottom: none; }
+    .hs-table td:first-child, .hs-table td:last-child { grid-column: 1 / -1; width: auto; }
+    .hs-table td:nth-child(2)::before { content: "In force at"; display: block; color: #8fa9c6; font-weight: 600; }
+    .hs-table td:nth-child(3)::before { content: "±"; display: block; color: #8fa9c6; font-weight: 600; }
+}

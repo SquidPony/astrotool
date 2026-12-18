@@ -397,8 +397,12 @@
         if (_days is not { } d) { <div class="note-dim">Searching…</div> return; }
         var cal = d.Clock.Local(Astronomy.Now).Calendar;
         string ev = d.Rising ? "sunrise" : "sunset";
+        // The zone's offset on each date, not today's: across a summer-time change the dates have different offsets
+        // (QA 2026-12-18: a March date in GMT was headed "UTC+1").
+        var offsets = d.Sun.Select(m => d.Clock.Offset(m.HasEvent ? m.Event : m.Crossing).Label).Distinct().ToList();
+        string zone = offsets.Count == 0 ? d.Clock.Offset(Astronomy.Now).Label : string.Join(" and ", offsets);
         <div class="note-dim">Sun's centre at δ @Signed(d.Dec)° (@LimbText(d.Limb); range @Signed(d.Lo)° to @Signed(d.Hi)°) at @ev in @AstroCalendar.YearText(d.Year),
-            @(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @d.Clock.Offset(Astronomy.Now).Label:</div>
+            @(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @zone:</div>
         if (d.Sun.Count == 0)
         {
             <div class="note-dim"><b>No date:</b> the Sun's δ runs @Signed(d.SunMin)° to @Signed(d.SunMax)° this year.</div>
@@ -408,7 +412,7 @@
         {
             var local = d.Clock.Local(m.Event);
             <div class="sheet-row" title="The @ev nearest in declination to the instant the Sun's centre has it (@DateOf(d.Clock, m.Crossing) @TimeText.Clock(d.Clock.Local(m.Crossing))). Sunrise and sunset are the almanac's (level horizon); over a raised skyline the Sun's δ differs by under 0.01°.">
-                <span class="k">@AstroCalendar.DateText(local, false) <small>@(m.HasEvent ? TimeText.Clock(local) : "no " + ev)</small></span>
+                <span class="k">@AstroCalendar.DateText(local, false) <small>@(m.HasEvent ? TimeText.Clock(local) + (offsets.Count > 1 ? " " + d.Clock.Offset(m.Event).Label : "") : "no " + ev)</small></span>
                 <span class="v">δ @Signed(m.SunDecDeg)° · λ☉ @m.SunLonDeg.ToString("F2", Inv)°</span>
             </div>
             if (m.RangeFrom is { } f && m.RangeTo is { } to && shownFrom != f)

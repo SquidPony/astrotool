@@ -544,6 +544,7 @@ html.night, html.night body { background: #000; }
 }
 /* Time panel: ◀ [what] ▶ rows for steps and jumps, and the "in year" line under them. */
 .step-row > .btn-astro { min-width: 44px; padding-left: 0; padding-right: 0; }
+.year-row { flex-wrap: nowrap; } /* shrink the year and era boxes rather than drop Go to its own line at 360 px */
 .year-row > .astro-input { flex: 0 1 5.5em; }
 .sun-lon { margin-top: 4px; }
 /* Layers › My lines: one row per line (swatch, name and value, shown, delete), the add/edit form under them. */
