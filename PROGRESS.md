@@ -1405,3 +1405,7 @@ AVM metadata; web/ has the pages read).
 - Tier 1 merged (84252d2, 1030 tests pass); stray .pyc dropped (3c058cb). Queue: .planning/next-queue.md (ae358a0).
 - Running in worktrees off ae358a0 (merge each after review): W1 sightline methods + notes, W2 time stepping,
   W3 compass trust pack, W4 calendar converters. 1.22.0 APK (c0978b5) still waits for the phone.
+- Merged W1–W6 (see .planning/next-queue.md). SDK note: after the restart dotnet 10.0.301 appeared with no workloads;
+  plain `dotnet build -f net10.0-android36.1` fails (wasm-tools). scripts/android/build-apk.ps1 uses SDK 10.0.100
+  explicitly and works; global.json left unchanged. Isolation worktrees intermittently fail under load ("Could not read
+  the repository git config"): W8 runs in a hand-made worktree .claude/worktrees/w8-gyro (branch w8-gyro-heading).
