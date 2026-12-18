@@ -3022,3 +3022,11 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   data folder before replacing it (also on removing a measured source and on "flat horizon"); the file is the storage
   text with one comment line, so pasting it back into Settings › Horizon profile restores the sources. New files never
   overwrite (`SetAside.Write`, FileMode.CreateNew); the app never deletes them.
+- **#2 Methods paragraph: the phone ± as recorded.** The fixed "±1.0° after a compass correction, ±2.0° without one"
+  sentence is gone (it contradicted the recorded ± since the compass trust pack). For compass readings the paragraph now
+  gives the range of azimuth ± recorded and describes the live heading model with the model's own constants
+  (`HeadingQualityModel`: phone accuracy or status ±5/10/20/30°, field-check widening, WMM declination σ in quadrature,
+  calibration sight ± with a 25 %→100 % share over 120 min, staleness 12 h / 1 km / 5 %). Rows from versions before 1.23.0
+  (`MethodsParagraph.LiveHeadingSigmaSince`) are said to carry that version's fixed figure, and rows without a version are
+  said to be unknown, rather than guessed. Gyro readings get their recorded range after the existing drift-model
+  sentence; the phone altitude ± is given as the recorded range and called a working figure.
