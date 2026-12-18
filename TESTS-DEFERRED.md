@@ -355,6 +355,17 @@ Sky-view checks assume the default site unless a line names another.
 - Methods paragraph for a set reads sensibly (rules, "written … before the first sightline", counts, reasons, open/closed) and Copy works. [needs app]
 - The Survey sets panel and the curvigram's set lines at 360 and 411 px wide (Windows emulation): selectors and buttons wrap, the rules form is two columns without overflow. [needs app]
 
+### Sightline photos (subagent, 2026-12-18; SightlinePhotoTests pass; Windows and Android builds compile; the app was not run: it would use the owner's real data folder; DECISIONS.md "Photos on sightlines")
+- Back up preferences.dat and the app data folder first. An old field log loads unchanged: rows show no 📷 line, the editor shows an empty Photos box with "Choose image…" (and "📷 Take photo" only if Windows reports a camera). [needs app] [Tier 0: owner data]
+- Field log › open a row › Choose image… with a JPEG from a phone (EXIF time and GPS): a thumbnail appears with its label, the collapsed row reads "📷 1 photo: looking along the line"; a file `sl-…-a…-01.jpg` appears in the app data folder's photos/ (Windows: no EXIF is kept by MAUI, so the viewer says time and position "not recorded" for a picked photo). Pick a .txt renamed .jpg: refused with the "not a JPEG, PNG or WebP" message, nothing written. [needs app]
+- Label "your own words…" shows the text box; a long label is cut to 80 characters. Edit the note and Save after adding a photo: the photo is still there. [needs app]
+- Tap a thumbnail: the full-screen viewer shows the picture and its facts; Delete… asks, Cancel keeps it, Delete removes it from the row and its file from photos/ (the picked original is untouched). [needs app]
+- ✕ on a row with photos: the three-button question shows; "Delete, keep the photos" leaves the files and lists them under "Photos from deleted sightlines (N)"; viewing one works; "Delete all of them…" asks again and then removes the files. "Delete with its photos" removes the files at once. A row without photos is still deleted at once, as before. [needs app]
+- A member of a closed survey set: adding a photo works; deleting it says the set is closed and keeps it. [needs app]
+- Export as "ZIP: all three with the photos": `astrotool-export-field-data-bundle.zip` in the cache folder; it opens in Explorer with field-data.csv/.geojson/.kml, photos/, README.txt; the CSV's last two columns are photo_files and photo_labels; delete one photo file by hand first and the message names 1 missing, the ZIP has photos-missing.txt. Survey set › "ZIP with photos" likewise (`astrotool-export-survey-set-bundle.zip`, the photo columns after the nine set columns). Delete the export files after. [needs app]
+- The bundle's GeoJSON imports back through Field log › Import as "0 new ones" (already in the log). [needs app]
+- The Photos box and the viewer at 360 and 411 px wide and in landscape: thumbnails scroll sideways, the viewer's buttons stay on screen. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -486,6 +497,14 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Gyro anchored, camera on, Match horizon on a terrain skyline: "Gyro re-anchored on the skyline"; the compass correction in the panel is unchanged. [Tier 3]
 - ● Record on the gyro: the field log row reads "Phone, gyro heading (no compass)", its correction source "gyro heading anchored on … N min before; drift assumed 1.0°/min …", no declination; the ± azimuth equals the chip. With gyro chosen but not anchored on a phone without a compass, ● refuses with a message. [Tier 3]
 - A phone without a magnetometer (if one is at hand): the 📱 button now appears, the sky follows tilt, "gyro: north not set" until ☉ anchors it on an object found by altitude alone. [Tier 3] [needs owner: such a phone]
+
+### Sightline photos (subagent, 2026-12-18; Android build compiles; DECISIONS.md "Photos on sightlines")
+- Field log › row › 📷 Take photo: the camera permission is asked once; the system camera opens; after the shot the thumbnail shows upright (try the phone held both ways), the viewer says "taken … (photo EXIF (with its UTC offset))" or "phone clock when taken in the app", and the position from EXIF GPS or the sightline's site. Check the stored file is at most 2048 px on its long side and a few hundred KB (adb: run-as com.squidpony.astrotool ls -l files/photos). [Tier 3]
+- Cancel the camera: "No photo added." and nothing written. Deny the camera permission: the message points to Android Settings. [Tier 3]
+- Choose image… opens the Android photo picker; a HEIC photo (Samsung "high efficiency" setting) is either converted to JPEG or refused with the message, never kept unreadable. [Tier 3]
+- Sky view, live sky with the camera picture on: ● Record, then the toast's "📷 Add photo" opens the camera for that sightline; on return the toast says "Photo added: looking along the line"; the field log row has it. Check the live camera picture comes back after the system camera closes (if it stays black, toggling the camera view off and on should restore it: note which). [Tier 3]
+- ZIP export through the share sheet to Drive or mail with 10+ photos: the file arrives and opens; the export took how long? [Tier 3]
+- Rotate the phone while the photo viewer is open: the picture refits, nothing is lost. [Tier 3]
 
 ## Tier 4: needs a source or the owner
 
