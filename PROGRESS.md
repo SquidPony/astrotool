@@ -1376,3 +1376,20 @@ AVM metadata; web/ has the pages read).
 - Owner questions (defaults applied): 8 MB picture cap for the 6 MB Milky Way core; "Roman: X" names + search bonus only
   for prefix matches; longer layer label "Famous deep looks (Hubble, Webb, Roman…)".
 - 1.20.1 released 2026-12-17 (v1.20.1 on GitHub, latest, AstroTool.apk SHA-256 28d54c4e…; branch pushed through 3f6b2a9).
+
+## Landscape, locks, full screen (2026-12-17, owner request; c4d4449, version 1.22.0)
+- Landscape phone (orientation landscape, height ≤ 540 px): tabs are a 52 px left rail, time bar one 40 px line, round
+  buttons 38 px in a grid of up to two columns; heading line kept clear of them. Checked on Windows at 891x411 and 780x360.
+- Live sky: one mode button (shows "Auto: held up" etc.) opens Auto / Hold up / On a table / Overhead. Locked modes stay
+  whatever the pose; "table" used to mean either flat pose. Camera remembered (sensor.cameraOn). Settings: "Open the sky
+  view with the live sky on" (sensor.startLive).
+- Settings › Screen (Android only): turn with the phone / stay portrait (Portrait) / stay landscape (SensorLandscape);
+  full screen on by default (WindowInsetsControllerCompat, swipe shows bars; re-hidden on resume and focus).
+- ⛶ hides every control (nav included, via :has); a faint corner ⛶ brings them back.
+- To check on the phone: no black strip on the cutout side in full-screen landscape (MainPage SafeAreaEdges.Container
+  may pad the cutout; fix would be SafeAreaEdges.None + CSS insets); bars stay hidden after the search keyboard closes;
+  live sky maths in both landscape sides (SensorLandscape uses 90° and 270°); mode lock and remembered camera.
+- Owner question (default applied): "live view / only on-table / only in-air / automatic" read as Hold up / On a table /
+  Overhead / Auto, with Camera a separate switch. If "in-air" meant held up and "live view" meant camera, say so.
+- Research: 8 subagent surveys in the session scratchpad `survey/` (mobile, desktop/web, archaeo tools, user wishes,
+  cultural/teaching, field/live/platform, landscape/locks, our inventory); a synthesis goes to docs/research/.
