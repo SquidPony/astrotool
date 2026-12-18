@@ -2,6 +2,54 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 Compass trust pack: calibrate on any object, heading quality, magnetic anomaly check
+Gap report item 1 (`docs/research/feature-gaps-2026-12.md`). Code: `AstroTool.Core/Sky/CompassTrust.cs` (pure maths,
+`CompassTrustTests`), `SensorService` (Android readings), Home's ☉ and "compass ±N°" chip, `CompassDetails.razor`
+(live-sky panel and Settings card).
+- **Calibrate on any object.** ☉ looks for the Sun, Moon, Mercury to Saturn and stars of V ≤ 2.1 (Polaris just in)
+  near the crosshair as the screen shows it (corrected heading): within 30° for the Sun and Moon, 10° for the rest,
+  nearest first, up to three. Places are apparent and topocentric with standard refraction (`SkyEngine.Place`,
+  `StarProjector`), as the sky view draws them, at the real time now (not the view's time-travel time). Stars are left
+  out while the Sun is up. The user confirms the name ("Calibrate on Arcturus? heading +3.2°, tilt −0.4°") or picks
+  one of the other names; nothing is saved before that. The heading and tilt corrections are the object's place minus
+  the raw readings frozen at the tap; roll is kept. Refused: objects above 70° (azimuth error grows as 1/cos alt),
+  heading more than 30° off (the old Sun limit, quoted in the tours) or tilt more than 8° off (more likely the wrong
+  object). Below 3° altitude only the heading is set (refraction too uncertain for the tilt). The Sun case gives the
+  same number as `Measurements.SunSightCorrection` (tested).
+- **Sight sigma.** 0.5° / cos(alt) with the camera picture (Sunpass, Applied Optics 61(6) 2022: 0.5° typical for a
+  phone camera Sun sight), 1.0° / cos(alt) for a window sight (assumed: no picture to centre on). Horizon match with a
+  terrain skyline counts as a calibration of ±1.0° (assumed; DEM skylines are ~0.5° in height, Muratore et al. 2023);
+  a level-horizon match changes no heading and is not recorded as one.
+- **Magnetic check thresholds.** Measured |B| (Android's calibrated magnetometer, ~1 s smoothing) and dip (against the
+  gravity sensor, only while |g| is 9.0–10.6 m/s²) against Android's `GeomagneticField` for the site, today, at the
+  site height. Caution at 10% strength or 5° dip, warning at 15% or 10°; a level must hold 2.5 s before it shows.
+  Why there: the model is far tighter (WMM2025 error model, NOAA NCEI: 1σ 138 nT in F, 0.3% of a 50 µT field, and
+  0.20° in dip), so a difference this size is local. The phone is the noisy part: Android CDD §7.3.2 allows 1.5 µT
+  standard deviation per axis (0.5 µT recommended) and online hard-iron calibration leaves offsets of a few µT, i.e.
+  several percent and a few degrees of dip on a healthy phone, so lower thresholds would cry wolf. The message gives
+  what a disturbance that size can do: the smallest disturbance that explains the measured strength and dip (law of
+  cosines) across the horizontal field turns a compass by asin(d/H). NOAA's polar zones (H < 2000 nT blackout,
+  < 6000 nT caution) add a note. Field practice behind it: a phone used as a dip meter to spot anomalies and Romain
+  2025's deviation sources (cars, fences, MagSafe magnets), `app-survey-2026-12/archaeo-tools.md` §3 #3.
+- **Heading quality model** (`HeadingQualityModel`, a stated estimate, not a measurement). Sensor part: Android's own
+  rotation-vector heading accuracy (`values[4]`) when the phone gives it, else by magnetometer status: high 5°,
+  medium 10°, low 20°, unreliable 30°, unknown 10° (assumed; users report 10–20° errors and tests of phone
+  compass-clinometers range from ~2.6° to over 30°, `archaeo-tools.md` §3 #19). A field caution or warning widens it to
+  what the disturbance can do. Declination error from the WMM2025 error model, sqrt(0.26² + (5417/H)²)°, as read from
+  NCEI's WMM2025 uncertainty table via a search extract (the constant should be checked against the WMM2025 technical
+  report; it matters only near the poles). A calibration replaces both with sqrt(sight² + (share × sensor)²), where
+  share starts at 0.25 (one sight fixes one direction; soft-iron error varies with direction) and rises to 1 over two
+  hours; it stops counting after 12 h, more than 1 km away, or when |B| has changed by more than 5% since (a new
+  magnetic environment). Colours: good ≤ 2°, fair ≤ 8°, poor beyond. The chip is quiet (outline colour only); one
+  message is shown when the field check turns to a warning, at most every two minutes.
+- **Sightlines** record `Sensors.HeadingSigmaDeg` as the azimuth error (was a fixed 1.0°). Uncalibrated, that is
+  usually 5–10°, which is honest and is the nudge to calibrate.
+- **Model named.** Android's `GeomagneticField` carries one WMM; which epoch depends on the Android release (not
+  verified per release), so the app names it "World Magnetic Model, Android N's built-in copy". Bundling the WMM2025
+  coefficients (public domain, ~5 KB) would make the version certain and give Windows a declination: not done here.
+- Windows has no sensors: `Expected`, `Field` and the readings stay null, the chip never shows (no live sky) and the
+  Settings card says there is no magnetic model.
+
 ## 2026-12-17 Tier 1 tests, remaining lines: what they found
 The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
 - **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement
