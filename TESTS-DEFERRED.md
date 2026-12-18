@@ -556,6 +556,13 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Compass sight on the Sun below 3° after a horizon match: the next sightline's method still says "tilt: horizon match, …". [needs phone]
 - GPS 20 m from a saved stone (fix ±4 m): Settings › Use GPS asks "Use <stone> / Add a new site here"; each button does what it says; within 15 m it switches silently as before. [needs phone]
 
+### Field geometry (W21, 2026-12-18; CurvigramSiteSkylineTests, PointPairTests, FewStepsTests pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Field geometry")
+- Tools › Curvigram with sightlines from two saved sites that each have a skyline: the option "the skyline of the saved site each was measured at" appears; the line under it counts the rows per site; hovering a row's name gives its horizon; Copy table ends each row with `test_horizon`. A sightline from a place not in the saved list shows "no saved site within 15 m: its own altitude all round" (or level, with the other option). Run the test with each option: a finished test stays while only the epoch or the lines change. [Tier 2]
+- Sightline panel › From two points…: A = the place shown (a GPS site fills its ±; a typed site leaves ± blank and says "State both points' horizontal ±"), B = another saved site; the azimuth, ± and distance show; with both heights and ± the altitude and its ±, the curvature/k note. Use these: Azimuth, ± (and altitude, ±) filled, north true, "Measured with" = Two GNSS or surveyed points, the "From two points, … m apart" note; Save: the field-log row's method lists both points; the CSV has the four point columns; the methods paragraph has the two-points sentences. Type over the azimuth: the note goes and the saved row has no points. [Tier 2]
+- Two-points card and the steps table at 360 px and 411 px portrait and in a short landscape window (780×360): inputs wrap two or three to a line, nothing overflows sideways except the table's own scroll; the long saved-site names in the select are cut, not widening the panel. [Tier 2] [Tier 3 for the phone]
+- A few steps away?: with D = 50 m and an east-facing sightline at 52° N, 2 m right gives about +1.4° and 2 m left about −1.4°; D = 10 000 m gives 0.00 on every row; forward with N ≥ D shows "—". [Tier 2]
+- A = a saved site 1 km from the place shown: the "A is … from the place shown" warning appears. [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

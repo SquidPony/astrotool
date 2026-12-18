@@ -27,6 +27,7 @@
             <select class="astro-input" @bind="Kind" @bind:after="Remember">
                 <option value="@SightlineMethods.Instrument">@SightlineMethods.Label(SightlineMethods.Instrument)</option>
                 <option value="@SightlineMethods.Map">@SightlineMethods.Label(SightlineMethods.Map)</option>
+                <option value="@SightlineMethods.TwoPoints">@SightlineMethods.Label(SightlineMethods.TwoPoints)</option>
                 <option value="@SightlineMethods.Other">@SightlineMethods.Label(SightlineMethods.Other)</option>
             </select></label>
         <label title="The compass, theodolite or total station; for a map or imagery its source and date. Remembered for the next one.">Instrument, or map and date
@@ -83,6 +84,7 @@
         <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((TrueAz, Alt))">Look there</button>
         <button class="btn-astro" @onclick="Save">Save to log</button>
         <button class="btn-astro" title="Theodolite, total station or sighting compass: orient the horizontal circle by Sun sights and get true azimuths of the targets" @onclick="() => _instrumentOpen = !_instrumentOpen">@(_instrumentOpen ? "Close instrument readings" : "Reduce instrument readings…")</button>
+        <button class="btn-astro" title="The azimuth (and, with heights, the altitude) from the observer's point to the foresight's: two GNSS fixes, saved sites or typed coordinates, with the ± from their accuracies" @onclick="() => _pointsOpen = !_pointsOpen">@(_pointsOpen ? "Close two points" : "From two points…")</button>
         @if (Astronomy.Where.HeightM > 150)
         {
             <button class="btn-astro" title="Standard-atmosphere pressure at the site's height (@Astronomy.Where.HeightM.ToString("F0") m)" @onclick="UseSitePressure">Pressure for site height</button>
@@ -100,6 +102,14 @@
     @if (_instrumentOpen)
     {
         <InstrumentReductionCard Instrument="@Instrument" OnSaved="InstrumentSaved" OnUse="UseInstrumentTarget" />
+    }
+    @if (_pointsOpen)
+    {
+        <TwoPointsCard OnUse="UsePoints" />
+    }
+    @if (PairInUse && _pair is { } pr)
+    {
+        <div class="note-dim">From two points, @pr.DistanceM.ToString("0.#", Inv) m apart: saved as “@SightlineMethods.Label(SightlineMethods.TwoPoints)” with both positions while the azimuth and its ± are left as filled@(_pairAlt is null ? "" : AltFromPair ? "; the altitude is from the heights" : "; the altitude was typed over").</div>
     }
     @if (_result != null)
     {
@@ -134,6 +144,22 @@
                         </select>
                     </div>
                     @DaysView()
+                }
+            </div>
+            <div class="which-days">
+                @if (!_stepsOpen)
+                {
+                    <button class="btn-astro" title="How δ changes if the observer stood a few metres to the side of, or along, the line to a near foresight" @onclick="() => _stepsOpen = true">A few steps away? ›</button>
+                }
+                else
+                {
+                    <div class="row">
+                        <span class="field-label">A few steps away?</span>
+                        <input class="astro-input" type="number" step="1" min="0" placeholder="D (m)" aria-label="Distance to the foresight (m)" title="Horizontal distance from the observer to the foresight, metres (filled by “From two points”)" @bind="_stepD" />
+                        <input class="astro-input" type="number" step="0.5" min="0" aria-label="First step (m)" title="First step, metres" @bind="_step1" />
+                        <input class="astro-input" type="number" step="0.5" min="0" aria-label="Second step (m)" title="Second step, metres" @bind="_step2" />
+                    </div>
+                    @StepsView()
                 }
             </div>
             @if (_result.Matches.Count == 0)
@@ -192,7 +218,12 @@
         // Copied from the view centre and not typed over: say what it really is (review 2026-12-18 #9).
         bool fromView = FromView;
         var method = fromView ? _viewMethod!
-            : AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy) with { North = _north?.Reference };
+            : AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy) with
+            {
+                North = _north?.Reference,
+                // From two points and not typed over: the points go with it (the altitude only if it is still theirs).
+                PointPair = PairInUse ? _pair! with { AltitudeFromHeights = AltFromPair } : null,
+            };
         string source = !fromView ? "manual" : SightlineMethods.IsPhone(method.Kind) ? _viewSource! : "sky chart view centre";
         var when = fromView && SightlineMethods.IsPhone(method.Kind) ? _viewTime : Astronomy.Now; // a phone reading: when it was read
         var m = Measurements.Reduce(when, Astronomy.Where, Astronomy.Location.Name ?? "", TrueAz, Alt, TrueAzErr, Math.Abs(AltErr), source, note, Pressure, Temperature, method);
@@ -254,6 +285,76 @@
         Az = Math.Round(t.Az, 4); Alt = Math.Round(t.Alt, 3); AzErr = Math.Round(t.AzErr, 4); AltErr = Math.Round(t.AltErr, 3);
         Remember(); RememberNorth();
     }
+
+    // ---------- From two points (review 2026-12-18 item 12) ----------
+    private bool _pointsOpen;
+    private PointPairRecord? _pair;
+    private double _pairAz, _pairAzErr;
+    private double? _pairAlt, _pairAltErr;
+
+    /// <summary>The azimuth and its ± are still those filled from two points (true north).</summary>
+    private bool PairInUse => _pair != null && Az == _pairAz && AzErr == _pairAzErr && North == NorthTypes.True;
+    private bool AltFromPair => _pairAlt is { } a && Alt == a && AltErr == _pairAltErr;
+
+    private void UsePoints((PointPairResult Result, PointPairRecord Record) p)
+    {
+        var r = p.Result;
+        _viewMethod = null; _viewNote = null;
+        North = NorthTypes.True; Kind = SightlineMethods.TwoPoints;
+        // Rounded so the fields show them; the ± rounded up, never narrower than computed.
+        Az = Math.Round(r.AzimuthDeg, 4); AzErr = Math.Ceiling(r.AzimuthErrDeg * 1e4 - 1e-9) / 1e4;
+        _pairAz = Az; _pairAzErr = AzErr; _pairAlt = _pairAltErr = null;
+        if (r.ApparentAltitudeDeg is { } alt && r.AltitudeErrDeg is { } ae)
+        {
+            _linked = false;
+            Alt = Math.Round(alt, 4); AltErr = Math.Ceiling(ae * 1e4 - 1e-9) / 1e4;
+            _pairAlt = Alt; _pairAltErr = AltErr;
+        }
+        _pair = p.Record;
+        _stepD = Math.Round(r.DistanceM, 1);
+        _pointsOpen = false;
+        // The kind is set for this sightline but not remembered for the next one: a typed reading after it is not from
+        // two points.
+        RememberNorth();
+    }
+
+    // ---------- A few steps away (review 2026-12-18 item 13) ----------
+    private bool _stepsOpen;
+    private double? _stepD;
+    private double _step1 = 2, _step2 = 10;
+
+    private RenderFragment StepsView() => __builder =>
+    {
+        if (_result is null) return;
+        if (_stepD is not { } d || !(d > 0))
+        {
+            <div class="note-dim">Type the distance D to the foresight in metres (or fill it from two points). It matters for near
+                foresights, a stone or a notch under a kilometre or so; for a skyline many kilometres off a step or two changes nothing.</div>
+            return;
+        }
+        double p = Pressure is > 0 ? Pressure.Value : Archaeo.StandardPressureHPa, t = Temperature ?? Archaeo.StandardTemperatureC;
+        var (here, rows) = Archaeo.FewSteps(TrueAz, Alt, d, new[] { _step1, _step2 }, _where.LatitudeDeg, p, t);
+        string Cell(StepShift s) => s.Valid ? Signed(s.DeclinationDeg - here.DeclinationDeg) : "—";
+        string Tip(StepShift s) => s.Valid ? string.Create(Inv, $"az {s.AzimuthDeg:F2}°, alt {s.ApparentAltitudeDeg:F2}°, {s.DistanceM:0.#} m away: δ {Signed(s.DeclinationDeg)}°") : "at or past the foresight";
+        <div class="note-dim">Change in δ from the sightline above (δ @Signed(here.DeclinationDeg)°), facing a foresight @d.ToString("0.#", Inv) m away:</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <tr><th>Observer moves</th><th>left · back</th><th>right · fwd</th></tr>
+                @foreach (var row in rows)
+                {
+                    double turn = Math.Atan(row.StepM / d) * 180 / Math.PI;
+                    <tr><td title="A step of @row.StepM.ToString("0.#", Inv) m across the line turns the azimuth by atan(N/D) = @turn.ToString("0.00", Inv)°">@row.StepM.ToString("0.#", Inv) m across <small>(Δaz @turn.ToString(turn < 0.1 ? "0.000" : "0.00", Inv)°)</small></td>
+                        <td title="@Tip(row.Left)">@Cell(row.Left)°</td><td title="@Tip(row.Right)">@Cell(row.Right)°</td></tr>
+                    <tr><td title="A step along the line changes the foresight's altitude: its height is kept, the distance changes">@row.StepM.ToString("0.#", Inv) m along</td>
+                        <td title="@Tip(row.Back)">@Cell(row.Back)°</td><td title="@Tip(row.Forward)">@Cell(row.Forward)°</td></tr>
+                }
+            </table>
+        </div>
+        <div class="note-dim">Left and right as seen facing the foresight; back is away from it. A single foresight point at D: its height above the
+            eye is kept from the altitude and D (Earth curvature, terrestrial refraction k = @PointPair.StandardK.ToString("0.00", Inv)), and the eye is
+            taken to stay at the same height (level ground). Refraction of the sky as above. Uncertainties are not shown here: this is how much
+            the result depends on where the observer stood.</div>
+    };
 
     private GeoLocation _where;
 

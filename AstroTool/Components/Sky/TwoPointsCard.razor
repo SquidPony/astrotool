@@ -1,0 +1,184 @@
+@using AstroTool.Core.Sky
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.LocationService Places
+
+@* Azimuth between two surveyed points with its ± (review 2026-12-18 item 12; feature-gaps 2026-12 §3 #10). *@
+<div class="tp">
+    <div class="field-label">Azimuth from two points</div>
+    <div class="note-dim">A is where the observer stands, B the foresight (the far end of an axis, a stone, a notch). Each point's
+        horizontal ± is its error across the line: a GNSS fix's stated accuracy, or how well a typed position is known.</div>
+    @Point("A", "the observer", _a, true)
+    @Point("B", "the foresight", _b, false)
+    <div class="tp-row">
+        <label class="tp-eye" title="Height of the observer's eye above A's ground, added to A's height for the altitude of B">Eye above A (m)
+            <input class="astro-input" type="number" step="0.1" min="0" @bind="_eye" @bind:after="Solve" /></label>
+    </div>
+
+    @if (_problem != null)
+    {
+        <div class="note-dim">@_problem</div>
+    }
+    @if (_r is { } r)
+    {
+        <div class="sight-result">
+            <div class="sheet-row" title="@PointPair.AzimuthMethod">
+                <span class="k">A → B <small>(true, geodesic)</small></span>
+                <span class="v">@r.AzimuthDeg.ToString("F3", Inv)° ± @r.AzimuthErrDeg.ToString(r.AzimuthErrDeg < 0.1 ? "0.000#" : "0.0#", Inv)°</span>
+            </div>
+            <div class="sheet-row">
+                <span class="k">Distance <small>(WGS84 ellipsoid)</small></span>
+                <span class="v">@Metres(r.DistanceM)</span>
+            </div>
+            @if (r.ApparentAltitudeDeg is { } alt)
+            {
+                <div class="sheet-row" title="@PointPair.AltitudeMethod. ± from the heights' ± and the distance's.">
+                    <span class="k">Altitude of B <small>(apparent, from A's eye)</small></span>
+                    <span class="v">@Signed(alt, 3)° ± @r.AltitudeErrDeg!.Value.ToString("0.000", Inv)°</span>
+                </div>
+                <div class="note-dim">Earth curvature over a radius of @((r.RadiusM / 1000).ToString("F0", Inv)) km along the line and terrestrial
+                    refraction k = @r.RefractionK.ToString("0.00", Inv) (Gauss's standard: +@r.RefractionDeg!.Value.ToString("0.0000", Inv)°). Near the
+                    ground k changes from day to day; a change of 0.1 in k moves this altitude by @r.AltitudePerTenthKDeg.ToString("0.0000", Inv)°,
+                    which is not in the ±. Both heights must be on the same datum (both above sea level, or both above the ellipsoid).</div>
+            }
+            else
+            {
+                <div class="note-dim">Give both heights and their ± for the altitude of B as well.</div>
+            }
+            @if (r.Warning is { } w)
+            {
+                <div class="note-dim">⚠ @w</div>
+            }
+            @if (FarFromShown() is { } far)
+            {
+                <div class="note-dim">⚠ @far</div>
+            }
+            <div class="row">
+                <button class="btn-astro primary" title="Put the azimuth (true) and its ±, and the altitude and its ± when computed, into the Sightline fields; the distance goes to “A few steps away?”" @onclick="Use">Use these</button>
+            </div>
+            <div class="note-dim">σ_az = atan(√(σA² + σB²) / d): the two horizontal ± taken as errors across the line (a GNSS “accuracy” is a 68 %
+                radius, somewhat more than the error along one axis, so this errs wide). The azimuth is geodetic (from the ellipsoid's
+                normal); a theodolite levelled by gravity differs by a few arcseconds in most places.</div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The result and the record to keep with the sightline.</summary>
+    [Parameter] public EventCallback<(PointPairResult Result, PointPairRecord Record)> OnUse { get; set; }
+
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private sealed class PointForm
+    {
+        public string Source = "typed";
+        public double? Lat, Lon, Err, Height, HeightErr;
+        public string? Label;
+    }
+
+    private readonly PointForm _a = new() { Source = "here" }, _b = new();
+    private double _eye = 1.6;
+    private PointPairResult? _r;
+    private SurveyPoint? _pa, _pb;
+    private string? _problem;
+
+    protected override void OnInitialized() { Pick(_a, "here"); Solve(); }
+
+    private RenderFragment Point(string letter, string role, PointForm p, bool observer) => __builder =>
+    {
+        <div class="field-label tp-sub">@letter, @role</div>
+        <div class="tp-row">
+            <select class="astro-input tp-src" aria-label="Point @letter" value="@p.Source" @onchange="e => Picked(p, e)">
+                @if (observer)
+                {
+                    <option value="here">The place shown (@(Astronomy.Location.Name ?? "unnamed"))</option>
+                }
+                @foreach (var s in Places.Sites)
+                {
+                    <option value="@s.Id">Saved site: @s.Name</option>
+                }
+                <option value="typed">Typed coordinates</option>
+            </select>
+        </div>
+        <div class="tp-row">
+            @if (p.Source == "typed")
+            {
+                <label title="Latitude, decimal degrees, north positive (WGS84)">Lat (°)<input class="astro-input" type="number" step="0.000001" @bind="p.Lat" @bind:after="Solve" /></label>
+                <label title="Longitude, decimal degrees, east positive (WGS84)">Lon (°)<input class="astro-input" type="number" step="0.000001" @bind="p.Lon" @bind:after="Solve" /></label>
+            }
+            else if (p.Lat is { } la && p.Lon is { } lo)
+            {
+                <span class="note-dim tp-pos">@la.ToString("F6", Inv), @lo.ToString("F6", Inv).Replace("-", "−")</span>
+            }
+            <label title="Horizontal ± in metres: the GNSS fix's stated accuracy, or how well the position is known">± (m)<input class="astro-input" type="number" step="0.01" min="0" placeholder="state it" @bind="p.Err" @bind:after="Solve" /></label>
+            <label title="@(observer ? "Height of A's ground (m); the eye height is added below" : "Height (m) of the point sighted on B: the top of the stone, the notch")">Height (m)<input class="astro-input" type="number" step="0.1" placeholder="none" @bind="p.Height" @bind:after="Solve" /></label>
+            <label title="± of that height, metres">± h (m)<input class="astro-input" type="number" step="0.01" min="0" placeholder="state it" @bind="p.HeightErr" @bind:after="Solve" /></label>
+        </div>
+    };
+
+    private void Picked(PointForm p, ChangeEventArgs e) { Pick(p, e.Value?.ToString() ?? "typed"); Solve(); }
+
+    private void Pick(PointForm p, string source)
+    {
+        p.Source = source;
+        if (source == "here")
+        {
+            var l = Astronomy.Location;
+            (p.Lat, p.Lon, p.Height, p.Err) = (l.Latitude, l.Longitude, l.AltitudeMeters, l.HorizontalAccuracyM);
+            p.HeightErr = null;
+            p.Label = "the place shown, " + (l.Name ?? "unnamed");
+        }
+        else if (Places.Sites.FirstOrDefault(s => s.Id == source) is { } s)
+        {
+            // The site's own accuracy if it came from a GPS fix; otherwise blank, to be stated (never carried over
+            // from the point picked before).
+            (p.Lat, p.Lon, p.Height, p.Err) = (s.Latitude, s.Longitude, s.HeightM, s.HorizontalAccuracyM);
+            p.HeightErr = null;
+            p.Label = "saved site " + s.Name;
+        }
+        else p.Label = "typed";
+    }
+
+    private void Solve()
+    {
+        _r = null; _problem = null; _pa = _pb = null;
+        if (_a.Lat is null || _a.Lon is null || _b.Lat is null || _b.Lon is null) { _problem = "Give both points' positions."; return; }
+        if (_a.Err is null || _b.Err is null) { _problem = "State both points' horizontal ± (metres): the azimuth's ± comes from them."; return; }
+        bool heights = _a.Height is not null && _b.Height is not null && _a.HeightErr is not null && _b.HeightErr is not null;
+        _pa = Make(_a, heights);
+        _pb = Make(_b, heights);
+        _r = PointPair.Solve(_pa, _pb, Math.Max(0, _eye));
+        if (_r is null) _problem = "No azimuth: the two points are the same place, nearly opposite on the Earth, or not valid coordinates.";
+    }
+
+    private static SurveyPoint Make(PointForm p, bool heights) => new()
+    {
+        LatDeg = p.Lat!.Value, LonDeg = p.Lon!.Value, HorizontalErrM = Math.Abs(p.Err!.Value),
+        HeightM = heights ? p.Height : null, HeightErrM = heights ? Math.Abs(p.HeightErr!.Value) : null, Label = p.Label,
+    };
+
+    /// <summary>The declination is worked out for the place shown: say so when A is elsewhere.</summary>
+    private string? FarFromShown()
+    {
+        if (_pa is null) return null;
+        var w = Astronomy.Where;
+        double d = SavedSites.DistanceM(w.LatitudeDeg, w.LongitudeDeg, _pa.LatDeg, _pa.LonDeg);
+        if (d <= Curvigram.SiteMatchM) return null;
+        return $"A is {Metres(d)} from the place shown ({Astronomy.Location.Name ?? "unnamed"}): the Sightline's declination is worked out, and saved, for the place shown. Switch to A's site first to reduce it there.";
+    }
+
+    private async Task Use()
+    {
+        if (_r is not { } r || _pa is null || _pb is null) return;
+        var rec = new PointPairRecord
+        {
+            From = _pa, To = _pb, DistanceM = Math.Round(r.DistanceM, 3), AltitudeFromHeights = r.ApparentAltitudeDeg is not null,
+            RefractionK = r.ApparentAltitudeDeg is null ? null : r.RefractionK, EyeHeightM = r.ApparentAltitudeDeg is null ? null : r.EyeHeightM,
+        };
+        await OnUse.InvokeAsync((r, rec));
+    }
+
+    private static string Metres(double m) => m >= 10_000 ? (m / 1000).ToString("F3", Inv) + " km" : m.ToString(m < 100 ? "F2" : "F1", Inv) + " m";
+
+    private static string Signed(double v, int decimals) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F" + decimals, Inv);
+}
