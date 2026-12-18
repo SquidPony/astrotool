@@ -38,7 +38,7 @@
             {
                 case InputKind.Civil:
                     <input class="astro-input" type="number" min="1" style="flex:0 0 5.5em" @bind="_cYear" aria-label="Year" />
-                    <select class="astro-input" style="flex:0 0 4.8em" @bind="_cBce" aria-label="Era"><option value="@true">BCE</option><option value="@false">CE</option></select>
+                    <select class="astro-input" style="flex:0 0 4.8em" value="@(_cBce ? "BCE" : "CE")" @onchange="@(e => _cBce = Is(e, "BCE"))" aria-label="Era"><option value="BCE">BCE</option><option value="CE">CE</option></select>
                     <select class="astro-input" style="flex:0 0 5em" @bind="_cMonth" aria-label="Month">
                         @for (int m = 1; m <= 12; m++) { <option value="@m">@Months[m - 1]</option> }
                     </select>
@@ -55,9 +55,9 @@
                         int ix = i;
                         <input class="astro-input" type="number" min="0" max="@(ix == 0 ? 19 : ix == 3 ? 17 : 19)" style="flex:0 0 3.6em" value="@_lc[ix]" @onchange="e => _lc[ix] = Int(e)" aria-label="@LcPlaces[ix]" title="@LcPlaces[ix]" />
                     }
-                    <select class="astro-input" style="flex:0 0 13em" @bind="_lcPrevious" aria-label="Era of the Long Count">
-                        <option value="@false">from the base (3114 BCE) on</option>
-                        <option value="@true">previous era (up to the base)</option>
+                    <select class="astro-input" style="flex:0 0 13em" value="@(_lcPrevious ? "previous" : "current")" @onchange="@(e => _lcPrevious = Is(e, "previous"))" aria-label="Era of the Long Count">
+                        <option value="current">from the base (3114 BCE) on</option>
+                        <option value="previous">previous era (up to the base)</option>
                     </select>
                     break;
                 case InputKind.CalendarRound:
@@ -80,7 +80,7 @@
                     break;
                 case InputKind.Roman:
                     <input class="astro-input" type="number" min="1" style="flex:0 0 5.5em" @bind="_rYear" aria-label="Year" />
-                    <select class="astro-input" style="flex:0 0 4.8em" @bind="_rBce" aria-label="Era"><option value="@true">BCE</option><option value="@false">CE</option></select>
+                    <select class="astro-input" style="flex:0 0 4.8em" value="@(_rBce ? "BCE" : "CE")" @onchange="@(e => _rBce = Is(e, "BCE"))" aria-label="Era"><option value="BCE">BCE</option><option value="CE">CE</option></select>
                     <select class="astro-input" style="flex:0 0 5em" @bind="_rMonth" aria-label="Month">
                         @for (int m = 1; m <= 12; m++) { <option value="@m">@Months[m - 1]</option> }
                     </select>
@@ -109,7 +109,7 @@
 
     @{ var jul = DayCount.Date(_jdn, CalendarKind.Julian); var greg = DayCount.Date(_jdn, CalendarKind.Gregorian); }
     <div class="sheet-row"><span class="k">Julian · Gregorian <small>(proleptic before 1582)</small></span>
-        <span class="v"><b>@AstroCalendar.DateText(jul, false)</b> · @AstroCalendar.DateText(greg, false) · @Weekdays[DayCount.Weekday(_jdn)]</span></div>
+        <span class="v">@if (UsesGregorian) { @AstroCalendar.DateText(jul, false) <span> · </span><b>@AstroCalendar.DateText(greg, false)</b> } else { <b>@AstroCalendar.DateText(jul, false)</b> <span> · </span>@AstroCalendar.DateText(greg, false) } · @Weekdays[DayCount.Weekday(_jdn)]</span></div>
     <div class="sheet-row"><span class="k">Julian Day Number <small>(the JD at noon)</small></span><span class="v">@_jdn.ToString(Inv)</span></div>
     @if (_followSky)
     {
@@ -135,7 +135,7 @@
     </div>
     @{ var maya = MayaCalendar.FromJdn(_jdn, _correlation); var corr = MayaCalendar.Correlation(_correlation); }
     <div class="sheet-row"><span class="k">Long Count</span>
-        <span class="v"><b>@(maya.LongCount ?? "before the previous era")</b>@(maya.Days == 0 ? " (the base date)" : maya.Days < 0 && maya.LongCount != null ? " (previous era)" : "") <small class="note-dim">@maya.Days.ToString("N0", Inv) days from 13.0.0.0.0</small></span></div>
+        <span class="v"><b>@(maya.LongCount ?? "before the previous era")</b>@(maya.Days == 0 ? " (the base date)" : maya.Days < 0 && maya.LongCount != null ? " (previous era)" : "") <small class="note-dim">@DaysFromBase(maya.Days)</small></span></div>
     <div class="sheet-row"><span class="k">Calendar Round · Lord of the Night</span><span class="v"><b>@maya.Tzolkin @maya.Haab</b> · @maya.LordText</span></div>
     <div class="note-dim">Correlation @_correlation (@corr.Name: @corr.Source): 13.0.0.0.0 = @AstroCalendar.DateText(DayCount.Date(_correlation, CalendarKind.Gregorian), false) (Gregorian)
         = @AstroCalendar.DateText(DayCount.Date(_correlation, CalendarKind.Julian), false) (Julian). The correlation is not settled: the
@@ -147,7 +147,7 @@
     <div class="card-title sub">Egyptian civil</div>
     @{ var eg = EgyptianCivilCalendar.FromJdn(_jdn); }
     <div class="sheet-row"><span class="k">Date</span><span class="v"><b>@eg.Native</b> (@eg.Greek) · day @eg.DayOfYear of the year</span></div>
-    <div class="sheet-row"><span class="k">Year of Nabonassar</span><span class="v">@eg.Year.ToString(Inv)@(eg.Year < 1 ? " (counted back before the era)" : "")</span></div>
+    <div class="sheet-row"><span class="k">Year of Nabonassar</span><span class="v">@eg.Year.ToString(Inv).Replace("-", "−")@(eg.Year < 1 ? " (counted back before the era; year 0 precedes year 1)" : "")</span></div>
     <div class="note-dim">The 365-day wandering year: three seasons of four 30-day months, then five epagomenal days, never a leap day.
         Anchor: the Era of Nabonassar as Ptolemy used it, 1 Thoth year 1 = 26 Feb 747 BCE (Julian); it reproduces Censorinus'
         New Year days of 20 July 139 CE and 25 June 238 CE (De die natali 21.10). Earlier dates assume the count ran unbroken,
@@ -316,6 +316,7 @@
             _clockLabel = clock.Offset(t).Label;
             if (jdn == _jdn) return false;
             _jdn = jdn;
+            _sothic = null;
             return true;
         }
         catch (Exception ex) { AppLog.Error("CalendarsCard.SyncSky", ex); return false; }
@@ -380,6 +381,9 @@
         Nav.NavigateTo("/");
     }
 
+    /// <summary>The app's own calendar for this day (bold in the first line).</summary>
+    private bool UsesGregorian => DayCount.Date(_jdn, Astronomy.Calendar).Calendar == CalendarKind.Gregorian;
+
     private string CorrelationKey => _customCorrelation ? "custom" : _correlation.ToString(Inv);
 
     private void PickCorrelation(ChangeEventArgs e)
@@ -421,5 +425,15 @@
         : $"{new EgyptianCivilDate(1, m, 1).Native[..^2]} ({EgyptianCivilCalendar.GreekMonths[m - 1]})";
 
     private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? Math.Max(0, v) : 0;
+    private static string DaysFromBase(long days) => days switch
+    {
+        0 => "",
+        1 => "1 day after the base 13.0.0.0.0",
+        -1 => "1 day before the base 13.0.0.0.0",
+        > 0 => $"{days.ToString("N0", Inv)} days after the base 13.0.0.0.0",
+        _ => $"{(-days).ToString("N0", Inv)} days before the base 13.0.0.0.0",
+    };
+
+    private static bool Is(ChangeEventArgs e, string value) => e.Value?.ToString() == value;
     private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
 }
