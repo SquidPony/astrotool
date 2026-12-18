@@ -2,6 +2,30 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-18 Flaky Core test fixed; QA polish (W20)
+- **The flaky test** was `DeepLookImageTests.A_slow_server_times_out_as_needs_internet_and_cancelling_throws` (2 of 6
+  runs before the fix, both "No exception was thrown"). Its cancel half used a caller token of 50 ms while the
+  source's own 100 ms time-out was still set. Both timers are due by the time a loaded machine gets round to them, and
+  the thread pool may run the time-out's callback first; the source then (correctly) reports a time-out, since only a
+  cancelled caller token may throw. The cancel half now runs with a 10-minute limit, so only the caller can end it.
+  The product code was right and is unchanged. Also: `DecanLayerSaveCompatTests` and `SavedSitesTests` clear the
+  shared in-memory Preferences stand-in, so they joined the `FieldLogStore` collection (no parallel runs; their own
+  locks only guarded their own class), and the decan test compares the AppLog error count before and after instead
+  of expecting the shared log empty. After: 8 of 8 full runs clean.
+- **Night red and the Milky Way.** app.css's filter (grayscale, sepia, hue-rotate −50°, saturate 6, brightness 0.75)
+  maps a dark grey of luminance L to a red of about 2.27 L, up to L ≈ 84, where the red channel caps at about 191. So
+  the dark sky and the faint Milky Way are lifted while bright stars are capped, and the band stood out more than in
+  colour. Changing the global filter would dim every page; instead the sky view lays the Milky Way on at 1/2.27 of
+  its strength under night red, so its red is no brighter than its grey was in colour.
+- **Typed sites' time zone.** The app has no coordinates-to-zone lookup (no zone map is shipped), so a typed site
+  starts from this device's zone, with a note under the list, instead of the zone of the site in use. Edit keeps a
+  site's saved zone in its list (labelled) even when the device's list lacks it (an IANA id on Windows, LMT, a fixed
+  offset), so it can be chosen again after trying another.
+- **My lines labels** use a new placement (mode 3): beside the mark, else beside the line itself further along its
+  screen direction, never on a leader slid sideways. Archaeo lines keep their leader placement.
+- **Skyline ± band**: quads are skipped only within ~18° of the point straight behind the view (cos < −0.95, about 20
+  screen radii out), not from 107° on, which is on screen in a wide view looking steeply down.
+
 ## 2026-12-18 Photos on sightlines (feature gap 3)
 Gap report item 3 (`docs/research/feature-gaps-2026-12.md`: field guides ask for a photo looking each way along the
 line). Owner default (§6 question 3): photos live inside the app and go out with the export. Code:
