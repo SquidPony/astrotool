@@ -3318,3 +3318,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   each is, its date and size, Share (Windows: copy to the export folder) and on Windows Show in folder. A copy is shared
   through the cache under `astrotool-export-kept-<name>.{txt,json}` (the export kinds gain `txt` and `json`), or as the
   safety copy ZIP it is. Safety copies are listed but not put into backups (each is itself a backup).
+- **#6 Sky options and the instrument session are guarded.** `sky.options.v1` (my lines, instruments, layers) and
+  `instrument.session` (the typed Sun sights of a set-up in progress) now go through `GuardedJson` as the field log does
+  (`SkySettings.Guard`): stored text that does not read is copied to `set-aside/` before anything is saved over it, the
+  previous good copy (`<key>.prev`) is used if it reads, a failed save is logged, and if the copy cannot be written
+  saving is refused. The sky options' notes show at the top of Settings › Backup (the copy is under Kept copies); the
+  instrument card shows its own above its rows. After a restore `SkySettings.Reload` loads through a fresh guard and
+  puts the stored options, or the defaults when there are none or they do not read, into the same `Options` object, so
+  the options from before the restore can no longer be saved over the restored ones. The backup reader leaves out
+  (as "not one this version uses") a `sky.options.v1` or `instrument.session` that is not a JSON object, and a restore
+  sets or removes their `.prev` with them (`BackupKeys.Guarded`).

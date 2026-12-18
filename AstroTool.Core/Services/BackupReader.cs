@@ -183,7 +183,10 @@ public static class BackupReader
             {
                 if (p?.Key == null) { skipped.Add("(unnamed)"); continue; }
                 bool known = BackupKeys.KindOf(p.Key) is { } kind && kind == p.Kind && !BackupKeys.FieldLog.Contains(p.Key);
-                if (known && p.Value != null && p.IsValid && good.All(g => g.Key != p.Key)) good.Add(p);
+                // Sky options and the instrument session must at least be JSON objects (review 2 #6): anything else would
+                // be set aside on the next start and replaced by the defaults.
+                bool reads = p.Value != null && (!BackupKeys.Guarded.Contains(p.Key) || IsJsonObject(p.Value));
+                if (known && reads && p.IsValid && good.All(g => g.Key != p.Key)) good.Add(p);
                 else skipped.Add(p.Key);
             }
 
@@ -291,6 +294,12 @@ public static class BackupReader
             to.Write(buf, 0, k);
         }
         return total;
+    }
+
+    private static bool IsJsonObject(string text)
+    {
+        try { return System.Text.Json.Nodes.JsonNode.Parse(text) is System.Text.Json.Nodes.JsonObject; }
+        catch (JsonException) { return false; }
     }
 
     private static T Parse<T>(string? json, T empty, string what) where T : class

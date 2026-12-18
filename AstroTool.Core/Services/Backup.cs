@@ -54,6 +54,17 @@ public static class BackupKeys
     /// <summary>Sky options (layers, display, my lines, instruments), JSON.</summary>
     public const string SkyOptions = "sky.options.v1";
 
+    /// <summary>The instrument-reduction session in progress (typed Sun sights and targets), JSON.</summary>
+    public const string InstrumentSession = "instrument.session";
+
+    /// <summary>JSON values the app keeps through <see cref="GuardedJson{T}"/>, with a previous copy under
+    /// <c>&lt;key&gt;.prev</c>: a restore sets or removes that copy with the value (review 2 #3, #6), and the reader
+    /// leaves out a setting among them that is not a JSON object.</summary>
+    public static readonly IReadOnlySet<string> Guarded = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Measurements, SurveySets, Orphans, SkyOptions, InstrumentSession,
+    };
+
     /// <summary>When this device last wrote a backup, and what it held (<see cref="BackupNote"/>); never backed up.</summary>
     public const string LastBackup = "backup.last.v1";
 
@@ -88,7 +99,7 @@ public static class BackupKeys
         // Alerts
         ["alerts.v1"] = PrefKind.String,
         // Instrument reductions (theodolite / total station session)
-        ["instrument.session"] = PrefKind.String,
+        [InstrumentSession] = PrefKind.String,
         // Sightline panel memory
         ["sightline.methodKind"] = PrefKind.String,
         ["sightline.instrument"] = PrefKind.String,

@@ -3,6 +3,7 @@
 @using AstroTool.Core.Sky
 @inject AstroTool.Services.BackupService Backup
 @inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.SkySettings Sky
 @implements IDisposable
 
 @* Settings › Backup: one ZIP with everything, and restoring one (Add, or Replace after a safety copy). DECISIONS.md
@@ -13,6 +14,11 @@
         and their horizons, my lines, instruments and every setting, plus the field log as CSV and GeoJSON for use without
         the app. The field log lives only on this phone: keep the file somewhere else (a cloud drive, an email to yourself,
         a computer). Backups larger than @BackupWriter.Mb(BackupWriter.MaxBytes) MB are refused.</div>
+    @foreach (var n in Sky.Notices)
+    {
+        @* Review 2 #6: stored sky options (my lines, instruments) that did not read; the copy is under Kept copies. *@
+        <div class="note err" role="alert">⚠ @n</div>
+    }
 
     @if (Backup.LastNote is { } last)
     {

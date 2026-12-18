@@ -458,9 +458,9 @@ public static class BackupRestore
             foreach (var (key, value) in plan.Changes)
             {
                 Apply(key, value);
-                // The field log's previous copy goes with it (review 2 #3): set to what was restored, or removed with it,
-                // so a later fallback to the previous copy can never bring back the data from before the restore.
-                if (BackupKeys.FieldLog.Contains(key))
+                // A guarded value's previous copy goes with it (review 2 #3, #6): set to what was restored, or removed
+                // with it, so a later fallback to the previous copy can never bring back the data from before the restore.
+                if (BackupKeys.Guarded.Contains(key))
                 {
                     string prev = key + GuardedJson<object>.PrevSuffix;
                     Apply(prev, value == null ? null : PrefValue.Of(prev, value.Value));

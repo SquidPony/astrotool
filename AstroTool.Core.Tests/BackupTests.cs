@@ -589,6 +589,26 @@ public sealed class BackupTests : IDisposable
         Assert.Null(phone2.Text(BackupKeys.SurveySets + ".prev"));
     }
 
+    [Fact]
+    public void SkyOptionsOrASessionThatAreNotJsonObjects_AreLeftOut_AndTheirPrevMovesWithThem()
+    {
+        // Review 2 #6: the reader took any string for these, which the app would then replace by its defaults.
+        var old = FullStore("old");
+        old.Put(BackupKeys.InstrumentSession, "garbage");
+        using (var c = Open(Backup(old)))
+        {
+            Assert.Contains(BackupKeys.InstrumentSession, c.SkippedSettings);
+            Assert.Contains(c.Settings, p => p.Key == BackupKeys.SkyOptions);
+        }
+        old.Put(BackupKeys.InstrumentSession, """{"sights":[]}""");
+        var phone = NewStore("phone");
+        phone.Put(BackupKeys.SkyOptions + ".prev", "{}");
+        using var c2 = Open(Backup(old, "good.zip"));
+        BackupRestore.Commit(c2, phone, RestoreMode.Replace, Now, Safety(phone, new List<string>()));
+        Assert.Equal(phone.Text(BackupKeys.SkyOptions), phone.Text(BackupKeys.SkyOptions + ".prev"));
+        Assert.Equal(phone.Text(BackupKeys.InstrumentSession), phone.Text(BackupKeys.InstrumentSession + ".prev"));
+    }
+
     // ------------------------------------------------------------------------------------------ kept copies (review 2 #5)
 
     private MemStore WithKeptFolders(MemStore s)

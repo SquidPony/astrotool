@@ -270,12 +270,8 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
     private void Reload(RestoreMode mode)
     {
         try { log.Reload(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Log", ex); }
-        try
-        {
-            if (SkySettings.Load<SkyOptions>(BackupKeys.SkyOptions) is { } fresh)
-                foreach (var p in typeof(SkyOptions).GetProperties().Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0))
-                    p.SetValue(sky.Options, p.GetValue(fresh));
-        }
+        // The restored options (or the defaults, when the restore removed them), never the stale ones in memory (review 2 #6).
+        try { sky.Reload(); }
         catch (Exception ex) { AppLog.Error("Backup.Reload.Sky", ex); }
         try { places.Restore(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Places", ex); }
         // The live sky applies the restored corrections now, not at the next start (review 2 #2).

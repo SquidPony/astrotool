@@ -65,6 +65,10 @@
     <div class="row"><button class="btn-astro" @onclick="() => { S.Targets.Add(new TargetRow()); Changed(); }">+ target</button>
         <button class="btn-astro" title="Empty the sights and targets for a new set-up" @onclick="Clear">New set-up</button></div>
 
+    @foreach (var n in _store.Notes.Concat(_store.LastError is { } se ? new[] { se } : Array.Empty<string>()))
+    {
+        <div class="note err">⚠ @n</div>
+    }
     @foreach (var p in _problems)
     {
         <div class="note-dim">⚠ @p</div>
@@ -146,15 +150,23 @@
         public List<TargetRow> Targets { get; set; } = new() { new TargetRow() };
     }
 
-    private Session S = AstroTool.Services.SkySettings.Load<Session>(Key) ?? new Session { Date = DateTime.UtcNow.Date };
+    // Guarded as the field log is (review 2 #6): a session that does not read is set aside, not overwritten by the next
+    // value typed.
+    private readonly AstroTool.Core.Services.GuardedJson<Session> _store = AstroTool.Services.SkySettings.Guard<Session>(Key, "The instrument session (typed Sun sights and targets)");
+    private Session S = new() { Date = DateTime.UtcNow.Date };
     private InstrumentReductionResult? _result;
     private readonly List<string> _problems = new();
 
-    protected override void OnInitialized() => Compute();
+    protected override void OnInitialized()
+    {
+        S = _store.Load() ?? S;
+        foreach (var n in _store.Notes) AppLog.Info("Instrument session: " + n);
+        Compute();
+    }
 
     private void Changed()
     {
-        AstroTool.Services.SkySettings.Store(Key, S);
+        if (_store.Save(S) is { } error) AppLog.Info("Instrument session: " + error);
         Compute();
     }
 

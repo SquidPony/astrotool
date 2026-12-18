@@ -190,3 +190,98 @@ public class FieldLogStoreGuardTests
         }
     }
 }
+
+/// <summary>Review 2 #6 on the app's real SkySettings (over the in-memory Preferences stand-in): sky options that do not
+/// read are set aside, not overwritten by the defaults at the next toggle; after a restore the options in memory are
+/// replaced by the restored ones (or the defaults), never kept to be saved over them.</summary>
+[Collection(FieldLogStoreCollection.Name)]
+public class SkyOptionsGuardTests
+{
+    private const string Key = "sky.options.v1";
+    private const string Mine = """{"myLines":true,"userLines":[{"kind":"dec","label":"Midwinter moonrise","valueDeg":-28.7,"shown":true}],"limitMag":5.5}""";
+
+    private static void Run(Action<string> test)
+    {
+        var prefs = AstroTool.Services.Preferences.Default;
+        string dir = Path.Combine(Path.GetTempPath(), "astrotool-skyguard-" + Guid.NewGuid().ToString("N"));
+        string before = AstroTool.Services.FileSystem.AppDataDirectory;
+        lock (prefs)
+        {
+            try
+            {
+                prefs.Clear();
+                prefs.Set("sky.defaults.v2", true);
+                AstroTool.Services.FileSystem.AppDataDirectory = dir;
+                test(dir);
+            }
+            finally
+            {
+                AstroTool.Services.FileSystem.AppDataDirectory = before;
+                prefs.Clear();
+                try { Directory.Delete(dir, true); } catch (IOException) { }
+            }
+        }
+    }
+
+    [Fact]
+    public void Unreadable_sky_options_are_set_aside_and_the_previous_copy_is_used() => Run(dir =>
+    {
+        var prefs = AstroTool.Services.Preferences.Default;
+        const string bad = """{"myLines":true,"userLines":[{"kind":"dec","valueDeg":"high"}]}""";
+        prefs.Set<string?>(Key, bad);
+        prefs.Set<string?>(Key + ".prev", Mine);
+        var sky = new AstroTool.Services.SkySettings();
+        Assert.Equal("Midwinter moonrise", Assert.Single(sky.Options.UserLines).Label);
+        Assert.Contains(sky.Notices, n => n.Contains("could not be read"));
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(dir, "set-aside")));
+        Assert.Equal(bad, File.ReadAllText(file));
+        sky.Options.Ecliptic = false;
+        sky.Save();
+        Assert.Contains("Midwinter moonrise", prefs.Get<string?>(Key, null));
+        Assert.Equal(bad, File.ReadAllText(file));
+    });
+
+    [Fact]
+    public void Reload_takes_the_restored_options_or_the_defaults_never_the_stale_ones() => Run(_ =>
+    {
+        var prefs = AstroTool.Services.Preferences.Default;
+        var sky = new AstroTool.Services.SkySettings();
+        var options = sky.Options;
+        options.LimitMag = 4;
+        sky.Save();
+
+        prefs.Set<string?>(Key, Mine);                    // a restore wrote these
+        sky.Reload();
+        Assert.Same(options, sky.Options);                // updated in place: the views hold this object
+        Assert.Equal(5.5, sky.Options.LimitMag);
+        Assert.Single(sky.Options.UserLines);
+        sky.Options.Ecliptic = false;
+        sky.Save();
+        Assert.Contains("Midwinter moonrise", prefs.Get<string?>(Key, null));
+
+        // Then unreadable: set aside, and its previous copy (the restored options, as saved since) is used, not the old 4.
+        prefs.Set<string?>(Key, "{\"limitMag\": \"bright\"}");
+        sky.Reload();
+        Assert.Equal(5.5, sky.Options.LimitMag);
+        Assert.Contains(sky.Notices, n => n.Contains("previous saved copy"));
+
+        // A Replace from a backup without sky options removes them (and their previous copy): the defaults.
+        prefs.Set<string?>(Key, null);
+        prefs.Set<string?>(Key + ".prev", null);
+        sky.Reload();
+        Assert.Equal(new AstroTool.Services.SkyOptions().LimitMag, sky.Options.LimitMag);
+        Assert.Empty(sky.Options.UserLines);
+        Assert.Empty(sky.Notices);
+    });
+
+    [Fact]
+    public void A_guarded_instrument_session_that_does_not_read_is_set_aside() => Run(dir =>
+    {
+        var prefs = AstroTool.Services.Preferences.Default;
+        prefs.Set<string?>("instrument.session", """{"sights":[{"time":"10:01:02","circle":"123.4""");
+        var g = AstroTool.Services.SkySettings.Guard<Dictionary<string, object>>("instrument.session", "The instrument session");
+        Assert.Null(g.Load());
+        Assert.Single(Directory.GetFiles(Path.Combine(dir, "set-aside")));
+        Assert.Null(g.Save(new Dictionary<string, object>()));
+    });
+}
