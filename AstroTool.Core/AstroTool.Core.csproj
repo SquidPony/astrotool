@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\*.csv" LogicalName="AstroTool.Core.Data.%(Filename)%(Extension)" />
+    <!-- Names in other cultures (Sky/StarNames.cs): CC BY and CC BY-SA parts; licences and sources in Data/StarNames/README.md. -->
+    <EmbeddedResource Include="Data\StarNames\*.csv" LogicalName="AstroTool.Core.Data.StarNames.%(Filename)%(Extension)" />
     <!-- IGRF-14 coefficients (public domain, IAGA V-MOD): only when fetched with scripts/fetch-igrf14.ps1; see Data/IGRF-SOURCE.md. -->
     <EmbeddedResource Include="Data\igrf14coeffs.txt" Condition="Exists('Data\igrf14coeffs.txt')" LogicalName="AstroTool.Core.Data.igrf14coeffs.txt" />
   </ItemGroup>

@@ -568,6 +568,13 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 ### Where visible (subagent, 2026-12-18)
 - On the phone, details sheet › Where visible… for a bright star: the page opens without delay (no visible pause while the crossings are found); back to the sky keeps the sky's time and place. [needs phone]
 
+### Names in other cultures (subagent, 2026-12-18; StarNamesTests pass; Windows build compiles; the app was not run: another worker was using it; DECISIONS.md "Names in other cultures")
+- Sky › tap Sirius: the details sheet ends with a folded "Names in other cultures (18)"; open it: MUL.APIN KAK.SI.SA₂ "Arrow, Ninurta" [firm], Egyptian spdt [firm], Song 天狼 Tiānláng, Greek (IAU name) Sirius Σείριος [as given]…, single-star names before the groups (knmt "group of 4"); tap a row: source, licence, evidence, period show; tap again folds it. A planet or a deep-sky object shows no such section; a faint star with no names shows none. [Tier 2]
+- Tools › Star names across cultures: default Sirius, 18 names; pick Aldebaran (indian Rohiṇī "Red", nakshatra Rohini group…); pick "All stars" + "Māori": each line starts with the star's name; "All stars" + "All cultures" (about 560 lines) renders without a long stall; a star + a culture with no name shows "No name in the bundled tables". [Tier 2]
+- Native scripts render on Windows and on the phone: Devanagari (रोहिणी), Chinese (天狼), Greek (Σείριος), Arabic (آخر النهر on Achernar), transliteration diacritics (Ṛ, ṅ, ꜣ in decan names). [Tier 2] [Tier 3]
+- Narrow portrait (360 px): the culture moves above the name, the tag stays on the right; the detail block wraps long source lines; night mode turns it red with the rest. [Tier 3]
+- Settings › Data and accuracy: the "Names in other cultures" paragraph reads in full. [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

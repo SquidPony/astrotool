@@ -3009,3 +3009,42 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **No world map.** The bands are latitude-only, so a map adds context, not information; Natural Earth coastlines at a
   usable size would add a few hundred KB to the APK and a second drawing path. Left out; the strip marks this site and up
   to five saved sites instead.
+
+## 2026-12-18: Names in other cultures (star details section and Tools card, near-miss from the feature-gap survey)
+- **Only reusable sources.** Bundled: Stellarium sky cultures whose own `description.md` says CC BY-SA 4.0 (Chinese,
+  Song-dynasty Chinese, Indian Vedic, Hawaiian star lines, Māori, Samoan, Tongan, Tahitian Ruanui, Anutan, Vanuatu
+  Netwar, Boorong, Mongolian, Seri, Russian Siberian) or CC BY 4.0 (`indian_nakshatras`, `norse_edda`), read at
+  commit c13f4e1; the IAU WGSN's "Origin" and "Language" columns (exopla.net, retrieved 2026-12-18; the WGSN states
+  its texts are "CC BY normally", the names free to use); the app's own MUL.APIN (CC BY-SA 3.0) and decan (CC BY 4.0)
+  identifications. Left out: BY-ND, NC and GPL sky cultures (licence), Ojibwe and Lakota (withdrawn), the Hawaiian Star
+  Compass (needs Nainoa Thompson's permission). Every input is pinned by SHA-256 in
+  `scripts/skycultures/build_star_names.py`, which also checks each culture's licence line before use.
+- **Two files by licence.** `Data/StarNames/star-names-cc-by-sa.csv` holds every share-alike row (with
+  `LICENSE-CC-BY-SA.md`; its MUL.APIN rows stay CC BY-SA 3.0 like `data/mulapin.json`), `star-names-cc-by.csv` the
+  rest, so that the share-alike terms reach no other file. Licence and source per row.
+- **Size.** About 560 rows: names of stars to V 3.5, but V 2.0 for traditional Chinese and 2.5 for Song-dynasty Chinese
+  and the IAU origins (the Chinese sets name thousands of faint stars); asterisms of at most 8 stars (nakshatras,
+  Norse Edda, MUL.APIN, decans) attached to all their stars and marked "group of N". Japanese (mostly the Chinese names),
+  `norse` ("incomplete", one web source) and the constellation-only BY-SA cultures (Tibetan, Sami, Tikuna, Tukano) are
+  left out to keep it small.
+- **Certainty.** The source's own label where it has one: firm / probable / uncertain for MUL.APIN and decans, the Norse
+  Edda culture's own "not always certain (in some cases even speculative)", else "as given by <source>" (neither
+  Stellarium nor the WGSN has a per-name certainty). "Evidence" is Stellarium's class for the culture (traditional,
+  ethnographic, historical, single) or ours for the app's tables. The nakshatra rows carry the description's own
+  remarks (Vishakha: only α, β Lib certain; Mula: stars or dark clouds; …).
+- **Mapping.** Name = transliteration or pronunciation if the source gives one, else the native form when it is in Latin
+  letters; native script kept apart; meaning = the source's English when it differs from the name. When only an
+  "english" field is given, it is the name (Boorong). Anutan gives a name and its translation as two entries: joined.
+  Song-dynasty stars named only "determinative star" (距星) get their asterism's name with that role; stars that also
+  have a name get a note. Ruanui's codes of a modern alphanumeric nomenclature (Prokop: "A2a", "A7/9") are
+  catalogue labels, not names: left out. Text is NFC-normalised (Greek oxia and tonos compare equal).
+- **IAU origins.** Only the first sentence of the WGSN's "Origin" text (shortened, marked so): the texts are long and
+  lean on Kunitzsch & Smart 2006, which the row cites; a native-script form only for languages not written in Latin
+  letters, and never a lone Bayer letter. No meaning is extracted automatically (tried: quoted phrases gave wrong
+  meanings for Uridim and Sargas).
+- **UI.** The object sheet folds the list (Sirius has 18 names): culture · name (native) · "meaning" · certainty tag;
+  a tap opens refers-to, the group's stars, certainty, evidence, region and period, note, source and licence. Tools ›
+  Star names across cultures: star picker (stars with names, brightest first, with counts; "All stars"), culture
+  filter, default Sirius. Both show the note that the list is partial and that communities restrict knowledge.
+- **Credits.** Settings › Data and accuracy names every Stellarium culture id with its authors, the IAU WGSN and both
+  files' licences; `StarNamesTests` checks that every licence and culture id used is there.
