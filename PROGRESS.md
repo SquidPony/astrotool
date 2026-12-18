@@ -1397,3 +1397,6 @@ AVM metadata; web/ has the pages read).
   phone was unreachable at 18:20 PT (phone-connect exit 3). Install when it is (standing permission). 1019 tests pass.
 - Gap report: docs/research/feature-gaps-2026-12.md (541734d), surveys in docs/research/app-survey-2026-12/.
 - Tier 1 deferred tests: a subagent works them in its own worktree branch; merge after checking its report.
+- PAUSED 2026-12-17 evening (owner restarting the PC). Tier 1 subagent DONE on branch worktree-agent-a900a3a8489a82fc1
+  (7 commits on top of 541734d, 1030 tests pass, no Core bugs; not merged yet). Next: check its diff, merge into
+  feat/make-functional, run tests, rebuild APK, install 1.22.0 when the phone answers (phone-connect.ps1).
