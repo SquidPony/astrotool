@@ -223,7 +223,7 @@ public class SensorService : IDisposable
     {
         // Device axes: x right, y top of the device, z out of the screen. World: x east, y north, z up.
         var d = Vector3.Transform(new Vector3(0, 0, -1), q); // back camera
-        var screenUp = CurrentRotation() switch
+        var screenUp = Rotation() switch
         {
             DisplayRotation.Rotation90 => new Vector3(1, 0, 0),
             DisplayRotation.Rotation180 => new Vector3(0, -1, 0),
@@ -256,6 +256,17 @@ public class SensorService : IDisposable
         Roll = RawRoll + _rollCorrection;
 
         OnOrientationChanged?.Invoke();
+    }
+
+    // Two sensor streams at ~50 Hz each: read the display rotation at most every 200 ms rather than on every reading.
+    private static DisplayRotation _rotation;
+    private static long _rotationAt = -10_000;
+
+    private static DisplayRotation Rotation()
+    {
+        long now = Environment.TickCount64;
+        if (now - _rotationAt >= 200) { _rotation = CurrentRotation(); _rotationAt = now; }
+        return _rotation;
     }
 
     private static DisplayRotation CurrentRotation()
