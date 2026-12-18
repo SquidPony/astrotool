@@ -528,6 +528,18 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - ZIP export through the share sheet to Drive or mail with 10+ photos: the file arrives and opens; the export took how long? [Tier 3]
 - Rotate the phone while the photo viewer is open: the picture refits, nothing is lost. [Tier 3]
 
+### Night basics: dimmer, night everywhere, tap sky, edge to edge (subagent, 2026-12-18; Windows checked by CDP at 411×860, 360×760, 780×360 with simulated insets; Android compiles)
+- Dimmer, first step: the screen goes to the phone's lowest backlight and no lower than with the system slider at its minimum; with the system slider already at its lowest nothing gets brighter. Further steps darken to the veil; at 100% text is still just readable in a dark room. [Tier 3]
+- Dimmer: leave the app (home, another app) and the phone's own brightness is back at once; return and the dimmer applies again; a cold start with the dimmer on starts dimmed. [Tier 3]
+- Night vision, red throughout: sky, Search, Layers, Time sheet, a details sheet with its survey photo, the live mode list, a toast, Settings, Tools; the camera picture in the live sky is red too (a hardware video layer would bypass the CSS filter: report if it stays in colour). [Tier 3]
+- Night vision with Full screen off: status and navigation bars show dark icons on black, no grey scrim behind three-button navigation; with the phone's system dark mode both on and off. [Tier 3]
+- No white flash: cold start with night vision on (splash, then black/dark red, never white); a <select> (Layers grid, Settings orientation) and the Sightline date picker open dark, with the phone in light mode. [Tier 3]
+- Tap empty sky hides the buttons and the next tap brings them back; a tap on a star still selects it; a pan, a pinch and the end of a pinch never hide them; an edge swipe for the system bars or back does not either; in the live sky a slide of the finger is no tap. [Tier 3]
+- Live sky, buttons hidden: the faint "Live sky · Auto: held up" label follows the mode (table, overhead, camera) and the compass chip stays in the heading line. [Tier 3]
+- Full screen, portrait: the sky is drawn up to the top edge around the camera hole; the heading line and the button column start below the cutout; Settings and Tools pages start below it. [Tier 3]
+- Full screen, landscape both ways (cutout left, then right): no black strip on the cutout side; with the cutout on the left the tab rail is wider by the cutout and its icons are clear of it; on the right the buttons and time bar stop short of it while the sky runs under it; after hiding the buttons (rail gone) the sky also runs under a left cutout. Turning the phone moves the gap to the right side within half a second. [Tier 3]
+- Full screen off: the page sits inside the bars and cutout exactly as in 1.22.0 (no change). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
