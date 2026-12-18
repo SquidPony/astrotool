@@ -22,7 +22,7 @@ source, licence. "hips" is a space-separated list of Hipparcos numbers (the star
 the stars of an asterism as the source draws it). "evidence" is the source's own class of the culture (Stellarium's
 classification), "certainty" the source's own label where it has one, else "as given by <source>".
 """
-import csv, hashlib, html, io, json, os, re, sys
+import csv, hashlib, html, io, json, os, re, sys, unicodedata
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STARS = os.path.join(ROOT, 'AstroTool.Core', 'Data', 'stars.csv')
@@ -403,7 +403,8 @@ def write(path, header, rows):
     for r in rows:
         for k, v in r.items():
             assert '\n' not in v and '\r' not in v, (k, v)
-        w.writerow(r)
+        # NFC, so that e.g. Greek oxia and tonos compare equal (U+1F77 is U+03AF in NFC).
+        w.writerow({k: unicodedata.normalize('NFC', v) for k, v in r.items()})
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(buf.getvalue())
 
