@@ -23,6 +23,10 @@ public sealed class SiteStore
     /// <summary>What happened while loading (migration, a backup used, a file set aside), for the log and Settings.</summary>
     public IReadOnlyList<string> LoadNotes { get; }
 
+    /// <summary>The notes of <see cref="LoadNotes"/> that are problems (a file set aside, the backup used): Settings shows
+    /// these as warnings (review 2026-12-18 #7). Empty after a normal load or a migration.</summary>
+    public IReadOnlyList<string> LoadProblems { get; private set; } = Array.Empty<string>();
+
     private SiteStore(string path, SiteBook book, List<string> notes) { _path = path; _book = book; LoadNotes = notes; }
 
     /// <summary>
@@ -52,7 +56,8 @@ public sealed class SiteStore
             book = TryRead(path + ".bak", out _);
             if (book != null) notes.Add("The saved sites were restored from the backup copy.");
         }
-        var store = new SiteStore(path, book ?? new SiteBook(), notes);
+        var problems = notes.ToList(); // so far only set-aside and backup notes
+        var store = new SiteStore(path, book ?? new SiteBook(), notes) { LoadProblems = problems };
         if (book == null && !File.Exists(path))
         {
             var migrated = SavedSites.FromLegacy(legacy);

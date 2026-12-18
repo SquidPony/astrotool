@@ -105,6 +105,7 @@ public sealed class SavedSitesTests : IDisposable
         Assert.Equal(1.25, p.AltitudeAt(90), 9);
         Assert.Equal(OldSource, p.Source);
         Assert.Contains(store.LoadNotes, n => n.Contains("Stonehenge (my fix)") && n.Contains("horizon"));
+        Assert.Empty(store.LoadProblems); // a migration is news, not a problem
         Assert.True(File.Exists(Path.Combine(_dir, SiteStore.FileName)));
         Assert.Equal(before, prefs); // nothing in the old settings was changed or removed
 
@@ -210,6 +211,10 @@ public sealed class SavedSitesTests : IDisposable
         var back = SiteStore.Open(_dir, _ => throw new InvalidOperationException("must not migrate over a damaged list"));
         Assert.Equal("Kept", Assert.Single(back.Sites).Name);
         Assert.Contains(back.LoadNotes, n => n.Contains("backup"));
+        // Review 2026-12-18 #7: both the set-aside file and the backup are problems for Settings to show.
+        Assert.Equal(2, back.LoadProblems.Count);
+        Assert.Contains(back.LoadProblems, n => n.Contains("could not be read") && n.Contains(".unreadable-"));
+        Assert.Contains(back.LoadProblems, n => n.Contains("backup"));
         var aside = Directory.GetFiles(_dir, SiteStore.FileName + ".unreadable-*");
         Assert.Equal("{ not json", File.ReadAllText(Assert.Single(aside)));
     }

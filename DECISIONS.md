@@ -3059,3 +3059,6 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   Tools › Field log card (`MeasurementStore.Notices`, `SaveError`), and logged. Deleting a sightline with photos keeps it
   when the kept-photo list cannot be saved. Same keys and JSON as before, so older builds read the data unchanged; the
   `.prev` keys are new and ignored by them.
+- **#7 Site-file problems shown in Settings.** `SiteStore.LoadProblems` (the set-aside and backup notes of
+  `LoadNotes`; a migration is news, not a problem) are shown as warnings at the top of Settings › Saved sites, not only in
+  the app log.

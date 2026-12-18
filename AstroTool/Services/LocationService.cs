@@ -59,6 +59,10 @@ public class LocationService
 
     public IReadOnlyList<SavedSite> Sites => Store?.Sites ?? Array.Empty<SavedSite>();
 
+    /// <summary>Problems met when the site list was opened (its file set aside, the backup copy used), for Settings ›
+    /// Saved sites; empty normally.</summary>
+    public IReadOnlyList<string> SiteLoadProblems => Store?.LoadProblems ?? Array.Empty<string>();
+
     /// <summary>The current saved site (the observer's own), whether or not a guest place is shown just now.</summary>
     public SavedSite? CurrentSite => Store?.Current;
 
