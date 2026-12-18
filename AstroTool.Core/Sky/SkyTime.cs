@@ -46,8 +46,10 @@ public readonly record struct SkyTime(double Ut) : IComparable<SkyTime>
     /// <summary>ISO-like UT text that also works for BCE: "2026-12-03T06:43:12Z", "-1999-06-21T18:00:00Z (Julian)".</summary>
     public override string ToString()
     {
-        var d = AstroCalendar.FromUtDays(Ut);
-        string s = string.Create(CultureInfo.InvariantCulture, $"{d.Year:0000}-{d.Month:00}-{d.Day:00}T{d.Hour:00}:{d.Minute:00}:{d.Second:00}Z");
+        // Round to the whole second before splitting into fields: rounding only the seconds printed 59.6 s as "60"
+        // (e.g. "12:16:60Z"; found 2026-12-18). Whole seconds are what the text shows.
+        var d = AstroCalendar.FromUtDays(Math.Round(Ut * 86400.0) / 86400.0);
+        string s = string.Create(CultureInfo.InvariantCulture, $"{d.Year:0000}-{d.Month:00}-{d.Day:00}T{d.Hour:00}:{d.Minute:00}:{Math.Round(d.Second) % 60:00}Z");
         return d.Calendar == CalendarKind.Julian ? s + " (Julian)" : s;
     }
 
