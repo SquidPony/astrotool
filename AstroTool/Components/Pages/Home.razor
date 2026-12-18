@@ -11,7 +11,7 @@
 @inject LocationService Places
 @implements IAsyncDisposable
 
-<div class="sky-page @(_ar ? "live" : "") @(_camera ? "camera" : "")">
+<div class="sky-page @(_ar ? "live" : "") @(_camera ? "camera" : "") @(_clean ? "clean" : "")">
     <video id="skyVideo" class="sky-video" playsinline muted></video>
     <canvas id="skyCanvas" class="sky-canvas-full"></canvas>
 
@@ -84,6 +84,7 @@
                 <button class="fab" title="Calibrate the compass: put the Sun in the crosshair, then tap" @onclick="CalibrateOnSun">☉</button>
             }
         }
+        <button class="fab" title="Hide the buttons: only the sky (⛶ in the corner brings them back)" aria-label="Hide the buttons" @onclick="HideControls">⛶</button>
     </div>
 
     @if (_panel == Panel.Search)
@@ -261,10 +262,11 @@
             }
             else
             {
-                <div class="seg" role="group" aria-label="Live sky mode">
-                    <button class="seg-btn @(Mode == "auto" && !_camera ? "on" : "")" title="Flat on a table or held flat overhead: chart; held up: window" @onclick='() => SetLiveMode("auto")'>Auto</button>
-                    <button class="seg-btn @(Mode == "window" && !_camera ? "on" : "")" title="Hold the phone up and look through it" @onclick='() => SetLiveMode("window")'>Hold up</button>
-                    <button class="seg-btn @(Mode == "table" && !_camera ? "on" : "")" title="Hold the phone flat, on a table or above your head: an all-sky chart turned to the real north" @onclick='() => SetLiveMode("table")'>Flat</button>
+                @* One button names the mode in use (and, in Auto, what it chose); it opens the list of modes. A chosen
+                   mode stays until changed (owner request 2026-12-17: lock to hold up, on a table or overhead). *@
+                <div class="seg">
+                    <button class="seg-btn live-mode-btn" title="How the sky follows the phone: tap to choose" aria-haspopup="true" aria-expanded="@(_modeMenu ? "true" : "false")"
+                            @onclick="() => _modeMenu = !_modeMenu">@ModeLabel ▾</button>
                     @if (CameraSupported)
                     {
                         <button class="seg-btn @(_camera ? "on" : "")" title="Camera picture behind the sky, with the skyline outline" @onclick="ToggleCamera">Camera</button>
@@ -278,9 +280,26 @@
         </div>
     }
 
+    @if (_ar && _modeMenu && !_matching)
+    {
+        <div class="live-menu" role="menu" aria-label="Live sky mode">
+            @foreach (var (id, name, what) in LiveModes)
+            {
+                <button class="live-menu-item @(Mode == id ? "on" : "")" role="menuitemradio" aria-checked="@(Mode == id ? "true" : "false")" @onclick="() => SetLiveMode(id)">
+                    <span class="lm-name">@(Mode == id ? "● " : "")@name</span><span class="lm-what">@what</span>
+                </button>
+            }
+        </div>
+    }
+
     @if (_toast != null)
     {
         <div class="toast" @onclick="() => _toast = null">@_toast</div>
+    }
+
+    @if (_clean)
+    {
+        <button class="fab clean-restore" title="Show the buttons again" aria-label="Show the buttons again" @onclick="() => _clean = false">⛶</button>
     }
 
     <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" />
@@ -341,7 +360,8 @@
             // object is to be selected now, since it may be one of them.
             if (!string.IsNullOrEmpty(SelectParam)) { await SendCatalogRest(); await Select(SelectParam, center: true); }
             else _ = SendCatalogRest(afterPaint: true);
-            if (LiveParam == "1" && Sensors.IsSupported && !_ar) { await ToggleAr(); StateHasChanged(); }
+            // Opened as /sky?live=1, or Settings › Live sky › "Open the sky view with the live sky on".
+            if ((LiveParam == "1" || Sensors.StartLive) && Sensors.IsSupported && !_ar) { await ToggleAr(); StateHasChanged(); }
             _ = RunLoop(_cts.Token);
         }
         catch (Exception ex) { AppLog.Error("Sky.Init", ex); }
@@ -758,6 +778,27 @@
 #endif
 
     private string Mode => Sensors.LiveMode;
+    private bool _modeMenu;  // the live mode list is open
+    private bool _clean;     // buttons hidden: only the sky (and its heading line)
+
+    private static readonly (string Id, string Name, string What)[] LiveModes =
+    {
+        ("auto", "Auto", "switches as you move the phone: held up, a window; flat on a table or overhead, a chart"),
+        ("window", "Hold up", "always a window: look through the phone"),
+        ("table", "On a table", "always the chart seen from above, screen up, top of phone towards the real direction"),
+        ("overhead", "Overhead", "always the chart seen from below, held flat above your head, screen down"),
+    };
+
+    /// <summary>The mode button's text: the locked mode, or in Auto what it shows right now.</summary>
+    private string ModeLabel => Mode switch
+    {
+        "window" => "Hold up",
+        "table" => "On a table",
+        "overhead" => "Overhead",
+        _ => _camera ? "Auto" : _chart switch { Chart.Table => "Auto: table", Chart.Overhead => "Auto: overhead", _ => "Auto: held up" },
+    };
+
+    private void HideControls() { _clean = true; _panel = Panel.None; _modeMenu = false; }
     private static bool CameraSupported => DeviceInfo.Current.Platform == DevicePlatform.Android;
     private double TopAz => ((_view.Az + 180) % 360 + 360) % 360; // table chart: view azimuth = top of phone + 180
 
@@ -778,6 +819,8 @@
             var l = Astronomy.Location;
             Sensors.OnOrientationChanged += OnAttitude;
             Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters);
+            // The camera was on when the live sky was last left: open it again (asks for the permission if needed).
+            if (CameraSupported && Sensors.CameraOn) { Sensors.CameraOn = false; await ToggleCamera(); }
             if (!_liveHintShown)
             {
                 _liveHintShown = true;
@@ -791,26 +834,29 @@
             if (_camera) await StopCamera();
             _chart = Chart.None;
             _matching = false;
+            _modeMenu = false;
         }
     }
 
     private void SetLiveMode(string mode)
     {
+        _modeMenu = false;
         Sensors.LiveMode = mode;
-        if (_camera) _ = StopCamera(); // the next reading applies the chosen mode
+        if (_camera) { Sensors.CameraOn = false; _ = StopCamera(); } // the next reading applies the chosen mode
     }
 
     /// <summary>
     /// Chart or window, from the mode and how the phone lies (with hysteresis). The back camera pointing at the floor
     /// means flat on a table; pointing at the sky means held flat overhead. Auto keeps the window for most of the sky
-    /// and only turns to the overhead chart within about 18° of the zenith.
+    /// and only turns to the overhead chart within about 18° of the zenith. The other modes lock one view whatever the
+    /// pose: window, table chart or overhead chart.
     /// </summary>
     private Chart WantChart()
     {
         if (_camera || Mode == "window") return Chart.None;
+        if (Mode == "table") return Chart.Table;
+        if (Mode == "overhead") return Chart.Overhead;
         double alt = Sensors.RawAltitude;
-        if (Mode == "table")
-            return _chart != Chart.None && Math.Abs(alt) < 20 ? _chart : alt < 0 ? Chart.Table : Chart.Overhead;
         return _chart switch
         {
             Chart.Table when alt < -50 => Chart.Table,
@@ -848,7 +894,7 @@
 
     private async Task ToggleCamera()
     {
-        if (_camera) { await StopCamera(); return; }
+        if (_camera) { Sensors.CameraOn = false; await StopCamera(); return; }
         try
         {
             var status = await Permissions.RequestAsync<Permissions.Camera>();
@@ -863,6 +909,7 @@
             if (!r.Ok) { _toast = $"Could not open the camera: {r.Error}"; AppLog.Info($"Camera view failed: {r.Error}"); return; }
             AppLog.Info($"Camera view: '{r.Label}' {r.Width}x{r.Height}, long-side FOV {fov:F1}° (camera2 {id ?? "?"}), scale {CameraScale:F3}");
             _camera = true;
+            Sensors.CameraOn = true; // remembered: the next live sky opens with the camera again
             _matching = false;
             if (_flat) { _chart = Chart.None; await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", false, false); }
             await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", true, fov, CameraScale);

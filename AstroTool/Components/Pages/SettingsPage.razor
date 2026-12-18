@@ -23,18 +23,22 @@
         @if (Sensors.IsSupported)
         {
             <div class="note-dim" style="margin-top:0">The sky view follows the phone's compass and tilt sensors. <b>Hold up</b>: look through the phone like a window.
-                <b>Flat</b>: an all-sky chart turned to the real north, zenith in the middle. On a table, screen up, it is seen from above (each object lies in its real direction from the centre);
-                held flat above your head, screen down, it is the ordinary star chart seen from below.
-                <b>Auto</b> switches as you move the phone: window for most of the sky, chart when it lies flat or points within about 18° of the zenith. <b>Camera</b> shows the camera picture with this place's skyline drawn on it;
-                <b>Match horizon</b> then corrects the compass and tilt from the real skyline. In the sky view, the 📱 button turns it on.</div>
+                <b>On a table</b>: an all-sky chart turned to the real north, zenith in the middle, screen up and seen from above (each object lies in its real direction from the centre).
+                <b>Overhead</b>: the same chart held flat above your head, screen down: the ordinary star chart seen from below.
+                <b>Auto</b> switches as you move the phone: window for most of the sky, chart when it lies flat or points within about 18° of the zenith; the other three stay put however you hold it.
+                <b>Camera</b> shows the camera picture with this place's skyline drawn on it; <b>Match horizon</b> then corrects the compass and tilt from the real skyline.
+                In the sky view, the 📱 button turns the live sky on and the mode button beside Camera changes the mode.</div>
             <div class="row">
                 <select class="astro-input" value="@Sensors.LiveMode" @onchange="SetLiveMode" aria-label="Live sky mode">
-                    <option value="auto">Auto (flat = chart, held up = window)</option>
+                    <option value="auto">Auto (switches as you move the phone)</option>
                     <option value="window">Always hold up (window)</option>
-                    <option value="table">Always flat (chart: on a table or overhead)</option>
+                    <option value="table">Always on a table (chart seen from above)</option>
+                    <option value="overhead">Always overhead (chart seen from below)</option>
                 </select>
                 <a class="btn-astro" href="sky?live=1">Open live sky</a>
             </div>
+            <label class="check"><input type="checkbox" checked="@Sensors.StartLive" @onchange="e => Sensors.StartLive = e.Value is true" />
+                Open the sky view with the live sky on</label>
             <div class="note-dim">Corrections in use: compass @Signed(Sensors.HeadingCorrection), tilt @Signed(Sensors.AltitudeCorrection), roll @Signed(Sensors.RollCorrection)
                 (from ☉ Sun sights and horizon matches; the magnetic declination for your place is applied automatically).
                 Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
@@ -49,6 +53,24 @@
                 (or this card) turns on the live sky: hold the phone up like a window, lay it flat for a chart turned to north, or use the camera with the skyline drawn on it.</div>
         }
     </section>
+
+    @if (DeviceInfo.Current.Platform == DevicePlatform.Android)
+    {
+        <section class="card">
+            <div class="card-title">Screen</div>
+            <div class="row" style="margin-top:0">
+                <span class="grow">Turn the screen</span>
+                <select class="astro-input" value="@ScreenSettings.Orientation" @onchange="e => ScreenSettings.Orientation = e.Value?.ToString() ?? ScreenSettings.Auto" aria-label="Screen orientation">
+                    <option value="auto">With the phone</option>
+                    <option value="portrait">Stay in portrait</option>
+                    <option value="landscape">Stay in landscape</option>
+                </select>
+            </div>
+            <label class="check"><input type="checkbox" checked="@ScreenSettings.FullScreen" @onchange="e => ScreenSettings.FullScreen = e.Value is true" />
+                Full screen: hide the status and navigation bars (swipe in from the edge to see them for a moment)</label>
+            <div class="note-dim">"With the phone" follows Android's own auto-rotate switch. In the sky view, ⛶ hides the buttons too, leaving only the sky.</div>
+        </section>
+    }
 
     <section class="card">
         <div class="card-title">Observer</div>
@@ -492,7 +514,7 @@
 
     private void SetLiveMode(ChangeEventArgs e)
     {
-        if (e.Value?.ToString() is "auto" or "window" or "table") Sensors.LiveMode = e.Value!.ToString()!;
+        if (e.Value?.ToString() is "auto" or "window" or "table" or "overhead") Sensors.LiveMode = e.Value!.ToString()!;
     }
 
     private void ResetSensors()

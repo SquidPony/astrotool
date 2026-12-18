@@ -60,11 +60,29 @@ public class SensorService : IDisposable
         set => Preferences.Default.Set("sensor.rollCorrection", value);
     }
 
-    /// <summary>How the live sky follows the phone: "auto" (flat = table chart, raised = window), "window" or "table".</summary>
+    /// <summary>
+    /// How the live sky follows the phone: "auto" (flat on a table = table chart, flat overhead = overhead chart,
+    /// raised = window), or locked to one of "window" (hold up), "table" (on a table, seen from above) or "overhead"
+    /// (held flat above the head, seen from below). Until 2026-12-17 "table" meant either flat pose.
+    /// </summary>
     public string LiveMode
     {
-        get => Preferences.Default.Get("sensor.liveMode", "auto");
-        set => Preferences.Default.Set("sensor.liveMode", value);
+        get => Preferences.Default.Get("sensor.liveMode", "auto") switch { "window" => "window", "table" => "table", "overhead" => "overhead", _ => "auto" };
+        set => Preferences.Default.Set("sensor.liveMode", value is "window" or "table" or "overhead" ? value : "auto");
+    }
+
+    /// <summary>Open the sky view with the live sky already on (owner request 2026-12-17).</summary>
+    public bool StartLive
+    {
+        get => Preferences.Default.Get("sensor.startLive", false);
+        set => Preferences.Default.Set("sensor.startLive", value);
+    }
+
+    /// <summary>The camera picture behind the live sky, remembered between visits.</summary>
+    public bool CameraOn
+    {
+        get => Preferences.Default.Get("sensor.cameraOn", false);
+        set => Preferences.Default.Set("sensor.cameraOn", value);
     }
 
     /// <summary>Azimuth before the Sun-sight correction (true north from the magnetic model only).</summary>

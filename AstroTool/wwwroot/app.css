@@ -566,6 +566,51 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
     font-size: 14px; color: #fff3c4; }
 .sky-page.live .toast { bottom: calc(var(--timebar-h) + 60px); }
 
+/* Live sky mode list (owner 2026-12-17: lock to hold up, on a table or overhead): opens above the mode button. */
+.live-mode-btn { white-space: nowrap; }
+.live-menu { position: absolute; left: 8px; bottom: calc(var(--timebar-h) + 56px); z-index: 7; width: min(380px, calc(100% - 76px));
+    display: flex; flex-direction: column; background: rgba(7,12,26,0.96); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+.live-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 46px; padding: 6px 12px;
+    border: 0; border-top: 1px solid #14223a; background: transparent; color: var(--ink); cursor: pointer; }
+.live-menu-item:first-child { border-top: 0; }
+.live-menu-item.on { background: #123a66; }
+.lm-name { font-size: 14px; font-weight: 600; }
+.lm-what { font-size: 12px; color: var(--ink-dim); line-height: 1.3; }
+
+/* Buttons hidden (⛶): only the sky and its heading line; a faint button in the corner brings them back. */
+.sky-page.clean { --timebar-h: 0px; }
+.sky-page.clean .sky-fabs, .sky-page.clean .sky-bottom, .sky-page.clean .live-bar, .sky-page.clean .live-menu,
+.sky-page.clean .panel, .sky-page.clean .seeing-panel { display: none; }
+.astro-app:has(.sky-page.clean) .astro-nav { display: none; }
+.fab.clean-restore { position: absolute; right: 8px; bottom: 8px; z-index: 8; width: 38px; height: 38px; font-size: 16px; opacity: 0.55; }
+
+/* Landscape phone (owner 2026-12-17: the controls took too much of the sky). The tabs become a slim rail on the
+   left, the time bar one low line, and the round buttons smaller, in a second column when one runs out of height. */
+@media (orientation: landscape) and (max-height: 540px) {
+    :root { --timebar-h: 40px; }
+    .astro-app { flex-direction: row; }
+    .astro-main { min-width: 0; }
+    .astro-nav { order: -1; flex-direction: column; width: 52px; flex: none; border-top: 0; border-right: 1px solid #1a2a3a;
+        padding: 0 0 0 env(safe-area-inset-left, 0px); }
+    .nav-tab { flex-direction: column; gap: 1px; font-size: 10px; min-height: 0; padding: 0 2px; }
+    .nav-tab.active { box-shadow: inset 2px 0 0 #4fa3e0; }
+    .nav-icon { font-size: 17px; }
+    .nav-label { max-width: 100%; }
+    .timebar { padding: 0 6px; gap: 4px; background: rgba(5,10,22,0.7); }
+    .tb-btn { height: 34px; min-width: 38px; }
+    .tb-time { flex-direction: row; align-items: baseline; gap: 10px; }
+    /* A grid filled column by column from the right: as many rows as fit, then the next column to the left. */
+    .sky-fabs { top: 6px; right: 6px; height: calc(100% - var(--timebar-h) - 12px); display: grid; grid-auto-flow: column;
+        grid-template-rows: repeat(auto-fill, 38px); grid-auto-columns: 38px; gap: 5px; direction: rtl; pointer-events: none; }
+    .sky-fabs > * { pointer-events: auto; direction: ltr; }
+    .fab { width: 38px; height: 38px; font-size: 17px; }
+    .sky-top { padding-right: 100px; } /* clear of up to two button columns */
+    .live-bar { right: 100px; }
+    .live-bar .seg-btn, .live-bar .seg-btn.act { min-height: 34px; padding: 0 10px; font-size: 13px; }
+    .live-menu { bottom: calc(var(--timebar-h) + 48px); }
+    .sky-page.live .toast { bottom: calc(var(--timebar-h) + 50px); }
+}
+
 /* "Match my sky": a low strip above the time bar, so the sky stays in view while the sliders are moved. */
 .seeing-panel { position: absolute; left: 8px; right: 60px; bottom: calc(var(--timebar-h) + 8px); z-index: 6; max-height: 60%; overflow-y: auto;
     background: rgba(7,12,26,0.84); border: 1px solid var(--line-strong); border-radius: 12px; padding: 4px 12px 6px; font-size: 13px; color: var(--ink-dim); }

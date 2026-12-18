@@ -1,10 +1,30 @@
 ﻿using Android.App;
 using Android.Content.PM;
 using Android.OS;
+using AstroTool.Services;
 
 namespace AstroTool;
 
 [Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    // Screen orientation lock and full screen (Settings › Screen): applied at start and again whenever Android may
+    // have brought the bars back (resume, focus).
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        ScreenSettings.Apply(this);
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        ScreenSettings.Apply(this);
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus) ScreenSettings.ApplyBars(this);
+    }
 }
