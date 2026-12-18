@@ -355,6 +355,13 @@ Sky-view checks assume the default site unless a line names another.
 - Methods paragraph for a set reads sensibly (rules, "written … before the first sightline", counts, reasons, open/closed) and Copy works. [needs app]
 - The Survey sets panel and the curvigram's set lines at 360 and 411 px wide (Windows emulation): selectors and buttons wrap, the rules form is two columns without overflow. [needs app]
 
+### North type and instrument readings (subagent, 2026-12-18; TransverseMercatorTests, NorthReferenceTests, InstrumentReductionTests, SightlineMethodTests pass; Windows build compiles; the app was not run, to leave the owner's preferences file alone)
+- Sightline panel: North › Magnetic, date 1923-05-01, "as stated for the survey" −13.5: the "True azimuth" line shows the reading − 13.5 with the ± grown; Save; the field log's method line says "typed against magnetic north, read 1923-05-01 …"; the methods paragraph has the magnetic sentence. [needs app]
+- Magnetic with "IGRF model for that date" in a build without the coefficient file: the panel shows the "no IGRF coefficients" note, no declination result, and Save refuses with that message. [needs app]
+- UTM with the zone blank: the placeholder is the site's zone; typing the neighbouring zone flips the convergence's sign; OS grid at a site in Ireland warns; "Use view centre" turns the north back to true; the north type and date are remembered after a restart. [needs app]
+- "Reduce instrument readings…": two Sun sights (Now, circle readings in d m s and in gon), a target with a vertical reading: orientation, residuals and the target's true azimuth show; "Show declination" fills the Sightline fields; "Save to log" adds a sightline whose method line lists the Sun sights; restart: the set-up is still there; "New set-up" empties it. A wrong date or clock offset gives "the Sun is below the horizon". [needs app]
+- The card's rows at 360 px wide and in landscape: time, Now, H circle, limb, V circle and ✕ fit on one line or wrap tidily. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -487,9 +494,16 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - ● Record on the gyro: the field log row reads "Phone, gyro heading (no compass)", its correction source "gyro heading anchored on … N min before; drift assumed 1.0°/min …", no declination; the ± azimuth equals the chip. With gyro chosen but not anchored on a phone without a compass, ● refuses with a message. [Tier 3]
 - A phone without a magnetometer (if one is at hand): the 📱 button now appears, the sky follows tilt, "gyro: north not set" until ☉ anchors it on an object found by altitude alone. [Tier 3] [needs owner: such a phone]
 
+### North type and instrument readings (subagent, 2026-12-18)
+- Phone: "Now" in the instrument card fills the time to a tenth of a second; the card scrolls inside the Sightline panel in portrait and landscape; the date input and the numeric fields take a minus sign. [needs phone]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
+
+### North type and instrument readings (subagent, 2026-12-18)
+- IGRF-14 declinations against NOAA's calculator once `AstroTool.Core/Data/igrf14coeffs.txt` is fetched (`scripts/fetch-igrf14.ps1`, owner's go-ahead for the download): at least London 51.5° N 0.0° on 1900-01-01 and 1950-01-01, Cahokia 38.66° N 90.06° W on 1923-05-01, Ur 30.96° N 46.10° E on 1930-01-01, and a date in 2026; pin each to 0.01° with the NOAA value's date and source; record the file's SHA-256 in Data/IGRF-SOURCE.md. [Blocked on: owner's go-ahead for the download]
+- A Sun-sight reduction against a published worked example from a surveying text (hour-angle method), when one is at hand; now checked against Meeus and on built set-ups. [Blocked on: a surveying text]
 
 ### Telescope targets: showpieces list (2026-12-09)
 - Data: a second look at the double-star figures against WDS and the variable ranges and periods against GCVS/VSX (owner or a second source). [Blocked on: Data second look (owner or a second source)]

@@ -139,15 +139,17 @@ public class SightlineMethodTests
         var lines = Measurements.ToCsv(old.Concat(new[] { Phone(), Typed() }).ToList())
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
         Assert.Equal("time_ut,jd_ut,site,latitude_deg,longitude_deg,height_m,azimuth_deg,azimuth_err_deg,apparent_altitude_deg,altitude_err_deg,declination_deg,declination_min_deg,declination_max_deg,source,note,declination_moon_centre_deg,pressure_hpa,temperature_c," +
-                     "method,instrument,magnetic_model,magnetic_declination_deg,heading_correction_deg,tilt_correction_deg,correction_source,position_source,gps_accuracy_m,datum,horizon_source,app_version", lines[0]);
+                     "method,instrument,magnetic_model,magnetic_declination_deg,heading_correction_deg,tilt_correction_deg,correction_source,position_source,gps_accuracy_m,datum,horizon_source,app_version," +
+                     "north_type,azimuth_as_read_deg,north_correction_deg,north_correction_err_deg,north_model,reading_date," +
+                     "reduction,sun_sights,orientation_deg,orientation_err_deg,orientation_scatter_deg", lines[0]);
         Assert.Equal(5, lines.Length);
         // Old sightlines: the method cells are empty (not recorded).
-        Assert.EndsWith(",1010,10" + new string(',', 12), lines[1]);
-        Assert.EndsWith(",1005,8" + new string(',', 12), lines[2]);
+        Assert.EndsWith(",1010,10" + new string(',', 23), lines[1]);
+        Assert.EndsWith(",1005,8" + new string(',', 23), lines[2]);
         // The phone sightline: every recorded value, the correction source quoted (it holds a comma).
         Assert.EndsWith(",phone-sun-calibrated,Google Pixel 8,\"World Magnetic Model, via Android GeomagneticField on Android 15\"" +
-                        ",-3.140,2.300,0.000,\"heading: Sun sight, 2026-12-16 14:03 UT\",GPS,4.2,WGS84,\"none, a level horizon at 0°\",1.23.0", lines[3]);
-        Assert.EndsWith(",instrument,Leica TS06 total station,,,,,,entered by hand or chosen from a list,,,typed or pasted profile,1.23.0", lines[4]);
+                        ",-3.140,2.300,0.000,\"heading: Sun sight, 2026-12-16 14:03 UT\",GPS,4.2,WGS84,\"none, a level horizon at 0°\",1.23.0" + new string(',', 11), lines[3]);
+        Assert.EndsWith(",instrument,Leica TS06 total station,,,,,,entered by hand or chosen from a list,,,typed or pasted profile,1.23.0" + new string(',', 11), lines[4]);
     }
 
     [Fact]
