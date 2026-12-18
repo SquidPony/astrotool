@@ -1389,8 +1389,8 @@ AVM metadata; web/ has the pages read).
 - To check on the phone: no black strip on the cutout side in full-screen landscape (MainPage SafeAreaEdges.Container
   may pad the cutout; fix would be SafeAreaEdges.None + CSS insets); bars stay hidden after the search keyboard closes;
   live sky maths in both landscape sides (SensorLandscape uses 90° and 270°); mode lock and remembered camera.
-- Owner question (default applied): "live view / only on-table / only in-air / automatic" read as Hold up / On a table /
-  Overhead / Auto, with Camera a separate switch. If "in-air" meant held up and "live view" meant camera, say so.
+- Owner confirmed (2026-12-17): "live view / only on-table / only in-air / automatic" = Hold up / On a table / Overhead /
+  Auto, with Camera a separate switch.
 - Research: 8 subagent surveys in the session scratchpad `survey/` (mobile, desktop/web, archaeo tools, user wishes,
   cultural/teaching, field/live/platform, landscape/locks, our inventory); a synthesis goes to docs/research/.
 - Keep-awake while the live sky is on (c0978b5). APK 1.22.0 of c0978b5 built (artifacts/android); NOT installed: the
