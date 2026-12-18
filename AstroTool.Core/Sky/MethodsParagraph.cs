@@ -35,6 +35,8 @@ public static class MethodsParagraph
         // ---- how the azimuths were obtained
         foreach (var g in list.GroupBy(m => KindGroup(m.Method)).OrderBy(g => g.Key))
             s.AddRange(KindSentences(g.Key, g.ToList(), n));
+        s.AddRange(NorthSentences(list, n));
+        s.AddRange(ReductionSentences(list));
 
         // ---- positions
         s.Add(PositionSentence(list, n));
@@ -101,9 +103,14 @@ public static class MethodsParagraph
                 yield return CorrectionSentence(g);
                 break;
             case 1:
-                yield return $"Azimuths{forN} were read from an instrument ({Instruments("not recorded")}) and entered by hand as true azimuths, with their apparent altitudes.";
-                yield return MagneticSentence(g, phone: false);
+            {
+                // Sightlines with a north conversion or a Sun-sight reduction are described by their own sentences.
+                var plain = g.Where(m => m.Method?.North == null && m.Method?.Reduction == null).ToList();
+                yield return $"Azimuths{forN} were read from an instrument ({Instruments("not recorded")}) and entered by hand" +
+                             (plain.Count == g.Count ? " as true azimuths" : "") + ", with their apparent altitudes.";
+                if (plain.Count > 0) yield return MagneticSentence(plain, phone: false);
                 break;
+            }
             case 2:
                 yield return $"Azimuths{forN} were measured on maps or imagery (source: {Instruments("source and image date not recorded")}).";
                 break;
@@ -116,6 +123,49 @@ public static class MethodsParagraph
                              (notes.Count > 0 ? $"; the log keeps only a short source note: {Join(notes)}." : ".");
                 break;
         }
+    }
+
+    // Typed azimuths read against magnetic or grid north, and how they were turned to true (feature-gaps item 8).
+    private static IEnumerable<string> NorthSentences(IReadOnlyList<Measurement> list, int n)
+    {
+        var with = list.Where(m => m.Method?.North != null).ToList();
+        if (with.Count == 0) yield break;
+        foreach (var g in with.GroupBy(m => m.Method!.North!.Type).OrderBy(g => NorthTypes.All.ToList().IndexOf(g.Key)))
+        {
+            var ns = g.Select(m => m.Method!.North!).ToList();
+            string forN = g.Count() == n ? "" : $" ({Count(g.Count(), "sightline")})";
+            // Two decimals for a declination, three for a grid convergence (it is exact; a reader may want to check it).
+            int dec = NorthTypes.IsGrid(g.Key) ? 3 : 2;
+            double lo = ns.Min(x => x.CorrectionDeg), hi = ns.Max(x => x.CorrectionDeg);
+            string values = SightlineMethods.Deg(lo, dec) == SightlineMethods.Deg(hi, dec) ? SightlineMethods.Deg(lo, dec)
+                : $"{SightlineMethods.Deg(lo, dec)} to {SightlineMethods.Deg(hi, dec)}";
+            string models = Join(ns.Select(x => x.Model).Distinct().Take(6).ToList());
+            if (g.Key == NorthTypes.Magnetic)
+                yield return $"Azimuths{forN} read against magnetic north were turned to true with a magnetic declination of {values} " +
+                             $"({models}; ±{Range(ns.Select(x => x.CorrectionErrDeg))}).";
+            else if (NorthTypes.IsGrid(g.Key))
+                yield return $"Azimuths{forN} given against {NorthTypes.Label(g.Key)} were turned to true by adding the grid convergence at the site, " +
+                             $"{values} ({models}); the arc-to-chord correction (under 1″ for lines shorter than about 10 km) was not applied.";
+            else
+                yield return $"Azimuths{forN} given against {NorthTypes.Label(g.Key)} were corrected by {values} ({models}).";
+        }
+        yield return "Each converted azimuth keeps its value as read in the log, and its stated uncertainty includes that of the conversion, added in quadrature.";
+    }
+
+    // Instrument set-ups oriented by Sun sights (feature-gaps item 7).
+    private static IEnumerable<string> ReductionSentences(IReadOnlyList<Measurement> list)
+    {
+        var red = list.Where(m => m.Method?.Reduction != null).ToList();
+        if (red.Count == 0) yield break;
+        var setups = red.GroupBy(m => (m.Method!.Reduction!.OrientationDeg, m.Method.Reduction.Sights)).Select(x => x.First().Method!.Reduction!).ToList();
+        int lo = setups.Min(r => r.SunSights), hi = setups.Max(r => r.SunSights);
+        string sights = (lo == hi ? lo.ToString(Inv) : $"{lo}–{hi}") + (hi == 1 ? " sight" : " sights");
+        var scatters = setups.Where(r => r.ScatterDeg != null).Select(r => r.ScatterDeg!.Value).ToList();
+        yield return $"{Cap(Count(red.Count, "sightline"))} {(red.Count == 1 ? "was" : "were")} reduced from {Count(setups.Count, "instrument set-up")} oriented by Sun sights " +
+                     $"({sights} per set-up): for each sight the Sun's true azimuth was computed for the site and the UT of the sight (topocentric, from the ephemeris below), " +
+                     "allowing for the limb pointed at, and the horizontal circle's orientation was taken as the circular mean over the sights" +
+                     (scatters.Count > 0 ? $" (scatter, one standard deviation, {Range(scatters)})" : "") +
+                     $"; the orientation's uncertainty is ±{Range(setups.Select(r => r.OrientationErrDeg))}, from the scatter or from the stated pointing and timing uncertainties, whichever is larger.";
     }
 
     private static string MagneticSentence(List<Measurement> g, bool phone)

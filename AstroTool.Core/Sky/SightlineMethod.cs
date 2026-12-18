@@ -50,6 +50,13 @@ public sealed record SightlineMethod
 
     /// <summary>AstroTool version that recorded the sightline.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AppVersion { get; init; }
+
+    /// <summary>For a typed azimuth read against magnetic or grid north: that north, the original value and the
+    /// correction applied (null: typed as true, or recorded before 2026-12-18).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public NorthReference? North { get; init; }
+
+    /// <summary>For an azimuth from an instrument set-up reduced by Sun sights: the sights and the orientation.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public InstrumentReductionRecord? Reduction { get; init; }
 }
 
 /// <summary>Method kinds, defaults and text for <see cref="SightlineMethod"/>.</summary>
@@ -152,6 +159,10 @@ public static class SightlineMethods
         if (Bad(m.MagneticDeclinationDeg, 180)) return "method: magnetic declination out of range";
         if (Bad(m.HeadingCorrectionDeg, 180) || Bad(m.TiltCorrectionDeg, 90)) return "method: correction out of range";
         if (m.GpsAccuracyM is { } a && (!double.IsFinite(a) || a < 0 || a > 1e6)) return "method: GPS accuracy out of range";
+        if (m.North is { } n && (!double.IsFinite(n.OriginalAzimuthDeg) || Bad(n.CorrectionDeg, 180) || Bad(n.CorrectionErrDeg, 180)))
+            return "method: north conversion out of range";
+        if (m.Reduction is { } r && (r.SunSights < 1 || !double.IsFinite(r.OrientationDeg) || Bad(r.OrientationErrDeg, 180)))
+            return "method: instrument reduction out of range";
         return null;
     }
 
@@ -178,6 +189,10 @@ public static class SightlineMethods
         if (m.CorrectionSource is { } cs) parts.Add(cs == NoCorrection ? "no compass or tilt correction" : "corrections from " + cs);
         if (m.PositionSource is { } ps)
             parts.Add("position: " + ps + (m.GpsAccuracyM is { } a ? " ±" + a.ToString("0", Inv) + " m" : "") + (m.Datum is { } dt ? ", " + dt : ""));
+        if (m.North is { } n) parts.Add("typed against " + NorthTypes.Describe(n));
+        if (m.Reduction is { } r)
+            parts.Add($"{r.Method}: {r.SunSights} Sun sight{(r.SunSights == 1 ? "" : "s")}, orientation {r.OrientationDeg.ToString("F4", Inv)}° ±{r.OrientationErrDeg.ToString("0.000#", Inv)}°"
+                      + (r.ScatterDeg is { } sc ? $" (scatter {sc.ToString("0.000#", Inv)}°)" : ""));
         if (m.HorizonSource is { } hs) parts.Add("horizon: " + hs);
         if (m.AppVersion is { } v) parts.Add("AstroTool " + v);
         return string.Join(" · ", parts);
@@ -188,6 +203,8 @@ public static class SightlineMethods
     {
         "method", "instrument", "magnetic_model", "magnetic_declination_deg", "heading_correction_deg", "tilt_correction_deg",
         "correction_source", "position_source", "gps_accuracy_m", "datum", "horizon_source", "app_version",
+        "north_type", "azimuth_as_read_deg", "north_correction_deg", "north_correction_err_deg", "north_model", "reading_date",
+        "reduction", "sun_sights", "orientation_deg", "orientation_err_deg", "orientation_scatter_deg",
     };
 
     /// <summary>The cells for <see cref="CsvColumns"/>, unquoted (empty = not recorded).</summary>
@@ -198,6 +215,10 @@ public static class SightlineMethods
             m.Kind, m.Instrument ?? "", m.MagneticModel ?? "", N(m.MagneticDeclinationDeg, "F3"), N(m.HeadingCorrectionDeg, "F3"),
             N(m.TiltCorrectionDeg, "F3"), m.CorrectionSource ?? "", m.PositionSource ?? "", N(m.GpsAccuracyM, "F1"), m.Datum ?? "",
             m.HorizonSource ?? "", m.AppVersion ?? "",
+            m.North?.Type ?? "", N(m.North?.OriginalAzimuthDeg, "F3"), N(m.North?.CorrectionDeg, "F3"), N(m.North?.CorrectionErrDeg, "F3"),
+            m.North?.Model ?? "", m.North?.ReadingDate ?? "",
+            m.Reduction?.Method ?? "", m.Reduction is { } r ? r.SunSights.ToString(Inv) : "", N(m.Reduction?.OrientationDeg, "F4"),
+            N(m.Reduction?.OrientationErrDeg, "F4"), N(m.Reduction?.ScatterDeg, "F4"),
         };
 
     private static string N(double? x, string format) => x is { } v ? v.ToString(format, Inv) : "";
