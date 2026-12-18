@@ -79,7 +79,8 @@ public static class HorizonFiles
 
     private static bool LooksLikeIni(string t) => Regex.IsMatch(t, @"^\s*\[landscape\]\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
 
-    private static bool LooksLikeHeyWhatsThat(string t)
+    /// <summary>True for text whose first line is HeyWhatsThat's horizon CSV header ("bin bottom", …, altitude).</summary>
+    public static bool LooksLikeHeyWhatsThat(string t)
     {
         int nl = t.IndexOf('\n');
         string first = (nl < 0 ? t : t[..nl]).ToLowerInvariant();

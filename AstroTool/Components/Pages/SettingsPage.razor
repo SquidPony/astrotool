@@ -80,11 +80,12 @@
         </div>
         @if (Places.IsGuest)
         {
-            <div class="note sight-guest">This is a place you are visiting from a tool, not your own site. "Use these coordinates" below
-                would make it your own site; alerts stay on your own site. <button class="btn-astro" @onclick="BackHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+            <div class="note sight-guest">This is a place you are visiting from a tool, not one of your saved sites; alerts stay on your own site.
+                <button class="btn-astro" @onclick="SaveGuest">Save as a site</button>
+                <button class="btn-astro" @onclick="BackHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
         }
         <div class="row">
-            <button class="btn-astro" disabled="@Places.IsLoading" @onclick="Gps">@(Places.IsLoading ? "Locating…" : "Use GPS")</button>
+            <button class="btn-astro" disabled="@Places.IsLoading" @onclick="Gps" title="Switches to a saved site you are standing at, or adds your position as a new site">@(Places.IsLoading ? "Locating…" : "Use GPS")</button>
             <select class="astro-input" @onchange="PickPreset">
                 <option value="">Choose a place…</option>
                 @for (int i = 0; i < AstroTool.Core.Models.Places.Presets.Count; i++)
@@ -103,6 +104,7 @@
                 <label>Height (m)<input class="astro-input" type="number" step="1" @bind="_h" /></label>
                 <label>Name<input class="astro-input" @bind="_name" /></label>
             </div>
+            <label class="full">Notes<textarea class="astro-input" rows="2" @bind="_notes"></textarea></label>
             <label class="full">Time zone
                 <select class="astro-input" @bind="_tz">
                     @foreach (var z in _zones)
@@ -111,8 +113,10 @@
                     }
                 </select>
             </label>
-            <div class="row"><button class="btn-astro" @onclick="ApplyManual">Use these coordinates</button></div>
+            <div class="row"><button class="btn-astro" @onclick="ApplyManual">Add as a site and use it</button></div>
+            <div class="note-dim">Adds a new saved site (one with the same name within @AstroTool.Core.Sky.SavedSites.SamePlaceM.ToString("0") m is used instead). To rename a site or change its height, time zone or notes, use Edit in the list.</div>
         </details>
+        <AstroTool.Components.Settings.SitesPanel Changed="OnSitesChanged" />
     </section>
 
     <section class="card">
@@ -134,6 +138,7 @@
         </div>
         @if (_horizonMessage != null) { <div class="note @(_horizonError ? "err" : "")">@_horizonMessage</div> }
         <AstroTool.Components.Settings.TerrainHorizonPanel Saved="OnTerrainSaved" ShowText="ShowTerrainText" />
+        <AstroTool.Components.Settings.HorizonExchange Saved="OnTerrainSaved" />
     </section>
 
     <section class="card">
@@ -231,7 +236,7 @@
     private string? _message;
     private bool _error;
     private double _lat, _lon, _h;
-    private string _name = "", _tz = "";
+    private string _name = "", _tz = "", _notes = "";
     private List<TimeZoneInfo> _zones = new();
 
     protected override void OnInitialized()
@@ -252,7 +257,7 @@
         _message = null;
         bool ok = await Places.UseGpsAsync();
         _error = !ok;
-        _message = ok ? "Using your GPS position and this device's time zone." : Places.ErrorMessage;
+        _message = ok ? Places.GpsNote ?? "Using your GPS position and this device's time zone." : Places.ErrorMessage;
         if (ok) _ = Task.Run(Alerts.Reschedule);
         OnInitialized();
     }
@@ -266,10 +271,22 @@
             Name = p.Name, Latitude = p.Latitude, Longitude = p.Longitude, AltitudeMeters = p.AltitudeMeters, TimeZoneId = p.TimeZoneId,
         });
         _error = false;
-        _message = $"Using {p.Name} (approximate site centre).";
+        _message = $"Using {p.Name} (approximate site centre), kept in your saved sites.";
         _ = Task.Run(Alerts.Reschedule);
         OnInitialized();
     }
+
+    private void SaveGuest()
+    {
+        var name = Astronomy.Location.Name;
+        if (!Places.SaveGuestAsSite()) return;
+        _error = false;
+        _message = $"Saved {name} as a site and switched to it.";
+        _ = Task.Run(Alerts.Reschedule);
+        OnInitialized();
+    }
+
+    private void OnSitesChanged() => OnInitialized();
 
     private void BackHome()
     {
@@ -281,12 +298,15 @@
     private void ApplyManual()
     {
         if (_lat is < -90 or > 90 || _lon is < -180 or > 180) { _error = true; _message = "Latitude must be −90…90 and longitude −180…180."; return; }
-        Places.Set(new AstroTool.Core.Models.ObserverLocation
+        var loc = new AstroTool.Core.Models.ObserverLocation
         {
             Name = string.IsNullOrWhiteSpace(_name) ? "Custom" : _name, Latitude = _lat, Longitude = _lon, AltitudeMeters = _h, TimeZoneId = _tz,
-        });
+        };
+        var site = Places.AddSite(loc, makeCurrent: true, notes: _notes);
         _error = false;
-        _message = "Location updated.";
+        _message = site == null ? "Location updated." : $"Using {site.Name}.";
+        _notes = "";
+        OnInitialized();
         _ = Task.Run(Alerts.Reschedule);
     }
 
@@ -298,10 +318,13 @@
     {
         try
         {
-            var p = AstroTool.Core.Sky.HorizonProfile.Parse(_horizonText);
+            // HeyWhatsThat's CSV pasted whole: its first two columns are bin and azimuth, so read it by its header.
+            var p = AstroTool.Core.Sky.HorizonFiles.LooksLikeHeyWhatsThat(_horizonText)
+                ? AstroTool.Core.Sky.HorizonFiles.ReadText("pasted text", _horizonText, DateTime.UtcNow).Profile
+                : AstroTool.Core.Sky.HorizonProfile.Parse(_horizonText);
             // The terrain tool's own CSV, shown in the box and saved from there, is still a terrain profile.
-            Places.SetHorizon(p, AstroTool.Core.Sky.HorizonProfile.LooksComputedFromTerrain(_horizonText)
-                ? "terrain model: AWS Terrain Tiles (Terrarium), CSV from the terrain tool" : AstroTool.Core.Sky.SightlineMethods.TypedHorizon);
+            Places.SetHorizon(p, p.Source ?? (AstroTool.Core.Sky.HorizonProfile.LooksComputedFromTerrain(_horizonText)
+                ? "terrain model: AWS Terrain Tiles (Terrarium), CSV from the terrain tool" : AstroTool.Core.Sky.SightlineMethods.TypedHorizon));
             _horizonError = false;
             _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}.";
         }
