@@ -78,6 +78,51 @@ declination value and source, the datum).
   recorded) plus the method inside `properties.measurement`, which import reads back; import checks ranges and keeps a
   kind it does not know. There is still no CSV or KML import (none existed).
 
+## 2026-12-17 Calendar converters (gap report item 15)
+A Calendars card on Tools converts a day both ways: Maya (Long Count, Tzolk'in, Haab', Lords of the Night), Egyptian civil
+with the Sothic relation, Roman (Kalends/Nones/Ides, AUC), Hebrew (fixed) and Islamic (tabular). Core:
+`DayCount`, `MayaCalendar`, `EgyptianCivilCalendar`, `Sothic`, `RomanCalendar`, `HebrewCalendar`, `IslamicCalendar`;
+tests `CalendarConverterTests`.
+- **Licence.** Written from the rules themselves (cycle lengths, the molad and postponements as Maimonides states them,
+  the 30-year Islamic leap scheme, the Nabonassar anchor); no code from *Calendrical Calculations* or Stellarium was read
+  or copied. Day numbers are JDNs (the JD at noon), not R&D's fixed day numbers.
+- **Days are matched by daylight.** Each calendar's day is the one current at noon of the civil day. The Hebrew and
+  Islamic days begin at the previous sunset, the Egyptian at dawn (Parker 1950), the Roman at midnight; the Maya day's
+  start is unknown. The card says so rather than pretending to a boundary.
+- **Maya.** Correlations 584283 (GMT, default), 584285 (Lounsbury), 584286 (Martin & Skidmore 2012) and a free value;
+  the line always names the one in use and its base date. The Long Count before the base is written as the previous
+  era up to 13.0.0.0.0 (the Maya practice), and entry has an era choice, because "13.0.0.0.0" is both the base and
+  21 Dec 2012. Attribution of 584285 to Lounsbury 1982 and 584286 to Martin & Skidmore 2012 and the Kennett et al.
+  2013 radiocarbon result are from memory, not re-read this session. Pakal's death date was checked only by its
+  Calendar Round (6 Etz'nab 11 Yax, correlation-free): sources found online disagree on its Julian/Gregorian day
+  (26 or 28 Aug 683 Julian depending on the correlation, and which calendar they quote is not always stated).
+- **Egyptian.** Anchor: Nabonassar 1, 1 Thoth = 26 Feb 747 BCE (JDN 1448638). Checked on Censorinus 21.10 as printed on
+  LacusCurtius: 1 Thoth = a.d. XIII Kal. Aug. (20 July) in 139 CE and a.d. VII Kal. Iul. (25 June) in 238 CE; both come
+  out exactly. (Some modern summaries say 21 July for 139; the edition read says XIII, which is 20 July.) Earlier dates
+  assume an unbroken 365-day count; the card says this is an assumption.
+- **Sothic.** Uses the app's classical arcus visionis rising (default AV by magnitude, 10° for Sirius after rounding),
+  at the current site or Alexandria, Memphis, Thebes, Elephantine. The nearest coincidence quadrennium is found
+  arithmetically for the rising's Julian date and refined by recomputing the rising at that epoch until it settles.
+  Alexandria, AV 9°, 139 CE: rising 20 July = 1 Thoth Nab. 887, quadrennium 136–139 CE (tested).
+- **Roman.** Default proleptic Julian (the app's own dates), with "As kept (Bennett 2003)" as the option: Roman 1 Jan
+  45 BCE = 31 Dec 46 BCE, leap years 44, 41 … 8 BCE, aligned from 25 Feb 1 BCE, quadrennial from 4 CE. The parameters
+  were read from the table of reconstructions in Wikipedia's "Julian calendar" article (which cites Bennett), not from
+  Bennett's paper. With it the Ides of March 44 BCE is 14 March 44 BCE proleptic Julian. Before 45 BCE no conversion
+  under Bennett (the Republican calendar has no rule). In a leap year 24 Feb is shown as "a.d. bis VI Kal. Mart.".
+  Quinctilis → Iulius from 44 BCE, Sextilis → Augustus from 8 BCE.
+- **Hebrew.** Fixed calendar from the molad BaHaRaD and the four dehiyyot. Agrees with .NET's `HebrewCalendar` on every
+  year AM 5344–5998 (new year, year length, every month length) and with published holiday dates 2023–2026. One of my
+  own expected values was wrong (Hanukkah 5785: 25 Kislev is 26 Dec 2024, the first candle on the evening of the 25th);
+  the code was right.
+- **Islamic.** Tabular, leap years 2, 5, 7, 10, 13, 16, 18, 21, 24, 26, 29; civil epoch (Friday 16 July 622) by default,
+  astronomical (Thursday 15 July) as an option. Matches .NET's `HijriCalendar` (adjustment 0) on every day from AH 1 to
+  9998 CE with the astronomical epoch. The card says the observed calendar depends on the crescent and links to the
+  Lunar crescent card. Doggett (Explanatory Supplement 1992, ch. 12) cited from memory.
+- `AstroTool.Core.Sky.HebrewCalendar` shares its name with `System.Globalization.HebrewCalendar`; files that import both
+  namespaces need an alias (`@using HebrewCalendar = AstroTool.Core.Sky.HebrewCalendar` in the card).
+- Not done: Calendar Round entry searches only near the shown day (±26 years); no Aztec, Coptic, Persian or Chinese
+  calendars; no Dresden Venus-table check against heliacal Venus under each correlation (a gap the survey noted).
+
 ## 2026-12-17 Tier 1 tests, remaining lines: what they found
 The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
 - **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement
