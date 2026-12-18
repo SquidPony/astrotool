@@ -2,6 +2,52 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-18 Field geometry: per-site curvigram skylines, azimuth from two points, "a few steps away" (W21)
+
+Review 2026-12-18 Part 2 items 11-13; feature gaps 2026-12 §3 #6 (second half, after Zotti et al.) and #10.
+
+- **Curvigram: each sightline on the skyline of the site it was measured at.** The random-orientation test used the
+  current site's skyline for structures within 0.01° (about 1 km) of it and their own altitude for the rest. Now the
+  "skyline" options take, for each saved sightline, the saved site nearest its recorded position within 15 m
+  (`Curvigram.SiteMatchM` = `SavedSites.SamePlaceM`, the GPS snap distance: stones tens of metres apart keep their own
+  skylines; a sightline saved at a site has that site's exact position). Two fallbacks, as two options: its own altitude
+  all round (as before) or a level horizon at 0°. A matched site with no skyline saved takes the fallback rather than
+  being called level, because "no profile" means nothing was measured. Pasted rows have no position, so they take the
+  fallback too; before, they took the current site's skyline (a guess that the paste was from there). Each row says which
+  horizon it used (`OrientationInput.NullHorizonNote`: hover over the name; the copied table's new last column
+  `test_horizon`; a summary line under the option). Saved skylines are parsed once and the same object reused, because a
+  finished test is kept only while its inputs (skylines compared by object) are unchanged.
+- **Azimuth from two points.** `PointPair.Solve`: Vincenty's inverse on WGS84 (the existing `Geodesy.Inverse`, already
+  checked against Karney 2013 and GeodSolve) for the azimuth at A and the distance. ± is σ_az = atan(√(σA² + σB²)/d), each
+  point's horizontal ± taken as its error across the line; a GNSS "accuracy" is a 68 % radius (about 1.5 per-axis σ), so
+  this errs wide, which is the safe side. Above ±2° a warning says the points are too close for their ±. With both
+  heights and both height ± stated, the apparent altitude of B from A's eye (A's ground + eye height, default 1.6 m): the
+  exact two-point geometry on a sphere of the ellipsoid's radius of curvature along the line (Euler, R = MN/(N cos²α +
+  M sin²α)) plus terrestrial refraction k·d/(2R) with k = 0.13 (Gauss's standard). Its ± is the height part
+  atan(√(σhA² + σhB²)/d) and the distance part (the altitude's change for d ± √(σA² + σB²)) in quadrature; the day-to-day
+  change of k is not added but stated (how much 0.1 in k moves the altitude), since any σ_k would be invented. The
+  formulas use the 2 sin²(θ/2) form so short lines are exact. Heights are not guessed: a saved site's height is filled in,
+  but its ± must be typed, and without both ± there is no altitude. A saved site's horizontal ± is its GPS accuracy when
+  it has one, else blank to be stated (never carried over from the point picked before).
+- **Method kind "two-points"** ("Two GNSS or surveyed points"), with a `PointPair` record on the method (both points with
+  their ±, heights and labels; distance; whether the altitude came from the heights, with k and the eye height). Saved
+  only while the azimuth and its ± are as filled and north is true (the altitude flag only while the altitude is as
+  filled), like "Use view centre". The kind is set for that sightline but not remembered for the next. Older builds read
+  the kind as Other and keep it (the field-log editor's rule). Four CSV columns at the end of the method columns
+  (`point_from`, `point_to`, `point_distance_m`, `altitude_from_heights`); the full record is in the JSON and GeoJSON
+  `measurement`. The methods paragraph has its own group (after map): how, the ± formula, the distances, and for altitudes
+  the curvature/refraction model with k and the eye height.
+- **The declination is for the place shown.** If A is more than 15 m from it, the card says so (switch to A's site to
+  reduce it there) instead of silently changing the latitude.
+- **"A few steps away?"** (`Archaeo.StepAway`/`FewSteps`): a foresight at distance D (typed, or filled from two points),
+  seen from N m to the left/right of the line and N m back/forward (default N = 2 and 10 m): the azimuth turns by
+  atan2(−across, D − along), the foresight's height above the eye is kept from the altitude and D (same curvature and k as
+  above; inverse `PointPair.HeightFor`), the eye stays at the same height (level ground, stated), the latitude moves with
+  the step, and δ is reduced with the panel's pressure and temperature. Shown as Δδ from the sightline (left·back,
+  right·fwd) with Δaz in the row label; no ± (it is a sensitivity, not a measurement). A step reaching the foresight
+  shows "—".
+- No Preferences key was added (D and N are not remembered between sessions), so `BackupKeys.Settings` is unchanged.
+
 ## 2026-12-18 Flaky Core test fixed; QA polish (W20)
 - **The flaky test** was `DeepLookImageTests.A_slow_server_times_out_as_needs_internet_and_cancelling_throws` (2 of 6
   runs before the fix, both "No exception was thrown"). Its cancel half used a caller token of 50 ms while the

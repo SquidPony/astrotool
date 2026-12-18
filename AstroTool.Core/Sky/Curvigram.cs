@@ -11,7 +11,8 @@ namespace AstroTool.Core.Sky;
 /// declination given directly with its standard deviation. <see cref="LatitudeDeg"/> and, for a direct declination,
 /// <see cref="ApparentAltitudeDeg"/> are still needed: the random-orientation test draws azimuths at that latitude on
 /// that horizon. <see cref="Skyline"/>, when set, is the horizon the test uses instead of a level horizon at
-/// <see cref="ApparentAltitudeDeg"/> (the measured sightline itself always keeps its own altitude).
+/// <see cref="ApparentAltitudeDeg"/> (the measured sightline itself always keeps its own altitude);
+/// <see cref="NullHorizonNote"/> says which horizon that is and why (<see cref="Curvigram.SiteSkyline"/>).
 /// </summary>
 public sealed record OrientationInput(
     string Name, double LatitudeDeg,
@@ -19,11 +20,18 @@ public sealed record OrientationInput(
     double ApparentAltitudeDeg, double AltitudeSigmaDeg,
     double? DeclinationDeg = null, double DeclinationSigmaDeg = 0,
     double PressureHPa = Archaeo.StandardPressureHPa, double TemperatureC = Archaeo.StandardTemperatureC,
-    HorizonProfile? Skyline = null)
+    HorizonProfile? Skyline = null, string? NullHorizonNote = null)
 {
     /// <summary>True when the declination was given directly (no azimuth).</summary>
     public bool IsDirect => AzimuthDeg is null;
 }
+
+/// <summary>The horizon the random-orientation test draws a structure's azimuths on (null: its own altitude all round)
+/// and a short note saying which one and why, for the table.</summary>
+public sealed record NullHorizonChoice(HorizonProfile? Skyline, string Note);
+
+/// <summary>A structure without a saved site's skyline: its own altitude all round, or a level horizon at 0°.</summary>
+public enum NullFallback { OwnAltitude, Level }
 
 /// <summary>A structure's declination (of the horizon point, refraction removed) and its standard deviation, degrees.</summary>
 public readonly record struct ReducedOrientation(double DeclinationDeg, double SigmaDeg);
@@ -178,6 +186,45 @@ public static class Curvigram
             return new(SightlineDeclination(azDeg, alt, o.LatitudeDeg, o.PressureHPa, o.TemperatureC),
                 Math.Max(MinSigmaDeg, Math.Abs(o.DeclinationSigmaDeg)));
         return Propagate(azDeg, alt, o.AzimuthSigmaDeg, o.AltitudeSigmaDeg, o.LatitudeDeg, o.PressureHPa, o.TemperatureC);
+    }
+
+    /// <summary>A level horizon at 0° apparent all round (one shared instance, so a finished test's key stays the same).</summary>
+    public static HorizonProfile LevelHorizon { get; } = new(new[] { (0.0, 0.0), (180.0, 0.0) });
+
+    /// <summary>A sightline is taken as measured at a saved site when its recorded position lies within this distance of
+    /// the site's (metres): the same as the GPS snap and the duplicate rule (<see cref="SavedSites.SamePlaceM"/>), so
+    /// stones tens of metres apart keep their own skylines.</summary>
+    public const double SiteMatchM = SavedSites.SamePlaceM;
+
+    /// <summary>
+    /// The horizon for one structure's random azimuths (review 2026-12-18 item 11): the skyline of the saved site it was
+    /// measured at (the nearest within <paramref name="matchM"/> of its recorded position), else
+    /// <paramref name="fallback"/>, with a note saying which and why. <paramref name="profile"/> reads a site's skyline
+    /// (default <see cref="SavedSite.Profile"/>; pass a cached reader so the same skyline is the same object between
+    /// calls). A row with no position (a pasted declination or azimuth) always takes the fallback.
+    /// </summary>
+    public static NullHorizonChoice SiteSkyline(IEnumerable<SavedSite> sites, double? latDeg, double? lonDeg,
+        NullFallback fallback, Func<SavedSite, HorizonProfile?>? profile = null, double matchM = SiteMatchM)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        string Fallback(string why) => why + (fallback == NullFallback.Level ? ": level horizon at 0°" : ": its own altitude all round");
+        NullHorizonChoice Fall(string why) => new(fallback == NullFallback.Level ? LevelHorizon : null, Fallback(why));
+        if (latDeg is not { } lat || lonDeg is not { } lon || !double.IsFinite(lat) || !double.IsFinite(lon))
+            return Fall("no position recorded");
+        SavedSite? best = null;
+        double bestD = double.MaxValue;
+        foreach (var s in sites)
+        {
+            double d = SavedSites.DistanceM(s.Latitude, s.Longitude, lat, lon);
+            if (d < bestD) (best, bestD) = (s, d);
+        }
+        if (best is null || bestD > matchM)
+            return Fall(string.Create(inv, $"no saved site within {matchM:0} m"));
+        string name = string.IsNullOrWhiteSpace(best.Name) ? "unnamed site" : best.Name.Trim();
+        string away = bestD < 0.5 ? "" : string.Create(inv, $", {bestD:0} m away");
+        var hp = (profile ?? (s => s.Profile()))(best);
+        if (hp is null) return Fall($"saved site \"{name}\"{away} has no skyline saved");
+        return new(hp, $"skyline of saved site \"{name}\"{away}" + (hp.Source is { Length: > 0 } src ? $" ({src})" : ""));
     }
 
     /// <summary>Add a normal density N(mean, σ) to a grid starting at <paramref name="lo"/> with spacing <paramref name="step"/>.</summary>
@@ -681,7 +728,7 @@ public static class Curvigram
             foreach (var p in test.Peaks)
                 sb.AppendLine(string.Create(inv, $"# z-score peak at {p.DeclinationDeg:+0.00;-0.00}°: {p.Z:0.00}σ"));
         }
-        sb.AppendLine("name\tlatitude_deg\tazimuth_deg\taz_sd_deg\tapparent_altitude_deg\talt_sd_deg\tdeclination_deg\tdec_sd_deg\tnearest_target\ttarget_dec_deg\tdistance_sd");
+        sb.AppendLine("name\tlatitude_deg\tazimuth_deg\taz_sd_deg\tapparent_altitude_deg\talt_sd_deg\tdeclination_deg\tdec_sd_deg\tnearest_target\ttarget_dec_deg\tdistance_sd\ttest_horizon");
         foreach (var r in rows)
         {
             var o = r.Input;
@@ -691,7 +738,8 @@ public static class Curvigram
                 o.IsDirect ? "" : S(o.ApparentAltitudeDeg, "F2"), o.IsDirect ? "" : S(o.AltitudeSigmaDeg, "F2"),
                 S(r.Reduced.DeclinationDeg, "F2"), S(r.Reduced.SigmaDeg, "F2"),
                 r.Nearest?.Name ?? "", r.Nearest is { } t ? S(t.DeclinationDeg, "F2") : "",
-                double.IsFinite(r.DistanceSigma) ? S(r.DistanceSigma, "+0.0;-0.0") : ""));
+                double.IsFinite(r.DistanceSigma) ? S(r.DistanceSigma, "+0.0;-0.0") : "",
+                (o.NullHorizonNote ?? "").Replace('\t', ' ')));
         }
         return sb.ToString();
     }
