@@ -164,6 +164,35 @@ public static class InstrumentReduction
         return h * 3600 + m * 60 + s;
     }
 
+    /// <summary>
+    /// Parse a circle reading: decimal degrees ("123.4567"), degrees minutes seconds ("123 27 24.1", "123°27′24.1″",
+    /// "123d27'24.1\""), or with <paramref name="gon"/> a reading in gon (400 to the circle, as many European total
+    /// stations read), returned in degrees. A decimal comma is accepted. Null if it is not one.
+    /// </summary>
+    public static double? ParseAngle(string? text, bool gon = false)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        string t = text.Trim();
+        if (!t.Contains('.')) t = t.Replace(',', '.');
+        bool neg = t.StartsWith('-') || t.StartsWith('−');
+        if (neg) t = t[1..];
+        if (gon)
+        {
+            t = t.Replace("gon", "").Replace("g", "").Trim();
+            return double.TryParse(t, NumberStyles.AllowDecimalPoint, Inv, out double g) ? (neg ? -g : g) * 0.9 : null;
+        }
+        foreach (var sym in new[] { "°", "′", "″", "'", "\"", "d", "m", "s" }) t = t.Replace(sym, " ");
+        var parts = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 3) return null;
+        var v = new double[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+            if (!double.TryParse(parts[i], NumberStyles.AllowDecimalPoint, Inv, out v[i])) return null;
+        if (parts.Length >= 2 && (v[1] >= 60 || v[0] != Math.Floor(v[0]))) return null;
+        if (parts.Length == 3 && (v[2] >= 60 || v[1] != Math.Floor(v[1]))) return null;
+        double deg = v[0] + (parts.Length > 1 ? v[1] / 60 : 0) + (parts.Length > 2 ? v[2] / 3600 : 0);
+        return neg ? -deg : deg;
+    }
+
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private static string TimeOf(SkyTime t)

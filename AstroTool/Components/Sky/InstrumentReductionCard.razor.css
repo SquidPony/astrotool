@@ -1,0 +1,10 @@
+.instr { margin-top: 10px; border-top: 1px solid #14223a; padding-top: 6px; }
+.instr-sub { margin-top: 10px; }
+.instr-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.instr-row .astro-input { flex: 1 1 5em; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.instr-row .astro-input.t { flex: 1 1 6.5em; }
+.instr-row .astro-input.n { flex: 2 1 8em; }
+.instr-row select.astro-input { flex: 1 1 6em; }
+.instr-row .btn-astro { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+.instr-row .btn-astro.x { min-width: 40px; padding-left: 0; padding-right: 0; }
+.instr-actions { justify-content: flex-end; margin-bottom: 4px; }

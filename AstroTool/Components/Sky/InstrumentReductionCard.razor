@@ -1,0 +1,264 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.MeasurementStore Log
+
+@* Reduce a theodolite, total-station or sighting-compass set-up by Sun sights (feature-gaps 2026-12 item 7). *@
+<div class="instr">
+    <div class="field-label">Instrument readings, oriented by the Sun</div>
+    <div class="note-dim">Read the horizontal circle on the Sun, timing each sight to the second, and on each target from the same
+        set-up. The Sun's true azimuth at each sight is computed for this site (@(Astronomy.Location.Name ?? "the current place")),
+        which orients the circle. Never look at the Sun through a telescope without a proper solar filter; project it onto a card.</div>
+    <div class="grid2">
+        <label title="The date of the sights on the clock that timed them (its offset from UT is set next to it)">Date (on that clock)
+            <input class="astro-input" type="date" @bind="S.Date" @bind:after="Changed" /></label>
+        <label title="What the clock used for the times reads minus UT, in hours: 0 for UT; +1 for a watch on CET; −5 for EST. The sights need UT to about a second.">Clock minus UT (h)
+            <input class="astro-input" type="number" step="0.5" @bind="S.ClockOffsetH" @bind:after="Changed" /></label>
+        <label title="How the circles read">Circle units
+            <select class="astro-input" @bind="S.Units" @bind:after="Changed">
+                <option value="deg">degrees (decimal or d m s)</option>
+                <option value="gon">gon (400 to the circle)</option>
+            </select></label>
+        <label title="How the vertical circle reads">Vertical circle reads
+            <select class="astro-input" @bind="S.Vertical" @bind:after="Changed">
+                <option value="@nameof(VerticalCircle.Altitude)">altitude (0 level)</option>
+                <option value="@nameof(VerticalCircle.ZenithAngle)">zenith angle (0 up)</option>
+            </select></label>
+        <label title="Pointing and reading error of one sight, degrees: about 0.005° (20″) for a theodolite on a sharp target, 0.25–0.5° for a sighting compass">Pointing ± (°)
+            <input class="astro-input" type="number" step="0.001" min="0" @bind="S.PointingErrDeg" @bind:after="Changed" /></label>
+        <label title="Uncertainty of each sight's time, seconds">Time ± (s)
+            <input class="astro-input" type="number" step="0.5" min="0" @bind="S.TimeErrSec" @bind:after="Changed" /></label>
+        <label title="± of the targets' apparent altitudes from the vertical circle">± altitude (°)
+            <input class="astro-input" type="number" step="0.01" min="0" @bind="S.AltErrDeg" @bind:after="Changed" /></label>
+    </div>
+
+    <div class="field-label instr-sub">Sun sights</div>
+    @for (int i = 0; i < S.Sights.Count; i++)
+    {
+        var s = S.Sights[i]; int row = i + 1;
+        <div class="instr-row">
+            <input class="astro-input t" placeholder="hh:mm:ss" aria-label="Time of Sun sight @row" @bind="s.Time" @bind:after="Changed" />
+            <button class="btn-astro" title="The phone's clock now, in the clock set above" @onclick="() => Now(s)">Now</button>
+            <input class="astro-input" placeholder="H circle" aria-label="Horizontal circle on the Sun, sight @row" @bind="s.Circle" @bind:after="Changed" />
+            <select class="astro-input" aria-label="Part of the Sun pointed at, sight @row" @bind="s.Limb" @bind:after="Changed">
+                <option value="@nameof(SightedLimb.Centre)">centre</option>
+                <option value="@nameof(SightedLimb.LeftLimb)">left limb</option>
+                <option value="@nameof(SightedLimb.RightLimb)">right limb</option>
+            </select>
+            <input class="astro-input" placeholder="V circle" aria-label="Vertical circle on the Sun (optional), sight @row" @bind="s.Vertical" @bind:after="Changed" />
+            <button class="btn-astro x" aria-label="Remove Sun sight @row" @onclick="() => { S.Sights.Remove(s); Changed(); }">✕</button>
+        </div>
+    }
+    <div class="row"><button class="btn-astro" @onclick="() => { S.Sights.Add(new SightRow()); Changed(); }">+ Sun sight</button>
+        <span class="note-dim">Left and right limb as seen by eye, facing the Sun (an inverting telescope swaps them).</span></div>
+
+    <div class="field-label instr-sub">Targets</div>
+    @for (int i = 0; i < S.Targets.Count; i++)
+    {
+        var t = S.Targets[i]; int row = i + 1;
+        <div class="instr-row">
+            <input class="astro-input n" placeholder="axis, notch, marker…" aria-label="Name of target @row" @bind="t.Name" @bind:after="Changed" />
+            <input class="astro-input" placeholder="H circle" aria-label="Horizontal circle on target @row" @bind="t.Circle" @bind:after="Changed" />
+            <input class="astro-input" placeholder="V circle" aria-label="Vertical circle on target @row (optional)" @bind="t.Vertical" @bind:after="Changed" />
+            <button class="btn-astro x" aria-label="Remove target @row" @onclick="() => { S.Targets.Remove(t); Changed(); }">✕</button>
+        </div>
+    }
+    <div class="row"><button class="btn-astro" @onclick="() => { S.Targets.Add(new TargetRow()); Changed(); }">+ target</button>
+        <button class="btn-astro" title="Empty the sights and targets for a new set-up" @onclick="Clear">New set-up</button></div>
+
+    @foreach (var p in _problems)
+    {
+        <div class="note-dim">⚠ @p</div>
+    }
+    @if (_result is { } r)
+    {
+        <div class="sight-result">
+            <div class="sheet-row" title="True azimuth = circle reading + orientation. ± is the standard error of the mean of the sights, or the error expected from the pointing and time ± if larger.">
+                <span class="k">Circle orientation <small>(@r.Sights.Count Sun sight@(r.Sights.Count == 1 ? "" : "s"))</small></span>
+                <span class="v">@r.OrientationDeg.ToString("F4", Inv)° ± @r.OrientationErrDeg.ToString("0.0000", Inv)°@(r.ScatterDeg is { } sc ? $" · scatter {sc.ToString("0.0000", Inv)}°" : "")</span>
+            </div>
+            @foreach (var x in r.Sights)
+            {
+                <div class="sheet-row" title="Sun's computed true azimuth (topocentric) and apparent altitude at the sight; limb offset; the orientation this sight gives and its difference from the mean; how fast the Sun's azimuth was moving.">
+                    <span class="k">@Clock(x.Sight.Time) UT <small>@InstrumentReduction.LimbText(x.Sight.Limb)</small></span>
+                    <span class="v">Sun az @x.SunAzimuthDeg.ToString("F4", Inv)° alt @x.SunApparentAltitudeDeg.ToString("F2", Inv)° · resid @Signed(x.ResidualDeg, 4)° · @((Math.Abs(x.AzimuthRateDegPerSec) * 3600).ToString("F1", Inv))°/h</span>
+                </div>
+            }
+            @if (r.VerticalIndexDeg is { } vi)
+            {
+                <div class="note-dim">Vertical check: Sun's computed apparent altitude minus the reading, mean @Signed(vi, 3)° (index error plus refraction differences; not applied).</div>
+            }
+            @if (r.Sights.Any(x => x.SunApparentAltitudeDeg > 30))
+            {
+                <div class="note-dim">⚠ A Sun sight above 30°: an instrument that is not exactly level errs in azimuth by its tilt × tan(altitude). Keep sights low or read both faces.</div>
+            }
+            @foreach (var t in r.Targets)
+            {
+                <div class="sheet-row">
+                    <span class="k">@(string.IsNullOrWhiteSpace(t.Name) ? "target" : t.Name)</span>
+                    <span class="v">@t.TrueAzimuthDeg.ToString("F3", Inv)° ± @t.ErrDeg.ToString("0.000", Inv)° true@(t.ApparentAltitudeDeg is { } a ? $" · alt {a.ToString("F3", Inv)}°" : "")</span>
+                </div>
+                <div class="row instr-actions">
+                    <button class="btn-astro" title="Put this true azimuth and altitude into the Sightline fields to see its declination and targets" @onclick="() => Use(t)">Show declination</button>
+                    <button class="btn-astro" title="Save as a sightline in the field log, with the Sun sights in its method record" @onclick="() => Save(r, t)">Save to log</button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The instrument named in the Sightline panel (saved with the sightlines).</summary>
+    [Parameter] public string? Instrument { get; set; }
+    /// <summary>A message for the Sightline panel after saving.</summary>
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    /// <summary>A reduced target to show in the Sightline panel: true azimuth, apparent altitude and their ±.</summary>
+    [Parameter] public EventCallback<(double Az, double Alt, double AzErr, double AltErr)> OnUse { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+    private const string Key = "instrument.session";
+
+    public sealed class SightRow
+    {
+        public string? Time { get; set; }
+        public string? Circle { get; set; }
+        public string Limb { get; set; } = nameof(SightedLimb.Centre);
+        public string? Vertical { get; set; }
+    }
+
+    public sealed class TargetRow
+    {
+        public string? Name { get; set; }
+        public string? Circle { get; set; }
+        public string? Vertical { get; set; }
+    }
+
+    /// <summary>The set-up being reduced, kept across restarts (a field session can be interrupted).</summary>
+    public sealed class Session
+    {
+        public DateTime? Date { get; set; }
+        public double ClockOffsetH { get; set; }
+        public string Units { get; set; } = "deg";
+        public string Vertical { get; set; } = nameof(VerticalCircle.Altitude);
+        public double PointingErrDeg { get; set; } = 0.01;
+        public double TimeErrSec { get; set; } = 1;
+        public double AltErrDeg { get; set; } = 0.02;
+        public List<SightRow> Sights { get; set; } = new() { new SightRow() };
+        public List<TargetRow> Targets { get; set; } = new() { new TargetRow() };
+    }
+
+    private Session S = AstroTool.Services.SkySettings.Load<Session>(Key) ?? new Session { Date = DateTime.UtcNow.Date };
+    private InstrumentReductionResult? _result;
+    private readonly List<string> _problems = new();
+
+    protected override void OnInitialized() => Compute();
+
+    private void Changed()
+    {
+        AstroTool.Services.SkySettings.Store(Key, S);
+        Compute();
+    }
+
+    private void Clear()
+    {
+        S.Sights = new() { new SightRow() };
+        S.Targets = new() { new TargetRow() };
+        S.Date = DateTime.UtcNow.AddHours(S.ClockOffsetH).Date;
+        Changed();
+    }
+
+    private void Now(SightRow s)
+    {
+        var clock = DateTime.UtcNow.AddHours(S.ClockOffsetH);
+        // The first timed sight of a set-up sets the date; later ones past midnight are written as 24:mm:ss.
+        if (S.Date is null || S.Sights.All(x => x == s || string.IsNullOrWhiteSpace(x.Time))) S.Date = clock.Date;
+        double sec = (clock - S.Date!.Value.Date).TotalSeconds;
+        int h = (int)(sec / 3600), m = (int)(sec % 3600 / 60);
+        s.Time = $"{h:00}:{m:00}:{(Math.Floor(sec % 60 * 10) / 10).ToString("00.0", Inv)}";
+        Changed();
+    }
+
+    private bool Gon => S.Units == "gon";
+    private VerticalCircle VerticalKind => Enum.TryParse<VerticalCircle>(S.Vertical, out var v) ? v : VerticalCircle.Altitude;
+
+    private void Compute()
+    {
+        _problems.Clear();
+        _result = null;
+        if (S.Date is not { } date) { _problems.Add("Give the date of the sights."); return; }
+        var sights = new List<SunSight>();
+        for (int i = 0; i < S.Sights.Count; i++)
+        {
+            var s = S.Sights[i];
+            if (string.IsNullOrWhiteSpace(s.Time) && string.IsNullOrWhiteSpace(s.Circle)) continue;
+            var sec = InstrumentReduction.ParseClock(s.Time);
+            var circle = InstrumentReduction.ParseAngle(s.Circle, Gon);
+            double? vertical = string.IsNullOrWhiteSpace(s.Vertical) ? null : InstrumentReduction.ParseAngle(s.Vertical, Gon);
+            if (sec is null) { _problems.Add($"Sun sight {i + 1}: the time is not hh:mm:ss."); continue; }
+            if (circle is null) { _problems.Add($"Sun sight {i + 1}: the circle reading is not an angle."); continue; }
+            if (!string.IsNullOrWhiteSpace(s.Vertical) && vertical is null) { _problems.Add($"Sun sight {i + 1}: the vertical reading is not an angle."); continue; }
+            // Clock date and time, minus the clock's offset, is UT.
+            var utc = DateTime.SpecifyKind(date.Date, DateTimeKind.Utc).AddSeconds(sec.Value).AddHours(-S.ClockOffsetH);
+            var limb = Enum.TryParse<SightedLimb>(s.Limb, out var l) ? l : SightedLimb.Centre;
+            sights.Add(new SunSight(SkyTime.FromUtc(utc), circle.Value, limb, vertical));
+        }
+        var targets = new List<CircleTarget>();
+        for (int i = 0; i < S.Targets.Count; i++)
+        {
+            var t = S.Targets[i];
+            if (string.IsNullOrWhiteSpace(t.Circle)) continue;
+            var circle = InstrumentReduction.ParseAngle(t.Circle, Gon);
+            double? vertical = string.IsNullOrWhiteSpace(t.Vertical) ? null : InstrumentReduction.ParseAngle(t.Vertical, Gon);
+            if (circle is null || (!string.IsNullOrWhiteSpace(t.Vertical) && vertical is null)) { _problems.Add($"Target {i + 1}: a reading is not an angle."); continue; }
+            targets.Add(new CircleTarget(t.Name?.Trim() ?? "", circle.Value, vertical));
+        }
+        if (sights.Count == 0) { if (_problems.Count == 0) _problems.Add("Add a Sun sight: its time and circle reading."); return; }
+        try
+        {
+            _result = InstrumentReduction.Reduce(Astronomy.Where, sights, targets, S.PointingErrDeg, S.TimeErrSec, VerticalKind);
+            var below = _result.Sights.Where(x => x.SunApparentAltitudeDeg < -0.5).ToList();
+            if (below.Count > 0) _problems.Add($"The Sun is below the horizon at {Clock(below[0].Sight.Time)} UT here: check the date, the clock offset and the site.");
+        }
+        catch (Exception ex) { AppLog.Error("InstrumentReduction", ex); _problems.Add("Could not reduce: " + ex.Message); }
+    }
+
+    // The target's apparent altitude: from its vertical reading, else the loaded horizon profile at its azimuth.
+    private (double Alt, double Err, string? Note)? AltitudeOf(ReducedTarget t)
+    {
+        if (t.ApparentAltitudeDeg is { } a) return (a, Math.Abs(S.AltErrDeg), null);
+        if (Astronomy.Horizon is { } hp) return (hp.AltitudeAt(t.TrueAzimuthDeg), 0.2, "altitude from the horizon profile");
+        return null;
+    }
+
+    private async Task Use(ReducedTarget t)
+    {
+        var alt = AltitudeOf(t);
+        await OnUse.InvokeAsync((t.TrueAzimuthDeg, alt?.Alt ?? 0, t.ErrDeg, alt?.Err ?? 0.5));
+    }
+
+    private async Task Save(InstrumentReductionResult r, ReducedTarget t)
+    {
+        if (AltitudeOf(t) is not { } alt)
+        {
+            await OnSaved.InvokeAsync($"Not saved: {Name(t)} has no vertical reading and no horizon profile is loaded, so its altitude is not known.");
+            return;
+        }
+        var method = AstroTool.Services.SightlineMethodCapture.Typed(SightlineMethods.Instrument, Instrument, Astronomy)
+            with { Reduction = InstrumentReduction.Record(r, t) };
+        string note = Name(t) + (alt.Note is { } n ? $" ({n})" : "");
+        var m = Measurements.Reduce(r.Sights[0].Sight.Time, Astronomy.Where, Astronomy.Location.Name ?? "", t.TrueAzimuthDeg, alt.Alt,
+            t.ErrDeg, alt.Err, "instrument, Sun-sight reduction", note, method: method);
+        Log.Add(m);
+        await OnSaved.InvokeAsync($"Saved {Name(t)}: az {t.TrueAzimuthDeg:F3}° true ± {t.ErrDeg:0.000}°, alt {alt.Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log).");
+    }
+
+    private static string Name(ReducedTarget t) => string.IsNullOrWhiteSpace(t.Name) ? "the target" : t.Name;
+
+    private static string Signed(double v, int decimals) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F" + decimals, Inv);
+
+    private static string Clock(SkyTime t)
+    {
+        double sec = Math.Round((t.Ut + 0.5 - Math.Floor(t.Ut + 0.5)) * 86400, 1);
+        int h = (int)(sec / 3600) % 24, m = (int)(sec % 3600 / 60);
+        return $"{h:00}:{m:00}:{(sec % 60).ToString("00.0", Inv)}";
+    }
+}

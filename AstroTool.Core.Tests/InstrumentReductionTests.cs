@@ -173,6 +173,22 @@ public class InstrumentReductionTests
     }
 
     [Fact]
+    public void Circle_readings_parse_in_degrees_dms_and_gon()
+    {
+        Assert.Equal(123.4567, InstrumentReduction.ParseAngle("123.4567"));
+        Assert.Equal(123.4567, InstrumentReduction.ParseAngle("123,4567"));
+        Assert.Equal(123 + 27 / 60.0 + 24.1 / 3600, InstrumentReduction.ParseAngle("123 27 24.1")!.Value, 1e-12);
+        Assert.Equal(123 + 27 / 60.0 + 24.1 / 3600, InstrumentReduction.ParseAngle("123°27′24.1″")!.Value, 1e-12);
+        Assert.Equal(123 + 27 / 60.0 + 24 / 3600.0, InstrumentReduction.ParseAngle("123d27'24\"")!.Value, 1e-12);
+        Assert.Equal(-(5 + 30 / 60.0), InstrumentReduction.ParseAngle("-5 30")!.Value, 1e-12);
+        Assert.Equal(90, InstrumentReduction.ParseAngle("100.0000", gon: true)!.Value, 1e-12);
+        Assert.Equal(360, InstrumentReduction.ParseAngle("400 gon", gon: true)!.Value, 1e-12);
+        Assert.Null(InstrumentReduction.ParseAngle("123 61 00"));
+        Assert.Null(InstrumentReduction.ParseAngle("12.5 30"));
+        Assert.Null(InstrumentReduction.ParseAngle("north"));
+    }
+
+    [Fact]
     public void Saved_record_lists_the_sights()
     {
         var t = Utc(2026, 6, 21, 9, 0, 5);
