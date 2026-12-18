@@ -1400,3 +1400,8 @@ AVM metadata; web/ has the pages read).
 - PAUSED 2026-12-17 evening (owner restarting the PC). Tier 1 subagent DONE on branch worktree-agent-a900a3a8489a82fc1
   (7 commits on top of 541734d, 1030 tests pass, no Core bugs; not merged yet). Next: check its diff, merge into
   feat/make-functional, run tests, rebuild APK, install 1.22.0 when the phone answers (phone-connect.ps1).
+
+## Coordinator round (2026-12-17 night, after restart)
+- Tier 1 merged (84252d2, 1030 tests pass); stray .pyc dropped (3c058cb). Queue: .planning/next-queue.md (ae358a0).
+- Running in worktrees off ae358a0 (merge each after review): W1 sightline methods + notes, W2 time stepping,
+  W3 compass trust pack, W4 calendar converters. 1.22.0 APK (c0978b5) still waits for the phone.
