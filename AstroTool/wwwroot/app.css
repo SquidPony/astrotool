@@ -378,6 +378,7 @@ html, body {
     color: var(--warm); font: inherit; padding: 4px 10px; cursor: pointer; text-shadow: none; }
 .sight-guest { color: var(--warm); border: 1px solid var(--warm); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
 .sky-fabs { position: absolute; right: 8px; top: 44px; display: flex; flex-direction: column; gap: 8px; }
+.fab-pair { display: contents; } /* ＋ and － (Home.razor): one unit only in the landscape grid below */
 .fab { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(140,176,230,0.5); background: rgba(8,14,30,0.8);
     color: #e2ecfa; font-size: 19px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .fab:hover { border-color: var(--accent); }
@@ -676,6 +677,8 @@ html.night, html.night body { background: #000; }
     .sky-fabs { top: 6px; right: 6px; height: calc(100% - var(--timebar-h) - 12px); display: grid; grid-auto-flow: column;
         grid-template-rows: repeat(auto-fill, 38px); grid-auto-columns: 38px; gap: 5px; direction: rtl; pointer-events: none; }
     .sky-fabs > * { pointer-events: auto; direction: ltr; }
+    /* Zoom in and out stay together: one cell two rows high, moved whole to the next column when one row is left. */
+    .fab-pair { display: grid; grid-row: span 2; grid-template-rows: 38px 38px; gap: 5px; }
     .fab { width: 38px; height: 38px; font-size: 17px; }
     .sky-top { padding-right: 100px; } /* clear of up to two button columns */
     .live-bar { right: 100px; }

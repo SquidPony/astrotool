@@ -83,8 +83,11 @@
         }
         @if (!_camera)
         {
-            <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
-            <button class="fab" title="Zoom out" @onclick="() => Zoom(2)">－</button>
+            @* One grid cell two buttons high in landscape (app.css), so ＋ and － never land in different columns. *@
+            <div class="fab-pair">
+                <button class="fab" title="Zoom in" @onclick="() => Zoom(0.5)">＋</button>
+                <button class="fab" title="Zoom out" @onclick="() => Zoom(2)">－</button>
+            </div>
         }
         @if (Sensors.IsSupported)
         {
