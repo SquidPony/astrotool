@@ -77,6 +77,8 @@ Stale tests already flagged, fix these first: `SkySceneTests.Catalog_has_the_nak
 tests pinned to a UT date before 755 CE move with the ΔT lunar term (AncientSkyJplTests, DeepTimeAccuracyTests, ArchaeoTests, StandstillHeliacalTests, HeliacalVisibilityTests,
 eclipse tests: re-pin only after checking the size and direction); `PlutoDeepTimeTests` was rewritten and never run; tolerances of DeepTimeAccuracyTests and AncientSkyJplTests are
 looser than the new fit. Lines marked SUPERSEDED name the newer expected value.
+(2026-12-17: those stale tests are all fixed or re-pinned; the whole suite passes, 1,030 tests. What is left below is
+five card checks marked [Tier 2] whose Core part is tested, one timing check that needs an idle PC, and one SUPERSEDED record.)
 
 ### Re-running the existing suite
 Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move)
@@ -447,3 +449,5 @@ These lines were exact (or near-exact) copies of a line above; their text is kep
 | Total kept | 570 | 36 | about 7 working days all told |
 | Merged duplicates (listed above) | 14 | | |
 | Total accounted for | 584 | | the 569 checks in the file before triage plus 6 added 2026-12-12 (famous deep looks) and 9 added 2026-12-16 (Roman's first images) |
+
+The table is the count at triage. Tier 1 on 2026-12-17: 7 lines left (5 [Tier 2] card checks, the Vondrák frame-cost timing, 1 SUPERSEDED).
