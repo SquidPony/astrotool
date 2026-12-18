@@ -970,8 +970,8 @@
     /// <summary>Fine-tune of the camera's scale (pinch in camera mode), persisted.</summary>
     private static double CameraScale
     {
-        get => Preferences.Default.Get("camera.scale", 1.0);
-        set => Preferences.Default.Set("camera.scale", value);
+        get => DeviceBoundPrefs.Get("camera.scale", 1.0);
+        set => DeviceBoundPrefs.Set("camera.scale", value);
     }
 
     private async Task ToggleAr()

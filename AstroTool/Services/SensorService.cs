@@ -63,15 +63,15 @@ public class SensorService : IDisposable
     /// "" when there is none, null when it was set before the app kept this.</summary>
     public string? HeadingCorrectionOrigin
     {
-        get => Preferences.Default.Get<string?>("sensor.headingCorrectionOrigin", null);
-        private set => Preferences.Default.Set("sensor.headingCorrectionOrigin", value);
+        get => DeviceBoundPrefs.Get<string?>("sensor.headingCorrectionOrigin", null);
+        private set => DeviceBoundPrefs.Set("sensor.headingCorrectionOrigin", value);
     }
 
     /// <summary>As <see cref="HeadingCorrectionOrigin"/>, for the tilt and roll corrections.</summary>
     public string? TiltCorrectionOrigin
     {
-        get => Preferences.Default.Get<string?>("sensor.tiltCorrectionOrigin", null);
-        private set => Preferences.Default.Set("sensor.tiltCorrectionOrigin", value);
+        get => DeviceBoundPrefs.Get<string?>("sensor.tiltCorrectionOrigin", null);
+        private set => DeviceBoundPrefs.Set("sensor.tiltCorrectionOrigin", value);
     }
 
     private static string Origin(double value, string origin) =>
@@ -97,22 +97,22 @@ public class SensorService : IDisposable
     /// <summary>Extra heading correction (degrees, added to the azimuth) from a Sun sight or horizon match; persisted.</summary>
     public double HeadingCorrection
     {
-        get => Preferences.Default.Get("sensor.headingCorrection", 0.0);
-        set => Preferences.Default.Set("sensor.headingCorrection", value);
+        get => DeviceBoundPrefs.Get("sensor.headingCorrection", 0.0);
+        set => DeviceBoundPrefs.Set("sensor.headingCorrection", value);
     }
 
     /// <summary>Tilt correction (degrees, added to the altitude) from a horizon match; persisted.</summary>
     public double AltitudeCorrection
     {
-        get => Preferences.Default.Get("sensor.altitudeCorrection", 0.0);
-        set => Preferences.Default.Set("sensor.altitudeCorrection", value);
+        get => DeviceBoundPrefs.Get("sensor.altitudeCorrection", 0.0);
+        set => DeviceBoundPrefs.Set("sensor.altitudeCorrection", value);
     }
 
     /// <summary>Roll correction (degrees) from a horizon match; persisted.</summary>
     public double RollCorrection
     {
-        get => Preferences.Default.Get("sensor.rollCorrection", 0.0);
-        set => Preferences.Default.Set("sensor.rollCorrection", value);
+        get => DeviceBoundPrefs.Get("sensor.rollCorrection", 0.0);
+        set => DeviceBoundPrefs.Set("sensor.rollCorrection", value);
     }
 
     /// <summary>
@@ -348,14 +348,14 @@ public class SensorService : IDisposable
     {
         get
         {
-            var json = Preferences.Default.Get("sensor.calibration", "");
+            var json = DeviceBoundPrefs.Get("sensor.calibration", "");
             if (json.Length == 0) return null;
             try { return JsonSerializer.Deserialize<CompassCalibration>(json); } catch { return null; }
         }
         set
         {
-            if (value == null) Preferences.Default.Remove("sensor.calibration");
-            else Preferences.Default.Set("sensor.calibration", JsonSerializer.Serialize(value));
+            if (value == null) DeviceBoundPrefs.Remove("sensor.calibration");
+            else DeviceBoundPrefs.Set("sensor.calibration", JsonSerializer.Serialize(value));
         }
     }
 
@@ -398,10 +398,10 @@ public class SensorService : IDisposable
     /// (the compass; the gyro is offered when the field check warns). Persisted.</summary>
     public string HeadingSource
     {
-        get => Preferences.Default.Get("sensor.headingSource", "compass") switch { "gyro" => "gyro", "auto" => "auto", _ => "compass" };
+        get => DeviceBoundPrefs.Get("sensor.headingSource", "compass") switch { "gyro" => "gyro", "auto" => "auto", _ => "compass" };
         set
         {
-            Preferences.Default.Set("sensor.headingSource", value is "gyro" or "auto" ? value : "compass");
+            DeviceBoundPrefs.Set("sensor.headingSource", value is "gyro" or "auto" ? value : "compass");
             if (value != "auto") AutoGyro = false;
         }
     }
