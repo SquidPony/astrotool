@@ -3038,3 +3038,7 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   earlier Sun-sight-reduced sightline with `FieldData.SameSighting`): an identical one is "already in the log"; one with a
   changed altitude or ± asks her to delete or edit the earlier row first, so no two rows share time and azimuth (which the
   import merge would also treat as one).
+- **#4 Tilt origin only when the tilt changes.** `SensorService.SetCorrections` relabelled the tilt/roll origin on every
+  call, so a compass sight below 3° (which hands the current tilt back) took the credit for a horizon-match tilt. Now the
+  origin changes only when the tilt or roll value changes, or both become zero (`SkyCalibration.TiltOriginChanges`),
+  as the gyro branch of `ApplySight` already did by calling it only when `TiltUsed`.

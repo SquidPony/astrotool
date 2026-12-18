@@ -197,6 +197,24 @@ public class CompassTrustTests
         Assert.Equal(0.5 / Math.Cos(p.AltDeg * Math.PI / 180), o.SigmaDeg, 9);
     }
 
+    // Review 2026-12-18 #4: a sight too low to set the tilt hands the current tilt back; the tilt's origin (a horizon
+    // match) must stay, not be relabelled as the sight.
+    [Fact]
+    public void A_low_sight_keeps_the_tilt_and_its_origin()
+    {
+        var low = new CalibrationTarget("sun", "Sun", SkyObjectKind.Sun, 120, 2, -26.7, 1);
+        double tilt = -1.3, roll = 0.4;
+        var o = SkyCalibration.Offsets(low, 118, 2.5, tilt, 0.5);
+        Assert.False(o.TiltUsed);
+        Assert.False(SkyCalibration.TiltOriginChanges(tilt, roll, o.TiltDeg, roll));
+        var high = new CalibrationTarget("sun", "Sun", SkyObjectKind.Sun, 120, 12, -26.7, 1);
+        var o2 = SkyCalibration.Offsets(high, 118, 12.5, tilt, 0.5);
+        Assert.True(o2.TiltUsed);
+        Assert.True(SkyCalibration.TiltOriginChanges(tilt, roll, o2.TiltDeg, roll));
+        Assert.True(SkyCalibration.TiltOriginChanges(tilt, roll, tilt, 0.1)); // a horizon match that moves only the roll
+        Assert.True(SkyCalibration.TiltOriginChanges(0, 0, 0, 0)); // reset: no origin
+    }
+
     [Fact]
     public void Sights_too_high_too_far_off_or_too_low_for_tilt_are_handled()
     {
