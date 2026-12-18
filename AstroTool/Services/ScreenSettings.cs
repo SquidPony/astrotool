@@ -52,9 +52,8 @@ public static class ScreenSettings
         try
         {
             if (EdgeToEdge && Platform.CurrentActivity?.Window?.DecorView is { } decor
-                && AndroidX.Core.View.ViewCompat.GetRootWindowInsets(decor) is { } wi)
+                && AndroidX.Core.View.ViewCompat.GetRootWindowInsets(decor)?.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout()) is { } cut)
             {
-                var cut = wi.GetInsets(AndroidX.Core.View.WindowInsetsCompat.Type.DisplayCutout());
                 double d = decor.Resources?.DisplayMetrics?.Density is float f && f > 0 ? f : 1;
                 return new[] { cut.Left / d, cut.Top / d, cut.Right / d, cut.Bottom / d };
             }
@@ -106,7 +105,7 @@ public static class ScreenSettings
         c.AppearanceLightStatusBars = night;
         c.AppearanceLightNavigationBars = night;
         // No grey scrim behind three-button navigation (Android 10+ draws one over edge-to-edge apps).
-        if (OperatingSystem.IsAndroidVersionAtLeast(29)) { window.NavigationBarContrastEnforced = false; window.StatusBarContrastEnforced = false; }
+        if (OperatingSystem.IsAndroidVersionAtLeast(29)) window.NavigationBarContrastEnforced = false;
         if (FullScreen)
         {
             c.SystemBarsBehavior = AndroidX.Core.View.WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
