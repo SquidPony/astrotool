@@ -312,6 +312,53 @@ public class SightlineMethodTests
             MethodsParagraph.Write(new[] { m }, "1.24.0", DeltaTModel.EspenakMeeus));
     }
 
+    // ------------------------------------------------------------------ the two-points kind (review 2 #4)
+
+    private static PointPairRecord Pair() => new()
+    {
+        From = new SurveyPoint { LatDeg = 58.197, LonDeg = -6.745, HorizontalErrM = 3 },
+        To = new SurveyPoint { LatDeg = 58.207, LonDeg = -6.745, HorizontalErrM = 4 },
+        DistanceM = 1113,
+    };
+
+    private static Measurement TwoPointRow(bool withPoints, double az = 0.5) =>
+        Measurements.Reduce(new SkyTime(9475), Callanish, "Callanish", az, 0.3, 0.3, 0.1, "manual", "", null, null,
+            SightlineMethods.ForTyped(SightlineMethods.TwoPoints, "Emlid Reach RS2", SightlineMethods.PositionTyped, null, null, "1.25.0")
+                with { PointPair = withPoints ? Pair() : null });
+
+    [Fact]
+    public void TwoPoints_is_never_the_remembered_kind()
+    {
+        Assert.Equal(SightlineMethods.Instrument, SightlineMethods.RememberableKind(SightlineMethods.TwoPoints));
+        Assert.Equal(SightlineMethods.Instrument, SightlineMethods.RememberableKind(null));
+        Assert.Equal(SightlineMethods.Instrument, SightlineMethods.RememberableKind(SightlineMethods.PhoneSensor));
+        Assert.Equal(SightlineMethods.Map, SightlineMethods.RememberableKind(SightlineMethods.Map));
+        Assert.Equal(SightlineMethods.Other, SightlineMethods.RememberableKind(SightlineMethods.Other));
+    }
+
+    [Fact]
+    public void Changing_the_kind_away_from_two_points_drops_the_points()
+    {
+        var m = TwoPointRow(withPoints: true).Method!;
+        Assert.Null(SightlineMethods.WithKind(m, SightlineMethods.Map).PointPair);
+        Assert.DoesNotContain("two points", SightlineMethods.Summary(SightlineMethods.WithKind(m, SightlineMethods.Map)), StringComparison.OrdinalIgnoreCase);
+        Assert.NotNull(SightlineMethods.WithKind(m, SightlineMethods.TwoPoints).PointPair);
+    }
+
+    [Fact]
+    public void Paragraph_does_not_claim_Vincenty_for_two_point_rows_without_points()
+    {
+        string none = MethodsParagraph.Write(new[] { TwoPointRow(false), TwoPointRow(false, 93) }, "1.25.0", DeltaTModel.EspenakMeeus);
+        Assert.DoesNotContain("Vincenty", none);
+        Assert.DoesNotContain("σ_az", none);
+        Assert.Contains("For 2 sightlines the two-point kind was recorded but the points were not stored", none);
+
+        string mixed = MethodsParagraph.Write(new[] { TwoPointRow(true), TwoPointRow(false, 93) }, "1.25.0", DeltaTModel.EspenakMeeus);
+        Assert.Contains("Azimuths (one sightline) were computed from the positions of two surveyed points", mixed);
+        Assert.Contains("The points were 1113 m apart.", mixed);
+        Assert.Contains("For one sightline the two-point kind was recorded but the points were not stored, so how its azimuth was obtained is not stated here", mixed);
+    }
+
     [Fact]
     public void Paragraph_with_nothing_selected() =>
         Assert.Equal("No sightlines were selected.", MethodsParagraph.Write(Array.Empty<Measurement>(), "1", DeltaTModel.EspenakMeeus));

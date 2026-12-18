@@ -92,6 +92,16 @@ public static class SightlineMethods
     /// <summary>The kinds in the order a picker shows them.</summary>
     public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, TwoPoints, Other };
 
+    /// <summary>The kind the Sightline panel may remember for the next typed reading: an instrument, a map or other.
+    /// Never <see cref="TwoPoints"/> (it holds only for the sightline whose points were used, review 2 #4) nor a phone
+    /// kind; anything else, including a two-points kind remembered by an earlier version, reads as an instrument.</summary>
+    public static string RememberableKind(string? kind) => kind is Instrument or Map or Other ? kind : Instrument;
+
+    /// <summary>A method with its kind changed by hand (the field-log editor): the two points go with any kind but
+    /// <see cref="TwoPoints"/>, as they no longer describe how the azimuth was obtained (review 2 #4).</summary>
+    public static SightlineMethod WithKind(SightlineMethod method, string kind) =>
+        method with { Kind = kind, PointPair = kind == TwoPoints ? method.PointPair : null };
+
     public static string Label(string? kind) => kind switch
     {
         PhoneSensor => "Phone sensor",

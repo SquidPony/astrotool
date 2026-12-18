@@ -3297,3 +3297,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   writes `<key>.prev` with each field-log key (set to the restored value, or removed with it), undone with it on
   failure, so a later fallback to the previous copy cannot bring back the data from before the restore. Unchanged
   settings are no longer rewritten by a restore.
+- **#4 The two-points kind holds only with its points.** The Sightline panel never remembers "Two GNSS or surveyed
+  points" as the kind for the next reading (`SightlineMethods.RememberableKind`: an instrument, a map or other; a
+  two-points kind remembered by the build before this reads as an instrument). When the azimuth, its ± or the north no
+  longer match what the points gave, the points are dropped and the kind goes back to the remembered one, so a reading
+  typed afterwards is saved with its own kind. The two-points option shows in the picker only while the points are in
+  use (it cannot be picked by hand), and picking another kind drops them. In the field-log editor, changing a row's kind
+  away from two points drops its points (`SightlineMethods.WithKind`), so Summary and the CSV no longer list them; the
+  option stays there, for correcting a row's kind by hand. The methods paragraph says a row was computed from two points
+  by Vincenty's method only when the row carries its points; for rows of that kind without points it says "the two-point
+  kind was recorded but the points were not stored, so how its azimuth was obtained is not stated here".
