@@ -27,3 +27,9 @@ horizons. 1279 tests. Last APK built 1.23.0 at c507ef1 (before W5–W10); nothin
 Instruments as well as phone (yes) · dozens of sites (full list) · photos inside the app (yes) · calendars: Maya and
 Egyptian civil first · grids: UTM + British/Irish · no network forecast yet · uses Stellarium (yes) · file export +
 "export everything" backup · not teaching · methods paragraph in plain English close to JSA style.
+
+## 2026-12-18 morning
+- Done: W14 Windows checks (+9 fixes), W17 star names, W18 review fixes, W19 backup/restore, W20 polish + flaky test.
+- Running: W21 curvigram per-site skylines, two-point azimuth with ±, "a few steps away".
+- Next: Android home-screen widget (builds without phone); phone install + Tier 3 when it answers; IGRF (owner);
+  release 1.25.x after phone checks; Tier 2 picker checks need a -Visible run when the owner is away.

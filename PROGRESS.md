@@ -1432,3 +1432,6 @@ AVM metadata; web/ has the pages read).
   Windows builds now report version.txt (Directory.Build.props). 1367 tests; a flaky failure shows about one run in
   three and passes on rerun (DeepLookImage timing or the shared-Preferences store tests) — find it next.
   Not checkable on the hidden QA desktop: file/photo pickers (COMException 0x80070578); need -Visible or the phone.
+- Merged W19 backup/restore (06f16f6), W20 polish + flaky test fixed, W18 review fixes (ec00e21). 1418 tests pass
+  (two clean runs after the flaky fix). Version 1.25.0 (b3f7549); APK building. Running: W21 field geometry
+  (.claude/worktrees/w21-geometry: curvigram per-site skylines, azimuth between two GNSS points, "a few steps away").
