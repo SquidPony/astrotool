@@ -8,6 +8,7 @@
 @inject SensorService Sensors
 @inject IJSRuntime JS
 @inject MeasurementStore Log
+@inject SightlinePhotoService Photos
 @inject LocationService Places
 @implements IAsyncDisposable
 
@@ -413,7 +414,8 @@
 
     @if (_toast != null)
     {
-        <div class="toast" @onclick="() => _toast = null">@_toast</div>
+        <div class="toast" @onclick="() => _toast = null">@_toast@if (_photoFor != null && ReferenceEquals(_toast, _photoToast))
+            {<button class="btn-astro" style="margin-left:8px" title="Take a photo for this sightline (kept in the field log)" @onclick:stopPropagation="true" @onclick="AddRecordedPhoto">📷 Add photo</button>}</div>
     }
 
     @if (_clean)
@@ -1145,7 +1147,18 @@
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
             Sensors.HeadingSigmaDeg, altErr, source, method: method);
         Log.Add(m);
-        _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
+        _toast = _photoToast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
+        _photoFor = Log.Items[^1];
+    }
+
+    // Quick photo of the sightline just recorded (the toast's button): SightlinePhotoService, DECISIONS.md 2026-12-18.
+    private Measurement? _photoFor;
+    private string? _photoToast;
+    private async Task AddRecordedPhoto()
+    {
+        if (_photoFor is not { } m) return;
+        _photoFor = null;
+        _toast = (await Photos.CaptureAsync(m, SightlinePhotos.Labels[0])).Message;
     }
 
     // ---------- compass trust (DECISIONS.md 2026-12-17): calibrate on any object, live heading quality ----------

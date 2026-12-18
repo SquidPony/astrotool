@@ -27,6 +27,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<SkySettings>();
 		builder.Services.AddSingleton<AlertService>();
 		builder.Services.AddSingleton<MeasurementStore>();
+		builder.Services.AddSingleton<SightlinePhotoService>();
 		builder.Services.AddSingleton<TerrainService>();
 		builder.Services.AddSingleton<SurveyService>();
 		builder.Services.AddSingleton<DeepLookService>();

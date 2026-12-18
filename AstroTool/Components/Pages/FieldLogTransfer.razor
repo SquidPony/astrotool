@@ -4,6 +4,7 @@
 @using AstroTool.Core.Services
 @inject AstroTool.Services.MeasurementStore Log
 @inject AstroTool.Services.LocationService Places
+@inject AstroTool.Services.SightlinePhotoService Photos
 
 @* Field log export (KML, GeoJSON, CSV through the share sheet, or as text) and import (preview, then merge). Inside the
    Tools page's Field log card. Core: AstroTool.Core/Sky/FieldData.cs, AstroTool.Core/Services/ExportFiles.cs. *@
@@ -14,6 +15,7 @@
             <option value="kml">KML (Google Earth)</option>
             <option value="geojson">GeoJSON (GIS; imports back)</option>
             <option value="csv">CSV (spreadsheet)</option>
+            <option value="zip">ZIP: all three with the photos</option>
         </select>
     </label>
     <label title="Each sightline is drawn as a line from where it was taken, along its true azimuth (a geodesic on the WGS84 ellipsoid), this long">Sightline lines
@@ -27,14 +29,15 @@
 </div>
 <div class="row">
     <button class="btn-astro primary" @onclick="Export" disabled="@(Log.Items.Count == 0 || _busy)">Export field data</button>
-    <button class="btn-astro" @onclick="Copy" disabled="@(Log.Items.Count == 0 || _format == "all")" title="@(_format == "all" ? "Choose one format to copy" : "Copy the file's text to the clipboard")">Copy as text</button>
+    <button class="btn-astro" @onclick="Copy" disabled="@(Log.Items.Count == 0 || _format is "all" or "zip")" title="@(_format is "all" or "zip" ? "Choose one format to copy" : "Copy the file's text to the clipboard")">Copy as text</button>
     @if (_savedPaths is { Count: > 0 } && OperatingSystem.IsWindows())
     {
         <button class="btn-astro" @onclick="ShowInFolder">Show in folder</button>
     }
 </div>
 <p class="note-dim">The site (@SiteName@(Places.OwnHorizon != null ? ", with its saved skyline" : "")) and every sightline with its
-    declination range, uncertainties, time, source and note. KML and GeoJSON draw each sightline as a line along its azimuth.</p>
+    declination range, uncertainties, time, source and note. KML and GeoJSON draw each sightline as a line along its azimuth.
+    The ZIP adds a photos/ folder, named in the CSV's last columns and the GeoJSON's photo properties@(PhotoCount > 0 ? $" ({PhotoCount} now)" : ""); at most @(FieldBundle.MaxBytes / 1024 / 1024) MB.</p>
 @if (_exportMessage != null) { <div class="note @(_exportError ? "err" : "")">@_exportMessage</div> }
 
 <details class="manual" id="field-import">
@@ -97,6 +100,8 @@
     private FieldImport? _import;
     private FieldMerge? _plan;
 
+    private int PhotoCount => SightlinePhotos.All(Log.Items).Count;
+
     private string SiteName => Places.OwnSite.Name is { Length: > 0 } n ? n : "your site";
 
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
@@ -126,6 +131,7 @@
         _exportError = false;
         try
         {
+            if (_format == "zip") { await ExportBundle(); return; }
             var list = Log.Items.ToList();
             var kinds = _format == "all" ? new[] { "kml", "geojson", "csv" } : new[] { _format };
             // Only FileSystem.CacheDirectory, only the fixed astrotool-export-field-data.* names (ExportFiles).
@@ -155,6 +161,27 @@
             AppLog.Error("FieldLog.Export", ex);
         }
         finally { _busy = false; }
+    }
+
+    /// <summary>KML, GeoJSON and CSV with the photos, one ZIP (astrotool-export-field-data-bundle.zip in the cache).</summary>
+    private async Task ExportBundle()
+    {
+        var list = Log.Items.ToList();
+        var data = new[]
+        {
+            new FieldBundle.DataFile("field-data.csv", Measurements.ToCsv(list, SightlinePhotos.CsvColumns, SightlinePhotos.CsvCells)),
+            new FieldBundle.DataFile("field-data.geojson", SightlinePhotos.AddToGeoJson(FieldData.ToGeoJson(Site(), list, _lengthM, DateTimeOffset.UtcNow), list)),
+            new FieldBundle.DataFile("field-data.kml", FieldData.ToKml(Site(), list, _lengthM)),
+        };
+        string title = $"AstroTool field data with photos · {Count(list.Count, "sightline")}";
+        var (path, r) = await Photos.ExportBundleAsync("field-data-bundle", title, data, list);
+        _savedPaths = new List<string> { path };
+        string what = $"{Count(list.Count, "sightline")} with {Count(r.Photos, "photo")}"
+            + (r.Missing.Count > 0 ? $" ({Count(r.Missing.Count, "photo file")} missing, listed in photos-missing.txt)" : "");
+        _exportError = r.Missing.Count > 0;
+        _exportMessage = OperatingSystem.IsWindows()
+            ? $"Saved {what}: {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}"
+            : $"Exported {what} as a ZIP.";
     }
 
     private async Task Copy()

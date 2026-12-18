@@ -3,10 +3,11 @@
 @using AstroTool.Core.Services
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.SightlinePhotoService Photos
 
 @* The field log's sightlines inside the Tools page's Field log card: tap one to edit its note, ± and (for typed ones)
-   how it was measured; tick some and write a methods paragraph for a paper. Core: Measurements, SightlineMethod,
-   MethodsParagraph. *@
+   how it was measured, and to add or view its photos; tick some and write a methods paragraph for a paper. Core:
+   Measurements, SightlineMethod, MethodsParagraph, SightlinePhotos (files: Services/SightlinePhotoService). *@
 @foreach (var m in Log.Items.AsEnumerable().Reverse().Take(30))
 {
     var mm = m;
@@ -17,6 +18,7 @@
             <div class="ev-title">δ @Dec(m.DeclinationDeg) <small>(@Dec(m.DeclinationMinDeg) to @Dec(m.DeclinationMaxDeg))</small></div>
             <div class="ev-detail">az @m.AzimuthDeg.ToString("F2")° ± @m.AzimuthErrDeg.ToString("0.0##") · alt @m.ApparentAltitudeDeg.ToString("F2")° ± @m.AltitudeErrDeg.ToString("0.0##") · @m.Site · @When(new SkyTime(m.Ut)) · @SightlineMethods.Label(m.Method?.Kind)@(m.Method?.Instrument is { } i ? " (" + i + ")" : "")</div>
             @if (!string.IsNullOrWhiteSpace(m.Note)) { <div class="ev-detail">✎ @m.Note</div> }
+            @if (m.Photos is { Count: > 0 } ps) { <div class="ev-detail">📷 @ps.Count @(ps.Count == 1 ? "photo" : "photos"): @string.Join(", ", ps.Select(p => p.Label))</div> }
             @if (Log.SetOf(m) is { } set)
             {
                 <div class="ev-detail">▣ @set.Name@(m.Survey!.Excluded is { } ex ? $" · excluded: {ex.Reason}" : "")@(set.IsClosed ? " (closed)" : "")</div>
@@ -27,6 +29,18 @@
             <button class="ev-go" title="Delete" @onclick="() => Delete(mm)">✕</button>
         }
     </div>
+    @if (ReferenceEquals(_deleting, mm))
+    {
+        <div class="manual" style="padding:8px 2px 12px">
+            <div class="note">Delete this sightline? It has @(m.Photos?.Count ?? 0) @((m.Photos?.Count ?? 0) == 1 ? "photo" : "photos").</div>
+            <div class="row">
+                <button class="btn-astro primary" @onclick="() => ConfirmDelete(mm, false)">Delete, keep the photos</button>
+                <button class="btn-astro" @onclick="() => ConfirmDelete(mm, true)">Delete with its photos</button>
+                <button class="btn-astro" @onclick="() => _deleting = null">Cancel</button>
+            </div>
+            <div class="note-dim">Kept photos stay in the app, listed under "Photos from deleted sightlines" below until you clear them. Deleting them removes only the app's own copies, for good.</div>
+        </div>
+    }
     @if (ReferenceEquals(_editing, mm))
     {
         <div class="manual" style="padding:8px 2px 12px">
@@ -61,6 +75,39 @@
                     <label>Horizon source<input class="astro-input" @bind="_horizon" placeholder="not recorded" /></label>
                 </div>
             }
+            <div class="photo-box">
+                <div class="photo-head">Photos <small class="note-dim">(saved as soon as added; kept in the app and in the ZIP export)</small></div>
+                @if (m.Photos is { Count: > 0 } photos)
+                {
+                    <div class="photo-strip">
+                        @foreach (var p in photos)
+                        {
+                            var pp = p;
+                            <button class="photo-thumb" title="@pp.Label: tap to view" @onclick="() => View(mm, pp, null)">
+                                @if (Photos.DataUrl(pp.File) is { } url) { <img src="@url" alt="@pp.Label" loading="lazy" /> }
+                                else { <span class="photo-missing">file missing</span> }
+                                <span class="photo-label">@pp.Label</span>
+                            </button>
+                        }
+                    </div>
+                }
+                <div class="grid2">
+                    <label>Label
+                        <select class="astro-input" @bind="_photoLabel" aria-label="Photo label">
+                            @foreach (var l in SightlinePhotos.Labels) { <option value="@l">@l</option> }
+                            <option value="">your own words…</option>
+                        </select></label>
+                    @if (_photoLabel.Length == 0)
+                    {
+                        <label>Your label<input class="astro-input" maxlength="80" @bind="_photoOwnLabel" placeholder="e.g. the notch from the stone" /></label>
+                    }
+                </div>
+                <div class="row">
+                    @if (Photos.CanCapture) { <button class="btn-astro" disabled="@_photoBusy" @onclick="() => AddPhoto(mm, true)">📷 Take photo</button> }
+                    <button class="btn-astro" disabled="@_photoBusy" @onclick="() => AddPhoto(mm, false)">Choose image…</button>
+                </div>
+                @if (_photoMessage != null) { <div class="note @(_photoError ? "err" : "")">@_photoMessage</div> }
+            </div>
             <div class="row">
                 <button class="btn-astro primary" @onclick="SaveEdit">Save</button>
                 <button class="btn-astro" @onclick="() => _editing = null">Cancel</button>
@@ -68,6 +115,71 @@
             @if (_editError != null) { <div class="note err">@_editError</div> }
         </div>
     }
+}
+@if (Log.Orphans.Count > 0)
+{
+    <div class="row">
+        <button class="btn-astro" @onclick="() => _showOrphans = !_showOrphans" aria-expanded="@(_showOrphans ? "true" : "false")">
+            @(_showOrphans ? "▾" : "▸") Photos from deleted sightlines (@Log.Orphans.Count)</button>
+    </div>
+    @if (_showOrphans)
+    {
+        <div class="manual" style="padding:4px 2px 10px">
+            <p class="note-dim">Kept when their sightlines were deleted. They are not in any export. Tap one to view it.</p>
+            @foreach (var o in Log.Orphans.Take(40))
+            {
+                var oo = o;
+                <div class="ev" role="button" tabindex="0" style="cursor:pointer" @onclick="() => View(null, oo.Photo, oo)">
+                    <div class="ev-main">
+                        <div class="ev-title">📷 @oo.Photo.Label@(Photos.Exists(oo.Photo.File) ? "" : " (file missing)")</div>
+                        <div class="ev-detail">from @oo.FromSightline · deleted @SurveySets.Utc(oo.OrphanedUtc)</div>
+                    </div>
+                </div>
+            }
+            @if (Log.Orphans.Count > 40) { <div class="note-dim">and @(Log.Orphans.Count - 40) more.</div> }
+            @if (_confirmClearOrphans)
+            {
+                <div class="note">Delete these @Log.Orphans.Count photos for good? Only the app's own copies are deleted, and they cannot be recovered.</div>
+                <div class="row">
+                    <button class="btn-astro primary" @onclick="ClearOrphans">Delete @Log.Orphans.Count @(Log.Orphans.Count == 1 ? "photo" : "photos")</button>
+                    <button class="btn-astro" @onclick="() => _confirmClearOrphans = false">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="row"><button class="btn-astro" @onclick="() => _confirmClearOrphans = true">Delete all of them…</button></div>
+            }
+        </div>
+    }
+}
+@if (_viewing is { } vp)
+{
+    <div class="photo-view" role="dialog" aria-modal="true" aria-label="Photo: @vp.Label">
+        <div class="photo-view-img">
+            @if (Photos.DataUrl(vp.File) is { } big) { <img src="@big" alt="@vp.Label" /> }
+            else { <span class="photo-missing">The photo's file is missing.</span> }
+        </div>
+        <div class="photo-view-bar">
+            <div><b>@vp.Label</b>@(_viewingOrphan is { } vo ? " · from " + vo.FromSightline : "")</div>
+            <div class="note-dim">@PhotoFacts(vp)</div>
+            @if (_confirmPhotoDelete)
+            {
+                <div class="note">Delete this photo for good? The app's copy is deleted and cannot be recovered@(vp.Origin == SightlinePhotos.Picked ? " (the image you picked it from is not touched)" : "").</div>
+                <div class="row">
+                    <button class="btn-astro primary" @onclick="DeleteViewed">Delete photo</button>
+                    <button class="btn-astro" @onclick="() => _confirmPhotoDelete = false">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="row">
+                    <button class="btn-astro primary" @onclick="CloseView">Close</button>
+                    <button class="btn-astro" @onclick="() => _confirmPhotoDelete = true">Delete…</button>
+                </div>
+            }
+            @if (_viewMessage != null) { <div class="note err">@_viewMessage</div> }
+        </div>
+    </div>
 }
 @if (Log.Items.Count > 30) { <div class="note-dim">The 30 newest are listed; the methods paragraph with nothing ticked covers all @Log.Items.Count.</div> }
 @if (Log.Items.Count > 0)
@@ -104,16 +216,108 @@
 
     private async Task Delete(Measurement m)
     {
-        if (!Log.Remove(m)) return; // a survey set's sightline is excluded with a reason, never deleted
+        // With photos, ask first what becomes of them (default: keep them as orphans).
+        if (m.Photos is { Count: > 0 }) { _deleting = ReferenceEquals(_deleting, m) ? null : m; return; }
+        await ConfirmDelete(m, false);
+    }
+
+    private async Task ConfirmDelete(Measurement m, bool withPhotos)
+    {
+        _deleting = null;
+        var files = m.Photos?.Select(p => p.File).ToList() ?? new List<string>();
+        if (!Log.Remove(m)) return; // a survey set's sightline is excluded with a reason, never deleted; its photos stay as orphans
+        if (withPhotos && files.Count > 0) Photos.DeleteOrphans(files);
         _selected.Remove(m);
         if (ReferenceEquals(_editing, m)) _editing = null;
         await Changed.InvokeAsync();
     }
 
+    // ------------------------------------------------------------ photos
+
+    private Measurement? _deleting;
+    private string _photoLabel = SightlinePhotos.Labels[0], _photoOwnLabel = "";
+    private string? _photoMessage, _viewMessage;
+    private bool _photoError, _photoBusy, _showOrphans, _confirmClearOrphans, _confirmPhotoDelete;
+    private Measurement? _viewingOf;
+    private SightlinePhoto? _viewing;
+    private OrphanPhoto? _viewingOrphan;
+
+    private async Task AddPhoto(Measurement m, bool camera)
+    {
+        string label = _photoLabel.Length > 0 ? _photoLabel : _photoOwnLabel;
+        _photoBusy = true; _photoMessage = null;
+        try
+        {
+            var r = camera ? await Photos.CaptureAsync(m, label) : await Photos.PickAsync(m, label);
+            _photoMessage = r.Message;
+            _photoError = !r.Ok && r.Message != "No photo added.";
+            if (r.Saved is { } saved) Swap(m, saved);
+        }
+        finally { _photoBusy = false; }
+        await Changed.InvokeAsync();
+    }
+
+    /// <summary>The sightline was saved again (a photo added or taken off): follow it in the editor and the ticks.</summary>
+    private void Swap(Measurement old, Measurement saved)
+    {
+        if (ReferenceEquals(_editing, old) || (_editing != null && FieldData.SameSighting(_editing, saved))) _editing = saved;
+        if (_selected.RemoveWhere(x => FieldData.SameSighting(x, saved)) > 0) _selected.Add(saved);
+    }
+
+    private void View(Measurement? of, SightlinePhoto p, OrphanPhoto? orphan)
+    {
+        _viewingOf = of; _viewing = p; _viewingOrphan = orphan;
+        _confirmPhotoDelete = false; _viewMessage = null;
+    }
+
+    private void CloseView() { _viewing = null; _viewingOf = null; _viewingOrphan = null; _confirmPhotoDelete = false; _viewMessage = null; }
+
+    private async Task DeleteViewed()
+    {
+        if (_viewing is not { } p) return;
+        if (_viewingOrphan != null)
+        {
+            Photos.DeleteOrphans(new[] { p.File });
+        }
+        else if (_viewingOf is { } of)
+        {
+            var r = Photos.Remove(of, p.File);
+            if (!r.Ok) { _viewMessage = r.Message; _confirmPhotoDelete = false; return; }
+            if (r.Saved is { } saved) Swap(of, saved);
+            _photoMessage = r.Message; _photoError = false;
+        }
+        CloseView();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ClearOrphans()
+    {
+        int n = Photos.DeleteOrphans(Log.Orphans.Select(o => o.Photo.File).ToList());
+        _confirmClearOrphans = false;
+        if (Log.Orphans.Count == 0) _showOrphans = false;
+        _photoMessage = $"Deleted {n} {(n == 1 ? "photo" : "photos")}."; _photoError = false;
+        await Changed.InvokeAsync();
+    }
+
+    private static string PhotoFacts(SightlinePhoto p)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var parts = new List<string>();
+        if (p.TakenUtc is { } t) parts.Add("taken " + SurveySets.Utc(t) + " (" + p.TimeSource + ")");
+        else if (p.TakenLocal is { } l) parts.Add("taken " + l.ToString("yyyy-MM-dd HH:mm", inv) + " camera clock (" + p.TimeSource + ")");
+        else parts.Add("time taken: not recorded");
+        parts.Add(p.LatitudeDeg is { } la && p.LongitudeDeg is { } lo
+            ? $"at {la.ToString("F5", inv)}°, {lo.ToString("F5", inv)}° ({p.PositionSource})" : "position: not recorded");
+        if (p.Width is { } w && p.Height is { } h) parts.Add($"{w}×{h}");
+        parts.Add((p.Bytes / 1024.0).ToString("0", inv) + " KB");
+        parts.Add(p.Origin == SightlinePhotos.Camera ? "taken in the app" : "chosen from the device");
+        return string.Join(" · ", parts);
+    }
+
     private void Open(Measurement m)
     {
         if (ReferenceEquals(_editing, m)) { _editing = null; return; }
-        _editing = m; _editError = null;
+        _editing = m; _editError = null; _photoMessage = null; _deleting = null;
         _note = m.Note ?? "";
         _azErr = m.AzimuthErrDeg; _altErr = m.AltitudeErrDeg;
         var t = m.Method;
