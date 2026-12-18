@@ -125,14 +125,12 @@ Test file: new CloseApproachesTests.cs
 ### Pluto deep-time series
 Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; SystemSceneTests.cs for the two scene checks)
 
-- [Pluto deep-time correction] `RawEngineOnThisThread` equals the previous build's stock Pluto bit for bit at J2000 and 1000 CE (needs the old build; `PlutoDeepTimeTests.Raw_engine_still_gives_the_stock_Pluto` already checks the stock table, 6e-5 AU from DE441 at J2000, and 35′ from the series at 1000 BCE).
 - [Pluto deep-time correction] SUPERSEDED (series span is now about 9998 BCE to 9999 CE ('DE441 fit extended')). As first written: Speed: `FrameBenchmark` at 2500 BCE: first frame no slower than before (the 470 ms cold crawl is gone), steady frames no slower; `SkyEngine.PlutoReady` returns true at once for any date in 9551 BCE – 4050 CE with `DeferSlowPluto` on.
-- [Pluto deep-time correction] Speed: 20,000 `HelioVector(Pluto)` calls at random deep-time instants average under 15 µs on the PC (measured 10–11; was 14–15). Test: `PlutoDeepTimeTests.Deep_time_calls_are_fast` with ASTROTOOL_BENCH=1 in Release (`ASTROTOOL_BENCH=1 dotnet test AstroTool.Core.Tests -c Release --filter Deep_time_calls_are_fast`); on 2026-12-11 it gave 13–20 µs with the PC 63 % busy with other sessions: rerun on an idle PC.
 
 ### Precession, LongTermFit and the deep-time fit
 Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in AncientSkyJplTests.cs)
 
-- [Vondrák precession in the engine] Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each).
+- [Vondrák precession in the engine] Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each). Tried 2026-12-17 with the PC at 100 % CPU: runs of one build spread up to 50 %, so nothing could be judged; builds to compare are cbb007a (before) and 5963e45 (after) (DECISIONS 2026-12-17). Needs an idle PC.
 
 ### Showpieces, FindDarkWindow, Tonight
 Test file: new ShowpiecesTests.cs

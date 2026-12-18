@@ -42,6 +42,18 @@ The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
   `RefractionAngle(Normal)` every 0.005° from −10° to 90°: worst difference 1e-14′ (limit 0.01′). The test checks
   nothing (and says so) on a machine without `node`. Test: `ArchaeoAuditTests.Sky_js_refraction_equals_the_engine_
   from_minus_10_to_90`.
+- **Raw-engine Pluto = the previous build's stock Pluto, bit for bit.** AstroTool.Core of 59ed037's parent (the build
+  before the Pluto series) and of today, each in a small console probe with `RawEngineOnThisThread` set: identical
+  doubles (position and state vector) at J2000, 1000 CE (Jan 1, Jul 2), 1001 BCE and 2027, in either call order.
+  The old build's *default* Pluto differs from that by 1e-5 AU at 1000 CE and 2e-3 AU (12″) at 1001 BCE: its crawl was
+  driven by the corrected giant planets, which the raw switch turns off; so "stock" here means the raw engine.
+  Test: `PlutoDeepTimeTests.Raw_engine_Pluto_is_the_previous_builds_stock_Pluto_bit_for_bit` (the old build's doubles).
+- **Pluto speed:** `Deep_time_calls_are_fast` with ASTROTOOL_BENCH=1 in Release: 12.1, 11.9, 11.2 µs per call (limit
+  15), with the PC at 100 % CPU from other sessions, so an idle PC can only do better.
+- **Not settled: the Vondrák frame-cost check** (one frame at 3000 BCE within 10 % of the build before 6db5afb).
+  Probes of cbb007a (before), 5963e45 (after) and today, interleaved, best of 10 rounds each, PC at 100 % CPU: Bodies
+  0.52–0.82 / 0.57–1.02 / 0.68–1.05 ms, a fresh BuildFrame 4.7–7.0 / 4.6–10.5 / 6.8–10.8 ms. The spread between runs
+  of one build (up to 50 %) is far wider than the 10 % to be judged, so the line stays for an idle PC.
 
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
