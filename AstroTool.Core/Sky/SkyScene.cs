@@ -24,11 +24,13 @@ public sealed record SceneTick(int I, string Label);
 public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, double Dt1,
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
     List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
-    string[]? Same = null, double[]? Precession = null, double EpochYear = 2000, bool TrueOfDate = false);
+    string[]? Same = null, double[]? Precession = null, double EpochYear = 2000, bool TrueOfDate = false,
+    List<SceneUserLine>? MyLines = null);
 // Precession: the matrix (row-major) from J2000 to the equator and equinox of date, for the RA/Dec grid of date;
 // EpochYear: that date as a Julian epoch. TrueOfDate: the matrix includes nutation (true equator and equinox, the frame
 // the stars are drawn in); false = mean equator and equinox (precession only), which is what older builds sent.
-// Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction) left out of this update because
+// MyLines: the user's own lines (Layers › My lines, SkyLines.Build), null when that layer is off.
+// Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction, myLines) left out of this update because
 // the renderer already has them from the previous one; it keeps its copies. Sending only what changed matters: on the
 // owner's phone the interop call cost 30-40 ms per update when everything was sent every time.
 
