@@ -20,7 +20,7 @@ public static class CsvDictionary
     private static readonly Entry[] All =
     {
         // ---- the field log's own columns (Measurements.CsvBaseColumns)
-        new("time_ut", "UT", "Time of the sightline in Universal Time, yyyy-mm-dd hh:mm:ss, astronomical year numbering (year 0 = 1 BCE); dates before 15 Oct 1582 are Julian calendar dates and marked so."),
+        new("time_ut", "UT", "Time of the sightline in Universal Time, ISO 8601 style (2026-12-18T14:03:12Z) with astronomical year numbering (year 0 = 1 BCE, -2499 = 2500 BCE); dates before 15 Oct 1582 are Julian calendar dates, marked \" (Julian)\"."),
         new("jd_ut", "days", "Julian Date of time_ut (UT scale)."),
         new("site", Text, "Site name as recorded with the sightline."),
         new("latitude_deg", Deg, "Observer's geodetic latitude, WGS84 when the position came from GPS (see datum), + north."),

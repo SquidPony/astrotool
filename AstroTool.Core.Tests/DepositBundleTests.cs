@@ -267,7 +267,11 @@ public class DepositBundleTests
         Assert.Equal(DeltaT.Name(DeltaTModel.StephensonMorrisonHohenkerk), dt.GetProperty("modelInForceAtExport").GetString());
         var values = dt.GetProperty("values").EnumerateArray().ToList();
         Assert.Equal(Enum.GetValues<DeltaTModel>().Length, values.Count);
-        Assert.InRange(values[0].GetProperty("atFirstSightlineSeconds").GetDouble(), 60, 80); // about 69 s in 2026
+        Assert.InRange(values[0].GetProperty("atFirstSightlineSeconds").GetDouble(), 60, 80); // about 67 s in 2026
+        // The models differ by several seconds even now (Espenak–Meeus extrapolates): nothing may claim they agree.
+        Assert.Contains("does not enter the reduction", dt.GetProperty("use").GetString());
+        Assert.DoesNotContain("agree", dt.GetProperty("use").GetString());
+        Assert.DoesNotContain(root.GetProperty("files").EnumerateArray(), f => f.GetProperty("path").GetString() == "photos/"); // none packed
         Assert.Contains("Bennett", root.GetProperty("refraction").GetProperty("model").GetString());
         Assert.Equal(1010, root.GetProperty("refraction").GetProperty("atmospheres")[0].GetProperty("pressureHPa").GetDouble());
         Assert.Contains("maker and model", root.GetProperty("personalData").GetString());

@@ -192,7 +192,7 @@ public static class DepositBundle
     {
         var list = new List<(string, string)>();
         foreach (var f in files) list.Add((f.Name, What(f.Name, input)));
-        list.Add((SightlinePhotos.Folder + "/", $"{packed.ToString(Inv)} photo{(packed == 1 ? "" : "s")}, unchanged as the app kept them (EXIF included), named sl-<UT date and time>-a<azimuth in thousandths of a degree>-<number>, as the data files refer to them"));
+        if (packed > 0) list.Add((SightlinePhotos.Folder + "/", $"{packed.ToString(Inv)} photo{(packed == 1 ? "" : "s")}, unchanged as the app kept them (EXIF included), named sl-<UT date and time>-a<azimuth in thousandths of a degree>-<number>, as the data files refer to them"));
         if (missing.Count > 0) list.Add(("photos-missing.txt", $"{missing.Count.ToString(Inv)} photo(s) the data names whose files were not on the device"));
         list.Add((MetadataFile, "machine-readable description of this bundle (the same facts as this README)"));
         list.Add((ReadmeFile, "this file"));
@@ -244,7 +244,7 @@ public static class DepositBundle
     private const string DeltaTUse = "ΔT (TT − UT) does not enter the reduction of a sightline to declination, which is geometric (azimuth, " +
         "apparent altitude, refraction, latitude). It enters wherever a body's place was computed for a time: a Sun sight that corrected a " +
         "heading or oriented an instrument, and any comparison with the Sun, Moon or stars. The model in force when a Sun sight was taken " +
-        "is not stored with the sightline; at recent dates the models agree to well under a second of time.";
+        "is not stored with the sightline; the values below show how far the models differ at the sightlines' dates.";
 
     private const string PersonalData = "This bundle holds only what was recorded in the app: the sightlines (times, positions, readings, notes), " +
         "the sites (names, positions, notes, horizons) and the photos, unchanged, with whatever EXIF data the camera wrote (time, and position when " +
@@ -356,7 +356,10 @@ public static class DepositBundle
           .Append(list.Count.ToString(Inv)).Append(list.Count == 1 ? " sightline" : " sightlines").Append(" at ")
           .Append(sites.Count.ToString(Inv)).Append(sites.Count == 1 ? " site" : " sites");
         if (list.Count > 0)
-            sb.Append(", ").Append(new SkyTime(list.Min(m => m.Ut)).ToString()).Append(" to ").Append(new SkyTime(list.Max(m => m.Ut)).ToString()).Append(" UT");
+        {
+            string first = new SkyTime(list.Min(m => m.Ut)).ToString(), last = new SkyTime(list.Max(m => m.Ut)).ToString();
+            sb.Append(", ").Append(first == last ? first : first + " to " + last).Append(" (UT)");
+        }
         sb.Append(".\n\n");
 
         sb.Append("## Files\n\n");
