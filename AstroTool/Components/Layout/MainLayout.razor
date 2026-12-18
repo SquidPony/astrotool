@@ -39,10 +39,32 @@
         NightVision.Changed += OnNight;
         ScreenDimmer.Changed += OnDim;
         ScreenSettings.Changed += OnScreen;
+        Places.Changed += OnPlaces;
+        LaunchRequest.Arrived += OnLaunch;
         _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
+        UpdateWidgets(); // the home-screen widget follows the site and night vision
+        OpenRequested();
     }
 
-    private void OnNight() => InvokeAsync(async () => { StateHasChanged(); await PushScreen(); });
+    private void OnNight() => InvokeAsync(async () => { StateHasChanged(); await PushScreen(); UpdateWidgets(); });
+    private void OnPlaces() => UpdateWidgets();
+    private void OnLaunch() => InvokeAsync(OpenRequested);
+
+    private static void UpdateWidgets()
+    {
+#if ANDROID
+        AstroTool.Platforms.Android.SkyWidgets.RequestUpdate();
+#endif
+    }
+
+    /// <summary>Opened from the home-screen widget: go to the sky view unless it is already showing.</summary>
+    private void OpenRequested()
+    {
+        if (LaunchRequest.Take() is not { } route) return;
+        string here = Nav.ToBaseRelativePath(Nav.Uri);
+        bool onSky = here.Length == 0 || here.StartsWith('?') || here.StartsWith('#') || here == route || here.StartsWith(route + "?", StringComparison.Ordinal);
+        if (!onSky) Nav.NavigateTo(route);
+    }
     private void OnDim() => InvokeAsync(StateHasChanged);
     private void OnScreen() => InvokeAsync(PushScreen);
 
@@ -76,5 +98,7 @@
         NightVision.Changed -= OnNight;
         ScreenDimmer.Changed -= OnDim;
         ScreenSettings.Changed -= OnScreen;
+        Places.Changed -= OnPlaces;
+        LaunchRequest.Arrived -= OnLaunch;
     }
 }

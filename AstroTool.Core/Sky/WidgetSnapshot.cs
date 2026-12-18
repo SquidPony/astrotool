@@ -252,12 +252,16 @@ public sealed record WidgetText
     public required IReadOnlyList<WidgetSpan> Sun { get; init; }
     /// <summary>"over the skyline" or "level horizon".</summary>
     public required string Horizon { get; init; }
+    /// <summary>"skyline" or "level", for the end of the Sun line.</summary>
+    public required string HorizonShort { get; init; }
     /// <summary>"Civil 08:05–16:27 · Astro 06:43–17:49" (dawn–dusk).</summary>
     public required IReadOnlyList<WidgetSpan> Twilight { get; init; }
     /// <summary>"Moonset 01:02 · Moonrise 11:20" in time order.</summary>
     public required IReadOnlyList<WidgetSpan> Moon { get; init; }
     /// <summary>"Moon 54% lit, waxing gibbous".</summary>
     public required string Phase { get; init; }
+    /// <summary>"54% lit".</summary>
+    public required string Lit { get; init; }
     /// <summary>"Next: December solstice sunrise".</summary>
     public string? NextTitle { get; init; }
     /// <summary>"Mon 21 Dec 08:44, az 129.4°".</summary>
@@ -340,9 +344,11 @@ public sealed record WidgetText
             AsOf = "as of " + Hm(s.AsOf),
             Sun = sun,
             Horizon = s.OverSkyline ? "over the skyline" : "level horizon",
+            HorizonShort = s.OverSkyline ? "skyline" : "level",
             Twilight = tw,
             Moon = moon,
             Phase = phase,
+            Lit = pct + " lit",
             NextTitle = nextTitle,
             NextWhen = nextWhen,
             Standstill = standstill,

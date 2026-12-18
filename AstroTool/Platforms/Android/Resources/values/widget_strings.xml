@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sky_widget_description">Today at your site: sunrise and sunset over the skyline, twilight, the Moon, and the next solstice, equinox, cross-quarter or standstill event. Works offline.</string>
+    <string name="sky_widget_compact_description">Today\'s sunrise, sunset, moonrise and moonset at your site. Works offline.</string>
+</resources>

@@ -110,7 +110,8 @@ public class AlertReceiver : BroadcastReceiver
 }
 
 /// <summary>
-/// After a reboot or an update of this app, Android has dropped every alarm: set the stored ones again (no UI).
+/// After a reboot or an update of this app, Android has dropped every alarm: set the stored ones again (no UI), and
+/// refresh the home-screen widget (<see cref="SkyWidgets"/>), which sets its own alarm again.
 /// Both broadcasts are protected (only the system can send them), so exporting the receiver is safe; Android 8+
 /// still delivers them to manifest receivers.
 /// </summary>
@@ -129,5 +130,7 @@ public class BootReceiver : BroadcastReceiver
             AppLog.Info($"Alerts: restored {n} after {action}");
         }
         catch (Exception ex) { AppLog.Error("BootReceiver", ex); }
+        // The home-screen widget's alarm was dropped too: recompute it now (nothing happens without a widget).
+        SkyWidgets.SendRefresh(context);
     }
 }

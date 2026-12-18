@@ -16,6 +16,21 @@ public class MainActivity : MauiAppCompatActivity
         base.OnCreate(savedInstanceState);
         ScreenSettings.Apply(this);
         ScreenDimmer.Apply(this);
+        FromWidget(Intent);
+    }
+
+    // Opened from the home-screen widget: show the sky view (the app may be on another page).
+    protected override void OnNewIntent(Android.Content.Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        FromWidget(intent);
+    }
+
+    private static void FromWidget(Android.Content.Intent? intent)
+    {
+        if (intent?.GetBooleanExtra(AstroTool.Platforms.Android.SkyWidgets.OpenSkyExtra, false) != true) return;
+        intent.RemoveExtra(AstroTool.Platforms.Android.SkyWidgets.OpenSkyExtra);
+        LaunchRequest.Open("sky");
     }
 
     protected override void OnResume()
