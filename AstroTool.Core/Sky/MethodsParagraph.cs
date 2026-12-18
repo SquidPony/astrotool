@@ -63,10 +63,10 @@ public static class MethodsParagraph
 
         var versions = list.Select(m => m.Method?.AppVersion).Where(v => v != null).Select(v => v!).Distinct().OrderBy(v => v, StringComparer.Ordinal).ToList();
         int noVersion = list.Count(m => m.Method?.AppVersion == null);
-        string recorded = versions.Count == 0 ? "the AstroTool version that recorded them was not recorded"
-            : $"they were recorded with AstroTool {Join(versions)}" + (noVersion > 0 ? $" ({Count(noVersion, "sightline")} with no version recorded)" : "");
-        s.Add($"Calculations used AstroTool{(appVersion is { Length: > 0 } v ? " " + v : "")} (this paragraph's version; {recorded}), " +
-              $"with positions from Astronomy Engine (D. Cross) corrected over the long term to JPL's DE441 ephemeris, and ΔT from {DeltaT.Name(deltaT)}, the model in use when this paragraph was written.");
+        s.Add(versions.Count == 0 ? "The AstroTool version that recorded the sightlines was not recorded."
+            : $"The sightlines were recorded with AstroTool {Join(versions)}" + (noVersion > 0 ? $"; for {Count(noVersion, "sightline")} the version was not recorded." : "."));
+        s.Add($"This paragraph was written by AstroTool{(appVersion is { Length: > 0 } v ? " " + v : " (version not known)")}, " +
+              $"with positions from Astronomy Engine (D. Cross) corrected over the long term to JPL's DE441 ephemeris, and ΔT from {DeltaT.Name(deltaT)}.");
 
         return string.Join(" ", s);
     }
@@ -96,19 +96,19 @@ public static class MethodsParagraph
         {
             case 0:
                 yield return $"Azimuths and altitudes{forN} were read in AstroTool's live sky view from the orientation sensor of a smartphone " +
-                             $"(the system's fusion of gyroscope, accelerometer and magnetometer) aimed at the skyline: {Instruments("model not recorded")}.";
+                             $"aimed at the skyline (the system's fusion of gyroscope, accelerometer and magnetometer; phone: {Instruments("model not recorded")}).";
                 yield return MagneticSentence(g, phone: true);
                 yield return CorrectionSentence(g);
                 break;
             case 1:
-                yield return $"Azimuths{forN} were read from {Instruments("an instrument not recorded")} and entered by hand as true azimuths, with their apparent altitudes.";
+                yield return $"Azimuths{forN} were read from an instrument ({Instruments("not recorded")}) and entered by hand as true azimuths, with their apparent altitudes.";
                 yield return MagneticSentence(g, phone: false);
                 break;
             case 2:
-                yield return $"Azimuths{forN} were measured on maps or imagery: {Instruments("source and image date not recorded")}.";
+                yield return $"Azimuths{forN} were measured on maps or imagery (source: {Instruments("source and image date not recorded")}).";
                 break;
             case 3:
-                yield return $"Azimuths{forN} were obtained by another method: {Instruments("not described")}.";
+                yield return $"Azimuths{forN} were obtained by another method ({Instruments("not described")}).";
                 break;
             default:
                 var notes = g.Select(m => m.Source?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct().Take(4).Select(x => $"\"{x}\"").ToList();
@@ -149,7 +149,8 @@ public static class MethodsParagraph
         {
             string what = Math.Abs(c.Key.H) > 1e-9 ? $"the compass by {SightlineMethods.Deg(c.Key.H)}" : "";
             if (Math.Abs(c.Key.T) > 1e-9) what += (what.Length > 0 ? " and " : "") + $"the altitude by {SightlineMethods.Deg(c.Key.T)}";
-            parts.Add($"{what} ({c.Key.S}{(corrected.Count == g.Count && c.Count() == g.Count ? "" : "; " + Count(c.Count(), "sightline"))})");
+            string src = c.Key.S.StartsWith("heading: ", StringComparison.Ordinal) && !c.Key.S.Contains("; ") ? c.Key.S["heading: ".Length..] : c.Key.S;
+            parts.Add($"{what} ({src}{(corrected.Count == g.Count && c.Count() == g.Count ? "" : "; " + Count(c.Count(), "sightline"))})");
         }
         var text = new StringBuilder();
         if (parts.Count > 0) text.Append("The readings were corrected: ").Append(string.Join("; ", parts)).Append('.');

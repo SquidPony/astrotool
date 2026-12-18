@@ -19,7 +19,7 @@ public sealed record SightlineMethod
     /// typed reading; the map or imagery and its date for a map measurement.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Instrument { get; init; }
 
-    /// <summary>The magnetic model that gave the declination, e.g. "World Magnetic Model (Android GeomagneticField, Android 15)".</summary>
+    /// <summary>The magnetic model that gave the declination, e.g. "World Magnetic Model, via Android GeomagneticField on Android 15".</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? MagneticModel { get; init; }
 
     /// <summary>Magnetic declination applied to turn magnetic headings into true ones (degrees, east positive).</summary>
@@ -44,7 +44,7 @@ public sealed record SightlineMethod
     /// <summary>Geodetic datum of the position: "WGS84" for a GPS fix; null when not known.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Datum { get; init; }
 
-    /// <summary>The horizon profile loaded at the site: "none (level horizon at 0°)", "typed or pasted profile",
+    /// <summary>The horizon profile loaded at the site: "none, a level horizon at 0°", "typed or pasted profile",
     /// "terrain model: …".</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? HorizonSource { get; init; }
 
@@ -64,7 +64,7 @@ public static class SightlineMethods
     public const string Wgs84 = "WGS84";
     public const string PositionGps = "GPS";
     public const string PositionTyped = "entered by hand or chosen from a list";
-    public const string NoHorizon = "none (level horizon at 0°)";
+    public const string NoHorizon = "none, a level horizon at 0°";
     public const string TypedHorizon = "typed or pasted profile";
     public const string NoCorrection = "none";
 

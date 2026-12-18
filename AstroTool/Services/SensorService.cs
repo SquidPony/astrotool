@@ -133,8 +133,8 @@ public class SensorService : IDisposable
         if (_running || !IsSupported) return;
         var dec = Declination(latitude, longitude, heightM);
         MagneticDeclination = dec ?? 0;
-        MagneticModelName = dec is null ? "none available on this device (no declination applied)"
-            : $"World Magnetic Model (Android GeomagneticField, Android {DeviceInfo.Current.VersionString})";
+        MagneticModelName = dec is null ? "none available on this device, no declination applied"
+            : $"World Magnetic Model, via Android GeomagneticField on Android {DeviceInfo.Current.VersionString}";
         _correction = HeadingCorrection;
         _altCorrection = AltitudeCorrection;
         _rollCorrection = RollCorrection;
