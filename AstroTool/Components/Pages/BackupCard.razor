@@ -146,9 +146,11 @@
         long bytes = new FileInfo(path).Length;
         string what = $"{Count(m.Counts.Sightlines, "sightline")}, {Count(m.Counts.Photos, "photo")}, {Count(m.Counts.Sites, "site")}, {BackupWriter.Mb(bytes)} MB, checked";
         string missing = m.MissingPhotos.Count > 0 ? $" {Count(m.MissingPhotos.Count, "photo")} named in the field log {(m.MissingPhotos.Count == 1 ? "was" : "were")} not on the phone (listed in the backup's manifest)." : "";
+        // What the backup says about how it was taken (a stored value that did not read: review 2 #1).
+        missing += string.Concat(m.Notes.Select(n => " " + n));
         Say(OperatingSystem.IsWindows()
             ? $"Backup written ({what}): {AstroTool.Services.FileTransfer.Where(_paths)}. Copy it somewhere safe.{missing}"
-            : $"Backup written ({what}). Choose where to keep it, off this phone.{missing}", m.MissingPhotos.Count > 0);
+            : $"Backup written ({what}). Choose where to keep it, off this phone.{missing}", m.MissingPhotos.Count > 0 || m.Notes.Count > 0);
     });
 
     private Task Pick() => Run("Reading the backup and checking every file…", async () =>

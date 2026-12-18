@@ -248,9 +248,11 @@ public static class BackupRestore
         // Photos on the phone the backup does not have: kept, and listed as kept photos (never deleted).
         var devLog = BackupSnapshot.Parse<List<Measurement>>(store.Get(BackupKeys.Measurements, PrefKind.String)?.Value, new()) ?? new();
         var devOrphans = BackupSnapshot.Parse<List<OrphanPhoto>>(store.Get(BackupKeys.Orphans, PrefKind.String)?.Value, new()) ?? new();
-        var backupNamed = b.Measurements.SelectMany(m => m?.Photos ?? Array.Empty<SightlinePhoto>()).Select(p => p.File)
-            .Concat(b.Orphans.Select(o => o.Photo.File)).ToHashSet(StringComparer.Ordinal);
-        var orphans = b.Orphans.ToList();
+        // A field-log value the backup has none readable of stays as the phone has it (review 2 #1), with its photos.
+        var keptLog = b.DataUnreadable(BackupKeys.Measurements) ? devLog : new List<Measurement>();
+        var orphans = b.DataUnreadable(BackupKeys.Orphans) ? devOrphans.ToList() : b.Orphans.ToList();
+        var backupNamed = b.Measurements.Concat(keptLog).SelectMany(m => m?.Photos ?? Array.Empty<SightlinePhoto>()).Select(p => p.File)
+            .Concat(orphans.Select(o => o.Photo.File)).ToHashSet(StringComparer.Ordinal);
         string folder = store.PhotoFolder;
         var devFiles = Directory.Exists(folder)
             ? Directory.EnumerateFiles(folder).Select(Path.GetFileName).Where(SightlinePhotos.IsOwnFileName).Select(n => n!).OrderBy(n => n, StringComparer.Ordinal).ToList()
@@ -271,6 +273,7 @@ public static class BackupRestore
         void Put(string key, string? text)
         {
             if (text != null) { plan.Changes.Add((key, PrefValue.Of(key, text))); }
+            else if (b.DataUnreadable(key)) { /* the backup has none that reads: the phone's own is kept (Counted says so) */ }
             else if (store.Get(key, PrefKind.String) != null) plan.Changes.Add((key, null));
         }
         Put(BackupKeys.Orphans, plan.PhotosKeptAsOrphans > 0 ? JsonSerializer.Serialize(orphans, Json) : b.OrphansJson);
@@ -316,6 +319,12 @@ public static class BackupRestore
         if (b.Extras.Count > 0) plan.Notes.Add($"{b.Extras.Count} file(s) in the ZIP are not part of the backup and were not read.");
         if (b.Manifest.MissingPhotos.Count > 0)
             plan.Notes.Add($"{b.Manifest.MissingPhotos.Count} photo(s) named in the backup's data were already missing on the phone it was made on.");
+        foreach (var key in b.UnreadableText.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            plan.Notes.Add(b.DataUnreadable(key)
+                ? $"{BackupSnapshot.What(key)} in this backup could not be read (it could not be read on the phone it was made on either): it is left out" +
+                  (plan.Mode == RestoreMode.Replace ? " and this phone's own is kept" : "") + "; everything else is restored. The text stays in the backup file."
+                : $"{BackupSnapshot.What(key)} as stored on the phone the backup was made on could not be read there; the backup holds what that phone showed, " +
+                  $"which is restored. The unreadable text is left out; it stays in the backup file ({BackupWriter.UnreadablePath(key)}).");
         return plan;
     }
 

@@ -563,6 +563,10 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - A few steps away?: with D = 50 m and an east-facing sightline at 52° N, 2 m right gives about +1.4° and 2 m left about −1.4°; D = 10 000 m gives 0.00 on every row; forward with N ≥ D shows "—". [Tier 2]
 - A = a saved site 1 km from the place shown: the "A is … from the place shown" warning appears. [Tier 2]
 
+### Second review fixes (W23, 2026-12-18; BackupTests, GuardedJsonTests, SightlineMethodTests pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Second review fixes")
+- Backup while the stored field log does not read (a second Windows profile: put broken JSON under `measurements.v1` in preferences.dat with a good `measurements.v1.prev`): the app starts with "restored from its previous saved copy"; Back up everything says "Backup written (N sightlines…)" plus the note about the unreadable text; the ZIP has `unreadable/measurements.v1.txt`; Restore › Replace of that ZIP on a clean profile gives the N sightlines and the preview says the unreadable text is left out. [Tier 2]
+- The "last backup" line right after that backup: "0 sightlines … not in it". [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

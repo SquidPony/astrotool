@@ -3255,3 +3255,21 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   the azimuth is left as copied, the north is true and the altitude is as copied or taken from the horizon profile (its
   note then says so); typing over the azimuth or altitude gives the remembered typed kind.
   The panel opens on the view centre, so opening it does the same (unless a magnetic or grid north is selected).
+
+## 2026-12-18: Second review fixes (docs/research/review2-2026-12-18.md)
+- **#1 A backup holds what the app holds, and is checked as a restore reads it.** When a stored field-log value did not
+  read, the app showed its previous copy but the key kept the bad text, and the backup copied that text, so Restore
+  refused the whole file. Two ways were possible: back up the in-memory lists, or have `GuardedJson` write the recovered
+  value back after a fallback. The in-memory lists are safer and were chosen: they also cover a Blocked store and a failed
+  save (sightlines that exist only on screen), which writing back cannot, and they write nothing to the phone's settings
+  while loading. `IBackupStore.HeldText` (the app: `MeasurementStore.HeldJson`, read on the main thread) gives each
+  field-log value as held; when the stored text differs and does not read, it goes into the ZIP as its own member
+  `unreadable/<key>.txt` (kind `unreadable`), named in the README and in a manifest note. The reader never parses such a
+  member, restores everything else and says so in the preview; the text stays in the backup file. A backup written
+  before this fix (the unreadable text as `data/measurements.v1.json` with its note) is no longer refused: that member is
+  set apart only when the manifest's own note flags it (unflagged damage is still refused), and Replace then keeps the
+  phone's own value and its photos. `BackupReader.Verify` now runs the reader's full parse (photos hashed, not
+  extracted; `BackupReader.Check`), so "Back up everything" and the safety copy before a restore cannot report success
+  for a file Restore would refuse; the backup is also refused if it reads back a different number of sightlines. The
+  "last backup" note takes its sightline keys from the file as read back, not from the screen. Backup messages now show
+  the manifest's notes.

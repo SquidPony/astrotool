@@ -64,8 +64,22 @@ public static class BackupWriter
         CsvPath = "readable/field-data.csv", GeoJsonPath = "readable/field-data.geojson";
     public const string PhotoDir = SightlinePhotos.Folder + "/";
 
+    /// <summary>Where the stored text of a field-log key that did not read on the phone is kept (review 2 #1): its own
+    /// member, which a restore never parses and leaves out (it stays in the backup file).</summary>
+    public const string UnreadableDir = "unreadable/";
+    public static string UnreadablePath(string key) => UnreadableDir + key + ".txt";
+
     /// <summary>Member kinds in the manifest.</summary>
-    public const string KindData = "data", KindPhoto = "photo", KindReadable = "readable", KindReadme = "readme";
+    public const string KindData = "data", KindPhoto = "photo", KindReadable = "readable", KindReadme = "readme", KindUnreadable = "unreadable";
+
+    /// <summary>The notes a backup made before review 2 #1 carries when a field-log member is the unreadable text as stored
+    /// (the reader then restores everything else).</summary>
+    public static readonly IReadOnlyDictionary<string, string> UnreadableNotes = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [BackupKeys.Measurements] = "The field log as saved could not be read as sightlines: it is kept exactly as saved, without readable copies.",
+        [BackupKeys.SurveySets] = "The survey sets as saved could not be read: they are kept exactly as saved.",
+        [BackupKeys.Orphans] = "The list of kept photos of deleted sightlines could not be read: it is kept exactly as saved.",
+    };
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -79,7 +93,7 @@ public static class BackupWriter
     /// <summary>The backup's size at most: photos stored as they are, text uncompressed, plus ZIP headers.</summary>
     public static long Estimate(BackupSnapshot s)
     {
-        long text = new[] { s.MeasurementsJson, s.SurveySetsJson, s.OrphansJson }.Sum(t => t == null ? 0 : 3L * t.Length)
+        long text = new[] { s.MeasurementsJson, s.SurveySetsJson, s.OrphansJson }.Concat(s.UnreadableStored.Values).Sum(t => t == null ? 0 : 3L * t.Length)
             + s.Settings.Sum(p => 3L * p.Value.Length + 200) + 64L * 1024;
         long photos = s.PhotoFiles.Sum(f => SightlinePhotos.OwnPath(s.PhotoFolder, f) is { } p && File.Exists(p) ? new FileInfo(p).Length + 300 : 0);
         // The readable copies are about as large as the stored log again, twice over.
@@ -128,12 +142,23 @@ public static class BackupWriter
     public static BackupManifest Write(Stream output, BackupSnapshot snap, Info info)
     {
         var members = new List<BackupMember>();
-        var notes = new List<string>();
+        var notes = new List<string>(snap.Notes);
         var log = snap.Measurements();
         var orphans = snap.OrphanList();
-        if (log == null) notes.Add("The field log as saved could not be read as sightlines: it is kept exactly as saved, without readable copies.");
-        if (snap.SurveySetsJson != null && snap.SurveyBook() == null) notes.Add("The survey sets as saved could not be read: they are kept exactly as saved.");
-        if (snap.OrphansJson != null && orphans == null) notes.Add("The list of kept photos of deleted sightlines could not be read: it is kept exactly as saved.");
+        if (log == null) notes.Add(UnreadableNotes[BackupKeys.Measurements]);
+        if (snap.SurveySetsJson != null && snap.SurveyBook() == null) notes.Add(UnreadableNotes[BackupKeys.SurveySets]);
+        if (snap.OrphansJson != null && orphans == null) notes.Add(UnreadableNotes[BackupKeys.Orphans]);
+        foreach (var key in snap.UnreadableStored.Keys)
+        {
+            string held = key switch
+            {
+                BackupKeys.Measurements => $"the {(log?.Count ?? 0).ToString(Inv)} sightlines the app showed",
+                BackupKeys.SurveySets => $"the {(snap.SurveyBook()?.Sets.Count ?? 0).ToString(Inv)} survey sets the app showed",
+                _ => $"the {(orphans?.Count ?? 0).ToString(Inv)} kept photos the app listed",
+            };
+            notes.Add($"{BackupSnapshot.What(key)} as stored on the phone could not be read. The backup holds {held} (its previous saved copy, " +
+                      $"or nothing if there was none) and, apart, the stored text as it was ({UnreadablePath(key)}); a restore leaves that text out.");
+        }
 
         var named = (log ?? new()).SelectMany(m => m.Photos ?? Array.Empty<SightlinePhoto>()).Select(p => p.File)
             .Concat((orphans ?? new()).Select(o => o.Photo.File)).Distinct(StringComparer.Ordinal);
@@ -148,6 +173,7 @@ public static class BackupWriter
             if (snap.MeasurementsJson != null) Text(MeasurementsPath, KindData, snap.MeasurementsJson);
             if (snap.SurveySetsJson != null) Text(SurveySetsPath, KindData, snap.SurveySetsJson);
             if (snap.OrphansJson != null) Text(OrphansPath, KindData, snap.OrphansJson);
+            foreach (var (key, raw) in snap.UnreadableStored) Text(UnreadablePath(key), KindUnreadable, raw);
             Text(SitesPath, KindData, JsonSerializer.Serialize(snap.Sites, BackupSnapshot.JsonIndented));
             Text(SettingsPath, KindData, JsonSerializer.Serialize(new SettingsFile(1, snap.Settings), BackupSnapshot.JsonIndented));
 
@@ -177,7 +203,7 @@ public static class BackupWriter
                 UnreadableSettings = snap.Unreadable,
                 Notes = notes,
             };
-            Text(ReadmePath, KindReadme, Readme(manifest));
+            Text(ReadmePath, KindReadme, Readme(manifest with { Members = members.ToList() }));
             manifest = manifest with { Members = members };
             Entry(zip, ManifestPath, "manifest", CompressionLevel.Optimal, null,
                 s => { var b = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(manifest, BackupSnapshot.JsonIndented)); s.Write(b, 0, b.Length); });
@@ -221,6 +247,8 @@ public static class BackupWriter
         sb.Append("  ").Append(SitesPath).Append(": saved sites with their horizons (").Append(c.Sites.ToString(Inv)).Append(")\n");
         sb.Append("  ").Append(SettingsPath).Append(": every other setting (").Append(c.Settings.ToString(Inv)).Append("), with my lines (")
           .Append(c.MyLines.ToString(Inv)).Append(") and instruments (").Append(c.Instruments.ToString(Inv)).Append(") inside sky.options.v1\n");
+        foreach (var mem in m.Members.Where(x => x.Kind == KindUnreadable))
+            sb.Append("  ").Append(mem.Path).Append(": stored text that could not be read on the phone (not restored; see the note below)\n");
         sb.Append("  ").Append(ManifestPath).Append(": what is here, with the SHA-256 of every file\n");
         if (m.MissingPhotos.Count > 0)
             sb.Append("\n").Append(m.MissingPhotos.Count.ToString(Inv)).Append(" photo(s) named in the data were not on the device: listed in manifest.json (missingPhotos).\n");

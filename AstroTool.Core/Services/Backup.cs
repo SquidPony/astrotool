@@ -143,6 +143,14 @@ public interface IBackupStore
     void WriteSites(SiteBook book);
     /// <summary>The app's photo folder (a full path; it may not exist yet).</summary>
     string PhotoFolder { get; }
+
+    /// <summary>
+    /// A field-log value (<see cref="BackupKeys.FieldLog"/>) as the app holds it now, serialized as it is saved, or null
+    /// when there is none. In the app this is the in-memory list (what is on screen), which differs from the stored text
+    /// when that did not read (the app then shows its previous copy) or a save failed (review 2 #1). By default the stored
+    /// text.
+    /// </summary>
+    string? HeldText(string key) => Get(key, PrefKind.String)?.Value;
 }
 
 /// <summary>A backup or restore that cannot go ahead; <see cref="Exception.Message"/> is for the user.</summary>
@@ -157,7 +165,7 @@ public sealed class BackupSnapshot
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     internal static readonly JsonSerializerOptions JsonIndented = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    /// <summary>The field log keys as stored (null when not saved).</summary>
+    /// <summary>The field log keys as the app holds them (<see cref="IBackupStore.HeldText"/>; null when there is none).</summary>
     public string? MeasurementsJson { get; init; }
     public string? SurveySetsJson { get; init; }
     public string? OrphansJson { get; init; }
@@ -170,6 +178,19 @@ public sealed class BackupSnapshot
     public string PhotoFolder { get; init; } = "";
     /// <summary>Settings that could not be read (left out, named in the manifest).</summary>
     public IReadOnlyList<string> Unreadable { get; init; } = Array.Empty<string>();
+    /// <summary>Field-log keys whose stored text does not read (the app shows its previous copy, or nothing): that text
+    /// as stored, kept in the backup as its own member beside what the app holds (review 2 #1).</summary>
+    public IReadOnlyDictionary<string, string> UnreadableStored { get; init; } = new Dictionary<string, string>();
+    /// <summary>What the backup should say about how the snapshot was taken.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+
+    /// <summary>The same, without the photos (the safety copy before an Add, which changes no photo).</summary>
+    public BackupSnapshot WithoutPhotos() => new()
+    {
+        MeasurementsJson = MeasurementsJson, SurveySetsJson = SurveySetsJson, OrphansJson = OrphansJson,
+        Settings = Settings, Sites = Sites, PhotoFolder = PhotoFolder, Unreadable = Unreadable,
+        UnreadableStored = UnreadableStored, Notes = Notes,
+    };
 
     /// <summary>The field log parsed (empty when there is none), or null when the saved text does not read.</summary>
     public List<Measurement>? Measurements() => Parse<List<Measurement>>(MeasurementsJson, new());
@@ -184,6 +205,32 @@ public sealed class BackupSnapshot
         catch (NotSupportedException) { return null; }
     }
 
+    /// <summary>True when stored text of a field-log key reads as the app reads it (<see cref="GuardedJson{T}"/>: a value,
+    /// not null, without an error).</summary>
+    internal static bool Reads(string key, string text)
+    {
+        try
+        {
+            return key switch
+            {
+                BackupKeys.Measurements => JsonSerializer.Deserialize<List<Measurement>>(text, Json) != null,
+                BackupKeys.SurveySets => JsonSerializer.Deserialize<SurveyBook>(text, Json) != null,
+                BackupKeys.Orphans => JsonSerializer.Deserialize<List<OrphanPhoto>>(text, Json) != null,
+                _ => true,
+            };
+        }
+        catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    /// <summary>"The field log", "The survey sets", "The list of kept photos of deleted sightlines".</summary>
+    public static string What(string key) => key switch
+    {
+        BackupKeys.Measurements => "The field log",
+        BackupKeys.SurveySets => "The survey sets",
+        BackupKeys.Orphans => "The list of kept photos of deleted sightlines",
+        _ => key,
+    };
+
     /// <summary>Read everything the backup covers from <paramref name="store"/>.</summary>
     public static BackupSnapshot Take(IBackupStore store)
     {
@@ -197,10 +244,22 @@ public sealed class BackupSnapshot
         foreach (var (key, kind) in BackupKeys.Settings.OrderBy(k => k.Key, StringComparer.Ordinal)) Read(key, kind);
         foreach (var key in store.DynamicKeys().Where(BackupKeys.IsDynamic).Distinct().OrderBy(k => k, StringComparer.Ordinal)) Read(key, PrefKind.String);
 
-        string? Text(string key)
+        // The field log as the app holds it (what is on screen), and the stored text too when that does not read.
+        var unreadableStored = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var notes = new List<string>();
+        var held = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var key in BackupKeys.FieldLog)
         {
-            try { return store.Get(key, PrefKind.String)?.Value; }
-            catch (Exception ex) { throw new BackupException($"The saved {key} could not be read: {ex.Message}", ex); }
+            try { held[key] = store.HeldText(key); }
+            catch (Exception ex) { throw new BackupException($"{What(key)} could not be read for the backup: {ex.Message}", ex); }
+            string? raw;
+            try { raw = store.Get(key, PrefKind.String)?.Value; }
+            catch (Exception ex)
+            {
+                notes.Add($"{What(key)} as stored on the phone could not be read from the app's settings ({ex.Message}); the backup holds what the app showed.");
+                continue;
+            }
+            if (raw != null && raw != held[key] && !Reads(key, raw)) unreadableStored[key] = raw;
         }
 
         string folder = store.PhotoFolder;
@@ -212,14 +271,16 @@ public sealed class BackupSnapshot
 
         return new BackupSnapshot
         {
-            MeasurementsJson = Text(BackupKeys.Measurements),
-            SurveySetsJson = Text(BackupKeys.SurveySets),
-            OrphansJson = Text(BackupKeys.Orphans),
+            MeasurementsJson = held[BackupKeys.Measurements],
+            SurveySetsJson = held[BackupKeys.SurveySets],
+            OrphansJson = held[BackupKeys.Orphans],
             Settings = settings,
             Sites = store.ReadSites(),
             PhotoFiles = photos,
             PhotoFolder = folder,
             Unreadable = bad,
+            UnreadableStored = unreadableStored,
+            Notes = notes,
         };
     }
 }

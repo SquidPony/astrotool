@@ -10,8 +10,13 @@ namespace AstroTool.Services;
 /// settings (Android's default shared preferences, which MAUI uses; on Windows MAUI's preferences.dat), plus the
 /// positions of the saved sites and the current place, in case listing fails.
 /// </summary>
-public sealed class DeviceBackupStore(LocationService places, AstronomyService astro) : IBackupStore
+public sealed class DeviceBackupStore(LocationService places, AstronomyService astro, MeasurementStore log) : IBackupStore
 {
+    /// <summary>The field log as the app holds it (review 2 #1), read on the main thread, where it changes.</summary>
+    public string? HeldText(string key) => MainThread.IsMainThread
+        ? log.HeldJson(key)
+        : MainThread.InvokeOnMainThreadAsync(() => log.HeldJson(key)).GetAwaiter().GetResult();
+
     public PrefValue? Get(string key, PrefKind kind)
     {
         var p = Preferences.Default;
@@ -91,7 +96,7 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
 {
     public const string SafetyFolderName = "backups";
 
-    private readonly DeviceBackupStore _store = new(places, astro);
+    private readonly DeviceBackupStore _store = new(places, astro, log);
 
     public IBackupStore Store => _store;
 
@@ -121,30 +126,29 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
     }
 
     /// <summary>Write a backup of everything into <paramref name="directory"/> under <c>astrotool-export-{stem}.zip</c>,
-    /// refusing above <paramref name="maxBytes"/>, and check it by reading it back. Returns the path and manifest.</summary>
-    private (string Path, BackupManifest Manifest) WriteChecked(string directory, string stem, bool withPhotos, long maxBytes)
+    /// refusing above <paramref name="maxBytes"/>, and check it by reading it back as a restore would (every member's hash
+    /// and all its data parsed, review 2 #1). Returns the path, the manifest and the keys of the sightlines it holds.</summary>
+    private (string Path, BackupManifest Manifest, IReadOnlyList<string> Keys) WriteChecked(string directory, string stem, bool withPhotos, long maxBytes)
     {
         var snap = BackupSnapshot.Take(_store);
-        if (!withPhotos) snap = new BackupSnapshot
-        {
-            MeasurementsJson = snap.MeasurementsJson, SurveySetsJson = snap.SurveySetsJson, OrphansJson = snap.OrphansJson,
-            Settings = snap.Settings, Sites = snap.Sites, PhotoFolder = snap.PhotoFolder, Unreadable = snap.Unreadable,
-        };
+        if (!withPhotos) snap = snap.WithoutPhotos();
         if (BackupWriter.Check(BackupWriter.Estimate(snap), maxBytes) is { } why) throw new BackupException(why);
         Directory.CreateDirectory(directory);
         BackupManifest? manifest = null;
         var now = DateTimeOffset.UtcNow;
         string path = ExportFiles.WriteStream(directory, stem, "zip", s => manifest = BackupWriter.Write(s, snap, Info(now)));
-        BackupReader.Verify(path);
-        return (path, manifest!);
+        using var back = BackupReader.Check(path);
+        if (back.Measurements.Count != manifest!.Counts.Sightlines)
+            throw new BackupException($"The backup was written but read back {back.Measurements.Count} sightlines instead of {manifest.Counts.Sightlines}: do not rely on it; tell the developer.");
+        return (path, manifest, back.Measurements.Select(SightlinePhotos.Key).ToList());
     }
 
     /// <summary>Back up everything, check the file, note it, and share it (Windows: the caller says where it is).</summary>
     public async Task<(string Path, BackupManifest Manifest)> BackupAsync()
     {
         string stem = "backup-" + DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        var (path, manifest) = await Task.Run(() => WriteChecked(FileSystem.CacheDirectory, stem, withPhotos: true, BackupWriter.MaxBytes));
-        var keys = log.Items.Select(SightlinePhotos.Key).ToList();
+        var (path, manifest, keys) = await Task.Run(() => WriteChecked(FileSystem.CacheDirectory, stem, withPhotos: true, BackupWriter.MaxBytes));
+        // The note is made from what the file holds (read back), not from the screen.
         SkySettings.Store(BackupKeys.LastBackup, new BackupNote
         {
             WrittenUtc = manifest.CreatedUtc, Sightlines = manifest.Counts.Sightlines, Photos = manifest.Counts.Photos,

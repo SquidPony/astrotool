@@ -55,6 +55,25 @@ public sealed class MeasurementStore
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// A field-log value as this store holds it (what is on screen), serialized as it is saved, for the backup (review 2
+    /// #1): it differs from the stored text when that did not read (the previous copy is shown) or a save failed. Null when
+    /// it is empty and nothing is stored under the key.
+    /// </summary>
+    public string? HeldJson(string key)
+    {
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        (object value, bool empty) = key switch
+        {
+            Key => ((object)_items, _items.Count == 0),
+            SetsKey => (_book, _book.Sets.Count == 0 && _book.ActiveId == null),
+            OrphansKey => (_orphans, _orphans.Count == 0),
+            _ => throw new ArgumentException("Not a field-log key: " + key, nameof(key)),
+        };
+        if (empty && Preferences.Default.Get<string?>(key, null) == null) return null;
+        return JsonSerializer.Serialize(value, value.GetType(), json);
+    }
+
     /// <summary>What happened when the log was loaded (a value set aside, a previous copy used), for the field-log card.</summary>
     public IReadOnlyList<string> Notices => _logStore.Notes.Concat(_setStore.Notes).Concat(_orphanStore.Notes).ToList();
 
