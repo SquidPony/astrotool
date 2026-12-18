@@ -61,6 +61,9 @@ public sealed class UiActions
                 "returnHome" => Do(_places.ReturnHome),
                 "setCalendar" => Do(() => { _astro.Calendar = Enum.Parse<Core.Sky.CalendarKind>(Str(a, "kind") ?? "Auto", true); _astro.SetSimulatedTime(_astro.Now); }),
                 "setLocalTime" => SetLocalTime(a),
+                "timeStep" => MoveTime(Core.Sky.TimeJumps.Step(_astro.Now, Enum.Parse<Core.Sky.TimeStep>(Str(a, "step") ?? "SolarDay", true), (int)(Num(a, "dir") ?? 1))),
+                "timeJump" => TimeJump(Str(a, "target")!, (Num(a, "dir") ?? 1) >= 0, Str(a, "id")),
+                "seasonOfYear" => MoveTime(Core.Sky.TimeJumps.SunLongitudeInYear((int)(Num(a, "year") ?? 2000), Num(a, "lon") ?? 90, _astro.Clock).Time),
                 "nextEvent" => NextEvent(Str(a, "body"), Str(a, "kind")!, Num(a, "days") ?? 2, Num(a, "offsetMinutes") ?? 0),
                 "panel" => await WithSky(async sky => { await sky.TourPanel(Str(a, "name") ?? "none", Num(a, "az"), Num(a, "alt")); return true; }),
                 "toolsLunar" => await WithTools(async t => { await t.TourLunar((int)(Num(a, "back") ?? 2), (int)(Num(a, "ahead") ?? 18)); return true; }),
@@ -144,6 +147,48 @@ public sealed class UiActions
     }
 
     /// <summary>Jump (paused) to the next event of a kind (SkyEventKind name) for a body after the current instant.</summary>
+    /// <summary>Stop playback and show <paramref name="t"/>; returns its UT text.</summary>
+    private object MoveTime(Core.Sky.SkyTime t)
+    {
+        _astro.StopRange();
+        _astro.SetSimulatedTime(t);
+        _astro.SetRate(0);
+        return t.ToString();
+    }
+
+    /// <summary>
+    /// The Time panel's "previous / next": a <see cref="Core.Sky.TimeTarget"/> name ("JuneSolstice", "MajorStandstill",
+    /// …), "Rising" or "HeliacalRising" of <paramref name="id"/> (default: the selected object), or "Lon:45" for the
+    /// Sun at that apparent longitude.
+    /// </summary>
+    private object TimeJump(string target, bool forward, string? id)
+    {
+        var now = _astro.Now;
+        var where = _astro.Where;
+        if (target.StartsWith("Lon:", StringComparison.OrdinalIgnoreCase))
+            return MoveTime(Core.Sky.TimeJumps.SunAtLongitude(double.Parse(target[4..], System.Globalization.CultureInfo.InvariantCulture), now, forward));
+        id ??= Home.Current?.SelectedId;
+        switch (target.ToLowerInvariant())
+        {
+            case "rising":
+                return MoveTime(Core.Sky.TimeJumps.Rising(id ?? throw new ArgumentException("No object selected"), now, where, forward)
+                    ?? throw new InvalidOperationException($"{id} does not rise within two days"));
+            case "heliacalrising":
+                var star = Core.Sky.SkyCatalog.Star(id ?? throw new ArgumentException("No object selected"))
+                    ?? throw new ArgumentException($"{id} is not a catalogue star");
+                return MoveTime(Core.Sky.TimeJumps.HeliacalRising(star, now, where, forward)
+                    ?? throw new InvalidOperationException($"No heliacal rising of {id}"));
+        }
+        var kind = Enum.Parse<Core.Sky.TimeTarget>(target, true);
+        if (kind is Core.Sky.TimeTarget.MajorStandstill or Core.Sky.TimeTarget.MinorStandstill)
+        {
+            var r = Core.Sky.TimeJumps.Standstill(kind == Core.Sky.TimeTarget.MajorStandstill, now, where, forward);
+            MoveTime(r.North.Time);
+            return new { utc = r.North.Time.ToString(), north = r.North.DeclinationDeg, south = r.South.DeclinationDeg, southUtc = r.South.Time.ToString() };
+        }
+        return MoveTime(Core.Sky.TimeJumps.Jump(kind, now, forward));
+    }
+
     private object NextEvent(string? body, string kind, double days, double offsetMinutes)
     {
         var k = Enum.Parse<Core.Sky.SkyEventKind>(kind, true);
