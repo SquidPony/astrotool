@@ -36,7 +36,7 @@ Each row names its source in the `source` column and its licence in the `licence
 
 Only names of stars brighter than a set magnitude were kept (see `README.md`). Fields were mapped to this file's
 columns (name, native script, meaning), English-only translations that the source gives as a separate entry were joined
-to their name, a star that the Song-dynasty culture names only "determinative star" was given the name of its asterism,
+to their name, codes of a modern alphanumeric nomenclature in the Ruanui culture ("A2a") were left out, a star that the Song-dynasty culture names only "determinative star" was given the name of its asterism,
 and source, licence, evidence class and certainty columns were added. No name or meaning was reworded.
 
 ## Disclaimer

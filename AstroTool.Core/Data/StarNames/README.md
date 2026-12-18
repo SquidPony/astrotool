@@ -80,6 +80,7 @@ Only names identified with at most 8 catalogue stars are taken; regions are left
   Japanese reading), `tibetan`, `sami`, `tikuna`, `tukano` (CC BY-SA; constellations only, no star names), `norse`
   (CC BY-SA; classed "incomplete", one web source; `norse_edda` covers the Eddic material), the other Chinese cultures
   (Yuan, Chen Zhuo, Xianglin, Manchu, modern).
+- **Not names:** the Ruanui culture's codes of a modern alphanumeric nomenclature (L. Prokop; "A2a", "A7/9").
 - **No bulk licence-clear source read:** the IAU All Skies Encyclopaedia (CC BY 4.0) has no export; its pages reach this
   table only through the app's MUL.APIN and decan identifications that cite them. The Ancient Egyptian Astronomy
   database states no licence; only the decan names (facts) are used, as in the decan card.

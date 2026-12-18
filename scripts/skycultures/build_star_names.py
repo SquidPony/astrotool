@@ -113,6 +113,10 @@ NAKSHATRA_NOTES = {
     'Chitra': 'usually Spica alone; this temple draws it as two stars',
 }
 
+# Ruanui also lists codes of a modern alphanumeric nomenclature (Prokop, "Nomenclature alphanumérique des étoiles du
+# ciel tahitien": "A2a", "A7/9", "A5/T5"): catalogue labels, not names; left out.
+CATALOGUE_LABEL = re.compile(r'^[A-Z]\d+[a-z]?(/[A-Z]?\d+[a-z]?)?$')
+
 IAU_V_LIMIT = 2.5   # IAU-named stars this bright get a row with their name's origin
 
 STELLARIUM_LICENCE_SA = 'CC BY-SA 4.0'
@@ -236,7 +240,7 @@ def build_stellarium_sa(cache, stars):
                 names = [dict(asterism_of[cid][hip], _det=True)] if hip in asterism_of[cid] else []
             for e in names:
                 name, nat, meaning = name_fields(e)
-                if not name:
+                if not name or CATALOGUE_LABEL.match(name):
                     continue
                 note = clean(e.get('translators_comments'))
                 if note == 'Pinyin transliteration':
