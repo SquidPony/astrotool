@@ -2951,3 +2951,34 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **Times.** DTSTART/DTEND in UTC ("Z"); the engine's UT is within 0.9 s of UTC, said in each description with ΔT and
   its σ and model. TRANSP:TRANSPARENT (sky events do not block the day). An instant has no DTEND. Optional display
   alarm (at the time, 15 min, 1 h, 1 day before); default none.
+
+## 2026-12-18: Where visible (latitude bands of a star at an epoch)
+- **What.** For a star (catalogue, or a Tycho-2 faint star the sky view has handed over) or a deep-sky object at any epoch
+  from 13,000 BCE to 12,999 CE: the latitudes where it never rises, rises but stays low, rises well, is circumpolar, and
+  passes within ±1° (settable) of the zenith. The Sun, Moon and planets are refused (no fixed place). Same question as
+  Stellarium 26.3's Object Visibility plugin, answered by latitude: the bands do not depend on longitude.
+  Core `AstroTool.Core/Sky/WhereVisible.cs`; card `WhereVisibleCard.razor` on the Tools page (under Close approaches) and on
+  its own page `/where-visible?id=…`, opened by a "Where visible…" button in the details sheet of a star or deep-sky object.
+- **Declination.** Apparent declination of date from `SkyEngine.StarProjector` (the sky view's own path: space motion,
+  Vondrák–Capitaine–Wallace 2011 precession, nutation, annual aberration) at 1 July 0h UT of the year; its range over
+  the year (12 monthly samples, up to about 0.01°) is given in the method text. The epoch-crossing search uses the mean
+  declination of date (no nutation or aberration, under 30″) for speed. Checked: J2000 boundaries = ±(90° − |δ|) for six
+  stars against SIMBAD declinations; the deep-time declination against the IAU 1976 (Lieske) angles, within 0.3′ at
+  3000 BCE; Canopus at Rhodes and Alexandria about 100 BCE against Posidonius (grazing at Rhodes, about 6° at
+  Alexandria: his 7.5° is a round figure); Arcturus and Sirius as the zenith stars of Hawaiʻi and Tahiti.
+- **Altitudes.** "Rises" = apparent altitude 0° at upper culmination on a level horizon; "rises well" = 1° (settable),
+  or "by magnitude": the lowest altitude at which the object is seen in a dark moonless sky by the Schaefer model the
+  physical heliacal tool uses (extinction derived for the site's height and latitude, averaged over four seasons, 40 %
+  humidity, or a typed k; the default eye). Circumpolar = lower culmination at or above the rising altitude. Apparent
+  altitudes go to geometric with Bennett's refraction (1010 hPa, 10 °C; 34.5′ at the horizon), the same formula as the
+  rest of the archaeo tools, so every horizon boundary sits about 0.57° beyond the textbook 90° − |δ|. The text says
+  horizon refraction varies by about ±0.15° night to night (Schaefer and Liller 1990), so no boundary is sharper.
+- **Crossings.** For a chosen latitude (this site by default, or a saved site, or typed): the years in 13,000 BCE –
+  12,999 CE at which the object first or last rises (and rises well) there, sampled every 20 years and bisected to
+  0.1 year, each with the years per 0.1° of refraction, horizon or declination (Acrux at Stonehenge's latitude: lost
+  about 2617 BCE (epoch −2615.3), 24 years per 0.1°).
+- **Skyline.** At the current site with a horizon profile: the best clearance above the skyline along the whole diurnal
+  path (hour angle every 0.25°), since a notch can show a star the culmination direction hides.
+- **No world map.** The bands are latitude-only, so a map adds context, not information; Natural Earth coastlines at a
+  usable size would add a few hundred KB to the APK and a second drawing path. Left out; the strip marks this site and up
+  to five saved sites instead.
