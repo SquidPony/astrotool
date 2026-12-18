@@ -143,8 +143,6 @@ Test file: new ShowpiecesTests.cs
 ### SkyCatalog, CatalogStar, FaintStars, tycho2.bin
 Test file: SkySceneTests.cs (the stale count) plus new SkyCatalogTests.cs and FaintStarsTests.cs
 
-- [Tycho-2 faint stars] No star of `tycho2.bin` has a Hipparcos number that is in `stars.csv` (re-read the VizieR rows by TYC name). (Its magnitude range, now 6.60 to 10.00, is tested in FaintStarsTests.)
-- [Tycho-2 faint stars] Unpacked RA/Dec of 1,000 random stars are within 0.2″ of the catalogue's RAmdeg/DEmdeg; V within 0.005 of VT − 0.090 (BT − VT); B−V within 0.01 of 0.850 (BT − VT) (clamped ones excepted); proper motion within 6 % or 1 mas/yr.
 
 ### SkyScene and SkyQuality
 Test file: SkySceneTests.cs

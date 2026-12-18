@@ -23,6 +23,20 @@ The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
   γ Vir at an ancient date (Gray 2009's tables 3.1a/3.2a, used by `Star_places_against_Sachs_and_Hunger`, list only
   the Cancer and Scorpius Normal Stars). The tests that use them without pins (the Moon's monthly passages by all 32
   Normal Stars, Goal-Year passages and phenomena) pass with the centre-of-mass motions; nothing needed re-pinning.
+- **tycho2.bin against the Tycho-2 rows it was built from** (the 2026-12-10 VizieR downloads, re-read by TYC name;
+  every one of the file's 314,246 names has its row). 67,140 of the file's stars carry a Hipparcos number; 14 of those
+  numbers are in stars.csv, and all 14 are the wide companions the build keeps on purpose (`star_fallbacks.
+  wide_components`; "Missing bright stars restored" below: "keeps 14 wide companions"), so the check's "no star has a
+  Hipparcos number in stars.csv" holds with that stated exception. One-off check; `FaintStarsTests.Nothing_is_drawn_
+  twice_between_stars_csv_and_tycho2_bin` already holds the positional side. 159 TYC names occur in both the main
+  catalogue and supplement 1 (the supplement's Hipparcos-flag rows, V far too faint); the file has the main row's star.
+- **1,000 random faint stars unpacked** (fixture `Fixtures/tycho2/sample-1000.tsv`, test `FaintStarsTests.Unpacked_
+  stars_match_their_Tycho_2_rows`): positions within 0.12″ (limit 0.2″), V within 0.005 and B−V within 0.010 of the
+  ReadMe-note-7 relations, 4 colours clamped. **Check corrected, not the code:** proper motion is stored as
+  sign · c² · 0.25 mas/yr, so between c = 4 and c = 16 (4 to 64 mas/yr) half a step is 1.06 to 4.06 mas/yr, up to
+  21 %, more than the check's "6 % or 1 mas/yr" (386 of 1,996 sampled components exceed it, none exceeds half a
+  step). The test asserts the half-step there. At 4 mas/yr the error is 20″ after 5,000 years, below what matters
+  for V 8–10 stars; the 2-byte packing stays.
 
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
