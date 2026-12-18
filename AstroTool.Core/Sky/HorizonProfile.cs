@@ -196,9 +196,27 @@ public sealed class HorizonProfile
     /// </summary>
     public HorizonProfile WithBase(HorizonProfile newBase, out int kept)
     {
-        var measured = Layers.Skip(1).Where(l => l.Kind == HorizonSourceKind.Measured).ToList();
-        kept = measured.Count;
-        return kept == 0 ? newBase : FromLayers(newBase.Layers.Concat(measured), BlendDeg);
+        var p = WithBase(newBase, out IReadOnlyList<HorizonLayer> layers);
+        kept = layers.Count;
+        return p;
+    }
+
+    /// <summary>
+    /// As <see cref="WithBase(HorizonProfile, out int)"/>, returning the measured sources kept (in their new places, on
+    /// top of the new base) for the save message (<see cref="HorizonSources.KeptText"/>). Every measured source is kept,
+    /// the base included: a survey that was the profile's first source (points added to a site with no horizon yet) goes
+    /// on top over the arc its points span (<see cref="HorizonLayer.SpanOf"/>), or all round when they go all round.
+    /// </summary>
+    public HorizonProfile WithBase(HorizonProfile newBase, out IReadOnlyList<HorizonLayer> kept)
+    {
+        var measured = Layers.Select((l, i) => (l, i)).Where(x => x.l.Kind == HorizonSourceKind.Measured)
+            .Select(x => x.i == 0 && x.l.AllRound
+                // The base was widened to the whole circle when it was made the base: give it back the arc its points span.
+                ? HorizonLayer.Create(x.l.Kind, x.l.Label, x.l.Points, x.l.ErrDeg, autoRange: true, demErrorM: x.l.DemErrorM)
+                : x.l)
+            .ToList();
+        kept = measured;
+        return measured.Count == 0 ? newBase : FromLayers(newBase.Layers.Concat(measured), BlendDeg);
     }
 
     /// <summary>For storage: <see cref="ToText"/>, preceded by the sources in comment lines when there is more to keep

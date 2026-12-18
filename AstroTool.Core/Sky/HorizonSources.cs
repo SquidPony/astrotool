@@ -375,6 +375,40 @@ public static class HorizonSources
         return text;
     }
 
+    /// <summary>
+    /// What a new base kept (<see cref="HorizonProfile.WithBase(HorizonProfile, out IReadOnlyList{HorizonLayer})"/>), for
+    /// the save and import messages: "" when nothing was kept, else " Kept on top of it: measured with theodolite (…) at
+    /// 80°–100°." A measured source that goes all round covers the new skyline everywhere, and the text says so.
+    /// </summary>
+    public static string KeptText(IReadOnlyList<HorizonLayer> kept)
+    {
+        if (kept.Count == 0) return "";
+        var parts = kept.Select(l => $"{l.Label ?? HorizonLayer.KindName(l.Kind)} at " +
+            (l.AllRound ? "all azimuths, so it still covers the new skyline everywhere (remove it in Horizon sources to use the new one)"
+                        : RangeText(l.FromAz!.Value, l.ToAz!.Value))).ToList();
+        return $" {(kept.Count == 1 ? "One measured source was" : $"{kept.Count} measured sources were")} kept on top of it: {string.Join("; ", parts)}.";
+    }
+
+    /// <summary>The measured sources of <paramref name="old"/> that <paramref name="replacement"/> no longer holds (same
+    /// label and points), e.g. when a profile is replaced or cleared; empty when none would be lost.</summary>
+    public static IReadOnlyList<HorizonLayer> MeasuredLost(HorizonProfile? old, HorizonProfile? replacement)
+    {
+        if (old == null) return Array.Empty<HorizonLayer>();
+        var now = replacement?.Layers ?? Array.Empty<HorizonLayer>();
+        return old.Layers.Where(l => l.Kind == HorizonSourceKind.Measured && !now.Any(n => SameSurvey(l, n))).ToList();
+    }
+
+    private static bool SameSurvey(HorizonLayer a, HorizonLayer b) =>
+        a.Kind == b.Kind && a.Label == b.Label && a.Points.Count == b.Points.Count && a.Points.SequenceEqual(b.Points);
+
+    /// <summary>The text of a profile kept aside before it was replaced: a comment line saying what it is, then
+    /// <see cref="HorizonProfile.ToStorageText"/> (pasting it back into Settings › Horizon profile, or reading it with
+    /// <see cref="HorizonProfile.Parse"/>, gives the profile with its sources).</summary>
+    public static string SetAsideText(HorizonProfile old, string? place, double lat, double lon, DateTime utc) =>
+        $"# AstroTool: the horizon profile of {(string.IsNullOrWhiteSpace(place) ? "an unnamed place" : place.Replace('\n', ' '))} " +
+        $"({lat.ToString("0.000000", Inv)}, {lon.ToString("0.000000", Inv)}) as it was before it was replaced on {utc.ToString("yyyy-MM-dd HH:mm", Inv)} UT, " +
+        "kept because it held measured points.\n" + old.ToStorageText();
+
     /// <summary>Spans as text in order of azimuth, one that passes north split there: "0°–80° and 100°–360°"; a single
     /// whole-circle span is "all round".</summary>
     public static string RangesText(IReadOnlyList<HorizonSpan> spans) =>

@@ -3009,3 +3009,16 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **No world map.** The bands are latitude-only, so a map adds context, not information; Natural Earth coastlines at a
   usable size would add a few hundred KB to the APK and a second drawing path. Left out; the strip marks this site and up
   to five saved sites instead.
+
+## 2026-12-18: Review fixes (docs/research/review-2026-12-18.md)
+- **#1 A new horizon base keeps every measured source.** `HorizonProfile.WithBase` skipped layer 0, so a survey entered at
+  a site with no horizon yet (it becomes the base) was dropped by the next terrain skyline or import. Now every measured
+  layer is kept on top; a measured base, which `FromLayers` widened to the whole circle, gets back the arc its points span
+  (`HorizonLayer.SpanOf`), or stays all round when its points go all round (the message then says it still covers the
+  new skyline everywhere). The terrain and import messages name each kept source and its range
+  (`HorizonSources.KeptText`). Second safety beyond `sites.v1.json.bak` (which the next site save rotates away):
+  `LocationService.SetHorizon` copies a profile that held measured points the new one lacks
+  (`HorizonSources.MeasuredLost`: same label and points) to `set-aside/horizon-<place>-<UTC stamp>.txt` in the app
+  data folder before replacing it (also on removing a measured source and on "flat horizon"); the file is the storage
+  text with one comment line, so pasting it back into Settings › Horizon profile restores the sources. New files never
+  overwrite (`SetAside.Write`, FileMode.CreateNew); the app never deletes them.

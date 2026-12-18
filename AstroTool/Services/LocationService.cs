@@ -241,9 +241,12 @@ public class LocationService
 
     /// <summary>Save (or clear, with null) the measured horizon for the place shown, with where it came from
     /// (<paramref name="source"/>, else the profile's own <see cref="HorizonProfile.Source"/>, else typed): into the
-    /// current saved site when that is the place shown, and under the place's position as before.</summary>
-    public void SetHorizon(HorizonProfile? profile, string? source = null)
+    /// current saved site when that is the place shown, and under the place's position as before. When the profile it
+    /// replaces held measured points the new one does not keep, that profile is first copied to a file in the app's data
+    /// folder (<see cref="SetAsideFolder"/>); the returned note says where (null when nothing was set aside).</summary>
+    public string? SetHorizon(HorizonProfile? profile, string? source = null)
     {
+        string? note = KeepReplacedSurvey(_astro.Horizon, profile is { } np ? np.WithSource(source ?? np.Source ?? SightlineMethods.TypedHorizon) : null);
         if (profile == null) { Preferences.Default.Remove(HorizonKey); Preferences.Default.Remove(HorizonSourceKey); }
         else
         {
@@ -262,6 +265,32 @@ public class LocationService
             catch (Exception ex) { AppLog.Error("LocationService.SetHorizon", ex); }
         }
         _astro.Horizon = profile;
+        return note;
+    }
+
+    /// <summary>Folder in the app's data directory where replaced horizon surveys are kept (never deleted by the app).</summary>
+    public static string SetAsideFolder => Path.Combine(FileSystem.AppDataDirectory, "set-aside");
+
+    // A survey's points are the one thing in a horizon that cannot be computed again: keep a copy of a profile that held
+    // measured points before it is replaced by one without them (beyond sites.v1.json.bak, which the next save rotates).
+    private string? KeepReplacedSurvey(HorizonProfile? old, HorizonProfile? replacement)
+    {
+        try
+        {
+            var lost = HorizonSources.MeasuredLost(old, replacement);
+            if (lost.Count == 0) return null;
+            var l = _astro.Location;
+            var now = DateTime.UtcNow;
+            string path = SetAside.Write(SetAsideFolder, "horizon-" + HorizonFiles.Slug(l.Name ?? "place"), "txt",
+                HorizonSources.SetAsideText(old!, l.Name, l.Latitude, l.Longitude, now), now);
+            AppLog.Info($"Horizon: the replaced profile held {lost.Count} measured source(s); kept as {path}");
+            return $"The profile it replaced held measured points; a copy was kept in the app's data folder as set-aside/{Path.GetFileName(path)}.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("LocationService.KeepReplacedSurvey", ex);
+            return "The profile it replaced held measured points, and a copy could not be kept (" + ex.Message + ").";
+        }
     }
 
     /// <summary>Ask for a GPS fix and use it (with the device's time zone). Returns false with <see cref="ErrorMessage"/> set on failure.</summary>

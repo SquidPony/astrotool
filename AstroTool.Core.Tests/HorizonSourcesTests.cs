@@ -200,6 +200,90 @@ public class HorizonSourcesTests
         Assert.Equal(0, kept);
     }
 
+    // Review 2026-12-18 #1: a survey that was the profile's first source (points added to a site with no horizon yet)
+    // was dropped by the next terrain skyline or import.
+    [Fact]
+    public void ANewBaseKeepsAMeasuredFirstSourceOverItsOwnArc()
+    {
+        var old = HorizonProfile.FromLayers(new[] { Span8090100() });
+        Assert.True(old.Layers[0].AllRound); // widened to the whole circle as the base
+        var terrain = HorizonProfile.FromLayers(new[] { FlatBase("terrain model: new") });
+        var p = old.WithBase(terrain, out IReadOnlyList<HorizonLayer> kept);
+        Assert.Single(kept);
+        Assert.Equal(2, p.Layers.Count);
+        Assert.Equal("terrain model: new", p.Layers[0].Label);
+        Assert.Equal(HorizonSourceKind.Measured, p.Layers[1].Kind);
+        Assert.Equal(80, p.Layers[1].FromAz!.Value, Tol);
+        Assert.Equal(100, p.Layers[1].ToAz!.Value, Tol);
+        Assert.Equal(3, p.AltitudeAt(90), Tol);
+        Assert.Equal(0.1, p.UncertaintyAt(80)!.Value, Tol);
+        Assert.Equal(0, p.AltitudeAt(200), Tol);
+        Assert.Equal(old.Layers[0].Points, p.Layers[1].Points);
+        Assert.Empty(HorizonSources.MeasuredLost(old, p));
+
+        string text = HorizonSources.KeptText(kept);
+        Assert.Contains("One measured source was kept", text);
+        Assert.Contains("measured with theodolite at 80°–100°", text);
+        Assert.Equal("", HorizonSources.KeptText(Array.Empty<HorizonLayer>()));
+
+        old.WithBase(terrain, out int n);
+        Assert.Equal(1, n);
+        // It survives storage too.
+        var back = HorizonProfile.Parse(p.ToStorageText());
+        Assert.Equal(2, back.Layers.Count);
+        Assert.Equal(3, back.AltitudeAt(90), Tol);
+    }
+
+    [Fact]
+    public void AnAllRoundMeasuredBaseIsKeptAllRoundAndTheMessageSaysItCoversTheNewSkyline()
+    {
+        var survey = HorizonLayer.Create(HorizonSourceKind.Measured, "measured with theodolite",
+            Enumerable.Range(0, 12).Select(i => new HorizonPoint(i * 30, 1.5)), 0.05);
+        var old = HorizonProfile.FromLayers(new[] { survey });
+        var p = old.WithBase(HorizonProfile.FromLayers(new[] { FlatBase("terrain model: new") }), out IReadOnlyList<HorizonLayer> kept);
+        Assert.Single(kept);
+        Assert.True(kept[0].AllRound);
+        Assert.Equal(1.5, p.AltitudeAt(200), Tol);
+        Assert.Contains("all azimuths", HorizonSources.KeptText(kept));
+    }
+
+    [Fact]
+    public void AReplacedSurveyIsDetectedAndItsSetAsideTextReadsBack()
+    {
+        var old = HorizonProfile.FromLayers(new[] { FlatBase(), Span8090100() });
+        var typed = HorizonProfile.Parse("0,1\n180,1");
+        var lost = HorizonSources.MeasuredLost(old, typed);
+        Assert.Single(lost);
+        Assert.Single(HorizonSources.MeasuredLost(old, null));
+        Assert.Empty(HorizonSources.MeasuredLost(old, old));
+        Assert.Empty(HorizonSources.MeasuredLost(typed, null));
+        Assert.Empty(HorizonSources.MeasuredLost(null, typed));
+
+        string text = HorizonSources.SetAsideText(old, "Stone A", 51.1789, -1.8262, new DateTime(2026, 12, 18, 10, 0, 0, DateTimeKind.Utc));
+        Assert.StartsWith("# AstroTool: the horizon profile of Stone A (51.178900, -1.826200)", text);
+        var back = HorizonProfile.Parse(text);
+        Assert.Equal(2, back.Layers.Count);
+        Assert.Empty(HorizonSources.MeasuredLost(old, back));
+    }
+
+    [Fact]
+    public void SetAsideNeverOverwritesAnEarlierCopy()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "astrotool-setaside-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var t = new DateTime(2026, 12, 18, 10, 0, 0, DateTimeKind.Utc);
+            string a = AstroTool.Core.Services.SetAside.Write(dir, "horizon-stone-a", "txt", "first", t);
+            string b = AstroTool.Core.Services.SetAside.Write(dir, "horizon-stone-a", "txt", "second", t);
+            Assert.NotEqual(a, b);
+            Assert.Equal("horizon-stone-a-20261218-100000.txt", Path.GetFileName(a));
+            Assert.Equal("first", File.ReadAllText(a));
+            Assert.Equal("second", File.ReadAllText(b));
+            Assert.Throws<ArgumentException>(() => AstroTool.Core.Services.SetAside.Write(dir, "../x", "txt", "", t));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void RemovingSources()
     {
