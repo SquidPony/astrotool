@@ -109,6 +109,7 @@
         <div class="panel layers-panel">
             <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
             <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
+            <button class="chip" title="Your own declination, azimuth and altitude lines, and bearings to other places" @onclick="() => _panel = Panel.MyLines">My lines: declinations, azimuths, bearings <small>@O.UserLines.Count</small> ›</button>
             <div class="toggles">
                 <label><input type="checkbox" checked="@O.Constellations" @onchange="e => Set(() => O.Constellations = (bool)e.Value!)" /> Constellation lines</label>
                 <label><input type="checkbox" checked="@O.ConNames" @onchange="e => Set(() => O.ConNames = (bool)e.Value!)" /> Constellation names</label>
@@ -117,6 +118,7 @@
                 <label title="The decans of the Egyptian star clocks that published work identifies: Lull 2018, Leitz 1995 and Belmonte &amp; Lull 2023 (via the IAU All Skies Encyclopaedia), Belmonte's figures in Stellarium. Solid: agreed; fainter: disputed; dashed with ?: hedged or a region; dotted, with an author's name: other views. Most decans are not identified. Sources per decan: Tools › Egyptian decans."><input type="checkbox" checked="@O.EgyptDecans" @onchange="e => Set(() => O.EgyptDecans = (bool)e.Value!)" /> Egyptian decans</label>
                 <label><input type="checkbox" checked="@O.Paths" @onchange="e => Set(() => O.Paths = (bool)e.Value!)" /> Sun and Moon paths today</label>
                 <label><input type="checkbox" checked="@O.Archaeo" @onchange="e => Set(() => O.Archaeo = (bool)e.Value!)" /> Solstice, equinox and lunar standstill lines</label>
+                <label><input type="checkbox" checked="@O.MyLines" @onchange="e => Set(() => O.MyLines = (bool)e.Value!)" /> My lines (@O.UserLines.Count)</label>
                 <label><input type="checkbox" checked="@O.Crosshair" @onchange="e => Set(() => O.Crosshair = (bool)e.Value!)" /> Centre crosshair with declination</label>
                 <label><input type="checkbox" checked="@O.Track" @onchange="e => Set(() => O.Track = (bool)e.Value!)" /> Selected planet's track</label>
                 <label><input type="checkbox" checked="@O.Ecliptic" @onchange="e => Set(() => O.Ecliptic = (bool)e.Value!)" /> Ecliptic</label>
@@ -158,6 +160,10 @@
             }
             <a class="chip" href="settings#instruments">Instruments (Settings) ›</a>
         </div>
+    }
+    else if (_panel == Panel.MyLines)
+    {
+        <MyLinesPanel O="O" ViewAz="_view.Az" ViewAlt="_view.Alt" OnChanged="ApplyOptions" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
     }
     else if (_panel == Panel.Seeing)
     {
@@ -310,7 +316,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, MyLines }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -510,7 +516,7 @@
         if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
         double rate = Math.Abs(Astronomy.Rate);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo);
+        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo, O.MyLines ? O.UserLines : null);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         // Leave out the slow-changing parts the renderer already holds (BuildFrame returns the same objects while
         // they are unchanged); the renderer keeps its copies of the parts named in Same.
@@ -522,6 +528,7 @@
             if (ReferenceEquals(frame.Archaeo, _sent.Archaeo)) same.Add("archaeo");
             if (ReferenceEquals(frame.Horizon, _sent.Horizon)) same.Add("horizon");
             if (ReferenceEquals(frame.Extinction, _sent.Extinction)) same.Add("extinction");
+            if (ReferenceEquals(frame.MyLines, _sent.MyLines)) same.Add("myLines");
         }
         var wire = same.Count == 0 ? frame : frame with
         {
@@ -530,6 +537,7 @@
             Archaeo = same.Contains("archaeo") ? null : frame.Archaeo,
             Horizon = same.Contains("horizon") ? null : frame.Horizon,
             Extinction = same.Contains("extinction") ? null : frame.Extinction,
+            MyLines = same.Contains("myLines") ? null : frame.MyLines,
             Same = same.ToArray(),
         };
         _sent = null; // if the call fails, send everything next time

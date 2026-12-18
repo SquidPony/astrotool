@@ -21,6 +21,10 @@ public sealed class SkyOptions
     public bool Refraction { get; set; } = true;
     public bool Archaeo { get; set; }         // solstice/equinox/cross-quarter/standstill declination lines
     public bool Crosshair { get; set; }       // centre mark with azimuth/altitude/declination readout
+    // Layers › My lines: the user's own declination, azimuth and altitude lines and bearings to places (Core SkyLine),
+    // drawn when MyLines is on. Options saved before these existed load with none and the layer off.
+    public bool MyLines { get; set; }
+    public List<AstroTool.Core.Sky.SkyLine> UserLines { get; set; } = new();
     public double LimitMag { get; set; } = 6.5;
     public double StarScale { get; set; } = 1;
     public bool SkyMatch { get; set; }        // show only what an eye under this sky sees (with extinction)

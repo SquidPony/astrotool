@@ -53,6 +53,25 @@
                 <span class="k">Moon here <small>(upper limb · centre · lower limb)</small></span>
                 <span class="v">@Signed(_result.Moon.UpperLimbDeg)° · @Signed(_result.Moon.CentreDeg)° · @Signed(_result.Moon.LowerLimbDeg)°</span>
             </div>
+            <div class="which-days">
+                @if (!_daysOpen)
+                {
+                    <button class="btn-astro" title="The dates in a year when the Sun rises or sets at this declination, and whether the Moon can" @onclick="OpenDays">Which days? ›</button>
+                }
+                else
+                {
+                    <div class="row">
+                        <span class="field-label">Which days?</span>
+                        <input class="astro-input" type="number" step="1" aria-label="Year (astronomical: 0 = 1 BCE, −1 = 2 BCE)" title="Year (astronomical numbering: 0 = 1 BCE, −1 = 2 BCE)" @bind="_year" @bind:after="FindDays" />
+                        <select class="astro-input" aria-label="Part of the disc on the skyline" value="@_limb" @onchange="e => { _limb = (string)e.Value!; FindDays(); }">
+                            <option value="upper">upper limb (first or last gleam)</option>
+                            <option value="centre">centre</option>
+                            <option value="lower">lower limb (disc on the skyline)</option>
+                        </select>
+                    </div>
+                    @DaysView()
+                }
+            </div>
             @if (_result.Matches.Count == 0)
             {
                 <div class="note-dim">No solstice, equinox, cross-quarter, standstill or bright named star in this range.</div>
@@ -108,8 +127,13 @@
     // place, a tour, Settings), work it out again for the new one.
     private void OnSkyChanged()
     {
-        if (Astronomy.Where == _where) return;
-        _ = InvokeAsync(() => { if (Astronomy.Where != _where) { Compute(); StateHasChanged(); } });
+        if (Astronomy.Where == _where && (!_daysOpen || Astronomy.Clock.Local(Astronomy.Now).Year == _syncedYear)) return;
+        _ = InvokeAsync(() =>
+        {
+            if (Astronomy.Where != _where) Compute();
+            SyncYear(); // the shown year follows the sky's
+            StateHasChanged();
+        });
     }
 
     private void ReturnHome() { Places.ReturnHome(); Compute(); }
@@ -121,9 +145,114 @@
         _where = Astronomy.Where;
         _result = Archaeo.Sightline(Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), _where, Astronomy.Now,
             Pressure is > 0 ? Pressure : null, Temperature);
+        FindDays();
     }
 
     private void UseSitePressure() { Pressure = Math.Round(Archaeo.PressureAtHeight(Astronomy.Where.HeightM)); Compute(); }
 
     private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F2");
+
+    // ---------- Which days? (feature-gaps 2026-12 item 5) ----------
+    private bool _daysOpen;
+    private int _year, _syncedYear = int.MinValue;
+    private string _limb = "centre";
+    private int _daysRun;
+    private DaysResult? _days;
+    private (long Day, GeoLocation Where, StandstillResult? Next)? _standstill;
+
+    private sealed record DaysResult(double Dec, double Lo, double Hi, bool Rising, int Year, List<SunDateMatch> Sun, double SunMin, double SunMax,
+        double MoonDec, MoonReach Moon, StandstillResult? Next, ObserverClock Clock);
+
+    private void SyncYear()
+    {
+        int y = Astronomy.Clock.Local(Astronomy.Now).Year;
+        if (y == _syncedYear) return;
+        _syncedYear = y; _year = y;
+        if (_daysOpen) FindDays();
+    }
+
+    private void OpenDays() { _daysOpen = true; _syncedYear = int.MinValue; SyncYear(); FindDays(); }
+
+    /// <summary>Search off the UI thread; a newer search makes an older one's answer be dropped.</summary>
+    private void FindDays()
+    {
+        if (!_daysOpen || _result is not { } r) return;
+        int run = ++_daysRun;
+        var limbs = r.Sun;
+        double sun = _limb == "upper" ? limbs.UpperLimbDeg : _limb == "lower" ? limbs.LowerLimbDeg : limbs.CentreDeg;
+        double moon = _limb == "upper" ? r.Moon.UpperLimbDeg : _limb == "lower" ? r.Moon.LowerLimbDeg : r.Moon.CentreDeg;
+        // The ± range of the horizon point, moved with the limb and parallax offset (both change by well under 0.001°
+        // across the range).
+        double lo = r.MinDeg + (sun - r.DeclinationDeg), hi = r.MaxDeg + (sun - r.DeclinationDeg);
+        bool rising = ((Az % 360) + 360) % 360 < 180;
+        int year = _year;
+        var clock = Astronomy.Clock; var where = _where; var now = Astronomy.Now;
+        _ = Task.Run(() =>
+        {
+            var days = WhichDays.Sun(sun, lo, hi, year, clock, where, rising);
+            var (min, max) = WhichDays.SunExtremes(year, clock);
+            var reach = WhichDays.Moon(moon, now);
+            long day = (long)Math.Floor(now.Ut);
+            StandstillResult? next;
+            if (_standstill is { } c && c.Day == day && c.Where == where) next = c.Next;
+            else
+            {
+                try { next = TimeJumps.Standstill(true, now, where, true); } catch (InvalidOperationException) { next = null; }
+                _standstill = (day, where, next);
+            }
+            return new DaysResult(sun, lo, hi, rising, year, days, min, max, moon, reach, next, clock);
+        }).ContinueWith(t => InvokeAsync(() =>
+        {
+            if (run != _daysRun) return;
+            if (t.IsFaulted) { AppLog.Error("Sightline.WhichDays", t.Exception!); return; }
+            _days = t.Result; StateHasChanged();
+        }));
+    }
+
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    private static string DateOf(ObserverClock clock, SkyTime t) => AstroCalendar.DateText(clock.Local(t), false);
+
+    private RenderFragment DaysView() => __builder =>
+    {
+        if (_days is not { } d) { <div class="note-dim">Searching…</div> return; }
+        var cal = d.Clock.Local(Astronomy.Now).Calendar;
+        string ev = d.Rising ? "sunrise" : "sunset";
+        <div class="note-dim">Sun's centre at δ @Signed(d.Dec)° (range @Signed(d.Lo)° to @Signed(d.Hi)°) at @ev, in @AstroCalendar.YearText(d.Year)
+            (@(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @d.Clock.Offset(Astronomy.Now).Label):</div>
+        if (d.Sun.Count == 0)
+        {
+            <div class="sheet-row"><span class="k">No date</span><span class="v">the Sun's δ runs @Signed(d.SunMin)° to @Signed(d.SunMax)° this year</span></div>
+        }
+        SkyTime? shownFrom = null;
+        foreach (var m in d.Sun)
+        {
+            var local = d.Clock.Local(m.Event);
+            <div class="sheet-row" title="The @ev nearest in declination to the instant the Sun's centre has it (@DateOf(d.Clock, m.Crossing) @TimeText.Clock(d.Clock.Local(m.Crossing))). Sunrise and sunset are the almanac's (level horizon); over a raised skyline the Sun's δ differs by under 0.01°.">
+                <span class="k">@AstroCalendar.DateText(local, false) <small>@(m.HasEvent ? TimeText.Clock(local) : "no " + ev)</small></span>
+                <span class="v">δ @Signed(m.SunDecDeg)° · λ☉ @m.SunLonDeg.ToString("F2", Inv)°</span>
+            </div>
+            if (m.RangeFrom is { } f && m.RangeTo is { } to && shownFrom != f)
+            {
+                shownFrom = f;
+                <div class="note-dim">± range: @(ev)s from @DateOf(d.Clock, f) to @DateOf(d.Clock, to)@(m.TakesInSolstice ? " (takes in the solstice: the two dates run together)" : "")</div>
+            }
+            else if (m.RangeFrom is null)
+            {
+                <div class="note-dim">± range: no @ev falls inside it (it lasts under a day).</div>
+            }
+        }
+        var mr = d.Moon;
+        string verdict = mr.EveryMonth ? $"reached every month in every year of the 18.6-year cycle (|δ| ≤ ε − i = {mr.MinorLimitDeg.ToString("F2", Inv)}°)"
+            : mr.Never ? $"never in this era: beyond ε + i + 0.15° = {(mr.MajorLimitDeg + Archaeo.LunarInclinationWobble).ToString("F2", Inv)}°"
+            : mr.WobbleOnly ? $"only at a major standstill, in the months when the ±0.15° wobble adds to ε + i = {mr.MajorLimitDeg.ToString("F2", Inv)}° (near eclipse seasons)"
+            : $"reached only within about ±{mr.YearsEitherSide.ToString("F1", Inv)} years of each major standstill (mean model: monthly extremes ε + i·cos Ω, up to {mr.MajorLimitDeg.ToString("F2", Inv)}°; ±0.15° wobble on top)";
+        <div class="sheet-row" title="Geocentric declination of the Moon's centre (parallax-corrected) for the same part of the disc; ε is the mean obliquity at the shown date, i = 5.145°.">
+            <span class="k">Moon at δ @Signed(d.MoonDec)°</span><span class="v">@verdict</span>
+        </div>
+        if (d.Next is { } n)
+        {
+            <div class="note-dim">Next major standstill after the shown date: @DateOf(d.Clock, n.North.Time) (northern extreme δ @Signed(n.North.DeclinationDeg)°, southern @Signed(n.South.DeclinationDeg)° on @DateOf(d.Clock, n.South.Time)).</div>
+        }
+    };
 }

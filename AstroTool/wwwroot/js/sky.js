@@ -896,7 +896,7 @@
     // Marks are drawn first; labels are queued with a priority and placed afterwards, most important first
     // (Sun, Moon and planets > alignment lines > bright stars > tracks > other stars > hours > constellations > deep
     // sky), so a planet's name is never dropped in favour of a faint cluster's.
-    const PRI = { body: 0, archaeo: 1, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, cult: 6.5, look: 6.8, messier: 7, deep: 8 };
+    const PRI = { body: 0, archaeo: 1, mine: 1.5, star1: 2, track: 3, star: 4, moonlet: 4, hour: 5, con: 6, cult: 6.5, look: 6.8, messier: 7, deep: 8 };
     const labelPool = [], labelQ = [];
     const boxes = new Float32Array(4 * 1024);
     let boxN = 0;
@@ -1144,6 +1144,7 @@
         if (S.cat && limit > FAINT_FROM) { drawFaint(ctx, limit, match); lap('faint'); } else FS.shown = 0;
         ctx.globalAlpha = ink;
         if (f && S.opts.archaeo && f.archaeo) drawArchaeo(ctx, f.archaeo, sky);
+        if (f && S.opts.myLines && f.myLines) drawMyLines(ctx, f.myLines, sky);
         if (f && S.opts.paths) drawDailyPaths(ctx, f, sky);
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
         lap('lines');
@@ -2053,6 +2054,29 @@
                 ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
                 if (S.opts.labels && S.view.fov < 150)
                     queueLabel(PRI.archaeo, t.label, x, y, 4, moon ? 'rgba(226,232,248,0.96)' : 'rgba(255,212,120,0.98)', font, 11, 2);
+            }
+        }
+    }
+
+    // The user's own lines (Layers › My lines; Core SkyLines.Build): declination circles solid, azimuth lines dashed,
+    // altitude circles dotted, bearings to places dash-dot, each in its chosen colour. Labels queue just after the
+    // archaeo lines' and take the same "above the point, on a leader if crowded" placement, so the two sets share
+    // the space instead of overprinting.
+    const MINE_DASH = { dec: [], az: [8, 4], alt: [2, 4], bearing: [10, 3, 2, 3] };
+    function drawMyLines(ctx, lines, sky) {
+        const font = '500 11px ' + FONT;
+        for (const line of lines) {
+            const pts = [];
+            for (let i = 0; i < line.pts.length; i += 2) pts.push(refract(horVec(line.pts[i], line.pts[i + 1])));
+            const color = line.color || '#4fe0b6';
+            strokeCased(ctx, pts, color, 1.4, MINE_DASH[line.kind] || [], sky);
+            for (const t of line.ticks) {
+                const h = pts[t.i];
+                if (!h || !projHor(h[0], h[1], h[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
+                const x = P.x, y = P.y;
+                ctx.fillStyle = 'rgba(8,10,16,0.75)'; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.rect(x - 3, y - 3, 6, 6); ctx.fill(); ctx.stroke(); // square: not an archaeo ring
+                if (S.opts.labels && S.view.fov < 170) queueLabel(PRI.mine, t.label, x, y, 4, color, font, 11, 2);
             }
         }
     }
