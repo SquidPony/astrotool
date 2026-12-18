@@ -33,6 +33,7 @@ public class LocationService
     // ---------- the saved-site list ----------
 
     private SiteStore? _store;
+    private bool _storeFailed; // tried once this session and failed: not retried on every render
     private readonly object _storeGate = new();
 
     /// <summary>The site list, opened (and migrated) on first use; null only if the app's data folder cannot be used,
@@ -43,14 +44,14 @@ public class LocationService
         {
             lock (_storeGate)
             {
-                if (_store != null) return _store;
+                if (_store != null || _storeFailed) return _store;
                 try
                 {
                     Directory.CreateDirectory(FileSystem.AppDataDirectory); // the app's own folder; may not exist yet on Windows
                     _store = SiteStore.Open(FileSystem.AppDataDirectory, k => Preferences.Default.Get<string?>(k, null));
                     foreach (var n in _store.LoadNotes) AppLog.Info("Sites: " + n);
                 }
-                catch (Exception ex) { AppLog.Error("LocationService.OpenSites", ex); }
+                catch (Exception ex) { _storeFailed = true; AppLog.Error("LocationService.OpenSites", ex); }
                 return _store;
             }
         }
