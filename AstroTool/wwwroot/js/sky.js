@@ -2323,12 +2323,16 @@
     }
 
     // Layers › Skyline ± band: the profile's altitude ± (frame.horizonErr, per whole degree, -1 = not stated) as a faint
-    // band about the skyline, one quad per degree. Quads with a corner behind the viewer are skipped (horizonXY pulls
-    // such points in radially, which would smear them across the screen).
+    // band about the skyline, one quad per degree. Only quads with a corner close to the point straight behind the view
+    // are skipped: there the projection runs off to infinity (and horizonXY pulls points in radially), so a quad could
+    // smear across the screen. Such a corner is at least ~20 screen radii out, never on screen. (The cut used to be at
+    // 107 degrees from the view centre, which is on screen in a wide view looking steeply down, so the band ended in a
+    // straight edge there while the skyline went on; QA 2026-12-18.)
+    const BAND_BEHIND = -0.95;
     function bandXY(azDeg, altDeg) {
         const az = azDeg * DEG, alt = altDeg * DEG, c = Math.cos(alt);
         const f = cam.f;
-        if (c * Math.cos(az) * f[0] + c * Math.sin(az) * f[1] + Math.sin(alt) * f[2] < -0.3) return false;
+        if (c * Math.cos(az) * f[0] + c * Math.sin(az) * f[1] + Math.sin(alt) * f[2] < BAND_BEHIND) return false;
         return horizonXY(azDeg, altDeg);
     }
     function drawHorizonBand(ctx) {
