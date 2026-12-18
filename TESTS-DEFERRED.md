@@ -343,6 +343,18 @@ Sky-view checks assume the default site unless a line names another.
 - Which days? at a polar site (e.g. 75° N) in summer: "no sunrise" shown on the dates of the midnight Sun instead of a wrong time.
 - Which days? with the clock on a zone (not LMT) across a DST change: the dates and times follow the zone.
 
+### Mixed-source horizons (subagent, 2026-12-18; HorizonSourcesTests and TerrainHorizonTests pass; app not run)
+- Settings › Horizon profile: compute a terrain skyline and save; Horizon sources lists one terrain source "all round" with ± like "±0.01°–2.3° from the DEM's 16 m vertical error …".
+- Horizon sources › Add measured points: paste "92,1.8,0.02 / 95,2.1 / 98,1.9" with theodolite and ± 0.05 → a measured row "in force at 92°–98°"; the terrain row now reads "0°–92° and 98°–360°"; the sky view's skyline shows the measured bump with a 1° slope each side.
+- Paste a terrain CSV (from "Show as text") into the measured box: refused with the "third number … must be 0 to 10" message, nothing saved.
+- Remove… → Remove it on the measured row: the terrain skyline comes back there; on the base row with a measured row left: the measured points become the base, interpolated all round, and the message says so.
+- Recompute the terrain with a measured source present and Save: the message says one measured source was kept; Horizon sources still lists it on top. Same for Import horizon file › Use.
+- "Use this profile" with the text box unchanged after a mixed profile is saved: "Unchanged" message, the sources stay.
+- Restart the app: the mixed profile and its ± come back (preference and saved-site paths); Settings › Sites shows "horizon N points (mixed sources)" with N the merged point count.
+- Sightline: "Horizon altitude here" at an azimuth inside the measured span sets ± altitude to its ± (rounded up); changing the azimuth moves both; typing an altitude stops the link; the readout line names the source. Save to log → the field log note ends "altitude and ± from the horizon profile: measured with …", and the methods paragraph has the "read from that profile" sentence and the mixed-sources description.
+- Layers › Skyline ± band on, with a terrain profile: a faint band about the skyline, wide where the skyline is close; no smearing when looking straight up, down or behind; off by default; nothing drawn for a profile with no ±.
+- Export sites as KML with a mixed profile and import the file again: the profile comes back with its sources.
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.

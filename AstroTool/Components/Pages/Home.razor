@@ -139,6 +139,7 @@
                 <label><input type="checkbox" checked="@O.Daylight" @onchange="e => Set(() => O.Daylight = (bool)e.Value!)" /> Daylight and twilight</label>
                 <label title="When the Moon is up its light brightens the sky and hides the faint stars and the Milky Way: more near the Moon and near full Moon (Krisciunas and Schaefer's model)"><input type="checkbox" checked="@O.Moonlight" @onchange="e => Set(() => O.Moonlight = (bool)e.Value!)" /> Moonlight</label>
                 <label><input type="checkbox" checked="@O.Ground" @onchange="e => Set(() => O.Ground = (bool)e.Value!)" /> Ground</label>
+                <label title="A faint band along the skyline showing its altitude ± where the profile's source states one (Settings › Horizon sources): wide where a terrain skyline is close, narrow where it was measured. Drawn with the ground."><input type="checkbox" checked="@O.HorizonBand" @onchange="e => Set(() => O.HorizonBand = (bool)e.Value!)" /> Skyline ± band</label>
                 <label><input type="checkbox" checked="@O.Refraction" @onchange="e => Set(() => O.Refraction = (bool)e.Value!)" /> Atmospheric refraction</label>
             </div>
             <div class="row">
@@ -572,6 +573,7 @@
             if (ReferenceEquals(frame.Track, _sent.Track)) same.Add("track");
             if (ReferenceEquals(frame.Archaeo, _sent.Archaeo)) same.Add("archaeo");
             if (ReferenceEquals(frame.Horizon, _sent.Horizon)) same.Add("horizon");
+            if (ReferenceEquals(frame.HorizonErr, _sent.HorizonErr)) same.Add("horizonErr");
             if (ReferenceEquals(frame.Extinction, _sent.Extinction)) same.Add("extinction");
             if (ReferenceEquals(frame.MyLines, _sent.MyLines)) same.Add("myLines");
         }
@@ -581,6 +583,7 @@
             Track = same.Contains("track") ? null : frame.Track,
             Archaeo = same.Contains("archaeo") ? null : frame.Archaeo,
             Horizon = same.Contains("horizon") ? null : frame.Horizon,
+            HorizonErr = same.Contains("horizonErr") ? null : frame.HorizonErr,
             Extinction = same.Contains("extinction") ? null : frame.Extinction,
             MyLines = same.Contains("myLines") ? null : frame.MyLines,
             Same = same.ToArray(),

@@ -139,6 +139,7 @@
             <button class="btn-astro" @onclick="ClearHorizon">Flat horizon</button>
         </div>
         @if (_horizonMessage != null) { <div class="note @(_horizonError ? "err" : "")">@_horizonMessage</div> }
+        <AstroTool.Components.Settings.HorizonSourcesPanel Saved="OnTerrainSaved" />
         <AstroTool.Components.Settings.TerrainHorizonPanel Saved="OnTerrainSaved" ShowText="ShowTerrainText" />
         <AstroTool.Components.Settings.HorizonExchange Saved="OnTerrainSaved" />
     </section>
@@ -320,6 +321,14 @@
     {
         try
         {
+            // The box still shows the saved profile's merged points: saving them again would flatten its sources (and
+            // their ±) into one typed source, so leave it as it is.
+            if (Astronomy.Horizon is { } cur && _horizonText.Trim() == cur.ToText().Trim())
+            {
+                _horizonError = false;
+                _horizonMessage = "Unchanged: this is the saved profile.";
+                return;
+            }
             // HeyWhatsThat's CSV pasted whole: its first two columns are bin and azimuth, so read it by its header.
             var p = AstroTool.Core.Sky.HorizonFiles.LooksLikeHeyWhatsThat(_horizonText)
                 ? AstroTool.Core.Sky.HorizonFiles.ReadText("pasted text", _horizonText, DateTime.UtcNow).Profile
@@ -328,7 +337,7 @@
             Places.SetHorizon(p, p.Source ?? (AstroTool.Core.Sky.HorizonProfile.LooksComputedFromTerrain(_horizonText)
                 ? "terrain model: AWS Terrain Tiles (Terrarium), CSV from the terrain tool" : AstroTool.Core.Sky.SightlineMethods.TypedHorizon));
             _horizonError = false;
-            _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}.";
+            _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}. This replaces the whole profile; to add measured points on top of it, use Horizon sources below.";
         }
         catch (Exception ex) { _horizonError = true; _horizonMessage = ex.Message; }
     }

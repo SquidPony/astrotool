@@ -35,7 +35,7 @@
         <button class="btn-astro" @onclick="UseView">Use view centre</button>
         @if (Astronomy.Horizon is { } hp)
         {
-            <button class="btn-astro" @onclick="() => { Alt = Math.Round(hp.AltitudeAt(Az), 2); Compute(); }">Horizon altitude here</button>
+            <button class="btn-astro" title="The saved profile's altitude at this azimuth and, where its source states one, its ±; they follow the azimuth until you type an altitude or ±" @onclick="() => UseHorizon(hp)">Horizon altitude here</button>
         }
         <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((Az, Alt))">Look there</button>
         <button class="btn-astro" @onclick="Save">Save to log</button>
@@ -44,6 +44,10 @@
             <button class="btn-astro" title="Standard-atmosphere pressure at the site's height (@Astronomy.Where.HeightM.ToString("F0") m)" @onclick="UseSitePressure">Pressure for site height</button>
         }
     </div>
+    @if (SkylineHere() is { } skyline)
+    {
+        <div class="note-dim" title="The source in force at this azimuth (Settings › Horizon sources)">@skyline</div>
+    }
     @if (_saved != null) { <div class="note">@_saved</div> }
     @if (_result != null)
     {
@@ -127,6 +131,8 @@
     {
         string note = Pressure is null && Temperature is null ? ""
             : $"refraction for {(Pressure ?? Archaeo.StandardPressureHPa):F0} hPa, {(Temperature ?? Archaeo.StandardTemperatureC):F0} C";
+        if (_linked && Alt == _linkedAlt && AltErr == _linkedErr && Astronomy.Horizon is { } hz)
+            note = (note.Length > 0 ? note + "; " : "") + HorizonSources.FromProfileNote + ": " + (hz.At(Az).Source ?? "source not recorded");
         var method = AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy);
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), "manual", note, Pressure, Temperature, method);
         Log.Add(m);
@@ -160,8 +166,42 @@
 
     private void UseView() { Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2); Compute(); }
 
+    // Horizon altitude here: the profile's altitude and ± (feature-gaps 2026-12 item 12) stay linked to the azimuth until
+    // the altitude or its ± is typed over (or the profile goes).
+    private bool _linked;
+    private double _linkedAlt, _linkedErr;
+
+    private string? SkylineHere()
+    {
+        if (Astronomy.Horizon is not { } hp) return null;
+        var r = hp.At(Az);
+        string err = r.Err is { } e ? "± " + e.ToString(e < 0.1 ? "0.###" : "0.##") + "°" : "(± not stated)";
+        return $"Skyline at {((Az % 360 + 360) % 360):F1}°: {r.Alt:F2}° {err} · {r.Source ?? "source not recorded"}" + (_linked ? " · in use above" : "");
+    }
+
+    private void UseHorizon(HorizonProfile hp)
+    {
+        _linked = true;
+        Pull(hp);
+        Compute();
+    }
+
+    private void Pull(HorizonProfile hp)
+    {
+        var r = hp.At(Az);
+        Alt = Math.Round(r.Alt, 2);
+        // Rounded up, so the ± is never smaller than the source states.
+        if (r.Err is { } e) AltErr = Math.Ceiling(e * 1000 - 1e-6) / 1000;
+        _linkedAlt = Alt; _linkedErr = AltErr;
+    }
+
     private void Compute()
     {
+        if (_linked)
+        {
+            if (Astronomy.Horizon is not { } hp || Alt != _linkedAlt || AltErr != _linkedErr) _linked = false;
+            else Pull(hp);
+        }
         _where = Astronomy.Where;
         _result = Archaeo.Sightline(Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), _where, Astronomy.Now,
             Pressure is > 0 ? Pressure : null, Temperature);

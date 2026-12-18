@@ -2311,7 +2311,37 @@
         ctx.lineJoin = 'round';
         ctx.strokeStyle = sky.day > 0.5 ? 'rgba(214,226,190,0.95)' : 'rgba(168,192,140,0.9)'; ctx.lineWidth = HZ.profile ? 1.5 : 1.2;
         ctx.stroke();
+        if (S.opts.horizonBand && HZ.profile) drawHorizonBand(ctx);
         ctx.globalAlpha = 1;
+    }
+
+    // Layers › Skyline ± band: the profile's altitude ± (frame.horizonErr, per whole degree, -1 = not stated) as a faint
+    // band about the skyline, one quad per degree. Quads with a corner behind the viewer are skipped (horizonXY pulls
+    // such points in radially, which would smear them across the screen).
+    function bandXY(azDeg, altDeg) {
+        const az = azDeg * DEG, alt = altDeg * DEG, c = Math.cos(alt);
+        const f = cam.f;
+        if (c * Math.cos(az) * f[0] + c * Math.sin(az) * f[1] + Math.sin(alt) * f[2] < -0.3) return false;
+        return horizonXY(azDeg, altDeg);
+    }
+    function drawHorizonBand(ctx) {
+        const err = S.frame && S.frame.horizonErr;
+        if (!err || err.length < 361) return;
+        const m = 60, W = S.w + m, H = S.h + m;
+        ctx.beginPath();
+        for (let a = 0; a < 360; a++) {
+            const e0 = err[a], e1 = err[a + 1];
+            if (!(e0 > 0) || !(e1 > 0)) continue;
+            const h0 = HZ.alt[a], h1 = HZ.alt[a + 1];
+            if (!bandXY(a, h0 + e0)) continue; const x0 = P.x, y0 = P.y;
+            if (!bandXY(a + 1, h1 + e1)) continue; const x1 = P.x, y1 = P.y;
+            if (!bandXY(a + 1, h1 - e1)) continue; const x2 = P.x, y2 = P.y;
+            if (!bandXY(a, h0 - e0)) continue; const x3 = P.x, y3 = P.y;
+            if (Math.max(x0, x1, x2, x3) < -m || Math.min(x0, x1, x2, x3) > W || Math.max(y0, y1, y2, y3) < -m || Math.min(y0, y1, y2, y3) > H) continue;
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath();
+        }
+        ctx.fillStyle = 'rgba(255,214,120,0.16)';
+        ctx.fill('nonzero');
     }
 
     // Camera mode: the site's skyline as a bright outline to hold against the real one in the picture. Uses the
