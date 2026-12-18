@@ -798,6 +798,12 @@
         _ => _camera ? "Auto" : _chart switch { Chart.Table => "Auto: table", Chart.Overhead => "Auto: overhead", _ => "Auto: held up" },
     };
 
+    private static void KeepAwake(bool on)
+    {
+        try { MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = on); }
+        catch (Exception ex) { AppLog.Error("Sky.KeepAwake", ex); }
+    }
+
     private void HideControls() { _clean = true; _panel = Panel.None; _modeMenu = false; }
     private static bool CameraSupported => DeviceInfo.Current.Platform == DevicePlatform.Android;
     private double TopAz => ((_view.Az + 180) % 360 + 360) % 360; // table chart: view azimuth = top of phone + 180
@@ -819,6 +825,7 @@
             var l = Astronomy.Location;
             Sensors.OnOrientationChanged += OnAttitude;
             Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters);
+            KeepAwake(true); // field use: the screen must not sleep while the phone is held up or lies on a table
             // The camera was on when the live sky was last left: open it again (asks for the permission if needed).
             if (CameraSupported && Sensors.CameraOn) { Sensors.CameraOn = false; await ToggleCamera(); }
             if (!_liveHintShown)
@@ -831,6 +838,7 @@
         {
             Sensors.OnOrientationChanged -= OnAttitude;
             Sensors.Stop();
+            KeepAwake(false);
             if (_camera) await StopCamera();
             _chart = Chart.None;
             _matching = false;
@@ -998,7 +1006,7 @@
         _cts.Cancel();
         Astronomy.Changed -= OnClockChanged;
         PerfLog.Stopping -= OnAppStopping;
-        if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); }
+        if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); KeepAwake(false); }
         if (Current == this) Current = null;
         try { await JS.InvokeVoidAsync("AstroTool.sky.dispose"); } catch (JSDisconnectedException) { }
         _ref?.Dispose();
