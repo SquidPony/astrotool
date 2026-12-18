@@ -48,7 +48,7 @@ public static class MethodsParagraph
         // ---- uncertainties
         string az = Range(list.Select(m => m.AzimuthErrDeg)), alt = Range(list.Select(m => m.AltitudeErrDeg));
         string unc = $"Stated uncertainties are ±{az} in azimuth and ±{alt} in apparent altitude; each declination range is the extreme of the nine combinations of azimuth and altitude at their stated value and at ± their uncertainty.";
-        if (list.Any(m => SightlineMethods.IsPhone(m.Method?.Kind)))
+        if (list.Any(m => m.Method?.Kind is SightlineMethods.PhoneSensor or SightlineMethods.PhoneSunCalibrated))
             unc += $" For phone readings AstroTool sets ±{SightlineMethods.PhoneCorrectedAzErrDeg:0.0}° in azimuth after a compass correction, ±{SightlineMethods.PhoneUncorrectedAzErrDeg:0.0}° without one, and ±{SightlineMethods.PhoneAltErrDeg:0.0}° in altitude: working figures for a phone's sensors, not a measured scatter.";
         s.Add(unc);
 
@@ -71,14 +71,15 @@ public static class MethodsParagraph
         return string.Join(" ", s);
     }
 
-    // Order: phone, instrument, map, other, not recorded.
+    // Order: phone compass, phone gyro, instrument, map, other, not recorded.
     private static int KindGroup(SightlineMethod? m) => m?.Kind switch
     {
         null => 9,
         SightlineMethods.PhoneSensor or SightlineMethods.PhoneSunCalibrated => 0,
-        SightlineMethods.Instrument => 1,
-        SightlineMethods.Map => 2,
-        _ => 3,
+        SightlineMethods.PhoneGyro => 1,
+        SightlineMethods.Instrument => 2,
+        SightlineMethods.Map => 3,
+        _ => 4,
     };
 
     private static IEnumerable<string> KindSentences(int group, List<Measurement> g, int total)
@@ -101,13 +102,22 @@ public static class MethodsParagraph
                 yield return CorrectionSentence(g);
                 break;
             case 1:
+                yield return $"Azimuths and altitudes{forN} were read in AstroTool's live sky view from the gyroscope-based orientation of a smartphone " +
+                             $"aimed at the skyline (Android's game rotation vector: gyroscope and accelerometer, no magnetometer; phone: {Instruments("model not recorded")}), " +
+                             "its heading anchored on a known direction; no magnetic declination was involved.";
+                var anchors = g.Select(m => m.Method?.CorrectionSource).Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!).Distinct().ToList();
+                yield return anchors.Count == 0 ? "The anchor of the gyro heading was not recorded."
+                    : "Anchors as recorded: " + string.Join("; ", anchors.Take(6)) + (anchors.Count > 6 ? $"; and {anchors.Count - 6} more" : "") + ".";
+                yield return $"The azimuth uncertainty of these readings is the anchor's own ± combined with an assumed gyroscope drift of {GyroHeading.DriftDegPerMinute.ToString("0.0", Inv)}° per minute since the anchor (or a larger measured one) and {(GyroHeading.TurnShare * 100).ToString("0", Inv)}% of the turn since it: a working model, not a measured scatter.";
+                break;
+            case 2:
                 yield return $"Azimuths{forN} were read from an instrument ({Instruments("not recorded")}) and entered by hand as true azimuths, with their apparent altitudes.";
                 yield return MagneticSentence(g, phone: false);
                 break;
-            case 2:
+            case 3:
                 yield return $"Azimuths{forN} were measured on maps or imagery (source: {Instruments("source and image date not recorded")}).";
                 break;
-            case 3:
+            case 4:
                 yield return $"Azimuths{forN} were obtained by another method ({Instruments("not described")}).";
                 break;
             default:

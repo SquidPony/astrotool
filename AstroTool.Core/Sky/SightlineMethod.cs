@@ -11,8 +11,8 @@ namespace AstroTool.Core.Sky;
 /// </summary>
 public sealed record SightlineMethod
 {
-    /// <summary>One of <see cref="SightlineMethods"/>' kinds (phone-sensor, phone-sun-calibrated, instrument, map,
-    /// other). An unknown kind from a newer file is kept as it is and treated as "other".</summary>
+    /// <summary>One of <see cref="SightlineMethods"/>' kinds (phone-sensor, phone-sun-calibrated, phone-gyro, instrument,
+    /// map, other). An unknown kind from a newer file is kept as it is and treated as "other".</summary>
     public string Kind { get; init; } = SightlineMethods.Other;
 
     /// <summary>The phone's maker and model for phone readings; the instrument (compass, theodolite, total station) for a
@@ -57,6 +57,9 @@ public static class SightlineMethods
 {
     public const string PhoneSensor = "phone-sensor";
     public const string PhoneSunCalibrated = "phone-sun-calibrated";
+    /// <summary>Heading from the phone's gyroscope (game rotation vector, no magnetometer) anchored on a known direction;
+    /// the anchor and the minutes since it are in <see cref="SightlineMethod.CorrectionSource"/>.</summary>
+    public const string PhoneGyro = "phone-gyro";
     public const string Instrument = "instrument";
     public const string Map = "map";
     public const string Other = "other";
@@ -69,19 +72,20 @@ public static class SightlineMethods
     public const string NoCorrection = "none";
 
     /// <summary>The kinds in the order a picker shows them.</summary>
-    public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, Instrument, Map, Other };
+    public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, Other };
 
     public static string Label(string? kind) => kind switch
     {
         PhoneSensor => "Phone sensor",
         PhoneSunCalibrated => "Phone, Sun-calibrated compass",
+        PhoneGyro => "Phone, gyro heading (no compass)",
         Instrument => "Instrument reading, typed in",
         Map => "Map or imagery",
         null or "" => "Not recorded",
         _ => "Other",
     };
 
-    public static bool IsPhone(string? kind) => kind is PhoneSensor or PhoneSunCalibrated;
+    public static bool IsPhone(string? kind) => kind is PhoneSensor or PhoneSunCalibrated or PhoneGyro;
 
     // ±: a phone compass outdoors scatters 2–3° against a conventional one (Tavani 2022, Geospatial Research tests in
     // docs/research/app-survey-2026-12/archaeo-tools.md); a Sun sight or a skyline match brings it to about 1° at best.
@@ -89,10 +93,12 @@ public static class SightlineMethods
     public const double PhoneCorrectedAzErrDeg = 1.0, PhoneUncorrectedAzErrDeg = 2.0, PhoneAltErrDeg = 0.5;
 
     /// <summary>The ± (azimuth, altitude) a method implies, or the defaults given when it implies none (typed
-    /// readings: the observer states their own).</summary>
+    /// readings: the observer states their own; a gyro heading's azimuth ± grows with the time since its anchor and is
+    /// recorded with the sightline, so it takes the default too).</summary>
     public static (double AzErrDeg, double AltErrDeg) Errors(SightlineMethod? m, double defaultAzErr, double defaultAltErr)
     {
         if (m is null || !IsPhone(m.Kind)) return (defaultAzErr, defaultAltErr);
+        if (m.Kind == PhoneGyro) return (defaultAzErr, PhoneAltErrDeg);
         bool corrected = m.HeadingCorrectionDeg is { } h && Math.Abs(h) > 1e-9;
         return (corrected ? PhoneCorrectedAzErrDeg : PhoneUncorrectedAzErrDeg, PhoneAltErrDeg);
     }
@@ -100,24 +106,28 @@ public static class SightlineMethods
     /// <summary>
     /// The method of a sightline read from the phone's sensors, from what the app knew at that moment. Kind is
     /// Sun-calibrated only when the heading correction in use came from a Sun sight; a correction whose origin was
-    /// not kept (set by an older version) is recorded as "source not recorded".
+    /// not kept (set by an older version) is recorded as "source not recorded". With <paramref name="gyroHeading"/> (the
+    /// anchor text from <see cref="GyroHeading.MethodText"/>) the heading came from the gyro: kind phone-gyro, and no
+    /// magnetic model, declination or compass correction is recorded, because none was used.
     /// </summary>
     public static SightlineMethod ForPhone(string? device, string? magneticModel, double magneticDeclinationDeg,
         double headingCorrectionDeg, string? headingOrigin, double tiltCorrectionDeg, string? tiltOrigin,
-        string? positionSource, double? gpsAccuracyM, string? horizonSource, string? appVersion)
+        string? positionSource, double? gpsAccuracyM, string? horizonSource, string? appVersion, string? gyroHeading = null)
     {
-        bool heading = Math.Abs(headingCorrectionDeg) > 1e-9, tilt = Math.Abs(tiltCorrectionDeg) > 1e-9;
+        bool gyro = !string.IsNullOrWhiteSpace(gyroHeading);
+        bool heading = !gyro && Math.Abs(headingCorrectionDeg) > 1e-9, tilt = Math.Abs(tiltCorrectionDeg) > 1e-9;
         var parts = new List<string>();
+        if (gyro) parts.Add("heading: " + gyroHeading!.Trim());
         if (heading) parts.Add("heading: " + (string.IsNullOrWhiteSpace(headingOrigin) ? "source not recorded" : headingOrigin.Trim()));
         if (tilt) parts.Add("tilt: " + (string.IsNullOrWhiteSpace(tiltOrigin) ? "source not recorded" : tiltOrigin.Trim()));
         bool sun = heading && headingOrigin is { } o && o.TrimStart().StartsWith("Sun sight", StringComparison.OrdinalIgnoreCase);
         return new SightlineMethod
         {
-            Kind = sun ? PhoneSunCalibrated : PhoneSensor,
+            Kind = gyro ? PhoneGyro : sun ? PhoneSunCalibrated : PhoneSensor,
             Instrument = Blank(device),
-            MagneticModel = Blank(magneticModel),
-            MagneticDeclinationDeg = magneticDeclinationDeg,
-            HeadingCorrectionDeg = headingCorrectionDeg,
+            MagneticModel = gyro ? null : Blank(magneticModel),
+            MagneticDeclinationDeg = gyro ? null : magneticDeclinationDeg,
+            HeadingCorrectionDeg = gyro ? null : headingCorrectionDeg,
             TiltCorrectionDeg = tiltCorrectionDeg,
             CorrectionSource = parts.Count == 0 ? NoCorrection : string.Join("; ", parts),
             PositionSource = Blank(positionSource),

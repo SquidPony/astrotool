@@ -278,14 +278,40 @@ public static class SkyCalibration
     public static IReadOnlyList<CalibrationTarget> Candidates(SkyTime t, GeoLocation where, double az, double alt, int max = 3)
     {
         var list = new List<CalibrationTarget>();
+        foreach (var (o, sunMoon) in Eligible(t, where))
+        {
+            double sep = SeparationDeg(o.AzimuthDeg, o.AltitudeDeg, az, alt);
+            if (sep <= (sunMoon ? SunMoonRadiusDeg : SearchRadiusDeg)) list.Add(o with { SeparationDeg = sep });
+        }
+        return list.OrderBy(c => c.SeparationDeg).Take(max).ToList();
+    }
+
+    /// <summary>
+    /// Objects at about the crosshair's altitude, whatever their azimuth, for when the heading is not known at all (a gyro
+    /// heading not yet anchored on a phone without a usable compass). <see cref="CalibrationTarget.SeparationDeg"/> is the
+    /// altitude difference; nearest in altitude first, then brightest. The user must confirm the name.
+    /// </summary>
+    public static IReadOnlyList<CalibrationTarget> CandidatesAtAltitude(SkyTime t, GeoLocation where, double alt,
+        double toleranceDeg = 4, int max = 4) =>
+        Eligible(t, where)
+            .Select(x => x.Target with { SeparationDeg = Math.Abs(x.Target.AltitudeDeg - alt) })
+            .Where(c => c.SeparationDeg <= toleranceDeg)
+            .OrderBy(c => Math.Round(c.SeparationDeg, 1)).ThenBy(c => c.Magnitude ?? 99)
+            .Take(max).ToList();
+
+    /// <summary>The Sun, Moon, Mercury to Saturn and (with the Sun down) stars of V ≤ <see cref="StarMagnitudeLimit"/> that
+    /// are up now; SeparationDeg is 0 here.</summary>
+    private static IEnumerable<(CalibrationTarget Target, bool SunMoon)> Eligible(SkyTime t, GeoLocation where)
+    {
         bool sunUp = false;
+        var list = new List<(CalibrationTarget, bool)>();
         foreach (var b in SkyEngine.Bodies)
         {
             bool sunMoon = b.Id is "sun" or "moon";
             if (!sunMoon && Array.IndexOf(Planets, b.Id) < 0) continue;
             var p = SkyEngine.Place(b, t, where);
             if (b.Id == "sun") sunUp = p.AltitudeDeg > 0;
-            Add(list, b.Id, b.Name, b.Kind, p.AzimuthDeg, p.AltitudeDeg, p.Magnitude, az, alt, sunMoon ? SunMoonRadiusDeg : SearchRadiusDeg);
+            if (p.AltitudeDeg >= -0.5) list.Add((new CalibrationTarget(b.Id, b.Name, b.Kind, p.AzimuthDeg, p.AltitudeDeg, p.Magnitude, 0), sunMoon));
         }
         if (!sunUp)
         {
@@ -294,18 +320,11 @@ public static class SkyCalibration
             {
                 if (s.VMag > StarMagnitudeLimit) break; // brightest first
                 var p = proj.Project(s);
-                Add(list, s.Id, s.DisplayName, SkyObjectKind.Star, p.AzDeg, p.AltDeg, s.VMag, az, alt, SearchRadiusDeg);
+                // -0.5°: set (the Sun's upper limb is still up at -0.5°)
+                if (p.AltDeg >= -0.5) list.Add((new CalibrationTarget(s.Id, s.DisplayName, SkyObjectKind.Star, p.AzDeg, p.AltDeg, s.VMag, 0), false));
             }
         }
-        return list.OrderBy(c => c.SeparationDeg).Take(max).ToList();
-    }
-
-    private static void Add(List<CalibrationTarget> list, string id, string name, SkyObjectKind kind, double az, double alt,
-        double? mag, double atAz, double atAlt, double radius)
-    {
-        if (alt < -0.5) return; // set (the Sun's upper limb is still up at -0.5°)
-        double sep = SeparationDeg(az, alt, atAz, atAlt);
-        if (sep <= radius) list.Add(new CalibrationTarget(id, name, kind, az, alt, mag, sep));
+        return list;
     }
 
     /// <summary>
