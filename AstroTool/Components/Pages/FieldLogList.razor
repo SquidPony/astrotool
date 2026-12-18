@@ -187,7 +187,7 @@
 {
     <div class="row">
         <button class="btn-astro" @onclick="WriteParagraph" title="A methods paragraph for a paper, from what the ticked sightlines recorded (all of them if none is ticked)">Methods paragraph (@(_selected.Count == 0 ? "all" : _selected.Count + " ticked"))</button>
-        @if (_selected.Count > 0) { <button class="btn-astro" @onclick="() => _selected.Clear()">Untick all</button> }
+        @if (_selected.Count > 0) { <button class="btn-astro" @onclick="UntickAll">Untick all</button> }
     </div>
 }
 @if (_paragraph != null)
@@ -219,7 +219,10 @@
     private double _azErr, _altErr;
     private double? _declination, _gpsAcc;
 
-    private void Toggle(Measurement m, bool on) { if (on) _selected.Add(m); else _selected.Remove(m); }
+    // An open methods paragraph follows the ticks, so it never shows text for a selection that is no longer ticked.
+    private void Toggle(Measurement m, bool on) { if (on) _selected.Add(m); else _selected.Remove(m); RefreshParagraph(); }
+    private void UntickAll() { _selected.Clear(); RefreshParagraph(); }
+    private void RefreshParagraph() { if (_paragraph != null) WriteParagraph(); }
 
     private async Task Delete(Measurement m)
     {

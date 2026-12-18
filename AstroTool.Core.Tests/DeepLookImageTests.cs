@@ -312,6 +312,10 @@ public sealed class DeepLookImageTests : IDisposable
         var src = new DeepLookImageSource(new HttpClient(new SlowHandler()), _cache) { Timeout = TimeSpan.FromMilliseconds(100) };
         var r = await src.GetAsync(Url);
         Assert.Equal(SurveyImageStatus.NeedsInternet, r.Status);
+        // The caller's cancel must be the only thing that can end this call. With the 100 ms limit still set, a loaded
+        // machine could run the limit's timer callback before the caller's 50 ms one (both due, thread pool order),
+        // and the call then honestly reported a time-out instead of throwing (the flaky failure, 2026-12-18).
+        src.Timeout = TimeSpan.FromMinutes(10);
         using var cts = new CancellationTokenSource(50);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => src.GetAsync(Url, ct: cts.Token));
         Assert.Empty(Directory.GetFiles(_cache));

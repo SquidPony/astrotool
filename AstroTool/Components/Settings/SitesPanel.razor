@@ -44,7 +44,10 @@
                         <select class="astro-input" @bind="_editTz">
                             <option value="">(this device's)</option>
                             @foreach (var z in Zones) { <option value="@z.Id">@z.DisplayName</option> }
-                            @if (!string.IsNullOrEmpty(_editTz) && Zones.All(z => z.Id != _editTz)) { <option value="@_editTz">@_editTz</option> }
+                            @* The site's own zone stays in the list when the device's list lacks it (an IANA id such as
+                               Europe/London on Windows, LMT, a fixed offset), so it can be chosen again after trying
+                               another (QA 2026-12-18). *@
+                            @foreach (var id in ExtraZones()) { <option value="@id">@ZoneLabel(id)</option> }
                         </select>
                     </label>
                     <label class="full">Notes<textarea class="astro-input" rows="3" @bind="_editNotes"></textarea></label>
@@ -106,7 +109,7 @@
     private static List<TimeZoneInfo>? _zones;
     private static List<TimeZoneInfo> Zones => _zones ??= TimeZoneInfo.GetSystemTimeZones().OrderBy(z => z.BaseUtcOffset).ThenBy(z => z.DisplayName).ToList();
 
-    private string? _editId, _deleteId, _editName, _editTz, _editNotes;
+    private string? _editId, _deleteId, _editName, _editTz, _editNotes, _editOrigTz;
     private double _editHeight;
     private string? _message, _transferMessage, _importName;
     private bool _error, _transferError, _busy;
@@ -146,6 +149,21 @@
         _deleteId = null;
         _editId = s.Id;
         (_editName, _editHeight, _editTz, _editNotes) = (s.Name, s.HeightM, s.TimeZoneId ?? "", s.Notes ?? "");
+        _editOrigTz = s.TimeZoneId;
+    }
+
+    // Zone ids to offer besides the device's list: the site's saved one and the one chosen now, when not in that list.
+    private IEnumerable<string> ExtraZones()
+    {
+        foreach (var id in new[] { _editOrigTz, _editTz }.Distinct())
+            if (!string.IsNullOrEmpty(id) && Zones.All(z => z.Id != id)) yield return id;
+    }
+
+    private static string ZoneLabel(string id)
+    {
+        if (LocalTimeZones.Create(id) is { } local) return local.DisplayName;
+        try { return $"{id} ({TimeZoneInfo.FindSystemTimeZoneById(id).DisplayName})"; }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) { return $"{id} (not known on this device)"; }
     }
 
     private async Task SaveEdit()

@@ -7,7 +7,7 @@
 @* The horizon profile's sources inside Settings' horizon-profile card (feature-gaps 2026-12 item 12): which source is in
    force over which azimuths and with what ±; measured points added on top of a terrain or imported skyline; a source
    removed. Core: AstroTool.Core/Sky/HorizonSources.cs and HorizonProfile. *@
-<details class="manual" id="horizon-sources" open="@(SourceCount > 1)">
+<details class="manual" id="horizon-sources" open="@(SourceCount > 1 || _keepOpen)">
     <summary>Horizon sources@(SourceCount > 0 ? $" ({SourceCount})" : "")</summary>
     <div class="note-dim">
         Horizon methods disagree, most of all close in (Zotti et al. 2021), so each part of the skyline keeps where it came
@@ -104,6 +104,9 @@
     private string? _message;
     private bool _error;
     private int _confirm = -1;
+    // Once the owner has added or removed a source here the panel stays open, even when only one source is left (a
+    // Remove that left one used to fold it shut under her; QA 2026-12-18).
+    private bool _keepOpen;
 
     private int SourceCount => Astronomy.Horizon?.Layers.Count ?? 0;
     private string PlaceName =>Astronomy.Location.Name is { Length: > 0 } n ? n : "this place";
@@ -127,6 +130,7 @@
     private async Task Add()
     {
         _message = null;
+        _keepOpen = true;
         try
         {
             var pts = HorizonLayer.ParsePoints(_text);
@@ -151,6 +155,7 @@
     private async Task Remove(int index)
     {
         _confirm = -1;
+        _keepOpen = true;
         if (Astronomy.Horizon is not { } hp || index >= hp.Layers.Count) return;
         var l = hp.Layers[index];
         var next = hp.WithoutLayer(index);
