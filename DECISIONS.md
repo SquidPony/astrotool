@@ -3273,3 +3273,16 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   for a file Restore would refuse; the backup is also refused if it reads back a different number of sightlines. The
   "last backup" note takes its sightline keys from the file as read back, not from the screen. Backup messages now show
   the manifest's notes.
+- **#2 Calibration stays with its device.** `BackupKeys.DeviceBound` names the settings that calibrate one phone's
+  sensors: `sensor.headingCorrection`, `.altitudeCorrection`, `.rollCorrection`, `.headingCorrectionOrigin`,
+  `.tiltCorrectionOrigin`, `.calibration`, `camera.scale`, and `sensor.headingSource` (compass or gyro, chosen for that
+  phone's sensors; gyro anchors are not persisted, so there is nothing else). They are still backed up, but Add and
+  Replace set them only when the backup's new `manifest.deviceId` equals this device's; otherwise this device keeps its
+  own (Replace neither sets nor removes them) and the preview says "Sensor calibration … left out, because the backup
+  was made on another device (…)" or "does not say which device it was made on" (every backup before this fix). The
+  model string in `manifest.device` was not used for the match: the likely replacement for a lost phone is the same
+  model. The identity is a hash of ANDROID_ID on Android (survives a reinstall, differs on another phone, not copied by
+  Android's own app-data backup) and elsewhere a random id under `device.id.v1`, which is never backed up. After a
+  restore `SensorService.ReloadCorrections` re-reads the corrections, so the live sky applies what Settings shows at
+  once. Remaining gap, not changed here: `android:allowBackup="true"` lets Android's own backup carry all preferences,
+  calibration included, to a new phone restored from a Google account.

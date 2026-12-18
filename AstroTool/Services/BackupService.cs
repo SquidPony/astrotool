@@ -82,6 +82,8 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
         (places.Store ?? throw new InvalidOperationException("The saved-site list cannot be used on this device.")).ReplaceAll(book);
 
     public string PhotoFolder => SightlinePhotoService.Folder;
+
+    public string DeviceId => BackupService.DeviceId();
 }
 
 /// <summary>
@@ -92,7 +94,7 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
 /// copy of the phone's data goes into the app's own <c>backups</c> folder first. Afterwards the services that hold
 /// data in memory read it again.
 /// </summary>
-public sealed class BackupService(MeasurementStore log, SkySettings sky, LocationService places, AstronomyService astro, AlertService alerts)
+public sealed class BackupService(MeasurementStore log, SkySettings sky, LocationService places, AstronomyService astro, AlertService alerts, SensorService sensors)
 {
     public const string SafetyFolderName = "backups";
 
@@ -118,11 +120,37 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
         catch (Exception) { return "unknown device"; }
     }
 
+    /// <summary>
+    /// An opaque identity of this device for <see cref="BackupManifest.DeviceId"/> (review 2 #2): on Android a hash of the
+    /// app's ANDROID_ID (kept across reinstalls, different on another phone even of the same model, and not carried by
+    /// Android's own app-data backup, which would copy a stored id along with the calibrations); elsewhere a random id
+    /// kept under <see cref="BackupKeys.DeviceIdKey"/> (never backed up). "" when neither can be had.
+    /// </summary>
+    public static string DeviceId()
+    {
+        try
+        {
+#if ANDROID
+            string? id = Android.Provider.Settings.Secure.GetString(Android.App.Application.Context.ContentResolver, Android.Provider.Settings.Secure.AndroidId);
+            if (!string.IsNullOrEmpty(id))
+                return "a-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("astrotool-backup-device:" + id)))[..20];
+#endif
+            string? kept = Preferences.Default.Get<string?>(BackupKeys.DeviceIdKey, null);
+            if (string.IsNullOrEmpty(kept))
+            {
+                kept = "i-" + Guid.NewGuid().ToString("N")[..20];
+                Preferences.Default.Set(BackupKeys.DeviceIdKey, kept);
+            }
+            return kept;
+        }
+        catch (Exception ex) { AppLog.Error("Backup.DeviceId", ex); return ""; }
+    }
+
     private BackupWriter.Info Info(DateTimeOffset now)
     {
         var s = places.OwnSite;
         var site = new FieldSite(s.Name is { Length: > 0 } n ? n : "Observer's site", s.Latitude, s.Longitude, s.AltitudeMeters, places.OwnHorizon?.ToText());
-        return new BackupWriter.Info(AppInfo.Current.VersionString, DeviceName(), now, site);
+        return new BackupWriter.Info(AppInfo.Current.VersionString, DeviceName(), now, site, DeviceId: DeviceId());
     }
 
     /// <summary>Write a backup of everything into <paramref name="directory"/> under <c>astrotool-export-{stem}.zip</c>,
@@ -231,6 +259,8 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
         }
         catch (Exception ex) { AppLog.Error("Backup.Reload.Sky", ex); }
         try { places.Restore(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Places", ex); }
+        // The live sky applies the restored corrections now, not at the next start (review 2 #2).
+        try { sensors.ReloadCorrections(); } catch (Exception ex) { AppLog.Error("Backup.Reload.Sensors", ex); }
         try
         {
             var a = SkySettings.Load<AlertSettings>("alerts.v1") ?? new AlertSettings();

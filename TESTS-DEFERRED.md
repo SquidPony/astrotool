@@ -566,6 +566,7 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 ### Second review fixes (W23, 2026-12-18; BackupTests, GuardedJsonTests, SightlineMethodTests pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Second review fixes")
 - Backup while the stored field log does not read (a second Windows profile: put broken JSON under `measurements.v1` in preferences.dat with a good `measurements.v1.prev`): the app starts with "restored from its previous saved copy"; Back up everything says "Backup written (N sightlines…)" plus the note about the unreadable text; the ZIP has `unreadable/measurements.v1.txt`; Restore › Replace of that ZIP on a clean profile gives the N sightlines and the preview says the unreadable text is left out. [Tier 2]
 - The "last backup" line right after that backup: "0 sightlines … not in it". [Tier 2]
+- Restore onto "another device" (a second Windows profile, so a different `device.id.v1`) of a backup with a Sun-sight correction: the preview has "Sensor calibration … left out, because the backup was made on another device"; after Add and after Replace, Settings › Live sky shows this profile's own correction. Restore the same backup on the profile that made it: the correction comes back and the live sky uses it without a restart. [Tier 2] [Tier 3 for the phone: restore onto the phone a backup made on Windows]
 
 ## Tier 4: needs a source or the owner
 

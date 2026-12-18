@@ -37,6 +37,9 @@ public sealed record BackupManifest
     public string AppVersion { get; init; } = "";
     public DateTimeOffset CreatedUtc { get; init; }
     public string Device { get; init; } = "";
+    /// <summary>An opaque identity of the device it was made on (a hash, not the hardware id), so a restore can tell the
+    /// same device from another of the same model (review 2 #2); "" in backups made before it was kept.</summary>
+    public string DeviceId { get; init; } = "";
     public BackupCounts Counts { get; init; } = new();
     public IReadOnlyList<BackupMember> Members { get; init; } = Array.Empty<BackupMember>();
     /// <summary>Photos the data names whose files were not on the device.</summary>
@@ -85,7 +88,7 @@ public static class BackupWriter
 
     /// <summary>Who wrote the backup: app version, a short device description, the time, and the observer's site for
     /// the readable GeoJSON (null: none).</summary>
-    public sealed record Info(string AppVersion, string Device, DateTimeOffset CreatedUtc, FieldSite? Site = null, double LineLengthM = 5000);
+    public sealed record Info(string AppVersion, string Device, DateTimeOffset CreatedUtc, FieldSite? Site = null, double LineLengthM = 5000, string DeviceId = "");
 
     /// <summary>The settings file inside the backup.</summary>
     public sealed record SettingsFile(int Format, IReadOnlyList<PrefValue> Settings);
@@ -198,6 +201,7 @@ public static class BackupWriter
                 AppVersion = info.AppVersion,
                 CreatedUtc = info.CreatedUtc,
                 Device = info.Device,
+                DeviceId = info.DeviceId,
                 Counts = Count(snap),
                 MissingPhotos = missing.Distinct(StringComparer.Ordinal).ToList(),
                 UnreadableSettings = snap.Unreadable,

@@ -20,6 +20,7 @@ public sealed class BackupTests : IDisposable
     private static readonly GeoLocation Where = new(51.1789, -1.8262, 100);
     private static readonly DateTimeOffset Now = new(2026, 12, 18, 14, 3, 12, TimeSpan.Zero);
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private const string TestDevice = "i-testphone0000000001";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "astrotool-backuptest-" + Guid.NewGuid().ToString("N"));
 
     public BackupTests() => Directory.CreateDirectory(_root);
@@ -36,6 +37,8 @@ public sealed class BackupTests : IDisposable
         public int FailOnWrite = -1;
         public int Writes;
         public string PhotoFolder { get; } = photoFolder;
+        /// <summary>The device the backups in these tests are made on, unless a test says otherwise.</summary>
+        public string DeviceId { get; set; } = TestDevice;
 
         public PrefValue? Get(string key, PrefKind kind) =>
             Prefs.TryGetValue(key, out var v) ? v.Kind == kind ? v : throw new InvalidCastException(key) : null;
@@ -129,7 +132,7 @@ public sealed class BackupTests : IDisposable
     {
         string path = Path.Combine(_root, file);
         using var f = File.Create(path);
-        BackupWriter.Write(f, BackupSnapshot.Take(s), new BackupWriter.Info("1.24.0", "Test phone (Android 15)", Now, new FieldSite("Stonehenge", 51.1789, -1.8262, 101)));
+        BackupWriter.Write(f, BackupSnapshot.Take(s), new BackupWriter.Info("1.24.0", "Test phone (Android 15)", Now, new FieldSite("Stonehenge", 51.1789, -1.8262, 101), DeviceId: s.DeviceId));
         return path;
     }
 
@@ -546,6 +549,65 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(1, r.Plan.InstrumentsAdded);
     }
 
+    // ------------------------------------------------------------------------------------------ calibration of one device (review 2 #2)
+
+    [Theory]
+    [InlineData(RestoreMode.Add)]
+    [InlineData(RestoreMode.Replace)]
+    public void AnotherDevicesCalibration_IsNotRestored_AndThePreviewSaysSo(RestoreMode mode)
+    {
+        var old = FullStore("old");
+        old.Prefs["sensor.altitudeCorrection"] = PrefValue.Of("sensor.altitudeCorrection", 0.75);
+        old.Put("sensor.calibration", """{"unixMs":1,"method":"Sun sight"}""");
+        old.Put("sensor.headingCorrectionOrigin", "Sun sight, 2026-06-21 05:00 UT");
+        string zip = Backup(old);
+
+        var phone = NewStore("new-phone");
+        phone.DeviceId = "a-0123456789abcdef0123";      // another phone, maybe of the same model
+        phone.Prefs["camera.scale"] = PrefValue.Of("camera.scale", 0.98);
+        using var c = Open(zip);
+        var r = BackupRestore.Commit(c, phone, mode, Now, Safety(phone, new List<string>()));
+        foreach (var k in new[] { "sensor.headingCorrection", "sensor.altitudeCorrection", "sensor.calibration", "sensor.headingCorrectionOrigin" })
+            Assert.False(phone.Prefs.ContainsKey(k), k + " was restored onto another device");
+        Assert.Equal(0.98, phone.Prefs["camera.scale"].AsDouble());   // this phone's own, kept by Replace too
+        Assert.Equal(30, phone.Prefs["sightline.utmZone"].AsInt());   // settings that are not calibration still come back
+        Assert.Equal(5, r.Plan.DeviceBoundLeftOut);
+        Assert.Contains(r.Plan.Describe(), l => l.StartsWith("Sensor calibration") && l.Contains("another device"));
+    }
+
+    [Fact]
+    public void ABackupThatDoesNotNameItsDevice_LeavesCalibrationOut_TheSameDeviceRestoresIt()
+    {
+        var old = FullStore("old");
+        old.DeviceId = "";                              // a backup made before the device was named
+        string unnamed = Backup(old, "unnamed.zip");
+        var phone = NewStore("same");
+        using (var c = Open(unnamed))
+        {
+            var r = BackupRestore.Commit(c, phone, RestoreMode.Add, Now, null);
+            Assert.False(phone.Prefs.ContainsKey("sensor.headingCorrection"));
+            Assert.Contains(r.Plan.Describe(), l => l.Contains("does not say which device"));
+        }
+
+        old.DeviceId = phone.DeviceId;                  // the same device: its calibration comes back
+        string named = Backup(old, "named.zip");
+        var again = NewStore("same-again");
+        using var c2 = Open(named);
+        var r2 = BackupRestore.Commit(c2, again, RestoreMode.Add, Now, null);
+        Assert.Equal(-2.125, again.Prefs["sensor.headingCorrection"].AsDouble());
+        Assert.Equal(1.0375, again.Prefs["camera.scale"].AsDouble());
+        Assert.Equal(0, r2.Plan.DeviceBoundLeftOut);
+        Assert.Null(r2.Plan.DeviceBoundWhy);
+    }
+
+    [Fact]
+    public void DeviceBoundKeys_AreAllBackedUpSettings()
+    {
+        foreach (var k in BackupKeys.DeviceBound) Assert.True(BackupKeys.Settings.ContainsKey(k), k);
+        Assert.Contains("sensor.headingCorrection", BackupKeys.DeviceBound);
+        Assert.DoesNotContain("sensor.liveMode", BackupKeys.DeviceBound); // a choice, not a calibration
+    }
+
     [Fact]
     public void Add_RefusesWhenThePhonesFieldLogDoesNotRead()
     {
@@ -713,6 +775,7 @@ public sealed class BackupTests : IDisposable
         {
             "alerts.scheduledCount", "alerts.pending.v1", // Android's alarm list, made again from alerts.v1
             BackupKeys.LastBackup,                         // this phone's own note
+            BackupKeys.DeviceIdKey,                        // this installation's identity
         };
         var call = new Regex("""\.(?:Get|Set|Remove|ContainsKey)(?:<[^>]*>)?\(\s*"([a-z][A-Za-z0-9]*\.[A-Za-z0-9.]+)"\s*[,)]""");
         var constant = new Regex("""const string \w*Key\w*\s*=\s*"([a-z][A-Za-z0-9]*\.[A-Za-z0-9.]+)"\s*;""");

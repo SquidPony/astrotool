@@ -39,8 +39,9 @@ public sealed record PrefValue(string Key, PrefKind Kind, string Value)
 /// MAUI Preferences cannot list their keys on every platform, so the keys are named here: when a feature adds a saved
 /// setting, add its key to <see cref="Settings"/> (BackupTests checks the list against the source). Not backed up:
 /// caches (survey and deep-look pictures, terrain tiles), logs (perf.log, the app log), the alarms scheduled for
-/// alerts (made again from <c>alerts.v1</c>), the web view's copy of night mode, and this device's own backup note
-/// (<see cref="LastBackup"/>).
+/// alerts (made again from <c>alerts.v1</c>), the web view's copy of night mode, this device's own backup note
+/// (<see cref="LastBackup"/>) and its identity for the backup (<see cref="DeviceIdKey"/>). Settings that calibrate one
+/// device's sensors (<see cref="DeviceBound"/>) are backed up but restored only onto the same device.
 /// </summary>
 public static class BackupKeys
 {
@@ -55,6 +56,25 @@ public static class BackupKeys
 
     /// <summary>When this device last wrote a backup, and what it held (<see cref="BackupNote"/>); never backed up.</summary>
     public const string LastBackup = "backup.last.v1";
+
+    /// <summary>Where a device without a platform identity keeps a random one for <see cref="BackupManifest.DeviceId"/>;
+    /// never backed up (it names this installation).</summary>
+    public const string DeviceIdKey = "device.id.v1";
+
+    /// <summary>
+    /// Calibrations of one device's magnetometer, tilt sensor and camera (review 2 #2): the Sun-sight / horizon-match
+    /// corrections, their origins, the last compass calibration record, the camera field-of-view scale and the heading
+    /// source (compass or gyro, a choice made for that phone's sensors). A restore sets them only when the backup was
+    /// made on this device (<see cref="BackupManifest.DeviceId"/>); otherwise this device keeps its own and the preview
+    /// says so. Applied to another phone they would bias every live azimuth and mislabel each sightline as calibrated.
+    /// </summary>
+    public static readonly IReadOnlySet<string> DeviceBound = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "camera.scale",
+        "sensor.headingCorrection", "sensor.altitudeCorrection", "sensor.rollCorrection",
+        "sensor.headingCorrectionOrigin", "sensor.tiltCorrectionOrigin",
+        "sensor.calibration", "sensor.headingSource",
+    };
 
     /// <summary>Saved settings other than the field log, with their kinds.</summary>
     public static readonly IReadOnlyDictionary<string, PrefKind> Settings = new Dictionary<string, PrefKind>(StringComparer.Ordinal)
@@ -143,6 +163,10 @@ public interface IBackupStore
     void WriteSites(SiteBook book);
     /// <summary>The app's photo folder (a full path; it may not exist yet).</summary>
     string PhotoFolder { get; }
+
+    /// <summary>This device's identity for <see cref="BackupManifest.DeviceId"/> ("" when unknown: then no backup's
+    /// <see cref="BackupKeys.DeviceBound"/> settings are restored).</summary>
+    string DeviceId { get; }
 
     /// <summary>
     /// A field-log value (<see cref="BackupKeys.FieldLog"/>) as the app holds it now, serialized as it is saved, or null

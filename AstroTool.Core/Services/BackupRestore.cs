@@ -30,6 +30,10 @@ public sealed class RestorePlan
     public int PhotosInBackup, PhotosHere, OrphansAdded;
     public int LinesAdded, LinesHere, InstrumentsAdded, InstrumentsHere;
     public int SettingsSet, SettingsKept, SettingsRemoved, PhotosKeptAsOrphans;
+    /// <summary>Calibration settings of the backup's device left out because this is another device (review 2 #2).</summary>
+    public int DeviceBoundLeftOut;
+    /// <summary>Why they were left out ("made on another device, …"), or null.</summary>
+    public string? DeviceBoundWhy;
 
     /// <summary>Things the user should know: what was not added and why.</summary>
     public List<string> Conflicts { get; } = new();
@@ -59,6 +63,9 @@ public sealed class RestorePlan
             if (PhotosKeptAsOrphans > 0)
                 l.Add($"{N(PhotosKeptAsOrphans, "photo", "photos")} on this phone but not in the backup {(PhotosKeptAsOrphans == 1 ? "is" : "are")} kept, listed under Kept photos of deleted sightlines.");
         }
+        if (DeviceBoundWhy != null)
+            l.Add($"Sensor calibration (compass and tilt corrections, the Sun-sight record, camera scale, heading source): left out, because {DeviceBoundWhy}. " +
+                  "This phone keeps its own; calibrate it here (Sun sight or horizon match) before measuring.");
         return l;
     }
 }
@@ -83,6 +90,21 @@ public static class BackupRestore
 
     public static RestorePlan Plan(BackupContent b, IBackupStore store, RestoreMode mode, DateTimeOffset nowUtc) =>
         mode == RestoreMode.Add ? PlanAdd(b, store) : PlanReplace(b, store, nowUtc);
+
+    /// <summary>True when the backup was made on this device, so its calibration settings apply here (review 2 #2).</summary>
+    public static bool SameDevice(BackupManifest m, IBackupStore store) =>
+        !string.IsNullOrEmpty(m.DeviceId) && string.Equals(m.DeviceId, store.DeviceId, StringComparison.Ordinal);
+
+    /// <summary>Whether a backup setting is left out as another device's calibration; counts it and says why once.</summary>
+    private static bool LeaveOut(string key, BackupContent b, IBackupStore store, RestorePlan plan)
+    {
+        if (!BackupKeys.DeviceBound.Contains(key) || SameDevice(b.Manifest, store)) return false;
+        plan.DeviceBoundLeftOut++;
+        plan.DeviceBoundWhy ??= string.IsNullOrEmpty(b.Manifest.DeviceId)
+            ? $"the backup does not say which device it was made on ({(b.Manifest.Device is { Length: > 0 } d ? d : "unknown")}), so it may be another"
+            : $"the backup was made on another device ({(b.Manifest.Device is { Length: > 0 } d2 ? d2 : "unknown")})";
+        return true;
+    }
 
     // ------------------------------------------------------------------------------------------------ Add
 
@@ -180,6 +202,7 @@ public static class BackupRestore
         // Settings: only those the phone does not have; sky options gain my lines and instruments.
         foreach (var p in b.Settings)
         {
+            if (LeaveOut(p.Key, b, store, plan)) continue;
             var mine = store.Get(p.Key, p.Kind);
             if (mine == null) { plan.Changes.Add((p.Key, p)); plan.SettingsSet++; continue; }
             if (p.Key == BackupKeys.SkyOptions && MergeSky(mine.Value, p.Value, plan) is { } merged)
@@ -285,6 +308,12 @@ public static class BackupRestore
             .Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal);
         foreach (var key in keys)
         {
+            // Another device's calibration is neither set nor removed: this device keeps its own (review 2 #2).
+            if (BackupKeys.DeviceBound.Contains(key) && !SameDevice(b.Manifest, store))
+            {
+                if (theirs.ContainsKey(key)) LeaveOut(key, b, store, plan);
+                continue;
+            }
             var kind = BackupKeys.KindOf(key)!.Value;
             PrefValue? mine;
             try { mine = store.Get(key, kind); } catch (Exception) { mine = null; }
