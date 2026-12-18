@@ -4,6 +4,7 @@
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.MeasurementStore Log
 @inject AstroTool.Services.LocationService Places
+@inject AstroTool.Services.SightlinePhotoService Photos
 @implements IDisposable
 
 @* Survey sets inside the Tools page's Field log card: rules written before measuring, every structure kept, exclusions
@@ -134,6 +135,7 @@
             <option value="both">CSV and GeoJSON</option>
             <option value="csv">CSV</option>
             <option value="geojson">GeoJSON</option>
+            <option value="zip">ZIP with photos</option>
         </select>
         <button class="btn-astro" @onclick="() => Export(v)" disabled="@(v.Members.Count == 0 || _busy)">Export set</button>
         <button class="btn-astro" @onclick="() => WriteParagraph(v)">Methods paragraph</button>
@@ -251,8 +253,25 @@
         _error = false;
         try
         {
-            var kinds = _format == "both" ? new[] { "csv", "geojson" } : new[] { _format };
             var site = Site();
+            if (_format == "zip")
+            {
+                // CSV, GeoJSON and KML of every member, with their photos (astrotool-export-survey-set-bundle.zip).
+                var members = v.Members.ToList();
+                var data = new[]
+                {
+                    new FieldBundle.DataFile("survey-set.csv", SurveySetExport.ToCsv(v, photoColumns: true)),
+                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow), members)),
+                    new FieldBundle.DataFile("survey-set.kml", FieldData.ToKml(site, members, 5000)),
+                };
+                var (path, r) = await Photos.ExportBundleAsync("survey-set-bundle", $"AstroTool survey set · {v.Set.Name} (with photos)", data, members);
+                string with = $"survey set \"{v.Set.Name}\" ({SurveySets.CountLine(v)}) with {r.Photos} {(r.Photos == 1 ? "photo" : "photos")}"
+                    + (r.Missing.Count > 0 ? $"; {r.Missing.Count} photo file(s) missing, listed in photos-missing.txt" : "");
+                _error = r.Missing.Count > 0;
+                _message = OperatingSystem.IsWindows() ? $"Saved {with}: {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}" : $"Exported {with}.";
+                return;
+            }
+            var kinds = _format == "both" ? new[] { "csv", "geojson" } : new[] { _format };
             var paths = new List<string>();
             foreach (var k in kinds)
             {

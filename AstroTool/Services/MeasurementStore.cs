@@ -4,19 +4,24 @@ namespace AstroTool.Services;
 
 /// <summary>
 /// The field log of recorded sightlines and its survey sets, persisted on the device. The sets are saved under their
-/// own key, so a log saved before them loads unchanged (no sets, nothing active).
+/// own key, so a log saved before them loads unchanged (no sets, nothing active). Photos: each sightline's records
+/// (<see cref="Measurement.Photos"/>) and the list of kept photos whose sightline was deleted (<see cref="Orphans"/>);
+/// the files themselves are handled by SightlinePhotoService, never here.
 /// </summary>
 public sealed class MeasurementStore
 {
     private const string Key = "measurements.v1";
     private const string SetsKey = "surveysets.v1";
+    private const string OrphansKey = "photoorphans.v1";
     private readonly List<Measurement> _items;
     private SurveyBook _book;
+    private List<OrphanPhoto> _orphans;
 
     public MeasurementStore()
     {
         _items = SkySettings.Load<List<Measurement>>(Key) ?? new();
         _book = SkySettings.Load<SurveyBook>(SetsKey) ?? new SurveyBook();
+        _orphans = SkySettings.Load<List<OrphanPhoto>>(OrphansKey) ?? new();
     }
 
     /// <summary>Wall clock for survey-set times (a test can set it).</summary>
@@ -28,11 +33,13 @@ public sealed class MeasurementStore
     /// <summary>Add a new sightline; while a survey set is active it joins that set.</summary>
     public void Add(Measurement m) { _items.Add(SurveySets.Join(m, Active, Clock())); Save(); }
 
-    /// <summary>Delete a sightline. A member of a survey set is never deleted (exclude it with a reason instead): false.</summary>
+    /// <summary>Delete a sightline. A member of a survey set is never deleted (exclude it with a reason instead): false.
+    /// Its photos are kept, moved to <see cref="Orphans"/> (the caller may then delete them, after asking).</summary>
     public bool Remove(Measurement m)
     {
         if (SetOf(m) != null) return false;
         if (!_items.Remove(m)) return false;
+        KeepOrphans(new[] { m });
         Save();
         return true;
     }
@@ -44,28 +51,92 @@ public sealed class MeasurementStore
     {
         int i = _items.FindIndex(x => ReferenceEquals(x, original));
         if (i < 0 || SetOf(original) is { IsClosed: true }) return false;
-        _items[i] = edited with { Survey = original.Survey };
+        // Photos change only through AddPhoto and RemovePhoto, so an edit begun before a photo was added keeps it.
+        _items[i] = edited with { Survey = original.Survey, Photos = original.Photos };
         Save();
         return true;
     }
 
-    /// <summary>Delete every sightline that is in no survey set; members stay. The number deleted.</summary>
+    /// <summary>Delete every sightline that is in no survey set; members stay. Their photos are kept in
+    /// <see cref="Orphans"/>. The number deleted.</summary>
     public int Clear()
     {
+        var gone = _items.Where(m => SetOf(m) == null).ToList();
         int n = _items.RemoveAll(m => SetOf(m) == null);
+        KeepOrphans(gone);
         Save();
         return n;
     }
+
+    // ------------------------------------------------------------ photos (records only; the files: SightlinePhotoService)
+
+    /// <summary>The sightline in the log now: the same instance, else the same sighting (time within 1 s, azimuth within
+    /// 0.0005°), as it may have been edited while the camera was open. -1 when gone.</summary>
+    public int IndexOf(Measurement m)
+    {
+        int i = _items.FindIndex(x => ReferenceEquals(x, m));
+        return i >= 0 ? i : _items.FindIndex(x => FieldData.SameSighting(x, m));
+    }
+
+    /// <summary>Attach a photo record to a sightline (also in a closed survey set: a photo changes no number). The
+    /// sightline as saved, or null when it is no longer in the log.</summary>
+    public Measurement? AddPhoto(Measurement m, SightlinePhoto photo)
+    {
+        int i = IndexOf(m);
+        if (i < 0) return null;
+        _items[i] = SightlinePhotos.Attach(_items[i], photo);
+        Save();
+        return _items[i];
+    }
+
+    /// <summary>Take a photo record off a sightline (the caller then deletes the app's copy). Refused in a closed survey
+    /// set, whose records stay as they were closed. Null when done (<paramref name="saved"/> is the sightline as saved),
+    /// else why not.</summary>
+    public string? RemovePhoto(Measurement m, string file, out Measurement? saved)
+    {
+        saved = null;
+        int i = IndexOf(m);
+        if (i < 0) return "That sightline is no longer in the log.";
+        if (SetOf(_items[i]) is { IsClosed: true } cs) return $"It is in the closed survey set \"{cs.Name}\": its photos stay as they are.";
+        if (_items[i].Photos?.Any(p => p.File == file) != true) return "That photo is no longer on the sightline.";
+        _items[i] = SightlinePhotos.Detach(_items[i], file);
+        Save();
+        saved = _items[i];
+        return null;
+    }
+
+    /// <summary>Kept photos of deleted sightlines, oldest first.</summary>
+    public IReadOnlyList<OrphanPhoto> Orphans => _orphans;
+
+    /// <summary>Take photos off the orphaned list (after their files were deleted). The number taken off.</summary>
+    public int ForgetOrphans(IEnumerable<string> files)
+    {
+        var set = files.ToHashSet(StringComparer.Ordinal);
+        int n = _orphans.RemoveAll(o => set.Contains(o.Photo.File));
+        if (n > 0) SaveOrphans();
+        return n;
+    }
+
+    private void KeepOrphans(IEnumerable<Measurement> deleted)
+    {
+        var add = deleted.SelectMany(m => SightlinePhotos.Orphans(m, Clock())).Where(o => _orphans.All(x => x.Photo.File != o.Photo.File)).ToList();
+        if (add.Count == 0) return;
+        _orphans.AddRange(add);
+        // Saved before the log, so a photo is never left in neither list.
+        SkySettings.Store(OrphansKey, _orphans);
+    }
+
+    private void SaveOrphans() { SkySettings.Store(OrphansKey, _orphans); Changed?.Invoke(); }
 
     /// <summary>
     /// Append the sightlines of an import that are not already in the log (same time within 1 s and azimuth within
     /// 0.0005°: <see cref="FieldData.SameSighting"/>), worked out against the log as it is now. Never removes or
     /// changes a saved sightline; saves once, and only when something was added. Imported sightlines join no survey
-    /// set (<see cref="SurveySets.ForImport"/>).
+    /// set (<see cref="SurveySets.ForImport"/>) and bring no photo records (their files are not on this device).
     /// </summary>
     public FieldMerge Merge(IEnumerable<Measurement> incoming)
     {
-        var plan = FieldData.PlanMerge(_items, incoming.Select(SurveySets.ForImport));
+        var plan = FieldData.PlanMerge(_items, incoming.Select(m => SurveySets.ForImport(m) with { Photos = null }));
         if (plan.ToAdd.Count == 0) return plan;
         _items.AddRange(plan.ToAdd);
         Save();

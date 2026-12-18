@@ -2,6 +2,57 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-18 Photos on sightlines (feature gap 3)
+Gap report item 3 (`docs/research/feature-gaps-2026-12.md`: field guides ask for a photo looking each way along the
+line). Owner default (§6 question 3): photos live inside the app and go out with the export. Code:
+`AstroTool.Core/Sky/SightlinePhotos.cs` (records, names, export columns, safe file handling), `ImageFacts.cs` (EXIF
+and size read from the bytes), `FieldBundle.cs` (ZIP layout and limit), `AstroTool/Services/SightlinePhotoService.cs`
+(camera, picker, files), the field-log row editor, the two export panels and the sky page's Record toast.
+Tests: `SightlinePhotoTests` (synthetic JPEGs built in the test, both byte orders).
+- **Storage.** Files in the app's own data folder, `photos/`, named `sl-<UT yyyyMMddTHHmmss>-a<azimuth in 0.001°>-<n>.jpg`
+  (the sighting's identity, as `FieldData.SameSighting` sees it; years outside 1–9999 use the JD in seconds). The
+  number is one more than any used with that key in the folder or on the record, so a kept photo of a deleted
+  sightline is never overwritten; saving refuses an existing name. Only names matching that pattern, directly in that
+  folder and not links, are ever read or deleted (`SightlinePhotos.OwnPath`, `DeleteOwnCopy`).
+- **Size.** MediaPicker's own processing (.NET 10): long side 2048 px, JPEG quality 85, turned upright with the
+  orientation flag reset, metadata kept (not on Windows, where MAUI does not copy it). No image library added. Kept
+  formats: JPEG, PNG, WebP (sniffed from the bytes; a HEIC that MediaPicker hands back unconverted is refused with a
+  message); at most 25 MB a photo.
+- **Record** (`Measurement.Photos`, left out of the JSON when null, so old logs load and save exactly as before):
+  file, label, added time, taken time with its source (EXIF with its UTC offset; EXIF local clock only, kept as
+  written, no UTC guessed; the phone's clock for a photo taken in the app; else "not recorded"), position with its
+  source (EXIF GPS; for a photo taken in the app without GPS, the sightline's site; a picked photo without GPS: not
+  recorded), size, bytes, camera or picked.
+- **Labels:** "looking along the line" (default), "looking back", "the feature", or the user's words (one line, 80 chars).
+- **Edits and survey sets.** Photos change only through AddPhoto/RemovePhoto; `Replace` keeps the stored photos, so a
+  note edit begun before a photo was added cannot drop it. A photo finds its sightline by instance or same sighting, so
+  editing the row while the camera is open is fine. Photos may be *added* to a member of a closed survey set (a photo
+  changes no number) but not removed (its record stays as closed).
+- **Deleting.** Removing a photo asks first, then deletes only the app's copy (a picked image's original is never
+  touched). Deleting a sightline that has photos asks: "Delete, keep the photos" (first button, the default) or "Delete
+  with its photos". Kept ones go to an orphaned list (`photoorphans.v1`, saved before the log so a photo is never in
+  neither) shown under the field log, viewable, cleared one by one or all after a second confirmation. Clear() keeps
+  photos the same way. Survey-set members still cannot be deleted.
+- **Imports** bring no photo records (their files are not on this device); the files are not imported. A ZIP bundle
+  cannot be imported yet (its GeoJSON can, as sightlines without photos).
+- **Export.** A ZIP option in the field log ("ZIP: all three with the photos", `astrotool-export-field-data-bundle.zip`)
+  and in each survey set (`astrotool-export-survey-set-bundle.zip`): CSV, GeoJSON, KML, `photos/`, README.txt and
+  `photos-missing.txt` when a file was gone. The CSV gets `photo_files` and `photo_labels` after every other column
+  (after the survey-set columns for a set); the GeoJSON gets `photoFiles` and a `photos` array after each sightline's
+  other properties. The plain CSV/GeoJSON/KML exports are unchanged. Photos are stored in the ZIP, text deflated. Refused
+  above 200 MB with a message (estimated from the file sizes before writing). Written with a new
+  `ExportFiles.WriteStream` (same names, same temp-then-move rule, temp deleted on failure) so the ZIP is never held in
+  memory; `WriteBytes` now goes through it.
+- **Showing.** Thumbnails only in the open row's editor and full size in a viewer, as data URLs (the last 12 cached);
+  the orphaned list shows labels, not thumbnails, to keep memory down. The collapsed row says "📷 N photos: labels".
+- **Quick capture.** After ● Record in the sky view the toast carries "📷 Add photo": the camera opens for the sightline
+  just recorded, label "looking along the line" (relabelling is not offered there; it can be done by deleting and
+  adding in the field log).
+- **Android:** `<queries>` for `android.media.action.IMAGE_CAPTURE` added to the manifest (Android 11+ package
+  visibility); CAMERA permission was already declared; MAUI Essentials brings its own FileProvider.
+- **Left:** importing a ZIP bundle with its photos; editing a photo's label; photos in the KML (a KMZ with images);
+  thumbnails made smaller than the stored photo.
+
 ## 2026-12-17 Gyro heading: anchored game rotation vector with an honest drift (feature gap 9)
 Gap report item 9 (`docs/research/feature-gaps-2026-12.md`; `app-survey-2026-12/field-live-platform.md` §6.2: no
 mainstream app falls back when the magnetometer is missing or disturbed). Code: `AstroTool.Core/Sky/GyroHeading.cs`

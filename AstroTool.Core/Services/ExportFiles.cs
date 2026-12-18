@@ -5,7 +5,7 @@ namespace AstroTool.Core.Services;
 /// <summary>
 /// Writes an export file for the share sheet, and nothing else: only into the directory given (the app's cache), only
 /// under names <c>astrotool-export-{stem}.{ext}</c> (the field log's fixed <c>astrotool-export-field-data.{kml,geojson,csv}</c>,
-/// <c>survey-set</c> for a survey set; saved sites and horizons use their own stems of lower-case letters, digits and hyphens), so each export overwrites the
+/// <c>survey-set</c> for a survey set, <c>field-data-bundle.zip</c> and <c>survey-set-bundle.zip</c> with photos; saved sites and horizons use their own stems of lower-case letters, digits and hyphens), so each export overwrites the
 /// previous one of its name and never another file. Refuses a name that is a directory or a link, and a directory that
 /// does not exist (it is not created).
 /// </summary>
@@ -44,7 +44,13 @@ public static class ExportFiles
         WriteBytes(directory, stem, extension, new UTF8Encoding(false).GetBytes(content));
 
     /// <summary>Binary content (a ZIP) under <c>astrotool-export-{stem}.{extension}</c>, written the same safe way.</summary>
-    public static string WriteBytes(string directory, string stem, string extension, byte[] content)
+    public static string WriteBytes(string directory, string stem, string extension, byte[] content) =>
+        WriteStream(directory, stem, extension, s => s.Write(content, 0, content.Length));
+
+    /// <summary>As <see cref="WriteBytes"/>, the content written by <paramref name="fill"/> straight into the temporary
+    /// file (a large ZIP need not be held in memory). If <paramref name="fill"/> throws, the temporary file is deleted
+    /// and the previous export of that name is left as it was.</summary>
+    public static string WriteStream(string directory, string stem, string extension, Action<Stream> fill)
     {
         string name = FileName(stem, extension);
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathRooted(directory))
@@ -55,7 +61,15 @@ public static class ExportFiles
         string target = Inside(dir, name), temp = Inside(dir, name + ".tmp");
         RefuseNonFile(target);
         RefuseNonFile(temp);
-        File.WriteAllBytes(temp, content);
+        try
+        {
+            using (var f = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None)) fill(f);
+        }
+        catch
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
         File.Move(temp, target, overwrite: true);
         return target;
     }

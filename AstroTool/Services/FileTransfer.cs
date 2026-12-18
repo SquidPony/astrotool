@@ -22,11 +22,17 @@ public static class FileTransfer
         var paths = new List<string>();
         foreach (var it in items)
             paths.Add(await Task.Run(() => ExportFiles.WriteBytes(FileSystem.CacheDirectory, it.Stem, it.Extension, it.Content)));
-        if (OperatingSystem.IsWindows()) return paths;
+        await ShareAsync(title, paths);
+        return paths;
+    }
+
+    /// <summary>Offer files already written by <see cref="ExportFiles"/> through the share sheet (nothing on Windows).</summary>
+    public static async Task ShareAsync(string title, IReadOnlyList<string> paths)
+    {
+        if (OperatingSystem.IsWindows() || paths.Count == 0) return;
         var files = paths.Select(p => new ShareFile(p, ExportFiles.Kinds[Path.GetExtension(p).TrimStart('.')])).ToList();
         if (files.Count == 1) await Share.Default.RequestAsync(new ShareFileRequest { Title = title, File = files[0] });
         else await Share.Default.RequestAsync(new ShareMultipleFilesRequest { Title = title, Files = files });
-        return paths;
     }
 
     /// <summary>"name1, name2 in folder" for a message on Windows.</summary>
