@@ -401,6 +401,14 @@ Sky-view checks assume the default site unless a line names another.
 - At a site with a terrain skyline: the note under Places says by how much the star clears the skyline at best, or that it stays hidden. [needs app]
 - Layout at 360 px and 411 px portrait and 780×360 landscape: the strip and the lists sit side by side in landscape, stacked in portrait, no horizontal scrolling; the controls row wraps. With night mode on, the strip follows it like the rest of the page (no bright band colours left). [needs app]
 
+### Review fixes 2026-12-18 (subagent, branch w18-review-fixes; Core tests pass; Windows build compiles; the app was not run: another worker uses it and it writes the owner's data; DECISIONS.md "Review fixes")
+- Back up preferences.dat and the app data folder first. Site with no horizon › Horizon sources › add measured points over 92°–98°; then Terrain › Compute › Save: the message names the measured source "at 92°–98°", Horizon sources lists terrain + measured, the skyline shows the bump. Same with Import (HeyWhatsThat file). [needs app] [Tier 0: owner data]
+- Settings › Horizon profile › paste a typed profile over one with measured points and Save (and "flat horizon"): the message names `set-aside/horizon-…txt`; the file is in the app data folder; pasting its text back restores the sources. [needs app]
+- Field log: with the app closed, put a cut-off value in `measurements.v1` (copy of the real file only): on start the Field log card shows "could not be read … kept as measurements.v1-unreadable-….json"; the file holds the cut-off text; recording one sightline leaves the file in place. [needs app] [Tier 0: owner data]
+- Settings › Saved sites with a damaged sites.v1.json (copy, not the real one): the warnings "could not be read … kept as …" and "restored from the backup copy" show above the list. [needs app] [Tier 0: owner data]
+- Sightline panel › Reduce instrument readings: a target with no V circle at a site with a mixed profile: Save to log; the row's note names the source and the ± matches Horizon sources at that azimuth; Save again: "Already in the log … Not saved again." [needs app]
+- Sightline panel in the free view: Use view centre › Save: the field log row reads "Other (the sky chart's view centre, set by hand: not a measurement)"; type an azimuth over it › Save: the remembered typed kind again. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -567,6 +575,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 
 ### Where visible (subagent, 2026-12-18)
 - On the phone, details sheet › Where visible… for a bright star: the page opens without delay (no visible pause while the crossings are found); back to the sky keeps the sky's time and place. [needs phone]
+
+### Review fixes 2026-12-18 (subagent, branch w18-review-fixes; the Android compile is the only phone-side check run)
+- Live sky, compass: Sightline panel opens with the phone's reading, ± = the compass chip's value, note "The phone's reading now (compass …)"; Save: the field log row is "Phone sensor …", source "phone sensor, view centre", time = when it was copied. [needs phone]
+- Live sky, gyro anchored: wait until the chip passes ±25°: it adds "re-anchor"; Record and Use view centre both refuse with the re-anchor message; anchor again and both work. [needs phone]
+- Compass sight on the Sun below 3° after a horizon match: the next sightline's method still says "tilt: horizon match, …". [needs phone]
+- GPS 20 m from a saved stone (fix ±4 m): Settings › Use GPS asks "Use <stone> / Add a new site here"; each button does what it says; within 15 m it switches silently as before. [needs phone]
 
 ## Tier 4: needs a source or the owner
 
