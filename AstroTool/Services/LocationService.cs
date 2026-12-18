@@ -6,40 +6,162 @@ using Microsoft.Maui.Devices.Sensors;
 namespace AstroTool.Services;
 
 /// <summary>
-/// The observer's place: GPS fixes, presets and manual entry, persisted between runs. Applies every change to
-/// <see cref="AstronomyService.Location"/>.
+/// The observer's place: the list of saved sites (each with its own horizon; <see cref="SiteStore"/>, migrated on first
+/// run from the single site earlier versions kept), GPS fixes, presets and manual entry, and places visited from tools or
+/// tours. Applies every change to <see cref="AstronomyService.Location"/> and <see cref="AstronomyService.Horizon"/>.
 /// </summary>
 public class LocationService
 {
-    internal const string Key = "observer.location.v1";
+    internal const string Key = SavedSites.LegacyLocationKey;
 
-    /// <summary>The observer's own saved site (not a visited or tour place), or null before one is chosen.</summary>
+    /// <summary>The observer's own current site (not a visited or tour place), or null before one is chosen. Kept in step
+    /// with the site list's current site, so alerts and older builds find it where they always did.</summary>
     public static ObserverLocation? Saved => SkySettings.Load<ObserverLocation>(Key);
     private readonly AstronomyService _astro;
 
     public bool IsLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
 
+    /// <summary>What the last GPS request did with the fix ("added", "already saved as …").</summary>
+    public string? GpsNote { get; private set; }
+
+    /// <summary>Raised when the site list or the current site changes (any thread).</summary>
+    public event Action? Changed;
+
     public LocationService(AstronomyService astro) { _astro = astro; }
 
-    /// <summary>True when a place was saved by an earlier run (or chosen in this one).</summary>
-    public bool HasSaved => SkySettings.Load<ObserverLocation>(Key) != null;
+    // ---------- the saved-site list ----------
 
-    /// <summary>Restore the saved place, if any. Call once at startup.</summary>
+    private SiteStore? _store;
+    private bool _storeFailed; // tried once this session and failed: not retried on every render
+    private readonly object _storeGate = new();
+
+    /// <summary>The site list, opened (and migrated) on first use; null only if the app's data folder cannot be used,
+    /// in which case the single saved site still works as before.</summary>
+    public SiteStore? Store
+    {
+        get
+        {
+            lock (_storeGate)
+            {
+                if (_store != null || _storeFailed) return _store;
+                try
+                {
+                    Directory.CreateDirectory(FileSystem.AppDataDirectory); // the app's own folder; may not exist yet on Windows
+                    _store = SiteStore.Open(FileSystem.AppDataDirectory, k => Preferences.Default.Get<string?>(k, null));
+                    foreach (var n in _store.LoadNotes) AppLog.Info("Sites: " + n);
+                }
+                catch (Exception ex) { _storeFailed = true; AppLog.Error("LocationService.OpenSites", ex); }
+                return _store;
+            }
+        }
+    }
+
+    public IReadOnlyList<SavedSite> Sites => Store?.Sites ?? Array.Empty<SavedSite>();
+
+    /// <summary>The current saved site (the observer's own), whether or not a guest place is shown just now.</summary>
+    public SavedSite? CurrentSite => Store?.Current;
+
+    /// <summary>True when a place was saved by an earlier run (or chosen in this one).</summary>
+    public bool HasSaved => Sites.Count > 0 || SkySettings.Load<ObserverLocation>(Key) != null;
+
+    /// <summary>Restore the current saved site, if any. Call once at startup.</summary>
     public void Restore()
     {
+        if (CurrentSite is { } site) { Apply(site); return; }
         var saved = SkySettings.Load<ObserverLocation>(Key);
         if (saved != null) _astro.Location = saved;
         LoadHorizon();
     }
 
-    public void Set(ObserverLocation loc)
+    /// <summary>Show a saved site and make it the current one (the guest place, if any, is closed).</summary>
+    public bool UseSite(string id)
     {
+        var store = Store;
+        if (store == null || !store.SetCurrent(id) || store.Find(id) is not { } site) return false;
+        Apply(site);
+        return true;
+    }
+
+    private void Apply(SavedSite site)
+    {
+        // A site saved before the list (or added at a place that had a horizon under the old per-position key) takes that
+        // horizon over once; the old key is left where it is.
+        if (site.Horizon == null && SavedSites.WithLegacyHorizon(site, k => Preferences.Default.Get<string?>(k, null)) is { } adopted)
+        {
+            try { if (Store?.Update(site.Id, s => s with { Horizon = adopted.Horizon, HorizonSource = adopted.HorizonSource }) == true) site = adopted; }
+            catch (Exception ex) { AppLog.Error("LocationService.AdoptHorizon", ex); }
+        }
         _home = _guest = null;
         _homeHorizon = null;
+        var loc = site.ToLocation();
         _astro.Location = loc;
         SkySettings.Store(Key, loc);
-        LoadHorizon();
+        _astro.Horizon = site.Profile();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Make a place the observer's own: the saved site with the same name and position if there is one, else a new
+    /// site in the list. Used by presets, typed coordinates and GPS.
+    /// </summary>
+    public void Set(ObserverLocation loc) => AddSite(loc, makeCurrent: true);
+
+    /// <summary>Add a place to the list (or find it there, same name within 15 m) and, optionally, switch to it. Returns
+    /// the stored site; null when the list cannot be used (the place is then used as the single saved site).</summary>
+    public SavedSite? AddSite(ObserverLocation loc, bool makeCurrent, string? notes = null, HorizonProfile? horizon = null)
+    {
+        var store = Store;
+        if (store == null)
+        {
+            if (makeCurrent) { _home = _guest = null; _homeHorizon = null; _astro.Location = loc; SkySettings.Store(Key, loc); LoadHorizon(); }
+            return null;
+        }
+        var site = SavedSite.FromLocation(loc, notes);
+        if (horizon != null) site = site with { Horizon = horizon.ToText(), HorizonSource = horizon.Source ?? SightlineMethods.TypedHorizon };
+        var stored = store.FindSame(site) ?? store.Add(site, makeCurrent: false);
+        if (makeCurrent) UseSite(stored.Id);
+        else Changed?.Invoke();
+        return stored;
+    }
+
+    /// <summary>Keep the guest place (opened from a tool) as a saved site, with the horizon shown for it, and make it
+    /// current. False when no guest place is shown.</summary>
+    public bool SaveGuestAsSite()
+    {
+        if (!IsGuest || _guest is not { } g) return false;
+        AddSite(g, makeCurrent: true, horizon: _astro.Horizon);
+        return true;
+    }
+
+    /// <summary>Change a site's name, height, time zone and notes (not its position: that would part it from its horizon).</summary>
+    public void UpdateSite(string id, string name, double heightM, string? timeZoneId, string? notes)
+    {
+        var store = Store ?? throw new InvalidOperationException("The site list cannot be used on this device.");
+        store.Update(id, s => s with
+        {
+            Name = name, HeightM = heightM, TimeZoneId = string.IsNullOrWhiteSpace(timeZoneId) ? null : timeZoneId,
+            Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim(),
+        });
+        if (store.Current?.Id == id && !IsGuest && store.Find(id) is { } site) Apply(site);
+        else Changed?.Invoke();
+    }
+
+    /// <summary>Remove a saved site from the list (not the current one). The field log's sightlines are not touched.</summary>
+    public bool DeleteSite(string id)
+    {
+        bool done = Store?.Remove(id) == true;
+        if (done) Changed?.Invoke();
+        return done;
+    }
+
+    /// <summary>Add the new sites of an import (never changes a saved one).</summary>
+    public SiteMerge ImportSites(IEnumerable<SavedSite> sites)
+    {
+        var store = Store ?? throw new InvalidOperationException("The site list cannot be used on this device.");
+        var done = store.Import(sites);
+        if (done.ToAdd.Count > 0) Changed?.Invoke();
+        return done;
     }
 
     /// <summary>Go to a place without saving it as the observer's own (guided tours).</summary>
@@ -47,6 +169,7 @@ public class LocationService
     {
         _astro.Location = loc;
         LoadHorizon();
+        Changed?.Invoke();
     }
 
     // ---------- a place opened from a tool for this session (historical eclipses), with the way back ----------
@@ -81,17 +204,20 @@ public class LocationService
     public void ReturnHome()
     {
         if (!IsGuest || _home is not { } home) return;
+        var horizon = _homeHorizon;
         _home = _guest = null;
         _homeHorizon = null;
-        Visit(home);
+        _astro.Location = home;
+        _astro.Horizon = horizon;
+        Changed?.Invoke();
     }
 
-    // ---------- horizon profiles, one per site (keyed by position to ~100 m) ----------
+    // ---------- horizon profiles: each saved site keeps its own; other places by position (to ~100 m) ----------
 
-    private string HorizonKey
-    {
-        get { var l = _astro.Location; return FormattableString.Invariant($"horizon.v1.{l.Latitude:F3},{l.Longitude:F3}"); }
-    }
+    private string HorizonKey { get { var l = _astro.Location; return SavedSites.LegacyHorizonKey(l.Latitude, l.Longitude); } }
+
+    // Where the place's profile came from (HorizonProfile.Source), beside it; profiles saved before 2026-12-17 have none.
+    private string HorizonSourceKey { get { var l = _astro.Location; return SavedSites.LegacyHorizonSourceKey(l.Latitude, l.Longitude); } }
 
     private void LoadHorizon()
     {
@@ -104,11 +230,18 @@ public class LocationService
         catch (Exception ex) { AppLog.Error("LocationService.LoadHorizon", ex); _astro.Horizon = null; }
     }
 
-    // Where the site's profile came from (HorizonProfile.Source), beside it; profiles saved before 2026-12-17 have none.
-    private string HorizonSourceKey => "horizonsrc." + HorizonKey;
+    /// <summary>True when the place shown is the current saved site (not a guest, tour or unsaved place).</summary>
+    private bool ShowingCurrentSite(out SavedSite site)
+    {
+        site = CurrentSite!;
+        if (site == null || IsGuest) return false;
+        var l = _astro.Location;
+        return Math.Abs(l.Latitude - site.Latitude) < 1e-9 && Math.Abs(l.Longitude - site.Longitude) < 1e-9;
+    }
 
-    /// <summary>Save (or clear, with null) the measured horizon for the current site, with where it came from
-    /// (<paramref name="source"/>, else the profile's own <see cref="HorizonProfile.Source"/>, else typed).</summary>
+    /// <summary>Save (or clear, with null) the measured horizon for the place shown, with where it came from
+    /// (<paramref name="source"/>, else the profile's own <see cref="HorizonProfile.Source"/>, else typed): into the
+    /// current saved site when that is the place shown, and under the place's position as before.</summary>
     public void SetHorizon(HorizonProfile? profile, string? source = null)
     {
         if (profile == null) { Preferences.Default.Remove(HorizonKey); Preferences.Default.Remove(HorizonSourceKey); }
@@ -119,6 +252,15 @@ public class LocationService
             Preferences.Default.Set(HorizonKey, profile.ToText());
             Preferences.Default.Set(HorizonSourceKey, source);
         }
+        if (ShowingCurrentSite(out var site))
+        {
+            try
+            {
+                Store!.Update(site.Id, s => s with { Horizon = profile?.ToText(), HorizonSource = profile?.Source });
+                Changed?.Invoke();
+            }
+            catch (Exception ex) { AppLog.Error("LocationService.SetHorizon", ex); }
+        }
         _astro.Horizon = profile;
     }
 
@@ -127,6 +269,7 @@ public class LocationService
     {
         IsLoading = true;
         ErrorMessage = null;
+        GpsNote = null;
         try
         {
             var status = await MainThread.InvokeOnMainThreadAsync(async () =>
@@ -147,6 +290,17 @@ public class LocationService
             if (height is { } hE && fix.AltitudeReferenceSystem == AltitudeReferenceSystem.Ellipsoid)
                 height = await SeaLevelHeightAsync(fix.Latitude, fix.Longitude, hE);
 #endif
+            // Standing at a saved site (within the fix's stated accuracy, at least 30 m): switch to it, keeping its name,
+            // height and horizon, rather than adding a near copy each time.
+            double near = Math.Max(30, fix.Accuracy ?? 0);
+            var close = Sites.Select(s => (Site: s, D: SavedSites.DistanceM(s.Latitude, s.Longitude, fix.Latitude, fix.Longitude)))
+                .Where(x => x.D <= near).OrderBy(x => x.D).FirstOrDefault();
+            if (close.Site is { } at)
+            {
+                UseSite(at.Id);
+                GpsNote = $"You are {close.D:F0} m from your saved site \"{at.Name}\"; using it.";
+                return true;
+            }
             Set(new ObserverLocation
             {
                 Latitude = fix.Latitude,
@@ -156,6 +310,7 @@ public class LocationService
                 TimeZoneId = TimeZoneInfo.Local.Id,
                 HorizontalAccuracyM = fix.Accuracy,
             });
+            GpsNote = "Added your GPS position as a new site; rename it in the list below.";
             return true;
         }
         catch (FeatureNotSupportedException) { ErrorMessage = "This device has no location service."; return false; }

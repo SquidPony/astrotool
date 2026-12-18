@@ -4,14 +4,14 @@ namespace AstroTool.Core.Services;
 
 /// <summary>
 /// Writes an export file for the share sheet, and nothing else: only into the directory given (the app's cache), only
-/// under the fixed names <c>astrotool-export-field-data.{kml,geojson,csv}</c>, so each export overwrites the previous one
-/// of its kind and never another file. Refuses a name that is a directory or a link, and a directory that does not
-/// exist (it is not created).
+/// under names <c>astrotool-export-{stem}.{ext}</c> (the field log's fixed <c>astrotool-export-field-data.{kml,geojson,csv}</c>;
+/// saved sites and horizons use their own stems of lower-case letters, digits and hyphens), so each export overwrites the
+/// previous one of its name and never another file. Refuses a name that is a directory or a link, and a directory that
+/// does not exist (it is not created).
 /// </summary>
 public static class ExportFiles
 {
     public const string Prefix = "astrotool-export-";
-    private const string Stem = Prefix + "field-data.";
 
     /// <summary>File extension → MIME type, the only kinds written.</summary>
     public static readonly IReadOnlyDictionary<string, string> Kinds = new Dictionary<string, string>
@@ -19,17 +19,34 @@ public static class ExportFiles
         ["kml"] = "application/vnd.google-earth.kml+xml",
         ["geojson"] = "application/geo+json",
         ["csv"] = "text/csv",
+        ["zip"] = "application/zip",
     };
 
     /// <summary>The fixed file name for a kind, e.g. "astrotool-export-field-data.kml".</summary>
-    public static string FileName(string extension) =>
-        Kinds.ContainsKey(extension) ? Stem + extension : throw new ArgumentException("Not an export kind: " + extension, nameof(extension));
+    public static string FileName(string extension) => FileName("field-data", extension);
+
+    /// <summary>"astrotool-export-{stem}.{extension}"; the stem must be 1–80 lower-case letters, digits and hyphens, not
+    /// starting with a hyphen.</summary>
+    public static string FileName(string stem, string extension)
+    {
+        if (!Kinds.ContainsKey(extension)) throw new ArgumentException("Not an export kind: " + extension, nameof(extension));
+        if (string.IsNullOrEmpty(stem) || stem.Length > 80 || stem[0] == '-' || !stem.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-'))
+            throw new ArgumentException("Not an export name: " + stem, nameof(stem));
+        return Prefix + stem + "." + extension;
+    }
 
     /// <summary>Write <paramref name="content"/> (UTF-8, no BOM) as the export file of that kind in <paramref name="directory"/>;
     /// returns its full path. Written to a temporary file of the same prefix first, then moved over the old export.</summary>
-    public static string Write(string directory, string extension, string content)
+    public static string Write(string directory, string extension, string content) => Write(directory, "field-data", extension, content);
+
+    /// <summary>As <see cref="Write(string,string,string)"/>, under <c>astrotool-export-{stem}.{extension}</c>.</summary>
+    public static string Write(string directory, string stem, string extension, string content) =>
+        WriteBytes(directory, stem, extension, new UTF8Encoding(false).GetBytes(content));
+
+    /// <summary>Binary content (a ZIP) under <c>astrotool-export-{stem}.{extension}</c>, written the same safe way.</summary>
+    public static string WriteBytes(string directory, string stem, string extension, byte[] content)
     {
-        string name = FileName(extension);
+        string name = FileName(stem, extension);
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathRooted(directory))
             throw new ArgumentException("The export directory must be a full path", nameof(directory));
         string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
@@ -38,7 +55,7 @@ public static class ExportFiles
         string target = Inside(dir, name), temp = Inside(dir, name + ".tmp");
         RefuseNonFile(target);
         RefuseNonFile(temp);
-        File.WriteAllText(temp, content, new UTF8Encoding(false));
+        File.WriteAllBytes(temp, content);
         File.Move(temp, target, overwrite: true);
         return target;
     }

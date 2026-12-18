@@ -312,6 +312,16 @@ Sky-view checks assume the default site unless a line names another.
 - Search: "Roman" lists the six; "Orion Nebula" lists M42 first and "Roman: Orion Nebula" after it; "Roman Orion" opens the Roman entry; choosing one with the layer off draws only that frame. [needs app] (Core search tests pass.)
 - Settings → credits shows the new NASA/STScI sentence for Roman, and the layer's checkbox reads "Famous deep looks (Hubble, Webb, Roman…)" without wrapping badly at 360 px. [needs app]
 
+### Saved sites and horizon exchange (subagent, 2026-12-17; SavedSitesTests and HorizonFilesTests pass; Windows build compiles; the QA app on port 9356 started but its WebView never opened the DevTools port on the loaded PC, so nothing was looked at)
+- First start of this build on a machine with a saved site (and a saved horizon for it): Settings › Observer lists it as "in use" with its horizon ("horizon N points (terrain model)" or "(typed)"); the sky view shows the same skyline as before; `sites.v1.json` appears in the app's data folder and `observer.location.v1` is unchanged. [needs app with the owner's old settings; Core migration test passes on a copy of the old format]
+- Add three sites (typed coordinates, a preset, "Save as a site" from a place opened in the eclipse tool); switch with Use and with the sky view's place name (picker opens under the name, lists the sites, "Manage sites in Settings…" goes to the list); each keeps its own horizon (compute a terrain skyline at one, paste a profile at another, the third stays level) across a restart. [needs app]
+- Edit a site (name, height, zone, notes): the sky view's name updates at once for the site in use; Delete asks first, the site in use has no Delete, and the field log is unchanged after a delete. [needs app]
+- Export KML and CSV (Windows: files named in place, "Show in folder"); open the KML in Google Earth: one pin per site with notes in the balloon. Import the same files: "0 new ones, N already saved". Import a Google Earth "My Places" KML with points and paths: points listed, paths reported as skipped. [needs app; Google Earth]
+- Horizon card › Import: a real HeyWhatsThat Stellarium ZIP and its horizon.csv (same panorama) give the same skyline within one 0.125° bin; a real PeakFinder "Horizon for Stellarium" ZIP shows "PeakFinder (Stellarium landscape)" and the 0 m warning if PeakFinder gave 0 m; a landscape for a place more than 200 m away shows the red warning. [needs app and real exports: only synthetic fixtures were used]
+- Horizon card › Export › Stellarium landscape: the ZIP installs in Stellarium (Settings › Landscape › Add/remove landscapes), the skyline sits at the right azimuths against Stellarium's own azimuth grid, and "use location from landscape" moves Stellarium to the site. skyscapeR CSV: `read.csv` + `createHor` with the shown `loc` plots the same profile. [needs Stellarium and R]
+- Pasting a whole HeyWhatsThat horizon.csv into the horizon text box and "Use this profile" stores altitudes (not the bin column) and the source "HeyWhatsThat horizon.csv …". [needs app]
+- Night mode: the picker and the site list are legible in red. [needs app]
+
 ### Sightline methods, notes and methods paragraph (subagent, 2026-12-17; SightlineMethodTests, MeasurementSaveCompatTests and FieldDataTests pass; Windows build compiles; the app was not run)
 - Tools › Field log: tapping a row opens the editor under it (note, ± azimuth, ± altitude; for a typed or old sightline the method fields); Save keeps the row's place in the list, the note shows under the row with ✎, and a changed ± changes the δ range shown. Cancel and tapping the row again close it. [needs app]
 - An old field log (saved before 2026-12-17) loads with every row, each "Not recorded" as method; editing one and setting "Instrument reading, typed in" and an instrument saves and survives a restart. [needs app]
@@ -417,6 +427,13 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone: each single format shares one file; "Copy as text" pastes the KML/GeoJSON/CSV text into another app. [needs owner: clipboard] (Windows 2026-12-11: each single format saved exactly its one file, "Copy as text" disabled with a hint for "all" and enabled for one format; the button not pressed, the clipboard held the owner's content.)
 - Phone: Import › Choose file… opens the Android file picker; a GeoJSON exported on the phone (e.g. from Downloads or Drive) previews as "0 new ones, N already in the log"; a file from another phone adds its sightlines after "Add". [needs owner: her files]
 - Phone: the export/import controls and the instrument editor at 360–411 px portrait (two-column grid, buttons wrap). [needs owner: portrait phone] (Windows at 360 px emulation: two-column grid, buttons wrap, no page overflow; passed 2026-12-11.)
+
+### Saved sites and horizon exchange (subagent, 2026-12-17; Android target not compiled here)
+- Compile the Android target (FileTransfer, SitesPanel, HorizonExchange, SitePicker). [needs a machine with the Android build]
+- Phone: upgrading over 1.x keeps the owner's site and horizon (Settings › Observer shows it "in use"; same skyline in the sky view). [needs owner: her phone's settings; do this check first and keep a backup of the app data if possible]
+- Phone: Use GPS at a saved site switches to it ("You are N m from your saved site…"); away from all sites it adds "GPS …" as a new site. [needs owner: outdoors]
+- Phone: Export KML/CSV and the Stellarium/skyscapeR exports open the share sheet with one file each; Import file… opens the Android picker and reads a KML/CSV/ZIP from Downloads or Drive. [needs owner: share sheet and her files]
+- Phone: the sky-view picker at 360–411 px portrait (opens at the left under the name, items 44 px tall, scrolls with many sites) and in landscape. [needs owner: portrait phone]
 
 ### Sightline methods (subagent, 2026-12-17; Android target not compiled here: this machine lacks the wasm-tools workload)
 - Compile the Android target (SensorService's GeomagneticField path now returns null on failure). [needs a machine with the Android build]

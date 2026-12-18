@@ -1,0 +1,7 @@
+# Synthetic horizon, azimuth altitude in degrees
+# az alt
+0 1.0
+90 2.5
+
+180   0.5
+270	3.0

@@ -38,6 +38,78 @@ Tests `SkyLinesTests`, `GeodesyTests`, `WhichDaysTests`.
   `TimeJumps.Standstill` (engine search, not the mean model). Uses the Moon-centre (parallax-corrected) declination
   for the same limb.
 
+## 2026-12-17 Saved sites with their own horizons; site and horizon exchange (feature gaps 4 and 10)
+A list of saved sites replaces the single saved place (`AstroTool.Core/Sky/SavedSites.cs`,
+`AstroTool.Core/Services/SiteStore.cs`, `AstroTool.Core/Sky/HorizonFiles.cs`; Settings › Observer › Saved sites and
+the horizon card's "Import or export"; the place name at the top of the sky view opens a picker; tests
+`SavedSitesTests`, `HorizonFilesTests`).
+- **Storage: one JSON file, not Preferences.** `sites.v1.json` in `FileSystem.AppDataDirectory` (DEM horizons run to
+  1,500 points, so dozens of sites would be megabytes in SharedPreferences). Written to `.tmp` and moved over the old
+  file; the previous version is kept as `.bak`. An unreadable file is moved aside as `.unreadable-<time>` (never
+  deleted) and the `.bak` used. Only files with these names in the app's own data folder are written.
+- **Migration, once, read-only.** With no list file and no backup, the old `observer.location.v1` site and the horizon
+  under its position key (`horizon.v1.{lat:F3},{lon:F3}`, with `horizonsrc.` + key) become the first site, which is
+  made current. The old keys are never removed. `observer.location.v1` is still written with the current site, so
+  alerts (`LocationService.Saved`) and an older build keep working. A site without a horizon that sits where an old
+  per-position horizon was saved takes it over the first time it is used.
+- **Places that are not saved sites keep the old per-position horizons.** Tours and places opened from tools still
+  load by position. `SetHorizon` writes the position key as before, and also the site record when the place shown is
+  the current saved site. "↩ My site" now restores the horizon that was showing, not a re-read by position.
+- **Adding sites.** GPS, a preset or typed coordinates add a site and switch to it. A site with the same name within
+  15 m is used instead of a copy. GPS switches to a saved site within max(30 m, the fix's stated accuracy) rather than
+  adding a near copy. "Save as a site" keeps a guest place (with the horizon shown) as a site.
+- **Editing.** Name, height, time zone and notes can be changed; the position cannot (it would part the site from its
+  horizon). For a new position, add a new site.
+- **Deleting.** Delete asks first and says the horizon goes with the site and the field log's sightlines are kept.
+  The site in use cannot be deleted (switch first), so there is always a current site once one exists. Deleting never
+  touches the field log or the old per-position keys.
+- **Import only adds.** KML and CSV imports are previewed. A site with the same name (case and outer spaces ignored)
+  within 15 m of a saved one, or of an earlier row of the same file, is skipped and listed. No saved site is changed.
+  KML is read from Point Placemarks only. Position and height come from ExtendedData when present (our own and the
+  field log's KML), else from `coordinates`. Notes come from ExtendedData, else the description as plain text. The
+  horizon comes from ExtendedData `horizonProfile`, so the field log's KML site also imports with its skyline. CSV has
+  the columns name, latitude_deg, longitude_deg, height_m, time_zone, notes. Spreadsheet headers are matched by name
+  (lat, lon, elevation and so on). Without a header the column order is assumed. A semicolon file with decimal commas
+  is reported, not guessed. DTDs in KML are refused.
+- **Stellarium format (cited).** Stellarium User Guide, "Landscapes" (`guide/ch_landscapes_gz.tex`): polygonal type,
+  `polygonal_horizon_list`, `polygonal_horizon_list_mode` (azDeg_altDeg, azDeg_zdDeg, azRad_altRad, azRad_zdRad,
+  azGrad_altGrad, azGrad_zdGrad), `polygonal_angle_rotatez`, `[location]` with DMS latitude/longitude ("+48d38'3.3"").
+  The sign of rotatez comes from Stellarium's reader, `Landscape::createPolygonalHorizon` (src/core/modules/Landscape.cpp):
+  internal az = 180° − rotatez − list az, so a point's compass azimuth is list azimuth + rotatez. That reader skips
+  '#' lines and splits on white space; we also accept commas, semicolons and tabs. (Its mode list contains
+  "azGrad_zdGrad" twice, so azGrad_altGrad probably fails in Stellarium itself; we read it as the guide documents.)
+- **Stellarium export.** A ZIP with one folder (the site's slug) holding landscape.ini and horizon.txt (comment lines,
+  then "az alt" in degrees), with `polygonal_angle_rotatez = 0.00001`. That is the guide's fix for vertices at exactly
+  0/90/180/270°, and skyscapeR's exportHor uses the same value. Reading our own file back applies the 0.00001° too. The
+  `[location]` uses decimal degrees with a "d" (as skyscapeR writes), the height and an IANA time zone (Windows ids
+  converted).
+- **PeakFinder is supported through its Stellarium export.** skyscapeR 2.0.0's importPeakFinder (R/peakfinder.R)
+  documents PeakFinder's "Export, Horizon for Stellarium" as a ZIP with landscape.ini and horizon.txt, so the Stellarium
+  reader takes it. The file is named PeakFinder when "peakfinder" appears in the ini or list. A 0 m site height is
+  flagged, as skyscapeR does. PeakFinder's SVG export is not read: it has no altitude calibration of its own.
+- **HeyWhatsThat.** Its Stellarium download is read like any landscape ZIP. Its `api/horizon.csv` (the file skyscapeR's
+  downloadHWT reads; header checked on a live fetch 2026-12-17: "bin bottom", azimuth, altitude, "distance (m)",
+  latitude, longitude, "elevation (m amsl)") is read with each row's own **azimuth** column (the skyline point's
+  direction), not the bin bottom that skyscapeR uses. The difference is at most one bin (0.125°). A HeyWhatsThat CSV
+  pasted into the horizon box is now read by its header; before, its first two columns (bin, azimuth) would have been
+  taken as azimuth and altitude.
+- **skyscapeR export.** A CSV with the header `az,alt`, degrees, and no comment lines (R's read.csv does not skip
+  them), for `createHor(h$az, h$alt, alt.unc = …, loc = c(lat, lon, elev))` (skyscapeR 2.0.0 R/horizon.R). createHor
+  interpolates linearly, as we do. alt.unc is left to the user and the card says so.
+- **The source is recorded.** Imports set the profile's source to the maker, file kind, list file, mode, rotation, file
+  name and date, for example "PeakFinder horizon, Stellarium polygonal landscape "…" (horizon.txt, azDeg_altDeg),
+  imported from x.zip 2026-12-17". Sightlines and the methods paragraph pick it up.
+- **Wrong place warning.** An imported landscape whose `[location]` is more than 200 m from the place shown gets a
+  warning before it can be used. It is not refused: a nearby viewpoint is sometimes what is meant.
+- **Fixtures are synthetic.** HeyWhatsThat's and PeakFinder's terms do not clearly allow keeping their output in the
+  repository, and Stellarium's landscapes are GPL. `Fixtures/horizons/README.md` says which documented layout each file
+  follows.
+- **Exports.** `ExportFiles` now takes named stems (`astrotool-export-sites.kml`,
+  `astrotool-export-horizon-<slug>.zip`, `astrotool-export-horizon-<slug>-skyscaper.csv`). The stems are lower-case
+  letters, digits and hyphens only, in the cache folder, written via `.tmp`. They go out through the field log's share
+  path (`Services/FileTransfer.cs`).
+- Not done: a site bundle for Zenodo (gap 10's third point), per-segment horizon sources, and editing a site's position.
+
 ## 2026-12-17 Event-stepping time controls (feature gaps 5 and 13)
 The Time panel gains ◀ [step] ▶, ◀ [event] ▶, an "in year X" line and the Sun's longitude λ☉ beside the date
 (`AstroTool.Core/Sky/TimeJumps.cs`, `TimeSheet.razor`; tests `TimeJumpsTests`).
