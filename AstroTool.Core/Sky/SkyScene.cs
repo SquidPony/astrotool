@@ -25,7 +25,9 @@ public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, d
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
     List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
     string[]? Same = null, double[]? Precession = null, double EpochYear = 2000, bool TrueOfDate = false,
-    List<SceneUserLine>? MyLines = null, double[]? HorizonErr = null);
+    List<SceneUserLine>? MyLines = null, double[]? HorizonErr = null, List<SceneSmear>? Smear = null);
+// Smear: Layers › ΔT uncertainty, before 1000 CE: each body's places for ΔT − σ … + σ (DeltaTSpread), null when off or
+// nothing moves visibly. Sent every update (a few dozen numbers).
 // HorizonErr: the skyline's altitude ± at each whole degree of azimuth (HorizonProfile.SampledUncertainty, −1 = not
 // stated), null when the profile states none; sent with the horizon, for the optional ± band.
 // Precession: the matrix (row-major) from J2000 to the equator and equinox of date, for the RA/Dec grid of date;
@@ -35,6 +37,12 @@ public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, d
 // Same: names of the slow-changing parts (paths, track, archaeo, horizon, extinction, myLines) left out of this update because
 // the renderer already has them from the previous one; it keeps its copies. Sending only what changed matters: on the
 // owner's phone the interop call cost 30-40 ms per update when everything was sent every time.
+
+/// <summary>
+/// A body's ΔT-uncertainty arc for the renderer: <see cref="Pts"/> are J2000 unit vectors (x, y, z one after another)
+/// from ΔT − σ to + σ, passing through the drawn disc (the middle one is its place); <see cref="DiamDeg"/> its disc.
+/// </summary>
+public sealed record SceneSmear(string Id, double[] Pts, double SigmaSeconds, double SpreadArcmin, double DiamDeg);
 
 /// <summary>Static catalogue payload (sent once). Arrays are parallel; stars are brightest first.</summary>
 public sealed record SceneCatalog(double Epoch, float[] Ra, float[] Dec, float[] Mag, float[] Bv, int[] Hip,
@@ -232,6 +240,30 @@ public static class SkyScene
         UnitVector(p.RaJ2000Hours * 15, p.DecJ2000Deg),
         Math.Round(p.Magnitude ?? 0, 2), p.AngularDiameterArcsec / 3600.0, Math.Round(p.IlluminatedFraction ?? 1, 4),
         Colors.GetValueOrDefault(p.Id, "#ffffff"), p.Parent);
+
+    /// <summary>
+    /// The renderer's ΔT-uncertainty arcs: each spread moved onto the body's place in this frame (its offsets from the
+    /// nominal place, which change slowly, added to the current one), so the arc passes through the drawn disc even
+    /// when the spreads were computed a few minutes of sky time earlier. Bodies not in <paramref name="bodies"/> are skipped.
+    /// </summary>
+    public static List<SceneSmear> Smears(IReadOnlyList<BodySpread> spreads, IReadOnlyList<SceneBody> bodies)
+    {
+        var list = new List<SceneSmear>(spreads.Count);
+        foreach (var s in spreads)
+        {
+            var b = bodies.FirstOrDefault(x => x.Id == s.Id);
+            if (b == null) continue;
+            var pts = new double[s.Arc.Length];
+            for (int k = 0; k < s.Samples; k++)
+            {
+                double x = b.V[0] + s.Arc[3 * k] - s.Nominal[0], y = b.V[1] + s.Arc[3 * k + 1] - s.Nominal[1], z = b.V[2] + s.Arc[3 * k + 2] - s.Nominal[2];
+                double n = Math.Sqrt(x * x + y * y + z * z);
+                pts[3 * k] = Math.Round(x / n, 8); pts[3 * k + 1] = Math.Round(y / n, 8); pts[3 * k + 2] = Math.Round(z / n, 8);
+            }
+            list.Add(new SceneSmear(s.Id, pts, Math.Round(s.SigmaSeconds), Math.Round(s.SpreadArcmin, 2), b.DiamDeg));
+        }
+        return list;
+    }
 
     /// <summary>
     /// The Sun's and Moon's paths across the local sky for 24 h starting 12 h before <paramref name="when"/>,

@@ -196,7 +196,7 @@ public class AstronomyService
         return false;
     }
 
-    private void Invalidate() { _events = null; _eventsKey = null; _paths = null; _pathsKey = null; _track = null; _trackKey = null; }
+    private void Invalidate() { _events = null; _eventsKey = null; _paths = null; _pathsKey = null; _track = null; _trackKey = null; _spreads = null; _spreadsKey = null; }
 
     // ---------- scene ----------
 
@@ -227,8 +227,13 @@ public class AstronomyService
     private double[]? _extinction;
 
     /// <summary>One render update. <paramref name="myLines"/>: the user's own lines to draw (null = that layer is off).</summary>
+    private (SkyTime At, GeoLocation Where, DeltaTModel Model)? _spreadsKey;
+    private List<BodySpread>? _spreads;
+
+    /// <param name="deltaTSpread">Layers › ΔT uncertainty: add the ΔT ± σ arcs (<see cref="DeltaTSpread.ForSky"/>) for
+    /// dates before <see cref="DeltaTSpread.ShownBeforeYear"/>.</param>
     public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1, bool archaeo = false,
-        IReadOnlyList<SkyLine>? myLines = null)
+        IReadOnlyList<SkyLine>? myLines = null, bool deltaTSpread = false)
     {
         SkyTime now; double rate; GeoLocation where; ObserverLocation loc;
         lock (_gate) { now = NowLocked(); rate = _live ? 1 : _rate; where = Where; loc = _location; }
@@ -292,6 +297,24 @@ public class AstronomyService
                 mine = _mine;
             }
         }
+        List<SceneSmear>? smear = null;
+        if (deltaTSpread && DeltaTSpread.IsDeepTime(now))
+        {
+            // The arcs' shape about the body changes over hours: recomputed after 10 minutes of sky time, a move or a
+            // change of ΔT model, and moved onto the body's current place every update.
+            List<BodySpread> spreads;
+            var model = DeltaT.Current;
+            lock (_gate)
+            {
+                if (_spreads == null || _spreadsKey is not { } sk || sk.Where != where || sk.Model != model || Math.Abs(now - sk.At) * 1440 > 10)
+                {
+                    _spreads = DeltaTSpread.ForSky(now, where);
+                    _spreadsKey = (now, where, model);
+                }
+                spreads = _spreads;
+            }
+            if (spreads.Count > 0) smear = SkyScene.Smears(spreads, bodies);
+        }
         long t = now.UnixMilliseconds;
         double[]? sampled, sampledErr, extinction;
         lock (_gate)
@@ -314,7 +337,7 @@ public class AstronomyService
             extinction = _extinction;
         }
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true, MyLines: mine, HorizonErr: sampledErr);
+            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true, MyLines: mine, HorizonErr: sampledErr, Smear: smear);
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)
