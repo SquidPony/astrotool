@@ -1409,3 +1409,10 @@ AVM metadata; web/ has the pages read).
   plain `dotnet build -f net10.0-android36.1` fails (wasm-tools). scripts/android/build-apk.ps1 uses SDK 10.0.100
   explicitly and works; global.json left unchanged. Isolation worktrees intermittently fail under load ("Could not read
   the repository git config"): W8 runs in a hand-made worktree .claude/worktrees/w8-gyro (branch w8-gyro-heading).
+- Merged W7 survey sets (5cdef3e; ExportFiles unified on FileName(stem, ext) / Write(dir, stem, ext, text)) and
+  W8 gyro heading. 1229 tests pass. Running: W9 instrument mode + north type (.claude/worktrees/w9-instrument),
+  W10 mixed-source horizon (.claude/worktrees/w10-horizon).
+- DATA SAFETY: the Windows QA app writes the owner's real data folder (%LOCALAPPDATA%\User Name\com.squidpony.astrotool).
+  Full copy taken 2026-12-18 00:00 at C:/code/astrotool-data-backup/2026-12-18-0000 (after QA runs earlier that
+  night: W5 added and removed test lines, the saved-sites migration wrote Data/sites.v1.json; old keys untouched).
+  start-app.ps1 now snapshots Settings+Data before each launch; restore with scripts/qa/restore-app-data.ps1.
