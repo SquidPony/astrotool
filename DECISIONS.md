@@ -2934,7 +2934,8 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   two); local mean time; Egyptian civil date by the Calendars code (the *Phaseis* uses the fixed Alexandrian year, not
   given).
 - **Spread:** AV ±1° from the same daily track (no recompute); ΔT ±σ (cautious σ) recomputed only for 13 days around
-  each phase, which keeps the spread at about 1.3× the plain cost. At 430 BCE ΔT moves no phase.
+  each phase: 20 stars at Athens take 3.4 s plain and 3.8 s with the spread on the loaded PC. At 430 BCE ΔT
+  moves no phase.
 - **Physical model:** optional check of morning risings and evening settings with `HeliacalPhysical` (k editable,
   default 0.25); not for the two opposite phases, which its twilight-only search skips by design.
 - **Stars:** 20, one catalogue star per group (η Tau for the Pleiades, Aldebaran for the Hyades, γ Ori for Orion's

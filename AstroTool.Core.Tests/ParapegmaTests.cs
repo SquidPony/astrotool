@@ -204,4 +204,20 @@ public class ParapegmaTests
         Assert.InRange(mr.DaysFromArcus!.Value, -2, 2);
         Assert.Contains(check, c => c.Phase == StarPhase.EveningSetting);
     }
+
+    [Fact]
+    public void All_stars_have_four_phases_at_Athens_430_BCE()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var plain = Parapegma.Build(-429, Athens, options: new ParapegmaOptions { DeltaTSpread = false });
+        long tPlain = sw.ElapsedMilliseconds;
+        sw.Restart();
+        var r = Parapegma.Build(-429, Athens);
+        _out.WriteLine($"20 stars: {tPlain} ms plain, {sw.ElapsedMilliseconds} ms with the ΔT spread");
+        Dump(r);
+        Assert.Empty(r.Notes);
+        Assert.Equal(Parapegma.Stars.Count * 4, r.Events.Count());
+        Assert.Equal(plain.Events.Select(e => (e.Star.Hip, e.Phase, Parapegma.LocalJdn(e.Time, Athens))),
+            r.Events.Select(e => (e.Star.Hip, e.Phase, Parapegma.LocalJdn(e.Time, Athens))));
+    }
 }
