@@ -131,6 +131,7 @@
                     }
                 </select>
             </label>
+            <div class="note-dim">The zone is not looked up from the coordinates (the app has no map of zones): this device's zone is chosen to start with. Pick the site's own zone if it differs.</div>
             <div class="row"><button class="btn-astro" @onclick="ApplyManual">Add as a site and use it</button></div>
             <div class="note-dim">Adds a new saved site (one with the same name within @AstroTool.Core.Sky.SavedSites.SamePlaceM.ToString("0") m is used instead). To rename a site or change its height, time zone or notes, use Edit in the list.</div>
         </details>
@@ -264,9 +265,12 @@
     {
         var l = Astronomy.Location;
         (_lat, _lon, _h, _name) = (l.Latitude, l.Longitude, l.AltitudeMeters, l.Name ?? "Custom");
-        _tz = Astronomy.Zone.Id;
+        // A typed site is a new place: start from this device's zone, not the current site's (a site typed for
+        // somewhere else took the zone of the one in use; QA 2026-12-18). No coordinates-to-zone lookup exists here,
+        // so the form says so under the list.
+        _tz = TimeZoneInfo.Local.Id;
         _zones = TimeZoneInfo.GetSystemTimeZones().OrderBy(z => z.BaseUtcOffset).ThenBy(z => z.DisplayName).ToList();
-        if (_zones.All(z => z.Id != _tz)) _zones.Insert(0, Astronomy.Zone);
+        if (_zones.All(z => z.Id != _tz)) _zones.Insert(0, TimeZoneInfo.Local);
         _horizonText = Astronomy.Horizon?.ToText() ?? "";
     }
 
