@@ -257,7 +257,7 @@ public static class SkyCalibration
     public const double MinTiltAltitudeDeg = 3;
 
     /// <summary>Beyond these the sight is more likely the wrong object than a bad sensor.</summary>
-    public const double MaxHeadingDeg = 45, MaxTiltDeg = 8;
+    public const double MaxHeadingDeg = 30, MaxTiltDeg = 8; // 30° as the Sun sight has refused since 1.0 (tour text)
 
     private static readonly string[] Planets = { "mercury", "venus", "mars", "jupiter", "saturn" };
 
