@@ -2,31 +2,26 @@
 
 Started 2026-12-17 night. Numbers = gap report §4 rank. Workers run in their own worktrees; merge after review.
 
-## Merged (2026-12-17 night)
-- W1 sightline methods + notes + methods paragraph (0e9f8b8) · W2 time stepping (5f62eb0) · W4 calendars (5a52dfe)
-  · W3 compass trust (7d35b89) · W5 my lines, bearings, which-days (4b7626b) · W6 saved sites + horizon exchange (607e921).
-- APK 1.23.0 built at c507ef1 (before W5/W6); rebuild after checks. Not on the phone yet.
+## Merged (2026-12-17/18 night)
+W1 methods+notes · W2 time stepping · W3 compass trust · W4 calendars · W5 my lines/bearings/which-days ·
+W6 saved sites + horizon exchange · W7 survey sets · W8 gyro heading · W9 instrument + north type · W10 mixed-source
+horizons. 1279 tests. Last APK built 1.23.0 at c507ef1 (before W5–W10); nothing on the phone since 1.21.0.
 
 ## Running
-- [W7] #14 survey-set mode (isolation worktree).
-- [W8] #9 gyro-only heading fallback (manual worktree .claude/worktrees/w8-gyro, branch w8-gyro-heading).
+- [W11] photos on sightlines + ZIP bundle export (.claude/worktrees/w11-photos)
+- [W12] night basics: dimmer, red completeness, tap-sky to hide, mode label in clean view, edge to edge (.claude/worktrees/w12-night)
 
 ## Next
-1. Phone checks of 1.22.0: cutout strip in full-screen landscape, bars after keyboard, mode lock, camera remembered,
-   keep-awake. Then #6 rest: in-app dimmer below system minimum, tap empty sky to hide controls, mode label kept
-   visible when hidden, sky edge to edge (SafeAreaEdges.None + CSS insets).
-(done) 2. #11 User-defined sky lines (declination/azimuth/altitude, labelled, saved) and bearings with distance to places.
-(done) 3. #4 Saved sites list, each with its own horizon; KML/CSV import/export.
-(done) 4. #10 Horizon/site exchange: Stellarium landscape, HeyWhatsThat, PeakFinder in; Stellarium + skyscapeR CSV out.
-5. #8 North type on typed azimuths (true / magnetic+date / UTM / national grid); IGRF for old surveys.
-6. #7 Instrument mode: theodolite / total station / compass readings reduced with a Sun sight.
-(done) 7. #14 Survey-set mode (inclusion rules up front, keep every structure, feed the curvigram).
-(done) 8. #9 Gyro-only fallback after one-tap alignment, drift shown.
-9. #12 Mixed-source horizon with per-segment source and ±.
-10. #3 photos on sightlines (in-app, in exports).
-11. TESTS-DEFERRED Tier 2 (Windows app) checks, 54 lines; Tier 3 phone checks when the phone is reachable.
-12. Release 1.22.x once phone-checked (standing release permission; needs full tests + APK verified).
-13. Near misses: .ics export of site events; home-screen widget; parapegma builder; where-visible world map.
+1. When the phone answers: install the newest APK; run the Tier 3 checks (screen work, compass, gyro, camera).
+2. Tier 2 Windows checks of tonight's features (one app instance at a time; start-app.ps1 snapshots data).
+3. IGRF-14 file (owner OK needed) then pin declinations vs NOAA (Tier 4 lines).
+4. .ics export of site events (solstice sunrise, standstill moonrise, heliacal risings) for a site and year range.
+5. Android home-screen widget: tonight's Moon/twilight/next site event (offline).
+6. Parapegma builder: heliacal/acronychal star phases for a latitude and epoch vs Geminus/Ptolemy Phaseis.
+7. Where-visible world map for a star at an epoch (Stellarium Object Visibility idea).
+8. Star-name view across cultures (WGSN + sourced sets; licences in cultural-teaching.md).
+9. Release 1.2x once phone-checked (standing permission; full tests + APK verified).
+10. Tidy: remove worktrees of merged branches (71 worktrees), keep branches.
 
 ## Owner questions (defaults applied; from the gap report §6)
 Instruments as well as phone (yes) · dozens of sites (full list) · photos inside the app (yes) · calendars: Maya and
