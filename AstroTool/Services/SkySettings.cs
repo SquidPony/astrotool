@@ -33,6 +33,7 @@ public sealed class SkyOptions
     public double InkAlpha { get; set; } = 1;     // opacity of names, lines and markers
     public double TerrainAlpha { get; set; } = 1; // opacity of the skyline
     public bool HorizonBand { get; set; }     // the skyline's altitude ± as a faint band (where its source states one); off by default
+    public bool DeltaTArcs { get; set; } = true; // Layers › ΔT uncertainty: before 1000 CE, the Moon's, Sun's and planets' places for ΔT ± σ as faint arcs
     public bool Perf { get; set; }            // Settings › Record performance (testing): timings to the system log
     public bool Targets { get; set; }         // Settings › Telescope targets list: Search shows the showpieces list (opt-in)
     public bool Moonlight { get; set; } = true; // the Moon, when up, brightens the sky and hides faint stars and the Milky Way

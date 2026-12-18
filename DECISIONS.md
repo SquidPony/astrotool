@@ -3346,3 +3346,40 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   the almanac's upper limb? Default: almanac, so the times match the event list. (2) Should the card remember its object,
   window and step? Default: no (the sheet passes the object; the Tools card starts on the Moon). (3) Is a 5,000-row cap
   enough (1-min step = 3.5 days)? Default: yes.
+
+## 2026-12-18 ΔT uncertainty as areas (W25)
+
+- **What moves.** At a fixed UT the Earth has turned the same amount whatever ΔT is; only TT = UT + ΔT changes, so the
+  Moon, Sun and planets move along their paths while the stars and the horizon stay put. Every spread is the engine's
+  own place at the same UT with ΔT − σ and + σ (`DeltaT.ShiftOnThisThread`), never a rate × σ (Core `DeltaTSpread`).
+  σ is `DeltaT.CautiousSigmaSeconds`, the figure the date notice and the altitude graph use.
+- **Sky view.** Layers › "ΔT uncertainty (before 1000 CE)", `SkyOptions.DeltaTArcs`, default on (options saved before it
+  load as on; no new Preferences key, it lives in sky.options.v1). Drawn only before 1000 CE (`ShownBeforeYear`) and only
+  for bodies whose − σ … + σ spread is at least 0.5′ (`MinDrawnArcmin`): in practice the Moon from a few centuries BCE,
+  the Sun and the faster planets in deep time. An arc (3 to 17 samples, more when it is degrees long) rather than an
+  ellipse: ΔT moves a body along one line. Drawn as a translucent band as wide as the disc, behind it, with a dotted
+  centre line and end dots labelled "ΔT −1σ" / "ΔT +1σ" (the altitude graph's words). The arcs are computed in
+  `AstronomyService.BuildFrame` (10 minutes of sky time between recomputations, or on a move or ΔT model change) as
+  offsets from the nominal place and moved onto the disc every frame, so they never lag it. ±1σ only, not ±2σ: the
+  eclipse tool already shows ±2σ in its table, and a 2σ band would dominate the view in deep time.
+- **Details sheet.** Sun, Moon and planets, before 1000 CE: a "ΔT uncertainty" section with ΔT ± σ, the place's spread
+  ("… along its path from ΔT −1σ to +1σ", and in disc widths for the Sun and Moon), the next rise and set each with
+  "ΔT −1σ: … · ΔT +1σ: …" (same phrase and sign convention as the altitude graph's "ΔT +1σ: +3 min", later positive)
+  and the rise/set azimuth range when it spans 0.05° or more, and a "Why" row. The altitude graph's wording was left as
+  it was (it already says how far a moment moves if ΔT is σ larger); a test checks that the sheet's moonrise shift equals
+  the graph's to 10 s. The rise and set under ± σ are searched from an hour (or 2σ) before the nominal one.
+- **Eclipse band.** Historical eclipses card, central solar eclipses: "Path on a parallel with ΔT ± σ" under the sketch.
+  Core `HistoricalEclipses.PathAtLatitude` finds where the path crosses a parallel at nominal ΔT with the sketch's own
+  geometry (axis crossings of the parallel bisected in time, plus a 0.1° scan along it for a path whose edge reaches it
+  but whose axis does not; each widened to the umbra/antumbra limits, 0.2 km). ΔT + δ moves it east by
+  `RotationDegPerSecond` × δ exactly (the class's equivalence), so the ± σ range is that crossing widened by σ's turn
+  each way. `SiteInBand` gives all / some / none of ΔT ± σ for the place on its own parallel, the ΔT range inside, the
+  fraction of ± σ and the normal-distribution chance. Tested: at Babylon 136 BCE the band reproduces the engine's
+  central window (11,256–12,179 s) to 0.1 s, and points 0.03° inside and outside the ± σ edges are and are not central
+  in `SolarAt` with that shift. The verdict is geometric (no Sun-up test at mid-eclipse, unlike the central-window rows);
+  the card says so. The latitude field defaults to the place's and is not remembered.
+- **Owner questions (defaults applied).** (1) Should the sky arcs span ±2σ (95 %) instead of ±1σ? Default ±1σ, to match
+  the "ΔT +1σ" wording elsewhere. (2) Should the arcs show for any date with a visible spread, not only before 1000 CE?
+  Default: before 1000 CE as asked (after that the Moon's spread is under a few arcseconds anyway). (3) Should the eclipse
+  card draw the ± σ longitude range on the sketch as a shaded band rather than the existing blue/pink dashed outlines?
+  Default: keep the outlines and give the numbers in text.

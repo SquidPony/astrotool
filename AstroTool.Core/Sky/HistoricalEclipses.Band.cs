@@ -1,3 +1,4 @@
+using System.Globalization;
 using CosineKitty;
 
 namespace AstroTool.Core.Sky;
@@ -91,6 +92,57 @@ public static partial class HistoricalEclipses
     }
 
     private static double Wrap180(double deg) => deg - 360 * Math.Floor((deg + 180) / 360);
+
+    /// <summary>The half-width of longitude <see cref="PathAtLatitude"/> is asked to search: the ΔT search range's turn plus 5°, 10° to 180°.</summary>
+    public static double BandHalfWidthDeg(HistoricalSolarEclipse e) =>
+        Math.Clamp(RotationDegPerSecond * e.SearchHalfRangeSeconds + 5, 10, 180);
+
+    /// <summary>"37.50° N".</summary>
+    public static string LatText(double lat) => Math.Abs(lat).ToString("0.00", Inv) + (lat >= 0 ? "° N" : "° S");
+
+    /// <summary>"22.20° E", "3.10° W" (wrapped to −180 … 180).</summary>
+    public static string LonText(double lon)
+    {
+        double w = Wrap180(lon);
+        return Math.Abs(w).ToString("0.00", Inv) + (w >= 0 ? "° E" : "° W");
+    }
+
+    /// <summary>
+    /// "At 32.55° N, nominal ΔT: the path lies between 43.68° E and 47.53° E (centre line 45.63° E). With ΔT ± σ
+    /// (± 3 min) it moves 0.8° west or east: the centre line lies between …, the path covers … to …."
+    /// </summary>
+    public static string BandText(PathLatitudeBand band)
+    {
+        string lat = LatText(band.LatitudeDeg);
+        if (band.Crossings.Count == 0) return $"At {lat} the path does not cross this parallel within the longitudes searched (nominal ΔT).";
+        double d = band.ShiftDeg;
+        string dText = d.ToString(d < 10 ? "0.00" : "0.0", Inv) + "°";
+        var parts = band.Crossings.Select(c =>
+        {
+            string centre = c.CentreLonDeg is { } m ? $" (centre line {LonText(m)})" : " (only its edge reaches this parallel)";
+            string swept = c.CentreLonDeg is { } m2 ? $"the centre line lies between {LonText(m2 - d)} and {LonText(m2 + d)} and " : "";
+            return $"between {LonText(c.WestLonDeg)} and {LonText(c.EastLonDeg)}{centre}; over ΔT ± σ " +
+                $"{swept}the path covers {LonText(c.WestLonDeg - d)} to {LonText(c.EastLonDeg + d)}";
+        });
+        return $"At {lat}, nominal ΔT, the path lies {string.Join("; it crosses again ", parts)}. " +
+            $"ΔT − σ moves it {dText} west, ΔT + σ as far east (σ = {DateReliability.Span(band.SigmaSeconds)}; the Earth turns 15.04° an hour).";
+    }
+
+    /// <summary>"Inside the path for all of ΔT ± σ …", "… for part of …", "… for none of …".</summary>
+    public static string VerdictText(SiteBandVerdict v, double sigmaSeconds)
+    {
+        if (v.FromShiftSeconds is not { } from || v.ToShiftSeconds is not { } to)
+            return "Not inside the path on this parallel for any ΔT in the range searched.";
+        string range = $"ΔT {DeltaTSpread.ShiftText(from)} to {DeltaTSpread.ShiftText(to)} from nominal";
+        string p = Percent(v.Probability);
+        return v.Coverage switch
+        {
+            BandCoverage.All => $"Inside the path for all of ΔT ± σ (inside for {range}; chance {p}).",
+            BandCoverage.Some => $"Inside the path for part of ΔT ± σ: for {range}, {(v.FractionOfRange * 100).ToString("F0", Inv)} % of the range; chance {p}.",
+            _ => $"Inside the path for none of ΔT ± σ: only for {range}" +
+                (sigmaSeconds >= 1 ? $", {(Math.Min(Math.Abs(from), Math.Abs(to)) / sigmaSeconds).ToString("F1", Inv)}σ away" : "") + $"; chance {p}.",
+        };
+    }
 
     private sealed partial class SolarGeometry
     {

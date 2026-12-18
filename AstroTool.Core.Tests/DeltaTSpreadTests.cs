@@ -160,6 +160,12 @@ public class DeltaTSpreadTests(ITestOutputHelper output)
         Assert.Equal(w.ToSeconds, e.DeltaTSeconds + v.ToShiftSeconds!.Value, 3.0);
         Assert.Equal(w.Probability, v.Probability, 0.01);
         Assert.Equal(w.Probability > 0.95 ? BandCoverage.All : BandCoverage.Some, v.Coverage);
+        string text = HistoricalEclipses.BandText(band);
+        output.WriteLine(text);
+        output.WriteLine(HistoricalEclipses.VerdictText(v, e.SigmaSeconds));
+        double d = band.ShiftDeg;
+        Assert.Contains($"centre line lies between {HistoricalEclipses.LonText(c.CentreLonDeg.Value - d)} and {HistoricalEclipses.LonText(c.CentreLonDeg.Value + d)}", text);
+        Assert.Contains($"path covers {HistoricalEclipses.LonText(c.WestLonDeg - d)} to {HistoricalEclipses.LonText(c.EastLonDeg + d)}", text);
     }
 
     [Fact]
@@ -202,6 +208,11 @@ public class DeltaTSpreadTests(ITestOutputHelper output)
         // Longitudes wrap: 370.5° is 10.5°.
         Assert.Equal(BandCoverage.All, HistoricalEclipses.SiteInBand(band, 370.5).Coverage);
         Assert.Equal(BandCoverage.None, HistoricalEclipses.SiteInBand(new PathLatitudeBand(30, 100, Array.Empty<PathCrossing>()), 10).Coverage);
+        Assert.StartsWith("Inside the path for all of ΔT ± σ", HistoricalEclipses.VerdictText(all, 100));
+        Assert.StartsWith("Inside the path for part of ΔT ± σ", HistoricalEclipses.VerdictText(some, 100));
+        Assert.StartsWith("Inside the path for none of ΔT ± σ", HistoricalEclipses.VerdictText(none, 100));
+        Assert.Equal("3.10° W", HistoricalEclipses.LonText(-3.1));
+        Assert.Equal("170.00° W", HistoricalEclipses.LonText(190));
     }
 
     [Fact]

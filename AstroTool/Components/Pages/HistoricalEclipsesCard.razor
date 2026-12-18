@@ -155,6 +155,32 @@
                             A change of ΔT slides the whole path along the parallels, 0.0042° per second, without changing its shape. The white dot is the
                             place; scale true at its latitude. Coastlines are not drawn.</p>
                     }
+                    <div class="card-title sub">Path on a parallel with ΔT ± σ</div>
+                    <div class="row">
+                        <label class="check">Latitude <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6.5em"
+                            value="@_bandLat.ToString("0.##", Inv)" @onchange="e => BandLatitudeChanged(s, e)" aria-label="Latitude of the parallel" />° N</label>
+                        @if (Math.Abs(_bandLat - _site.LatitudeDeg) > 1e-6)
+                        {
+                            <button class="chip" @onclick="() => SetBandLatitude(s, _site.LatitudeDeg)">The place's latitude</button>
+                        }
+                    </div>
+                    @if (_bandBusy)
+                    {
+                        <p class="note-dim">Working out the path on this parallel…</p>
+                    }
+                    else if (_band != null)
+                    {
+                        <p>@HistoricalEclipses.BandText(_band)</p>
+                    }
+                    @if (_siteVerdict != null)
+                    {
+                        <div class="sheet-row"><span class="k">This place <small>(@LatLon(_site.LatitudeDeg, _site.LongitudeDeg))</small></span>
+                            <span class="v">@HistoricalEclipses.VerdictText(_siteVerdict, s.SigmaSeconds)</span></div>
+                    }
+                    <p class="note-dim">The same engine as the sketch, at sea level: where on the parallel the place is inside the umbra or
+                        antumbra at some moment. ΔT + σ moves every point of the path @((HistoricalEclipses.RotationDegPerSecond * s.SigmaSeconds).ToString("0.##", Inv))° east, ΔT − σ as
+                        far west, so the range above is the nominal crossing widened by that much each way. "This place" is checked on its own
+                        parallel and does not require the Sun to be up at mid-eclipse (the rows above do), so near sunrise or sunset the two can differ.</p>
                 }
                 <div class="card-title sub">By ΔT <small>(tap a row for its contacts)</small></div>
                 <div class="data-wrap">
@@ -540,7 +566,7 @@
         (_recLat, _recLon) = (_lat, _lon);
     }
 
-    public void Dispose() { _cts?.Cancel(); _recCts?.Cancel(); }
+    public void Dispose() { _cts?.Cancel(); _recCts?.Cancel(); _bandCts?.Cancel(); }
 
     private void UseCustom() => _custom = true;
 
@@ -626,6 +652,7 @@
         _records.Clear();
         _recMessage = null;
         _path = null;
+        (_band, _siteVerdict, _bandCts, _bandBusy) = (null, null, Cancelled(_bandCts), false);
         if (_open == null) return;
         int year = LocalDate(e.Greatest).Year;
         _shiSong = year >= ChineseTime.SongFirstYear && year <= ChineseTime.SongLastYear;
@@ -634,7 +661,68 @@
         bool fits = e.IsSolar ? _recClock is not ("AfterMoonrise" or "BeforeMoonset" or "Geng" or "MoonAltitude")
             : _recClock != "SunAltitude";
         if (!fits) { _recClock = e.IsSolar ? "AfterSunrise" : "AfterSunset"; ClockChanged(); }
-        if (e is HistoricalSolarEclipse { GlobalKind: not CosineKitty.EclipseKind.Partial } s) _ = SketchPath(s);
+        if (e is HistoricalSolarEclipse { GlobalKind: not CosineKitty.EclipseKind.Partial } s)
+        {
+            _ = SketchPath(s);
+            _bandLat = Math.Round(_site.LatitudeDeg, 2);
+            _ = ComputeBand(s, site: true);
+        }
+    }
+
+    // ---------- path on a parallel (ΔT ± σ band) ----------
+
+    private PathLatitudeBand? _band;
+    private SiteBandVerdict? _siteVerdict;
+    private double _bandLat;
+    private bool _bandBusy;
+    private CancellationTokenSource? _bandCts;
+
+    private static CancellationTokenSource? Cancelled(CancellationTokenSource? cts) { cts?.Cancel(); return null; }
+
+    private void BandLatitudeChanged(HistoricalSolarEclipse s, ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var lat) && lat >= -90 && lat <= 90) SetBandLatitude(s, lat);
+    }
+
+    private void SetBandLatitude(HistoricalSolarEclipse s, double lat)
+    {
+        _bandLat = lat;
+        _ = ComputeBand(s, site: false);
+    }
+
+    /// <summary>The path on the chosen parallel (and, with <paramref name="site"/>, the place against its own parallel), off the UI thread.</summary>
+    private async Task ComputeBand(HistoricalSolarEclipse s, bool site)
+    {
+        _bandCts?.Cancel();
+        var cts = _bandCts = new CancellationTokenSource();
+        var where = _site;
+        var model = _model;
+        double lat = _bandLat;
+        _bandBusy = true;
+        try
+        {
+            var (band, verdict) = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                double half = HistoricalEclipses.BandHalfWidthDeg(s);
+                var b = HistoricalEclipses.PathAtLatitude(s, lat, where.LongitudeDeg, half, cts.Token);
+                SiteBandVerdict? v = null;
+                if (site)
+                {
+                    var own = Math.Abs(lat - where.LatitudeDeg) < 1e-9 ? b
+                        : HistoricalEclipses.PathAtLatitude(s, where.LatitudeDeg, where.LongitudeDeg, half, cts.Token);
+                    v = HistoricalEclipses.SiteInBand(own, where.LongitudeDeg);
+                }
+                return (b, v);
+            }, cts.Token);
+            if (cts.IsCancellationRequested || !ReferenceEquals(_open, s)) return;
+            _band = band;
+            if (site) _siteVerdict = verdict;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) { AppLog.Error("Tools.HistoricalEclipses.Band", ex); }
+        if (ReferenceEquals(_bandCts, cts)) _bandBusy = false;
+        StateHasChanged();
     }
 
     // ---------- path sketch ----------
