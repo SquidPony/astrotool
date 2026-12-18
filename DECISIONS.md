@@ -3429,3 +3429,43 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   `point_distance_m` and `altitude_from_heights` are unchanged. The app's own field-data import reads GeoJSON/JSON
   (the full saved record), not the CSV, so it needed no change; the Curvigram's CSV reader finds its columns by name
   and was checked by its test.
+
+## 2026-12-18 Device-bound settings stay on the device (Android's own backup)
+
+The second review (#2) kept sensor calibration (`BackupKeys.DeviceBound`: heading, altitude and roll corrections, their
+origins, `sensor.calibration`, `camera.scale`, `sensor.headingSource`) out of an in-app restore onto another device.
+But the manifest has `android:allowBackup="true"`, so Android's Auto Backup and its transfer to a new phone copied all
+of the default SharedPreferences, calibration included: every compass azimuth on a new phone would carry the old
+phone's correction and be labelled Sun-calibrated. Android's backup stays on (it is a safety net for the field log).
+
+- **Own file.** The device-bound settings are kept under the MAUI Preferences shared name `device_bound`
+  (Android `shared_prefs/device_bound.xml`; Windows a `device_bound` section of preferences.dat), read and written only
+  through `DeviceBoundPrefs` (SensorService, the camera scale in Home and Settings, the backup's `DeviceBackupStore`).
+  `SightlineMethodCapture` reads them through SensorService, unchanged.
+- **The move.** The first read or write of a run moves them out of the default file (Core
+  `DeviceBoundSettings.Migrate`): a value is copied, read back, and only when it reads back the same is it removed from
+  the default file; a value already in the new file is the one in use and the old copy goes. A key whose move fails is
+  logged and stays where it was, is read from there, and is moved on a later read. Moving twice moves nothing.
+  Writes go to the new file and remove any copy left in the default one.
+- **The in-app backup** reads and restores these keys from and into the new file (restored only onto the same device,
+  as before); its format is unchanged. `device.id.v1` (the random id where there is no ANDROID_ID) stays in the default
+  file and out of the in-app backup; on Android the id comes from ANDROID_ID, never stored.
+- **Android rules.** `android:fullBackupContent="@xml/backup_rules"` (Android 11 and earlier) and
+  `android:dataExtractionRules="@xml/data_extraction_rules"` (Android 12+, `cloud-backup` and `device-transfer`)
+  exclude `sharedpref` `device_bound.xml` everywhere. The cache is never in Android's backup.
+- **Photos are left out of the cloud backup** (Android 11 and earlier: of Android's backup altogether). Auto Backup has a
+  25 MB quota per app, and above it Android backs up *nothing* of the app; a photo may be up to 25 MB and the field
+  photos together soon pass it, which would silently stop the field log's backup too. Photos are in the app's own
+  backup (Settings › Back up everything) and, on Android 12+, in a transfer to a new phone (no quota there).
+  Also left out of the cloud: the safety copies before a restore (`files/backups/`, whole backups with photos) and the
+  restore's working folder; everywhere: `restore-staging/`, `perf.log` (diagnostics, up to 5 MB, in the external files
+  folder) and `app_webview` (the web view's profile: caches and a night-mode hint). Kept in Android's backup: the field
+  log, survey sets and kept photos list (default SharedPreferences), saved sites (`files/sites.v1.json`), the
+  set-aside copies and every other setting.
+- **Not covered.** An Android backup made by an earlier version (calibration still in the default file), restored onto
+  a new phone, brings the old phone's calibration with it, and this version then moves it into `device_bound.xml`: the
+  values cannot be told apart from the phone's own. Once this version has run on the old phone, its next Android
+  backup no longer holds them. Tools that copy app data without honouring the rules (some makers' switch tools, root
+  backups) can also carry the file. Settings › Live sky › Reset corrections clears them. Owner question below.
+- **Owner question (default applied):** photos stay out of Google's cloud backup so the field log keeps backing up;
+  say if you would rather include them and accept that the whole app backup stops once they pass 25 MB.

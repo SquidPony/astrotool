@@ -77,6 +77,14 @@ Run these on a copy of the owner's data first (a second Windows user profile, or
 - Phone, after a Replace: leave and reopen the app (and force-stop it): the restored field log, sites and settings are what it shows; alerts are rescheduled (Alerts page lists the next ones). [Tier 3]
 - A crash or force-stop in the middle of a Replace (hard to provoke: try with a large backup) leaves the phone part-restored; the safety copy restores it. Note what was seen. [Tier 3]
 
+### Calibration kept off Android's own backup (W26, 2026-12-18; DeviceBoundSettingsTests and BackupTests pass; Android and Windows builds compile; DECISIONS.md "Device-bound settings stay on the device")
+- Phone, after installing this version over the previous one (calibration set before): Settings › Live sky shows the same corrections and camera scale as before; `adb shell run-as com.squidpony.astrotool ls shared_prefs` lists `device_bound.xml`, and `run-as … cat shared_prefs/com.squidpony.astrotool_preferences.xml` no longer holds any `sensor.headingCorrection`, `sensor.altitudeCorrection`, `sensor.rollCorrection`, `sensor.*CorrectionOrigin`, `sensor.calibration`, `sensor.headingSource` or `camera.scale`. Force-stop and reopen: unchanged. [Tier 3]
+- Phone: `adb shell bmgr enabled` (on), then `adb shell bmgr backupnow com.squidpony.astrotool` succeeds (no quota error in `adb logcat -s BackupManagerService`); `adb shell dumpsys backup` shows the package backed up. [Tier 3]
+- A second (test) phone or emulator signed in to the same Google account, or `adb shell bmgr restore <token> com.squidpony.astrotool` after a reinstall: the field log, survey sets, saved sites and settings come back; the sensor corrections are zero and camera scale ×1.000 (not the old phone's); photos are not in the cloud restore (they come with the app's own backup, or a cable/Wi-Fi transfer to a new phone). [Tier 3]
+- Device-to-device transfer (setting up a new Android 12+ phone from the old one, if ever done): photos and safety copies come along, calibration does not. [Tier 3] [needs owner: a second phone]
+- Phone, Back up everything then Restore (Replace) on the same phone: the corrections come back into `device_bound.xml` (not the default file); the live sky applies them at once. [Tier 3]
+- Generated manifest: `obj/Debug/net10.0-android36.1/android/AndroidManifest.xml` carries `android:fullBackupContent="@xml/backup_rules"` and `android:dataExtractionRules="@xml/data_extraction_rules"` on `<application>` (checked 2026-12-18 on the Debug build; check once on a Release build too). [Tier 3]
+
 ## Tier 1: automatable Core unit tests
 
 Pure computations on AstroTool.Core (numbers against published values or against another route to the same number). Each group names the test file
