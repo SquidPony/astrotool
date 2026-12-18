@@ -1437,3 +1437,6 @@ AVM metadata; web/ has the pages read).
   (.claude/worktrees/w21-geometry: curvigram per-site skylines, azimuth between two GNSS points, "a few steps away").
 - Merged W21 field geometry. 1432 tests pass. Running: W22 Android widget (.claude/worktrees/w22-widget), second
   review of W14–W21 (read-only). APK 1.25.0 built at b3f7549 (before W21); phone still unreachable.
+- Merged W22 home-screen widgets. 1460 tests; Windows and Android compile. Second review: docs/research/review2-2026-12-18.md
+  (6 findings: backup of an unreadable log is unrestorable; device-bound calibration restored onto another phone; …).
+  Running: W23 fixes for it (.claude/worktrees/w23-fixes).
