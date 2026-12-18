@@ -160,7 +160,14 @@
     private DaysResult? _days;
     private (long Day, GeoLocation Where, StandstillResult? Next)? _standstill;
 
-    private sealed record DaysResult(double Dec, double Lo, double Hi, bool Rising, int Year, List<SunDateMatch> Sun, double SunMin, double SunMax,
+    private static string LimbText(string limb) => limb switch
+    {
+        "upper" => "upper limb on the skyline",
+        "lower" => "lower limb on the skyline",
+        _ => "centre on the skyline",
+    };
+
+    private sealed record DaysResult(string Limb, double Dec, double Lo, double Hi, bool Rising, int Year, List<SunDateMatch> Sun, double SunMin, double SunMax,
         double MoonDec, MoonReach Moon, StandstillResult? Next, ObserverClock Clock);
 
     private void SyncYear()
@@ -185,6 +192,7 @@
         // across the range).
         double lo = r.MinDeg + (sun - r.DeclinationDeg), hi = r.MaxDeg + (sun - r.DeclinationDeg);
         bool rising = ((Az % 360) + 360) % 360 < 180;
+        string limb = _limb;
         int year = _year;
         var clock = Astronomy.Clock; var where = _where; var now = Astronomy.Now;
         _ = Task.Run(() =>
@@ -200,7 +208,7 @@
                 try { next = TimeJumps.Standstill(true, now, where, true); } catch (InvalidOperationException) { next = null; }
                 _standstill = (day, where, next);
             }
-            return new DaysResult(sun, lo, hi, rising, year, days, min, max, moon, reach, next, clock);
+            return new DaysResult(limb, sun, lo, hi, rising, year, days, min, max, moon, reach, next, clock);
         }).ContinueWith(t => InvokeAsync(() =>
         {
             if (run != _daysRun) return;
@@ -218,11 +226,11 @@
         if (_days is not { } d) { <div class="note-dim">Searching…</div> return; }
         var cal = d.Clock.Local(Astronomy.Now).Calendar;
         string ev = d.Rising ? "sunrise" : "sunset";
-        <div class="note-dim">Sun's centre at δ @Signed(d.Dec)° (range @Signed(d.Lo)° to @Signed(d.Hi)°) at @ev, in @AstroCalendar.YearText(d.Year)
-            (@(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @d.Clock.Offset(Astronomy.Now).Label):</div>
+        <div class="note-dim">Sun's centre at δ @Signed(d.Dec)° (@LimbText(d.Limb); range @Signed(d.Lo)° to @Signed(d.Hi)°) at @ev in @AstroCalendar.YearText(d.Year),
+            @(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @d.Clock.Offset(Astronomy.Now).Label:</div>
         if (d.Sun.Count == 0)
         {
-            <div class="sheet-row"><span class="k">No date</span><span class="v">the Sun's δ runs @Signed(d.SunMin)° to @Signed(d.SunMax)° this year</span></div>
+            <div class="note-dim"><b>No date:</b> the Sun's δ runs @Signed(d.SunMin)° to @Signed(d.SunMax)° this year.</div>
         }
         SkyTime? shownFrom = null;
         foreach (var m in d.Sun)
@@ -239,7 +247,7 @@
             }
             else if (m.RangeFrom is null)
             {
-                <div class="note-dim">± range: no @ev falls inside it (it lasts under a day).</div>
+                <div class="note-dim">± range: no @ev falls inside it.</div>
             }
         }
         var mr = d.Moon;
@@ -247,9 +255,7 @@
             : mr.Never ? $"never in this era: beyond ε + i + 0.15° = {(mr.MajorLimitDeg + Archaeo.LunarInclinationWobble).ToString("F2", Inv)}°"
             : mr.WobbleOnly ? $"only at a major standstill, in the months when the ±0.15° wobble adds to ε + i = {mr.MajorLimitDeg.ToString("F2", Inv)}° (near eclipse seasons)"
             : $"reached only within about ±{mr.YearsEitherSide.ToString("F1", Inv)} years of each major standstill (mean model: monthly extremes ε + i·cos Ω, up to {mr.MajorLimitDeg.ToString("F2", Inv)}°; ±0.15° wobble on top)";
-        <div class="sheet-row" title="Geocentric declination of the Moon's centre (parallax-corrected) for the same part of the disc; ε is the mean obliquity at the shown date, i = 5.145°.">
-            <span class="k">Moon at δ @Signed(d.MoonDec)°</span><span class="v">@verdict</span>
-        </div>
+        <div class="note-dim" title="Geocentric declination of the Moon's centre (parallax-corrected) for the same part of the disc; ε is the mean obliquity at the shown date, i = 5.145°."><b>Moon at δ @Signed(d.MoonDec)°:</b> @verdict.</div>
         if (d.Next is { } n)
         {
             <div class="note-dim">Next major standstill after the shown date: @DateOf(d.Clock, n.North.Time) (northern extreme δ @Signed(n.North.DeclinationDeg)°, southern @Signed(n.South.DeclinationDeg)° on @DateOf(d.Clock, n.South.Time)).</div>

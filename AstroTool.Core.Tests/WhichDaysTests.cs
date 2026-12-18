@@ -61,7 +61,8 @@ public class WhichDaysTests
             Assert.NotNull(d.RangeFrom); Assert.NotNull(d.RangeTo);
             Assert.InRange(WhichDays.SunDeclination(d.RangeFrom!.Value), -0.5, 0.5);
             Assert.InRange(WhichDays.SunDeclination(d.RangeTo!.Value), -0.5, 0.5);
-            Assert.True(d.RangeFrom.Value <= d.Event && d.Event <= d.RangeTo.Value);
+            // The same sunrise found searching forwards and backwards can differ by a fraction of a second.
+            Assert.True(d.RangeFrom.Value.Ut - 1e-4 <= d.Event.Ut && d.Event.Ut <= d.RangeTo.Value.Ut + 1e-4);
             // ±0.5° at 0.395° a day is 2.5 days: two or three sunrises, one or two days apart.
             Assert.InRange(d.RangeTo.Value - d.RangeFrom.Value, 0.9, 2.1);
         }

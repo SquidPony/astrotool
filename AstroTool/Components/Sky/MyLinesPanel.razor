@@ -77,11 +77,9 @@
     {
         <div class="row"><button class="btn-astro" @onclick="Add">+ Add a line</button></div>
     }
-    <div class="note-dim">Declination lines are fixed on the equator of date, so over the centuries the stars drift past them, as with
-        the solstice and standstill lines; they are labelled with the azimuth where they meet the skyline. Altitudes are apparent
-        (as a clinometer reads them). A bearing is the start of the shortest path on the WGS84 ellipsoid (Vincenty 1975), from
-        true north; a theodolite levelled on gravity can differ by a few arcseconds (up to about 0.01° in high mountains).
-        It says nothing about whether the place can be seen from here.</div>
+    <div class="note-dim">Declination lines are fixed on the equator of date (over the centuries the stars drift past them) and are
+        labelled with their azimuth on the skyline. Altitudes are apparent. A bearing follows the WGS84 geodesic from true north;
+        it does not say whether the place can be seen from here.</div>
 </div>
 
 @code {
@@ -127,7 +125,7 @@
     {
         if (Math.Abs(d.LatDeg) > 90 || Math.Abs(d.LonDeg) > 180) return "Latitude −90 to 90, longitude −180 to 180.";
         return SkyLines.BearingOf(d, Astronomy.Where) is { } g
-            ? $"From {Astronomy.Location.Name ?? "here"}: bearing {g.InitialBearingDeg.ToString("F2", Inv)}° true, {SkyLines.DistanceText(g.DistanceM)} (arrives heading {g.FinalBearingDeg.ToString("F2", Inv)}°)."
+            ? $"From {Astronomy.Location.Name ?? "here"}: bearing {g.InitialBearingDeg.ToString("F2", Inv)}° true, {SkyLines.DistanceText(g.DistanceM)} (arrives heading {g.FinalBearingDeg.ToString("F2", Inv)}°). WGS84 geodesic by Vincenty's method (1975); an azimuth from a theodolite levelled on gravity can differ by a few arcseconds, up to about 0.01° in high mountains."
             : "No bearing: the same place as the site, or nearly opposite it on the globe, where the shortest path is not defined to 0.01°.";
     }
 
