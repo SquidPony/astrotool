@@ -190,4 +190,18 @@ public class ParapegmaTests
         Assert.Equal((17702, -52), (entries[2].Hip, entries[2].DaysFromSolstice));
         Assert.Equal((5, 7), (entries[2].JulianMonth, entries[2].JulianDay));
     }
+
+    [Fact]
+    public void Physical_model_check_lands_near_the_arcus_visionis_dates_for_Sirius()
+    {
+        // Sirius at Memphis, 2000 BCE: the physical model at k = 0.25 implies an arcus visionis of about 9°–11°
+        // (HeliacalVisibilityTests), close to the by-magnitude 9.9°.
+        var r = Parapegma.Build(-1999, Memphis, [Star(32349)], new ParapegmaOptions { DeltaTSpread = false });
+        var check = Parapegma.PhysicalCheck(r, Star(32349), new VisibilityConditions { ExtinctionV = 0.25 });
+        foreach (var c in check) _out.WriteLine($"{c.Phase}: implied AV {c.ImpliedAvDeg:F1}, {c.DaysFromArcus:+0;-0;0} days from the AV date");
+        var mr = check.Single(c => c.Phase == StarPhase.MorningRising);
+        Assert.NotNull(mr.Arcus);
+        Assert.InRange(mr.DaysFromArcus!.Value, -2, 2);
+        Assert.Contains(check, c => c.Phase == StarPhase.EveningSetting);
+    }
 }

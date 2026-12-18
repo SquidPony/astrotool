@@ -85,6 +85,12 @@ public sealed record ParapegmaRow(SkyTime Time, long Jdn, double SunLongitudeDeg
     public string SignDay => $"{Parapegma.Signs[Sign]} {DayInSign}";
 }
 
+/// <summary>A phase by the physical model, against the arcus visionis date (<see cref="Parapegma.PhysicalCheck"/>).</summary>
+/// <param name="ImpliedAvDeg">The classical arcus visionis that date implies.</param>
+/// <param name="DaysFromArcus">Physical minus arcus visionis date, local days; null if no arcus date is near.</param>
+public sealed record PhysicalPhase(ParapegmaStar Star, StarPhase Phase, SkyTime Time, double? ImpliedAvDeg,
+    StarPhaseEvent? Arcus, int? DaysFromArcus, string Method);
+
 /// <param name="Year">Astronomical year whose June solstice opens the parapegma.</param>
 /// <param name="Start">That June solstice (Cancer 1, where Geminus's parapegma begins).</param>
 /// <param name="End">The next June solstice.</param>
@@ -286,6 +292,35 @@ public static class Parapegma
             + "Dates are local days by local mean time; the sign day counts from the local day of the Sun's ingress (day 1)."
             + (sigma > 0 ? $" ΔT spread: ±{(sigma / 3600).ToString("0.0", CultureInfo.InvariantCulture)} h (the app's cautious 1σ)." : "");
         return new ParapegmaResult(year, where, start, end, rows, notes, method, sigma);
+    }
+
+    /// <summary>
+    /// The same star's morning rising and evening setting by Schaefer's physical model (<see cref="HeliacalPhysical"/>:
+    /// extinction, twilight sky, the eye's threshold) over the parapegma's year, each set against the arcus visionis
+    /// date. The evening rising and morning setting are not given: the physical search scans twilight only, and those
+    /// phases are decided at the dark end of it (see <see cref="HeliacalPhysical.Find"/>). Slow (seconds per star).
+    /// </summary>
+    public static IReadOnlyList<PhysicalPhase> PhysicalCheck(ParapegmaResult r, ParapegmaStar s, VisibilityConditions cond)
+    {
+        var list = new List<PhysicalPhase>();
+        if (s.Star is not { } star) return list;
+        var res = HeliacalPhysical.Find(HeliacalTarget.Of(star), r.Start, r.Where, cond);
+        foreach (var e in res.Events)
+        {
+            StarPhase? kind = e.Kind switch
+            {
+                HeliacalEventKind.FirstMorning => StarPhase.MorningRising,
+                HeliacalEventKind.LastEvening => StarPhase.EveningSetting,
+                _ => null,
+            };
+            if (kind is not { } k) continue;
+            var t = e.Moment.Time;
+            var arcus = r.Events.Where(a => a.Star.Hip == s.Hip && a.Phase == k && Math.Abs(a.Time.Ut - t.Ut) < 40)
+                .MinBy(a => Math.Abs(a.Time.Ut - t.Ut));
+            int? diff = arcus == null ? null : (int)(LocalJdn(t, r.Where) - LocalJdn(arcus.Time, r.Where));
+            list.Add(new PhysicalPhase(s, k, t, e.ArcusVisionisDeg, arcus, diff, res.Method));
+        }
+        return list;
     }
 
     // ------------------------------------------------------------------ the daily track
