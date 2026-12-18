@@ -228,4 +228,36 @@ public class InstrumentReductionTests
         Assert.Contains("One sightline was reduced from one instrument set-up oriented by Sun sights (2 sights per set-up)", p);
         Assert.Contains("(scatter, one standard deviation, ", p);
     }
+    // Review 2026-12-18 #3: a target without a vertical reading takes the profile's own ± at its true azimuth and names the
+    // source (the methods paragraph counts it), not a fixed ±0.2°.
+    [Fact]
+    public void A_target_without_a_vertical_reading_takes_the_profile_source_and_its_error()
+    {
+        var dem = HorizonLayer.Create(HorizonSourceKind.Terrain, "terrain model: test DEM",
+            new[] { new HorizonPoint(0, 1, 0.8), new HorizonPoint(120, 1, 0.8), new HorizonPoint(240, 1, 0.8) });
+        var survey = HorizonLayer.Create(HorizonSourceKind.Measured, "measured with theodolite",
+            new[] { new HorizonPoint(80, 2), new HorizonPoint(100, 2) }, 0.0204, autoRange: true);
+        var hp = HorizonProfile.FromLayers(new[] { dem, survey });
+
+        var inDem = InstrumentReduction.AltitudeFromProfile(hp, 200);
+        Assert.Equal(1, inDem.Alt, 9);
+        Assert.Equal(0.8, inDem.Err, 9);
+        Assert.Equal(HorizonSources.FromProfileNote + ": terrain model: test DEM", inDem.Note);
+
+        var inSurvey = InstrumentReduction.AltitudeFromProfile(hp, 90);
+        Assert.Equal(2, inSurvey.Alt, 9);
+        Assert.Equal(0.021, inSurvey.Err, 9); // rounded up, never below the stated ±
+        Assert.EndsWith("measured with theodolite", inSurvey.Note);
+
+        var plain = HorizonProfile.Parse("0,1\n180,1").WithSource("typed or pasted profile");
+        var unstated = InstrumentReduction.AltitudeFromProfile(plain, 45);
+        Assert.Equal(InstrumentReduction.UnstatedProfileErrDeg, unstated.Err);
+        Assert.Equal(HorizonSources.FromProfileNote + ": typed or pasted profile (± not stated there; 0.2° assumed)", unstated.Note);
+
+        // The methods paragraph counts it among the altitudes read from the profile.
+        var t = Utc(2026, 6, 21, 9, 0, 5);
+        var m = Measurements.Reduce(t, Stonehenge, "Stonehenge", 200, inDem.Alt, 0.01, inDem.Err, "instrument, Sun-sight reduction", "axis (" + inDem.Note + ")",
+            method: SightlineMethods.ForTyped(SightlineMethods.Instrument, "Leica TS06", SightlineMethods.PositionTyped, null, hp.Source, "1.24.0"));
+        Assert.Contains("the apparent altitude was read from that profile", MethodsParagraph.Write(new[] { m }, "1.24.0", DeltaTModel.EspenakMeeus));
+    }
 }

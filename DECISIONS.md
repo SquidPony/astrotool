@@ -3030,3 +3030,11 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   (`MethodsParagraph.LiveHeadingSigmaSince`) are said to carry that version's fixed figure, and rows without a version are
   said to be unknown, rather than guessed. Gyro readings get their recorded range after the existing drift-model
   sentence; the phone altitude ± is given as the recorded range and called a working figure.
+- **#3 Instrument targets read off the profile.** A target with no vertical reading now takes the profile's altitude and
+  the ± of the source in force at its true azimuth (`HorizonProfile.At`), rounded up to 0.001° as the Sightline panel
+  does, and its note is `FromProfileNote: <source>`, so the methods paragraph counts it and names the source
+  (`InstrumentReduction.AltitudeFromProfile`). A source that states no ± still gets the old 0.2°, and the note says
+  "± not stated there; 0.2° assumed". "Save to log" refuses a second save of the same target from the same set-up (an
+  earlier Sun-sight-reduced sightline with `FieldData.SameSighting`): an identical one is "already in the log"; one with a
+  changed altitude or ± asks her to delete or edit the earlier row first, so no two rows share time and azimuth (which the
+  import merge would also treat as one).
