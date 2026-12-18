@@ -2,6 +2,7 @@
 @using System.Globalization
 @inject AstronomyService Astronomy
 @inject LocationService Places
+@implements IDisposable
 
 @* Horizon exchange with desktop tools, inside Settings' horizon-profile card: import a Stellarium landscape (also
    HeyWhatsThat's and PeakFinder's Stellarium downloads), a horizon list or HeyWhatsThat's CSV; export the site's horizon
@@ -56,6 +57,12 @@
 @code {
     /// <summary>Called after an imported horizon was saved, so the card around shows it.</summary>
     [Parameter] public EventCallback Saved { get; set; }
+
+    // Redraw when the site or its horizon changes (Use, the sky view's picker, a profile saved in the card): the page's
+    // own redraw does not reach this component, whose only parameter is an unchanged callback (QA 2026-12-18).
+    protected override void OnInitialized() => Places.Changed += OnPlacesChanged;
+    public void Dispose() => Places.Changed -= OnPlacesChanged;
+    private void OnPlacesChanged() => _ = InvokeAsync(StateHasChanged);
 
     private HorizonImport? _import;
     private string? _importName, _message;
