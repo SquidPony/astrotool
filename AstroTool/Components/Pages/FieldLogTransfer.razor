@@ -5,6 +5,7 @@
 @inject AstroTool.Services.MeasurementStore Log
 @inject AstroTool.Services.LocationService Places
 @inject AstroTool.Services.SightlinePhotoService Photos
+@inject AstronomyService Astronomy
 
 @* Field log export (KML, GeoJSON, CSV through the share sheet, or as text) and import (preview, then merge). Inside the
    Tools page's Field log card. Core: AstroTool.Core/Sky/FieldData.cs, AstroTool.Core/Services/ExportFiles.cs. *@
@@ -16,6 +17,7 @@
             <option value="geojson">GeoJSON (GIS; imports back)</option>
             <option value="csv">CSV (spreadsheet)</option>
             <option value="zip">ZIP: all three with the photos</option>
+            <option value="deposit">Deposit bundle (ZIP for an archive such as Zenodo)</option>
         </select>
     </label>
     <label title="Each sightline is drawn as a line from where it was taken, along its true azimuth (a geodesic on the WGS84 ellipsoid), this long">Sightline lines
@@ -29,7 +31,7 @@
 </div>
 <div class="row">
     <button class="btn-astro primary" @onclick="Export" disabled="@(Log.Items.Count == 0 || _busy)">Export field data</button>
-    <button class="btn-astro" @onclick="Copy" disabled="@(Log.Items.Count == 0 || _format is "all" or "zip")" title="@(_format is "all" or "zip" ? "Choose one format to copy" : "Copy the file's text to the clipboard")">Copy as text</button>
+    <button class="btn-astro" @onclick="Copy" disabled="@(Log.Items.Count == 0 || _format is "all" or "zip" or "deposit")" title="@(_format is "all" or "zip" or "deposit" ? "Choose one format to copy" : "Copy the file's text to the clipboard")">Copy as text</button>
     @if (_savedPaths is { Count: > 0 } && OperatingSystem.IsWindows())
     {
         <button class="btn-astro" @onclick="ShowInFolder">Show in folder</button>
@@ -37,7 +39,10 @@
 </div>
 <p class="note-dim">The site (@SiteName@(Places.OwnHorizon != null ? ", with its saved skyline" : "")) and every sightline with its
     declination range, uncertainties, time, source and note. KML and GeoJSON draw each sightline as a line along its azimuth.
-    The ZIP adds a photos/ folder, named in the CSV's last columns and the GeoJSON's photo properties@(PhotoCount > 0 ? $" ({PhotoCount} now)" : ""); at most @(FieldBundle.MaxBytes / 1024 / 1024) MB.</p>
+    The ZIP adds a photos/ folder, named in the CSV's last columns and the GeoJSON's photo properties@(PhotoCount > 0 ? $" ({PhotoCount} now)" : ""); at most @(FieldBundle.MaxBytes / 1024 / 1024) MB.
+    The deposit bundle adds each site the sightlines were taken at (saved sites within 15 m) with its horizon as a Stellarium
+    landscape and a skyscapeR CSV, the methods paragraph, a README and metadata.json (conventions, ΔT, refraction, every column
+    explained) and SHA-256 checksums. Choose its licence yourself before depositing.</p>
 @if (_exportMessage != null) { <div class="note @(_exportError ? "err" : "")">@_exportMessage</div> }
 
 <details class="manual" id="field-import">
@@ -132,6 +137,7 @@
         try
         {
             if (_format == "zip") { await ExportBundle(); return; }
+            if (_format == "deposit") { await ExportDeposit(); return; }
             var list = Log.Items.ToList();
             var kinds = _format == "all" ? new[] { "kml", "geojson", "csv" } : new[] { _format };
             // Only FileSystem.CacheDirectory, only the fixed astrotool-export-field-data.* names (ExportFiles).
@@ -182,6 +188,31 @@
         _exportMessage = OperatingSystem.IsWindows()
             ? $"Saved {what}: {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}"
             : $"Exported {what} as a ZIP.";
+    }
+
+    /// <summary>The deposit bundle (DepositBundle: the ZIP above plus sites, horizons, methods, metadata, README and
+    /// checksums) as astrotool-export-field-data-deposit.zip in the cache.</summary>
+    private async Task ExportDeposit()
+    {
+        var list = Log.Items.ToList();
+        string? version = AstroTool.Services.SightlineMethodCapture.AppVersion();
+        var data = new[]
+        {
+            new FieldBundle.DataFile("field-data.csv", Measurements.ToCsv(list, SightlinePhotos.CsvColumns, SightlinePhotos.CsvCells)),
+            new FieldBundle.DataFile("field-data.geojson", SightlinePhotos.AddToGeoJson(FieldData.ToGeoJson(Site(), list, _lengthM, DateTimeOffset.UtcNow), list)),
+            new FieldBundle.DataFile("field-data.kml", FieldData.ToKml(Site(), list, _lengthM)),
+        };
+        var input = new DepositBundle.Input($"AstroTool field data · {Count(list.Count, "sightline")}", "field log", list, data,
+            MethodsParagraph.Write(list, version, Astronomy.DeltaTModel), Places.Store?.Sites ?? Array.Empty<SavedSite>(),
+            version, Astronomy.DeltaTModel, DateTimeOffset.UtcNow);
+        var (path, r) = await Photos.ExportDepositAsync("field-data-deposit", input);
+        _savedPaths = new List<string> { path };
+        string what = $"a deposit bundle of {Count(list.Count, "sightline")} with {Count(r.Photos, "photo")}"
+            + (r.Missing.Count > 0 ? $" ({Count(r.Missing.Count, "photo file")} missing, listed in photos-missing.txt)" : "");
+        _exportError = r.Missing.Count > 0;
+        _exportMessage = (OperatingSystem.IsWindows()
+            ? $"Saved {what}: {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}."
+            : $"Exported {what}.") + " Its README leaves the licence for you to choose.";
     }
 
     private async Task Copy()
