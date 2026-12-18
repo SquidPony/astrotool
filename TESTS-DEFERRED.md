@@ -459,6 +459,17 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Compass panel and Settings card: declination shown with east/west and "Android N's built-in copy"; corrections show "Set by star sight on …, N min ago". [Tier 3]
 - A sightline recorded with ● after calibration has ± azimuth equal to the chip's value (field log). [Tier 3]
 
+### Gyro heading (subagent, 2026-12-17; GyroHeadingTests pass; Windows and Android builds compile; DECISIONS.md "Gyro heading")
+- Settings › Live sky and the live sky's heading panel (tap the chip) show Compass / Gyro / Auto on the phone; Windows shows neither. Note whether this phone has a game rotation vector at all (the switch is missing if not). [Tier 3]
+- Gyro, night: ☉ with a bright star in the crosshair offers "Anchor the gyro heading on Arcturus?"; after Anchor the star sits on the crosshair, the chip reads "gyro ±0.x°, <1 min since Arcturus" and grows by about 1° a minute; turning a full circle adds about 3.6°. Turning back and forth does not add. [Tier 3]
+- Gyro drift on this phone: anchor on a star, keep the live sky on (phone still, then in use) for 10 min, anchor again on the same star: the toast and the panel give the measured drift. Report the figure (owner question: is 1.0°/min fair?). [Tier 3] [needs owner: clear night]
+- Known bearing: aim at a landmark of known true azimuth, Mark, type it (try "123.4" and "123° 24′"), Anchor: the view's azimuth on the landmark equals the typed value; a bad value ("400", "abc") gives the message and changes nothing. [Tier 3]
+- Auto near a car, steel table or a magnet: within a few seconds of the ⚠ the live bar offers the gyro, with "Gyro from HH:MM:SS" when the compass was fine shortly before; taking it keeps the sky where it was before the disturbance (not where the disturbed compass points); Not now hides the offer until the field is normal again. [Tier 3]
+- Gyro anchored, then the app sent to the background for more than 10 s and back: the anchor is dropped, the panel says why, and the chip asks for a new anchor (compass shown meanwhile). [Tier 3]
+- Gyro anchored, camera on, Match horizon on a terrain skyline: "Gyro re-anchored on the skyline"; the compass correction in the panel is unchanged. [Tier 3]
+- ● Record on the gyro: the field log row reads "Phone, gyro heading (no compass)", its correction source "gyro heading anchored on … N min before; drift assumed 1.0°/min …", no declination; the ± azimuth equals the chip. With gyro chosen but not anchored on a phone without a compass, ● refuses with a message. [Tier 3]
+- A phone without a magnetometer (if one is at hand): the 📱 button now appears, the sky follows tilt, "gyro: north not set" until ☉ anchors it on an object found by altitude alone. [Tier 3] [needs owner: such a phone]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
