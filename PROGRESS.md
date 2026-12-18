@@ -1440,3 +1440,5 @@ AVM metadata; web/ has the pages read).
 - Merged W22 home-screen widgets. 1460 tests; Windows and Android compile. Second review: docs/research/review2-2026-12-18.md
   (6 findings: backup of an unreadable log is unrestorable; device-bound calibration restored onto another phone; …).
   Running: W23 fixes for it (.claude/worktrees/w23-fixes).
+- Merged W24 altitude graph + ephemeris CSV (967b7ad); SkyTime ":60" text fix. 1480 tests pass. Running: W23 second-
+  review fixes (.claude/worktrees/w23-fixes), W25 ΔT uncertainty as areas (.claude/worktrees/w25-areas).
