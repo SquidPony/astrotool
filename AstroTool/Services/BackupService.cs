@@ -234,13 +234,28 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
         catch (Exception ex) { AppLog.Error("Backup.CleanStaging", ex); }
     }
 
-    public Task<RestorePlan> PlanAsync(BackupContent content, RestoreMode mode) =>
-        Task.Run(() => BackupRestore.Plan(content, _store, mode, DateTimeOffset.UtcNow));
+    public Task<RestorePlan> PlanAsync(BackupContent content, RestoreMode mode)
+    {
+        RefuseWhileUnsaved();
+        return Task.Run(() => BackupRestore.Plan(content, _store, mode, DateTimeOffset.UtcNow));
+    }
+
+    /// <summary>A restore reloads the field log from storage, which would drop sightlines that are only on screen (a
+    /// failed save, or a store that refuses to save): refused meanwhile, saying what to do (review 2 #3).</summary>
+    private void RefuseWhileUnsaved()
+    {
+        if (log.UnsavedReason is not { } why) return;
+        throw new BackupException($"Not restored: {why}. Some of what is on screen may exist only in memory, and a restore would " +
+            "drop it. First tap Back up everything (the backup holds what is on screen) and keep that file. Then free some storage " +
+            "space and make any change in the field log so it saves again, or restart the app; then restore (Add, from that backup too " +
+            "if anything is missing).");
+    }
 
     /// <summary>Restore, then have every service read its data again. The safety copy goes into <see cref="SafetyFolder"/>
     /// (with photos for Replace; without for Add, which changes no photo).</summary>
     public async Task<RestoreResult> RestoreAsync(BackupContent content, RestoreMode mode)
     {
+        RefuseWhileUnsaved();
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
         var result = await Task.Run(() => BackupRestore.Commit(content, _store, mode, DateTimeOffset.UtcNow,
             withPhotos => WriteChecked(SafetyFolder, "before-restore-" + stamp, withPhotos, long.MaxValue).Path));

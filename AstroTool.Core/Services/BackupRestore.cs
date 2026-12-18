@@ -411,13 +411,25 @@ public static class BackupRestore
                 undo.Push(("put back the saved sites", () => store.WriteSites(old)));
             }
 
-            foreach (var (key, value) in plan.Changes)
+            void Apply(string key, PrefValue? value)
             {
                 var kind = value?.Kind ?? BackupKeys.KindOf(key) ?? PrefKind.String;
                 PrefValue? old;
                 try { old = store.Get(key, kind); } catch (Exception) { old = null; }
+                if (old == value) return;
                 if (value == null) store.Remove(key); else store.Set(value);
                 undo.Push(("put back setting " + key, () => { if (old == null) store.Remove(key); else store.Set(old); }));
+            }
+            foreach (var (key, value) in plan.Changes)
+            {
+                Apply(key, value);
+                // The field log's previous copy goes with it (review 2 #3): set to what was restored, or removed with it,
+                // so a later fallback to the previous copy can never bring back the data from before the restore.
+                if (BackupKeys.FieldLog.Contains(key))
+                {
+                    string prev = key + GuardedJson<object>.PrevSuffix;
+                    Apply(prev, value == null ? null : PrefValue.Of(prev, value.Value));
+                }
             }
         }
         catch (Exception ex)

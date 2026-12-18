@@ -3286,3 +3286,14 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   restore `SensorService.ReloadCorrections` re-reads the corrections, so the live sky applies what Settings shows at
   once. Remaining gap, not changed here: `android:allowBackup="true"` lets Android's own backup carry all preferences,
   calibration included, to a new phone restored from a Google account.
+- **#3 A restore starts the field log afresh, never drops what is only on screen, and moves `.prev` with it.**
+  `MeasurementStore.Reload` now makes new `GuardedJson` guards and loads through them: the notices, save error and
+  Blocked state from before the restore go (fresh ones are shown), and the next save keeps the restored value as the
+  previous copy. A restore (preview and commit, `BackupService.RefuseWhileUnsaved`) is refused while
+  `MeasurementStore.UnsavedReason` is set (a failed save, or a value that could not be read or set aside so saving is
+  refused), with what to do: Back up everything first (since #1 it holds what is on screen), free space and make a change
+  so it saves, or restart; then restore. Refusing was preferred to only relying on the safety copy (which, since #1,
+  holds the in-memory items too): with the refusal nothing on screen can vanish silently. `BackupRestore.Commit` now
+  writes `<key>.prev` with each field-log key (set to the restored value, or removed with it), undone with it on
+  failure, so a later fallback to the previous copy cannot bring back the data from before the restore. Unchanged
+  settings are no longer rewritten by a restore.
