@@ -179,6 +179,34 @@ public class CalendarConverterTests
         Assert.Equal(1, b.DayOfYear - a.DayOfYear);
     }
 
+    [Fact]
+    public void Sothic_relation_at_Alexandria_in_139_CE()
+    {
+        // Censorinus (De die natali 21.10): Sirius rose on 1 Thoth in 139 CE. The app's classical arcus visionis model at
+        // Alexandria with 9° gives 20 July 139 (HeliacalArcusVisionisTests), i.e. 1 Thoth Nabonassar 887; the
+        // coincidence quadrennium is 136–139 CE.
+        var r = Sothic.Find(139, new GeoLocation(31.20, 29.92, 10), 9);
+        Assert.Equal((7, 20), (r.RisingDate!.Value.Month, r.RisingDate.Value.Day));
+        Assert.Equal(new EgyptianCivilDate(887, 1, 1), r.CivilDate);
+        Assert.Equal(0, r.DaysAfterThoth);
+        Assert.Equal((136, 139), r.Coincidence);
+    }
+
+    [Fact]
+    public void Sothic_relation_at_Memphis_in_2000_BCE_finds_the_earlier_coincidence()
+    {
+        // At Memphis Sirius rose on 17–19 July (Julian) through pharaonic history (HeliacalArcusVisionisTests). In
+        // 2000 BCE 1 Thoth fell in early January (Julian), so the rising was months later in the civil year; the next
+        // coincidence before or after must lie within half a Sothic period (about 730 years).
+        var r = Sothic.Find(-1999, new GeoLocation(29.85, 31.25, 20), 10);
+        Assert.NotNull(r.CivilDate);
+        Assert.InRange(r.DaysAfterThoth!.Value, 150, 220);
+        var (first, last) = r.Coincidence!.Value;
+        Assert.Equal(3, last - first);
+        Assert.InRange(Math.Abs((first + last) / 2 - -1999), 0, 731);
+        Assert.Equal(7, r.CoincidenceRisingDate!.Value.Month);
+    }
+
     // ---------- Roman ----------
 
     [Theory]
