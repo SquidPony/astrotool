@@ -46,6 +46,7 @@ public class LocationService
                 if (_store != null) return _store;
                 try
                 {
+                    Directory.CreateDirectory(FileSystem.AppDataDirectory); // the app's own folder; may not exist yet on Windows
                     _store = SiteStore.Open(FileSystem.AppDataDirectory, k => Preferences.Default.Get<string?>(k, null));
                     foreach (var n in _store.LoadNotes) AppLog.Info("Sites: " + n);
                 }
