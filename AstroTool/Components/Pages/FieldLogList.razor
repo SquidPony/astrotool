@@ -17,8 +17,15 @@
             <div class="ev-title">δ @Dec(m.DeclinationDeg) <small>(@Dec(m.DeclinationMinDeg) to @Dec(m.DeclinationMaxDeg))</small></div>
             <div class="ev-detail">az @m.AzimuthDeg.ToString("F2")° ± @m.AzimuthErrDeg.ToString("0.0##") · alt @m.ApparentAltitudeDeg.ToString("F2")° ± @m.AltitudeErrDeg.ToString("0.0##") · @m.Site · @When(new SkyTime(m.Ut)) · @SightlineMethods.Label(m.Method?.Kind)@(m.Method?.Instrument is { } i ? " (" + i + ")" : "")</div>
             @if (!string.IsNullOrWhiteSpace(m.Note)) { <div class="ev-detail">✎ @m.Note</div> }
+            @if (Log.SetOf(m) is { } set)
+            {
+                <div class="ev-detail">▣ @set.Name@(m.Survey!.Excluded is { } ex ? $" · excluded: {ex.Reason}" : "")@(set.IsClosed ? " (closed)" : "")</div>
+            }
         </div>
-        <button class="ev-go" title="Delete" @onclick="() => Delete(mm)">✕</button>
+        @if (Log.SetOf(m) is null)
+        {
+            <button class="ev-go" title="Delete" @onclick="() => Delete(mm)">✕</button>
+        }
     </div>
     @if (ReferenceEquals(_editing, mm))
     {
@@ -97,7 +104,7 @@
 
     private async Task Delete(Measurement m)
     {
-        Log.Remove(m);
+        if (!Log.Remove(m)) return; // a survey set's sightline is excluded with a reason, never deleted
         _selected.Remove(m);
         if (ReferenceEquals(_editing, m)) _editing = null;
         await Changed.InvokeAsync();
@@ -145,7 +152,11 @@
             };
             if (edited.Method is { } em && SightlineMethods.Check(em) is { } why) { _editError = why; return; }
         }
-        if (!Log.Replace(original, edited)) { _editError = "That sightline is no longer in the log."; return; }
+        if (!Log.Replace(original, edited))
+        {
+            _editError = Log.SetOf(original) is { IsClosed: true } cs ? $"It is in the closed survey set \"{cs.Name}\": read-only." : "That sightline is no longer in the log.";
+            return;
+        }
         if (_selected.Remove(original)) _selected.Add(edited);
         _editing = null;
         await Changed.InvokeAsync();

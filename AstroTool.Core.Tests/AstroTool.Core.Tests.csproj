@@ -28,6 +28,8 @@
        save-compatibility tests run on the real SkyOptions/SkySettings. -->
   <ItemGroup>
     <Compile Include="..\AstroTool\Services\SkySettings.cs" Link="AppStubs\SkySettings.cs" />
+    <!-- The field log's store (survey sets, 2026-12-17), so its saving and its rules are tested on the real class. -->
+    <Compile Include="..\AstroTool\Services\MeasurementStore.cs" Link="AppStubs\MeasurementStore.cs" />
   </ItemGroup>
 
 </Project>

@@ -184,7 +184,10 @@
         <div class="card-title">Field log · @Log.Items.Count @(Log.Items.Count == 1 ? "sightline" : "sightlines")</div>
         <p class="note-dim">Sightlines saved from the Sightline panel (∡ on the sky view) or recorded in window mode on the phone.
             Each keeps its time, site, azimuth and altitude with their uncertainties, the reduced declination range and how it was
-            measured. Tap one to edit its note; tick some for a methods paragraph.</p>
+            measured. Tap one to edit its note; tick some for a methods paragraph. Sightlines in a survey set are excluded with a
+            reason, not deleted.</p>
+        <SurveySetsPanel Changed="StateHasChanged" />
+        <div class="card-title sub">Sightlines</div>
         <FieldLogList Changed="StateHasChanged" />
         <FieldLogTransfer Changed="StateHasChanged" />
     </section>

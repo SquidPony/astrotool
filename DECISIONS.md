@@ -110,6 +110,43 @@ the horizon card's "Import or export"; the place name at the top of the sky view
   path (`Services/FileTransfer.cs`).
 - Not done: a site bundle for Zenodo (gap 10's third point), per-segment horizon sources, and editing a site's position.
 
+## 2026-12-17 Survey sets (gap report item 14: guarding against selection bias)
+A survey set is a named group of field-log sightlines whose inclusion rules are written before measuring
+(`AstroTool.Core/Sky/SurveySets.cs`, `SurveySetExport.cs`; store `Services/MeasurementStore.cs`; UI
+`SurveySetsPanel.razor` in the Field log card, set input in `CurvigramCard.razor`; tests `SurveySetTests`). BAJR 2024
+(Oswald's roundhouse doorways: a solar pattern appeared only after dropping the structures that did not fit) is the
+reason; Silva 2017/2020 and Abril 2022 on proper nulls are why the test must run on the whole set.
+- **Membership lives on the sightline** (`Measurement.Survey`: set id, wall-clock time it joined, optional exclusion
+  with reason and time), left out of the JSON when null, so a log without sets saves byte for byte as before. Sets and
+  the active set are saved under their own key (`surveysets.v1`); an old install has none and loads unchanged.
+- **Wall-clock times, not sky time.** A sightline's `Ut` is the sky's time (it can be time-travelled), so "rules
+  written before the first measurement" compares the rules' UTC timestamp with the members' join times.
+- **Rules are structured free text**: area, structure type, axis, measured by, survey started (typed, defaults to
+  today), criteria. Every field may be blank; the paragraph then says "not recorded". Rules can be amended while the
+  set is open; every version is kept with its time, and the paragraph states the original, each amendment's time and
+  how many sightlines had joined by then, and the final text.
+- **Nothing in a set is deleted.** The store refuses `Remove` for a member, `Clear` keeps members, the field log hides
+  the delete button for them. Exclusion needs a non-blank reason; it can be taken back while the set is open, and the
+  set's event list keeps both (the paragraph counts reversals).
+- **Closed = read-only**: no joins, exclusions, renames, amendments or edits of member sightlines (`Replace` refuses);
+  closing cannot be undone; export and the paragraph still work. Closing the active set leaves no set active.
+- **One active set at most**; a new set becomes active at once. "Stop adding" pauses without closing.
+- **Imports join no set** (`SurveySets.ForImport`): a set's rules and timing belong to the log that measured them, and
+  an imported sightline was not measured under these rules. Set definitions do not travel between devices yet.
+- **Curvigram with a set**: input is every included member; pasted rows and hand-picking are off; excluded members are
+  drawn as grey dashed ticks above the rug and listed with reasons; the test result carries "Tested on the N included
+  sightlines of survey set … : M measured, k excluded (reasons)". In the ordinary (field log) mode the card now warns
+  when sightlines are left out by hand, and the test result says so (no reason recorded).
+- **Methods paragraph for a set** = set sentences (name, rules, timing) + the ordinary paragraph over every member
+  (excluded ones were measured the same way) + counts and reasons + open/closed.
+- **Export**: CSV and GeoJSON of every member (excluded too), the field log's columns first, then `survey_set,
+  survey_rules, survey_rules_written_utc, survey_rules_versions, survey_set_closed_utc, joined_utc, included,
+  exclusion_reason, excluded_utc` (rules repeated per row so each row stands alone in a spreadsheet). GeoJSON adds
+  `astrotool.surveySet` (all rule versions, counts, reasons, events) and five properties after `measurement` on each
+  sightline; it still imports back as ordinary sightlines. Files are `astrotool-export-survey-set.{csv,geojson}`
+  (`ExportFiles` gained a fixed list of two stems). No KML for sets (not asked; the field log's KML remains).
+- FieldData.cs is untouched (the set export post-processes its GeoJSON), to keep clear of the saved-sites branch.
+
 ## 2026-12-17 Event-stepping time controls (feature gaps 5 and 13)
 The Time panel gains ◀ [step] ▶, ◀ [event] ▶, an "in year X" line and the Sun's longitude λ☉ beside the date
 (`AstroTool.Core/Sky/TimeJumps.cs`, `TimeSheet.razor`; tests `TimeJumpsTests`).

@@ -1,0 +1,278 @@
+@using System.Globalization
+@using AstroTool.Core.Sky
+@using AstroTool.Core.Services
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.LocationService Places
+@implements IDisposable
+
+@* Survey sets inside the Tools page's Field log card: rules written before measuring, every structure kept, exclusions
+   only with a reason (BAJR 2024 on selection bias). Core: AstroTool.Core/Sky/SurveySets.cs, SurveySetExport.cs;
+   the store keeps them (Services/MeasurementStore.cs). *@
+<div class="card-title sub" id="survey-sets">Survey sets</div>
+<p class="note-dim">Write down what counts as a structure <b>before</b> you measure. While a set is active every new sightline joins
+    it. A sightline in a set cannot be deleted, only excluded with a reason; the curvigram and the methods paragraph report each one.</p>
+<div class="row">
+    <select class="astro-input" value="@_viewId" @onchange="e => Pick(e.Value?.ToString())" aria-label="Survey set">
+        <option value="">@(Log.Sets.Count == 0 ? "No survey sets yet" : "Choose a survey set")</option>
+        @foreach (var s in Log.Sets.Reverse())
+        {
+            <option value="@s.Id">@s.Name (@Log.View(s).Members.Count)@(s.IsClosed ? " · closed" : Log.Active?.Id == s.Id ? " · active" : "")</option>
+        }
+    </select>
+    <button class="btn-astro" @onclick="StartNew" disabled="@(_form == "new")">New set</button>
+</div>
+<div class="note-dim">New sightlines join: <b>@(Log.Active?.Name ?? "no set")</b></div>
+
+@if (_form is "new" or "amend")
+{
+    <div class="manual">
+        @if (_form == "new")
+        {
+            <label class="full">Name<input class="astro-input" @bind="_name" placeholder="e.g. Valley roundhouses 2027" aria-label="Set name" /></label>
+        }
+        <div class="grid2">
+            <label>Site or area<input class="astro-input" @bind="_rules.Area" placeholder="not recorded" /></label>
+            <label>Structure type<input class="astro-input" @bind="_rules.StructureType" placeholder="e.g. every roundhouse" /></label>
+            <label title="What is measured as the orientation">What counts as the axis<input class="astro-input" @bind="_rules.Axis" placeholder="e.g. centre out through the door" /></label>
+            <label>Measured by<input class="astro-input" @bind="_rules.MeasuredBy" placeholder="not recorded" /></label>
+            <label>Survey started<input class="astro-input" @bind="_rules.DateStarted" /></label>
+        </div>
+        <label class="full">Inclusion rules, in your own words
+            <textarea class="astro-input" rows="3" @bind="_rules.Criteria" placeholder="Which structures count, and how a doubtful one is decided"></textarea></label>
+        @if (_form == "amend")
+        {
+            <p class="note-dim">The earlier rules are kept. The methods paragraph says when the rules were changed and how many sightlines
+                had been measured by then.</p>
+        }
+        <div class="row">
+            <button class="btn-astro primary" @onclick="SaveForm">@(_form == "new" ? "Create and start adding" : "Save amended rules")</button>
+            <button class="btn-astro" @onclick="() => _form = null">Cancel</button>
+        </div>
+    </div>
+}
+
+@if (Viewed is { } set)
+{
+    var v = Log.View(set);
+    var first = set.Rules.Count > 0 ? set.Rules[0] : null;
+    <div class="ev" style="border-bottom:none">
+        <div class="ev-main">
+            <div class="ev-title">@set.Name <small>@(set.IsClosed ? $"closed {SurveySets.Utc(set.ClosedUtc!.Value)}" : Log.Active?.Id == set.Id ? "active: new sightlines join it" : "open, paused")</small></div>
+            <div class="ev-detail">@SurveySets.CountLine(v)</div>
+        </div>
+    </div>
+    <details class="manual">
+        <summary>Rules@(first is null ? "" : $", written {SurveySets.Utc(first.WrittenUtc)}")@(set.Rules.Count > 1 ? $", amended {set.Rules.Count - 1}×" : "")</summary>
+        @foreach (var line in RuleLines(set.Current)) { <div class="note-dim">@line</div> }
+        @if (v.FirstJoinedUtc is { } f && first != null)
+        {
+            <div class="note-dim">First sightline @SurveySets.Utc(f): rules written @(first.WrittenUtc <= f ? "before" : "after") it.</div>
+        }
+        @foreach (var e in set.Events) { <div class="note-dim">@SurveySets.Utc(e.Utc) · @e.Text</div> }
+    </details>
+
+    @if (!set.IsClosed)
+    {
+        <div class="row">
+            @if (Log.Active?.Id == set.Id) { <button class="btn-astro" @onclick="() => Log.SetActive(null)">Stop adding</button> }
+            else { <button class="btn-astro" @onclick="() => Log.SetActive(set.Id)">Add new sightlines here</button> }
+            <button class="btn-astro" @onclick="() => StartRename(set)">Rename</button>
+            <button class="btn-astro" @onclick="() => StartAmend(set)">Amend rules</button>
+            <button class="btn-astro" @onclick="ToggleClose">Close set</button>
+        </div>
+        @if (_form == "rename")
+        {
+            <div class="row">
+                <input class="astro-input grow" @bind="_name" aria-label="New name" />
+                <button class="btn-astro primary" @onclick="() => Do(Log.RenameSet(set.Id, _name))">Rename</button>
+                <button class="btn-astro" @onclick="() => _form = null">Cancel</button>
+            </div>
+        }
+        @if (_form == "close")
+        {
+            <div class="note">Close "@set.Name"? It becomes read-only: no more sightlines, exclusions or edits. It can still be exported and
+                described. This cannot be undone.</div>
+            <div class="row">
+                <button class="btn-astro primary" @onclick="() => Do(Log.CloseSet(set.Id))">Close it</button>
+                <button class="btn-astro" @onclick="() => _form = null">Cancel</button>
+            </div>
+        }
+    }
+
+    <details class="manual">
+        <summary>Sightlines in the set (@v.Members.Count)@(v.Excluded.Count > 0 ? $", {v.Excluded.Count} excluded" : "")</summary>
+        @if (v.Members.Count == 0) { <div class="note-dim">None yet.</div> }
+        @foreach (var m in v.Members.Reverse())
+        {
+            var mm = m;
+            var ex = m.Survey!.Excluded;
+            <div class="ev">
+                <div class="ev-main">
+                    <div class="ev-title" style="@(ex != null ? "text-decoration:line-through;opacity:.7" : "")">@SurveySets.Label(m)</div>
+                    @if (ex != null) { <div class="ev-detail">Excluded @SurveySets.Utc(ex.Utc): @ex.Reason</div> }
+                </div>
+                @if (!set.IsClosed)
+                {
+                    if (ex != null) { <button class="btn-astro" @onclick="() => Do(Log.Include(mm))" title="Take the exclusion back (both are kept in the set's record)">Include</button> }
+                    else { <button class="btn-astro" @onclick="() => StartExclude(mm)">Exclude…</button> }
+                }
+            </div>
+            @if (ReferenceEquals(_excluding, mm))
+            {
+                <div class="row">
+                    <input class="astro-input grow" @bind="_reason" placeholder="Why? e.g. entrance robbed out" aria-label="Reason for excluding" />
+                    <button class="btn-astro primary" @onclick="() => Do(Log.Exclude(mm, _reason))">Exclude</button>
+                    <button class="btn-astro" @onclick="() => _excluding = null">Cancel</button>
+                </div>
+            }
+        }
+    </details>
+
+    <div class="row">
+        <select class="astro-input" style="flex:0 0 9em" @bind="_format" aria-label="Survey set export format">
+            <option value="both">CSV and GeoJSON</option>
+            <option value="csv">CSV</option>
+            <option value="geojson">GeoJSON</option>
+        </select>
+        <button class="btn-astro" @onclick="() => Export(v)" disabled="@(v.Members.Count == 0 || _busy)">Export set</button>
+        <button class="btn-astro" @onclick="() => WriteParagraph(v)">Methods paragraph</button>
+    </div>
+    @if (_paragraph != null)
+    {
+        <textarea class="astro-input" style="width:100%;font-size:14px" rows="10" readonly aria-label="Survey set methods paragraph">@_paragraph</textarea>
+        <div class="row">
+            <button class="btn-astro" @onclick="CopyParagraph">Copy</button>
+            <button class="btn-astro" @onclick="() => _paragraph = null">Close</button>
+        </div>
+    }
+}
+@if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+
+@code {
+    /// <summary>Called after a change, so the page around redraws (the field log's set tags).</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private sealed class RuleFields
+    {
+        public string Area = "", StructureType = "", Axis = "", MeasuredBy = "", DateStarted = "", Criteria = "";
+        public SurveyRules ToRules() => new() { Area = Area, StructureType = StructureType, Axis = Axis, MeasuredBy = MeasuredBy, DateStarted = DateStarted, Criteria = Criteria };
+        public static RuleFields From(SurveyRules r) => new() { Area = r.Area, StructureType = r.StructureType, Axis = r.Axis, MeasuredBy = r.MeasuredBy, DateStarted = r.DateStarted, Criteria = r.Criteria };
+    }
+
+    private string? _viewId, _form, _message, _paragraph;
+    private bool _error, _busy;
+    private string _name = "", _reason = "", _format = "both";
+    private RuleFields _rules = new();
+    private Measurement? _excluding;
+
+    private SurveySet? Viewed => Log.Set(_viewId);
+
+    protected override void OnInitialized()
+    {
+        _viewId = Log.Active?.Id ?? Log.Sets.LastOrDefault()?.Id;
+        Log.Changed += OnLogChanged;
+    }
+
+    public void Dispose() => Log.Changed -= OnLogChanged;
+
+    private void OnLogChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Pick(string? id)
+    {
+        _viewId = string.IsNullOrEmpty(id) ? null : id;
+        _form = null; _excluding = null; _paragraph = null; _message = null;
+    }
+
+    private void StartNew()
+    {
+        _form = "new"; _name = ""; _message = null;
+        _rules = new RuleFields { DateStarted = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Area = Astronomy.Location.Name ?? "" };
+    }
+
+    private void ToggleClose() { _form = _form == "close" ? null : "close"; _message = null; }
+    private void StartAmend(SurveySet s) { _form = "amend"; _rules = RuleFields.From(s.Current); _message = null; }
+    private void StartRename(SurveySet s) { _form = "rename"; _name = s.Name; _message = null; }
+    private void StartExclude(Measurement m) { _excluding = m; _reason = ""; _message = null; }
+
+    private async Task SaveForm()
+    {
+        if (_form == "new")
+        {
+            var set = Log.CreateSet(_name, _rules.ToRules());
+            _viewId = set.Id;
+            _form = null;
+            _message = $"\"{set.Name}\" is active: sightlines recorded from now on join it.";
+            _error = false;
+            await Changed.InvokeAsync();
+        }
+        else if (_form == "amend" && _viewId != null) await Do(Log.AmendRules(_viewId, _rules.ToRules()));
+    }
+
+    /// <summary>Show the outcome of a store call (null = done) and close any open form.</summary>
+    private async Task Do(string? why)
+    {
+        _error = why != null;
+        _message = why;
+        if (why == null) { _form = null; _excluding = null; _paragraph = null; }
+        await Changed.InvokeAsync();
+    }
+
+    private static IEnumerable<string> RuleLines(SurveyRules r)
+    {
+        static string V(string s) => string.IsNullOrWhiteSpace(s) ? "not recorded" : s;
+        yield return "Area: " + V(r.Area);
+        yield return "Structures: " + V(r.StructureType);
+        yield return "Axis: " + V(r.Axis);
+        yield return "Measured by: " + V(r.MeasuredBy);
+        yield return "Survey started: " + V(r.DateStarted);
+        yield return "Rules: " + V(r.Criteria);
+    }
+
+    private void WriteParagraph(SurveySetView v) =>
+        _paragraph = MethodsParagraph.Write(v, AstroTool.Services.SightlineMethodCapture.AppVersion(), Astronomy.DeltaTModel);
+
+    private async Task CopyParagraph()
+    {
+        if (_paragraph == null) return;
+        try { await Clipboard.Default.SetTextAsync(_paragraph); _error = false; _message = "Copied to the clipboard."; }
+        catch (Exception ex) { _error = true; _message = "Could not copy: " + ex.Message; AppLog.Error("SurveySet.CopyParagraph", ex); }
+    }
+
+    private FieldSite Site()
+    {
+        var s = Places.OwnSite;
+        return new FieldSite(s.Name is { Length: > 0 } n ? n : "Observer's site", s.Latitude, s.Longitude, s.AltitudeMeters, Places.OwnHorizon?.ToText());
+    }
+
+    private async Task Export(SurveySetView v)
+    {
+        _busy = true;
+        _error = false;
+        try
+        {
+            var kinds = _format == "both" ? new[] { "csv", "geojson" } : new[] { _format };
+            var site = Site();
+            var paths = new List<string>();
+            foreach (var k in kinds)
+            {
+                // Only FileSystem.CacheDirectory, only the fixed astrotool-export-survey-set.* names (ExportFiles).
+                string text = k == "csv" ? SurveySetExport.ToCsv(v) : SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow);
+                paths.Add(await Task.Run(() => ExportFiles.Write(FileSystem.CacheDirectory, "survey-set", k, text)));
+            }
+            string what = $"survey set \"{v.Set.Name}\" ({SurveySets.CountLine(v)})";
+            if (OperatingSystem.IsWindows())
+            {
+                _message = $"Saved {what}: " + string.Join(", ", paths.Select(Path.GetFileName)) + " in " + Path.GetDirectoryName(paths[0]);
+                return;
+            }
+            var files = paths.Select(p => new ShareFile(p, ExportFiles.Kinds[Path.GetExtension(p).TrimStart('.')])).ToList();
+            string title = $"AstroTool survey set · {v.Set.Name}";
+            if (files.Count == 1) await Share.Default.RequestAsync(new ShareFileRequest { Title = title, File = files[0] });
+            else await Share.Default.RequestAsync(new ShareMultipleFilesRequest { Title = title, Files = files });
+            _message = $"Exported {what}.";
+        }
+        catch (Exception ex) { _error = true; _message = "Could not export: " + ex.Message; AppLog.Error("SurveySet.Export", ex); }
+        finally { _busy = false; }
+    }
+}

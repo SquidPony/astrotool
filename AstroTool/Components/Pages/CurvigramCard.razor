@@ -13,7 +13,38 @@
         <b>randomly oriented</b> structures, at the same latitudes, on the same horizons and with the same measurement errors, give a
         curve that strays as far from the random expectation (Monte Carlo, as skyscapeR's <code>randomTest</code>, Silva 2020).</p>
 
+    @if (Log.Sets.Count > 0)
+    {
+        <div class="row">
+            <select class="astro-input" value="@_source" @onchange="e => SetSource(e.Value?.ToString())" aria-label="Curvigram input">
+                <option value="">Input: saved sightlines chosen below, and a pasted list</option>
+                @foreach (var s in Log.Sets.Reverse())
+                {
+                    <option value="@s.Id">Input: survey set "@s.Name"@(s.IsClosed ? " (closed)" : "")</option>
+                }
+            </select>
+        </div>
+    }
+    @if (_setView is { } sv)
+    {
+        <div class="card-title sub">Survey set "@sv.Set.Name" <small>(@SurveySets.CountLine(sv))</small></div>
+        <p class="note-dim">The whole set is used: every included sightline is in the curve and the test. Excluded ones are drawn as grey
+            dashed ticks above the orange ones and are not tested. Exclude or include them again under Field log → Survey sets, where each needs a reason.
+            Pasted rows are not used with a set.</p>
+        @foreach (var m in sv.Excluded)
+        {
+            <div class="note-dim">Excluded: @SavedName(m) · δ @Dec(m.DeclinationDeg)° · @m.Survey!.Excluded!.Reason</div>
+        }
+    }
+    else
+    {
     <div class="card-title sub">Saved sightlines <small>(@_included of @Log.Items.Count chosen)</small></div>
+    @if (_excluded.Count > 0 && Log.Items.Count > 0)
+    {
+        <div class="note">@(Log.Items.Count - _included) of @Log.Items.Count saved sightlines left out by hand, with no reason recorded.
+            Leaving out structures that do not fit can make a pattern (BAJR 2024). For a survey, use a survey set (Field log): every
+            exclusion then needs a reason and is reported with the result.</div>
+    }
     @if (Log.Items.Count == 0)
     {
         <p class="note-dim">None yet: save sightlines from the Sightline panel (∡ on the sky view), or paste a list below.</p>
@@ -58,6 +89,7 @@
             (@OwnName, @Places.OwnSite.Latitude.ToString("F2", Inv)°), and the skyline option below is your own site's.</p>
     }
     @foreach (var p in _pasteProblems.Take(8)) { <div class="note">@p</div> }
+    }
 
     <div class="card-title sub">Target lines</div>
     <div class="row">
@@ -123,6 +155,7 @@
         {
             <div class="sheet-row"><span class="k">Global p <small>(@_test.Simulations.ToString("N0", Inv) runs, seed @_test.Seed, @(_test.Tails == 2 ? "two" : "one")-tailed, 95 % envelope)</small></span>
                 <span class="v">@P(_test.GlobalP)</span></div>
+            @if (_testCaption != null) { <div class="note-dim">@_testCaption</div> }
             @foreach (var c in _test.Clusters)
             {
                 <div class="sheet-row" title="Adjusted for searching the whole curve: compared with the largest cluster of each random run">
@@ -160,6 +193,10 @@
 @code {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly HashSet<Measurement> _excluded = new(ReferenceEqualityComparer.Instance);
+    private string _source = "";
+    private SurveySetView? _setView;
+    private List<ReducedOrientation> _excludedReduced = new();
+    private string? _testCaption;
     private string _pasteText = "";
     private List<OrientationInput> _pasted = new();
     private List<string> _pasteProblems = new();
@@ -190,6 +227,7 @@
         // The observer's own site, not a visited (guest) place: pasted structures are most likely the observer's own.
         _pasteLat = Math.Round(Places.OwnSite.Latitude, 4);
         _year = Astronomy.Clock.Local(Astronomy.Now).Year;
+        _source = Log.Active?.Id ?? "";
         Log.Changed += OnLogChanged;
         Recompute();
     }
@@ -197,6 +235,8 @@
     public void Dispose() { Log.Changed -= OnLogChanged; _cts?.Cancel(); }
 
     private void OnLogChanged() => _ = InvokeAsync(() => { Recompute(); StateHasChanged(); });
+
+    private void SetSource(string? id) { _source = id ?? ""; Recompute(); }
 
     private void SelectAll(bool on)
     {
@@ -265,18 +305,29 @@
         _message = null;
         try
         {
-            var inputs = new List<OrientationInput>();
-            foreach (var m in Log.Items)
+            List<OrientationInput> inputs;
+            _setView = Log.Set(_source) is { } set ? Log.View(set) : null;
+            _excludedReduced = new();
+            if (_setView is { } sv)
             {
-                if (_excluded.Contains(m)) continue;
-                inputs.Add(new OrientationInput(SavedName(m), m.LatitudeDeg, m.AzimuthDeg, m.AzimuthErrDeg, m.ApparentAltitudeDeg,
-                    m.AltitudeErrDeg, PressureHPa: m.PressureHPa, TemperatureC: m.TemperatureC,
-                    Skyline: NullSkyline(m.LatitudeDeg, m.LongitudeDeg)));
+                // A survey set: all of its included sightlines, nothing chosen by hand, no pasted rows.
+                inputs = Curvigram.FromSurveySet(sv, SavedName, m => NullSkyline(m.LatitudeDeg, m.LongitudeDeg));
+                _included = inputs.Count;
+                _excludedReduced = sv.Excluded.Select(m => Curvigram.Reduce(Curvigram.FromMeasurement(m, ""))).ToList();
             }
-            _included = inputs.Count;
-            foreach (var p in _pasted) inputs.Add(p with { Skyline = NullSkyline(null, null) });
+            else
+            {
+                inputs = new List<OrientationInput>();
+                foreach (var m in Log.Items)
+                {
+                    if (_excluded.Contains(m)) continue;
+                    inputs.Add(Curvigram.FromMeasurement(m, SavedName(m), NullSkyline(m.LatitudeDeg, m.LongitudeDeg)));
+                }
+                _included = inputs.Count;
+                foreach (var p in _pasted) inputs.Add(p with { Skyline = NullSkyline(null, null) });
+            }
             _inputs = inputs;
-            _inputKey = InputKey(inputs);
+            _inputKey = _source + "#" + InputKey(inputs);
             if (_test != null && _testKey != _inputKey) _test = null;
             if (inputs.Count == 0) { _curve = null; _rows = new(); return; }
             _curve = Curvigram.Curve(inputs);
@@ -337,13 +388,14 @@
         var inputs = _inputs.ToList();
         string key = _inputKey;
         var options = new CurvigramOptions(_nsims, (ulong)Math.Max(0, _seed), 0.95, _tails);
+        string? caption = Caption();
         var cts = _cts = new CancellationTokenSource();
         (_busy, _progress, _message) = (true, 0, null);
         try
         {
             // CPU-bound (about 0.1–0.2 s per 1,000 runs of 37 structures on a PC): off the UI thread, with progress and cancel.
             var result = await Task.Run(() => Curvigram.Test(inputs, options, Progress, cts.Token), cts.Token);
-            if (key == _inputKey) (_test, _testKey) = (result, key);
+            if (key == _inputKey) (_test, _testKey, _testCaption) = (result, key, caption);
             else _message = "The structures changed while testing: run it again.";
         }
         catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
@@ -352,6 +404,17 @@
         }
         catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Curvigram.Test", ex); }
         finally { _busy = false; }
+    }
+
+    /// <summary>What the test ran on, for its result: a survey set's counts and exclusions, or the hand-picked share of
+    /// the log (no reasons recorded) and the pasted rows.</summary>
+    private string? Caption()
+    {
+        if (_setView is { } sv) return SurveySets.TestCaption(sv);
+        string pasted = _pasted.Count > 0 ? $" and {_pasted.Count} pasted {(_pasted.Count == 1 ? "row" : "rows")}" : "";
+        if (_excluded.Count > 0 && Log.Items.Count > 0)
+            return $"Tested on {_included} of the {Log.Items.Count} saved sightlines, chosen by hand ({Log.Items.Count - _included} left out with no reason recorded){pasted}.";
+        return Log.Items.Count > 0 ? $"Tested on all {Log.Items.Count} saved sightlines{pasted}." : $"Tested on {_pasted.Count} pasted {(_pasted.Count == 1 ? "row" : "rows")}.";
     }
 
     private void Progress(double fraction)
@@ -373,6 +436,13 @@
             $"Epoch {AstroCalendar.YearText(_year)}; mean obliquity {_epoch?.ObliquityDeg.ToString("F4", Inv)} deg; lines: Sun and Moon {_limb.ToString().ToLowerInvariant()}, Moon {_moonMode}",
             "declination = horizon point, refraction removed (Bennett); +/- taken as one standard deviation",
         };
+        if (_setView is { } sv)
+        {
+            settings.Add($"Survey set \"{sv.Set.Name}\": {SurveySets.CountLine(sv)}; only included sightlines are in the table and the test");
+            settings.Add("Survey set rules: " + SurveySets.RulesText(sv.Set.Current));
+            foreach (var m in sv.Excluded) settings.Add($"Excluded: {SavedName(m)}, dec {Dec(m.DeclinationDeg)}: {m.Survey!.Excluded!.Reason}");
+        }
+        if (_test != null && _testCaption != null) settings.Add(_testCaption);
         string text = Curvigram.TableText(_rows, _test, settings);
         try
         {
@@ -447,6 +517,10 @@
         foreach (var r in c.Reduced)
             if (In(r.DeclinationDeg))
                 sb.Append(Inv, $"<line x1=\"{F(Px(r.DeclinationDeg))}\" y1=\"{PB - 7}\" x2=\"{F(Px(r.DeclinationDeg))}\" y2=\"{PB}\" stroke=\"#ffb35c\" stroke-width=\"1\"/>");
+        // A survey set's excluded sightlines: grey dashed ticks above the orange ones, not in the curve.
+        foreach (var r in _excludedReduced)
+            if (In(r.DeclinationDeg))
+                sb.Append(Inv, $"<line x1=\"{F(Px(r.DeclinationDeg))}\" y1=\"{PB - 19}\" x2=\"{F(Px(r.DeclinationDeg))}\" y2=\"{PB - 9}\" stroke=\"#8a96a8\" stroke-width=\"1.2\" stroke-dasharray=\"2 2\"><title>excluded</title></line>");
 
         if (tested)
         {
@@ -563,6 +637,7 @@
     private string Legend()
     {
         var s = "White: the curvigram (sum of the structures' normal curves, per degree); orange ticks: each structure's δ. ";
+        if (_excludedReduced.Count > 0) s += "Grey dashed ticks above the orange ones: the survey set's excluded sightlines (not in the curve or the test). ";
         if (_test != null)
             s += "Grey band: where 95 % of curves fall when the same structures face random azimuths (observed run pooled in, as skyscapeR 2.0); "
                + "dashed: their mean. Lower panel: the same as z-scores, (curve − mean of the random runs) / their standard deviation (skyscapeR 0.2.2). ";

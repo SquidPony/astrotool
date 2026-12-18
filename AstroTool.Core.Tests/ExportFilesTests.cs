@@ -115,4 +115,18 @@ public sealed class ExportFilesTests : IDisposable
             Assert.Equal(ExportFiles.Prefix + "field-data." + ext, ExportFiles.FileName(ext));
         Assert.Equal("application/vnd.google-earth.kml+xml", ExportFiles.Kinds["kml"]);
     }
+
+    [Fact]
+    public void Survey_set_files_have_their_own_fixed_names_and_bad_stems_are_refused()
+    {
+        // One API since the survey-set and saved-sites merges (2026-12-18): FileName(stem, extension), Write(dir, stem, ext, text).
+        Assert.Equal("astrotool-export-survey-set.csv", ExportFiles.FileName("survey-set", "csv"));
+        Assert.Equal(ExportFiles.FileName("kml"), ExportFiles.FileName("field-data", "kml"));
+        string p = ExportFiles.Write(_dir, "survey-set", "geojson", "{}");
+        Assert.Equal(Path.Combine(_dir, "astrotool-export-survey-set.geojson"), p);
+        Assert.Equal("{}", File.ReadAllText(p));
+        Assert.Throws<ArgumentException>(() => ExportFiles.Write(_dir, "../evil", "csv", "x"));
+        Assert.Throws<ArgumentException>(() => ExportFiles.Write(_dir, "Survey Set", "csv", "x"));
+        Assert.Throws<ArgumentException>(() => ExportFiles.FileName("survey-set", "exe"));
+    }
 }

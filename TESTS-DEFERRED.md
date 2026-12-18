@@ -343,6 +343,18 @@ Sky-view checks assume the default site unless a line names another.
 - Which days? at a polar site (e.g. 75° N) in summer: "no sunrise" shown on the dates of the midnight Sun instead of a wrong time.
 - Which days? with the clock on a zone (not LMT) across a DST change: the dates and times follow the zone.
 
+### Survey sets (subagent, 2026-12-17; SurveySetTests, ExportFilesTests and the field-log tests pass; Windows build compiles; the app was not run: other workers were using the shared preferences.dat, so no backup/restore was safe)
+- Back up preferences.dat first (it holds the field log). An install with an old field log and no sets: Tools › Field log shows "No survey sets yet", every row keeps its ✕, the curvigram card shows no input selector and works as before. [needs app] [Tier 0: owner data]
+- Field log › New set: fill the rules, "Create and start adding"; save two sightlines from the ∡ Sightline panel: both rows show "▣ <set name>" and have no ✕; the set reads "2 measured, none excluded". [needs app]
+- In the set, "Sightlines in the set" › Exclude… with an empty reason is refused with a message; with a reason the row is struck through, the count line reads "2 measured, 1 excluded (reason)"; Include brings it back and the rules box's event list shows both. [needs app]
+- Stop adding → a new sightline joins no set; "Add new sightlines here" resumes. Amend rules → the rules summary says "amended 1×". Rename shows the new name in both selectors. [needs app]
+- Close set → confirm text shows; afterwards no Exclude/Include/Rename buttons, the field-log editor's Save on a member says it is read-only, and the set is no longer offered as active. [needs app]
+- Curvigram card: the input selector starts on the active set; with a set: the count line, the excluded list with reasons, grey dashed ticks above the orange rug for excluded ones; Run the test → the line under "Global p" reads "Tested on the N included sightlines of survey set …". Copy table includes the set, rules and exclusions lines. [needs app]
+- Curvigram card in field-log mode: untick one sightline → the warning "1 of N saved sightlines left out by hand, with no reason recorded" shows, and the test result says so. [needs app]
+- Export set (CSV and GeoJSON) on Windows: two files astrotool-export-survey-set.csv/.geojson in the cache folder; the CSV opens in a spreadsheet with the nine set columns after the method columns; the GeoJSON imports back through Field log › Import as "0 new ones" (already in the log). Delete the export files after. [needs app]
+- Methods paragraph for a set reads sensibly (rules, "written … before the first sightline", counts, reasons, open/closed) and Copy works. [needs app]
+- The Survey sets panel and the curvigram's set lines at 360 and 411 px wide (Windows emulation): selectors and buttons wrap, the rules form is two columns without overflow. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -442,6 +454,11 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone: the field-log editor and the methods paragraph at 360–411 px portrait (checkbox, row text and the ✕ fit; the textarea scrolls). [needs owner: portrait phone]
 
 ---
+
+
+### Survey sets (subagent, 2026-12-17)
+- Phone: with a set active, ● Record in the live sky adds a row that shows "▣ <set name>"; Export set opens the share sheet with the CSV and GeoJSON. [Tier 3]
+- Phone: the Survey sets panel, its rules form and the exclusion row at 360–411 px portrait. [needs owner: portrait phone]
 
 ### Event-stepping time controls (subagent, 2026-12-17; TimeJumpsTests pass; Windows looked at 360, 411 portrait and 780×360 landscape)
 
