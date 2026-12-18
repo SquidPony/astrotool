@@ -3069,3 +3069,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   refused (its model stays under about 130°). `FieldData.Check` no longer rejects an azimuth ± over 180° (it means the
   direction is unknown), so rows recorded before the cap still import, and the field-log editor lets their note be
   edited without touching that ±.
+- **#9 "Use view centre" says what it copied.** In the live sky (`SightlinePanel.Live`, Home's `_ar`) it now copies the
+  phone's reading as the Record button does (`Sensors.Azimuth/Altitude`, so in the table and overhead charts too), sets
+  the azimuth ± to the live heading σ (rounded up to 0.01°) and the altitude ± by the phone method, keeps the time it
+  was read, and saves with `SightlineMethodCapture.Phone` (compass, Sun-calibrated or gyro kind) and source "phone sensor,
+  view centre". It refuses, like Record, when the gyro is not anchored or has drifted past ±25°. In the chart panned by
+  hand there is no matching kind, so it saves kind Other with instrument `SightlineMethods.ChartViewCentre` ("the sky
+  chart's view centre, set by hand: not a measurement"); the values copied are as before. Either label holds only while
+  the azimuth is left as copied, the north is true and the altitude is as copied or taken from the horizon profile (its
+  note then says so); typing over the azimuth or altitude gives the remembered typed kind.
+  The panel opens on the view centre, so opening it does the same (unless a magnetic or grid north is selected).

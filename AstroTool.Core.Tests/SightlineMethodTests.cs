@@ -288,6 +288,19 @@ public class SightlineMethodTests
         Assert.Contains("For the one sightline read with the gyro heading the azimuth ± recorded with it is ±3.2°, the drift model above at the moment of recording.", p);
     }
 
+    // Review 2026-12-18 #9: a sightline copied from the chart's view centre (panned by hand) says it is not a measurement.
+    [Fact]
+    public void A_chart_view_centre_is_labelled_as_not_a_measurement()
+    {
+        var method = SightlineMethods.ForTyped(SightlineMethods.Other, SightlineMethods.ChartViewCentre, SightlineMethods.PositionTyped, null,
+            SightlineMethods.NoHorizon, "1.24.0");
+        var m = Measurements.Reduce(new SkyTime(9473.25), Callanish, "Callanish", 120, 1, 0.5, 0.2, "sky chart view centre", "", null, null, method);
+        Assert.False(SightlineMethods.IsPhone(method.Kind));
+        Assert.Contains("not a measurement", SightlineMethods.Summary(method));
+        Assert.Contains("obtained by another method (the sky chart's view centre, set by hand: not a measurement)",
+            MethodsParagraph.Write(new[] { m }, "1.24.0", DeltaTModel.EspenakMeeus));
+    }
+
     [Fact]
     public void Paragraph_with_nothing_selected() =>
         Assert.Equal("No sightlines were selected.", MethodsParagraph.Write(Array.Empty<Measurement>(), "1", DeltaTModel.EspenakMeeus));

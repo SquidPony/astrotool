@@ -276,7 +276,7 @@
     }
     else if (_panel == Panel.Sightline)
     {
-        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
+        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" Live="_ar" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
     }
     else if (_panel == Panel.Compass)
     {

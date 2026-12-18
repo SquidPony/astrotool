@@ -78,6 +78,10 @@ public static class SightlineMethods
     public const string TypedHorizon = "typed or pasted profile";
     public const string NoCorrection = "none";
 
+    /// <summary>The "instrument" of a sightline whose azimuth and altitude were copied from the sky chart's view centre,
+    /// panned by hand (kind <see cref="Other"/>): not a measurement (review 2026-12-18 #9).</summary>
+    public const string ChartViewCentre = "the sky chart's view centre, set by hand: not a measurement";
+
     /// <summary>The kinds in the order a picker shows them.</summary>
     public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, Other };
 
