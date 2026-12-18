@@ -1,0 +1,11 @@
+@page "/where-visible"
+
+@* Reached from an object's details sheet ("Where visible…"): the Tools card for that object, on its own page. *@
+<div class="page">
+    <h2 class="page-h">Where visible <small class="sub"><a href="">‹ Sky</a> · <a href="tools#where-visible">Tools</a></small></h2>
+    <WhereVisibleCard InitialId="@Id" />
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public string? Id { get; set; }
+}

@@ -1,0 +1,309 @@
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.LocationService Places
+
+@* Where on Earth (by latitude) a star or deep-sky object can be seen at an epoch (AstroTool.Core/Sky/WhereVisible.cs). *@
+<section class="card" id="where-visible">
+    <div class="card-title">Where visible</div>
+    <p class="note-dim">From which latitudes an object could be seen at an epoch: never rises, rises but stays low, rises well,
+        circumpolar, and where it passes overhead. Longitude does not matter. For questions like "could Canopus be seen from
+        Athens in 2000 BCE?" or "which star was the zenith star here?".</p>
+
+    <div class="row">
+        <input class="astro-input" placeholder="Star or deep-sky object (Canopus, Acrux, M42…)" @bind="_query" @bind:event="oninput" @bind:after="Find" aria-label="Object" />
+    </div>
+    @foreach (var r in _hits)
+    {
+        <button class="result" @onclick="() => Pick(r.Id)"><b>@r.Name</b><small>@r.Detail</small></button>
+    }
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <input class="astro-input" type="number" min="1" max="13000" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Epoch year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Epoch era">
+            <option value="BCE">BCE</option><option value="CE">CE</option>
+        </select>
+        <button class="chip" @onclick="() => SetYear(_clock.Local(Astronomy.Now).Year)" title="The sky view's year">Sky's year</button>
+    </div>
+    <div class="row">
+        <label class="check" title="Apparent altitude at culmination that counts as rising (0° = on a level sea horizon)">Rises at <input class="astro-input" type="number" step="0.5" min="-2" max="30" style="width:4.5em" value="@_rise.ToString("0.##", Inv)" @onchange="SetRise" />°</label>
+        <label class="check" title="Apparent altitude at culmination that counts as rising well">Well above <input class="astro-input" type="number" step="0.5" min="0" max="60" style="width:4.5em" value="@_useful.ToString("0.##", Inv)" @onchange="SetUseful" disabled="@_fromExtinction" />°</label>
+        <label class="check" title="Use the lowest altitude at which the object is seen in a dark sky (Schaefer's extinction and eye threshold)"><input type="checkbox" checked="@_fromExtinction" @onchange="SetExtinction" disabled="@(_target?.VMag == null)" /> by magnitude</label>
+        @if (_fromExtinction)
+        {
+            <label class="check" title="Zenith extinction, V magnitudes per air mass. Blank: derive it for this site (Schaefer)">k <input class="astro-input" type="number" step="0.01" min="0.05" max="1.5" placeholder="auto" style="width:4.5em" value="@(_k?.ToString("0.###", Inv))" @onchange="SetK" /></label>
+        }
+        <label class="check" title="Half-width of the zenith band">Zenith ± <input class="astro-input" type="number" step="0.25" min="0" max="10" style="width:4em" value="@_tol.ToString("0.##", Inv)" @onchange="SetTol" />°</label>
+    </div>
+
+    @if (_error != null) { <div class="note">@_error</div> }
+    @if (_result is { } res)
+    {
+        <div class="wv-title">@res.Target.Name · @AstroCalendar.YearText(res.Year) · δ @Dec(res.DeclinationDeg)</div>
+        <div class="wv-layout">
+            <svg class="wv-strip" viewBox="0 0 230 300" role="img" aria-label="@StripLabel(res)">
+                @foreach (var b in res.Bands)
+                {
+                    <rect x="@X0" y="@Y(b.ToDeg)" width="@StripW" height="@Math.Max(0.5, Yv(b.FromDeg) - Yv(b.ToDeg)).ToString("0.##", Inv)" fill="@ZoneColor(b.Zone)" />
+                }
+                <rect x="@(X0 - 4)" y="@Y(res.ZenithToDeg)" width="@(StripW + 8)" height="@Math.Max(1.5, Yv(res.ZenithFromDeg) - Yv(res.ZenithToDeg)).ToString("0.##", Inv)" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 2" />
+                @foreach (int lat in new[] { 90, 60, 30, 0, -30, -60, -90 })
+                {
+                    <line x1="@(X0 - 3)" x2="@X0" y1="@Y(lat)" y2="@Y(lat)" stroke="#6f86a8" stroke-width="1" />
+                    @SvgText(X0 - 5, Yv(lat), LatShort(lat), "#a3b9d3", 10, "end")
+                }
+                @foreach (var l in _labels)
+                {
+                    <line x1="@(X0 + StripW)" x2="@(X0 + StripW + 8)" y1="@Y(l.Lat)" y2="@l.Y.ToString("0.#", Inv)" stroke="@l.Color" stroke-width="1" />
+                    @if (l.Site)
+                    {
+                        <line x1="@(X0 - 2)" x2="@(X0 + StripW)" y1="@Y(l.Lat)" y2="@Y(l.Lat)" stroke="@l.Color" stroke-width="@(l.Current ? "2.5" : "1.5")" />
+                    }
+                    @SvgText(X0 + StripW + 11, l.Y, l.Text, l.Color, 10.5, "start")
+                }
+            </svg>
+            <div class="wv-side">
+                <div class="wv-legend">
+                    @foreach (var z in new[] { VisibilityZone.Circumpolar, VisibilityZone.RisesWell, VisibilityZone.RisesLow, VisibilityZone.NeverRises })
+                    {
+                        <span><i style="background:@ZoneColor(z)"></i>@WhereVisible.ZoneName(z)</span>
+                    }
+                    <span><i class="wv-zen"></i>zenith ± @res.ZenithToleranceDeg.ToString("0.##", Inv)°</span>
+                </div>
+                <div class="card-title sub">Boundaries</div>
+                @foreach (var b in res.Boundaries())
+                {
+                    <div class="sheet-row"><span class="k">@BoundaryText(b.South, b.North)</span><span class="v">@Lat(b.LatDeg)</span></div>
+                }
+                <div class="sheet-row"><span class="k">Passes within @res.ZenithToleranceDeg.ToString("0.##", Inv)° of the zenith</span><span class="v">@Lat(res.ZenithFromDeg) – @Lat(res.ZenithToDeg)</span></div>
+                <div class="card-title sub">Places</div>
+                @foreach (var p in _places)
+                {
+                    <div class="sheet-row"><span class="k">@p.Name <small>@Lat(p.Lat)</small></span><span class="v">@PlaceText(res, p)</span></div>
+                }
+                @if (_skyline is { } sk)
+                {
+                    <div class="note-dim">At @(Astronomy.Location.Name ?? "this site"), against its skyline: @(sk.ClearanceDeg >= 0
+                        ? $"clears it by {sk.ClearanceDeg.ToString("0.0", Inv)}° at best (azimuth {sk.AzimuthDeg.ToString("0", Inv)}°, altitude {sk.AltitudeDeg.ToString("0.0", Inv)}°)"
+                        : $"stays {(-sk.ClearanceDeg).ToString("0.0", Inv)}° below it even at best (azimuth {sk.AzimuthDeg.ToString("0", Inv)}°): hidden all night")</div>
+                }
+            </div>
+        </div>
+
+        <div class="card-title sub">When it appears or is lost at a latitude</div>
+        <div class="row">
+            <label class="check">Latitude <input class="astro-input" type="number" step="0.01" min="-90" max="90" style="width:6em" value="@_crossLat.ToString("0.##", Inv)" @onchange="SetCrossLat" />°</label>
+            <select class="astro-input" style="flex:0 1 11em" value="" @onchange="PickCrossPlace" aria-label="Place">
+                <option value="">Place…</option>
+                @foreach (var p in _places) { <option value="@p.Lat.ToString(Inv)">@p.Name</option> }
+            </select>
+        </div>
+        @if (_crossings is { } cr)
+        {
+            @if (cr.Rise.Count == 0 && cr.Useful.Count == 0)
+            {
+                <div class="note-dim">No change at @Lat(_crossLat) between @AstroCalendar.YearText(WhereVisible.MinYear) and @AstroCalendar.YearText(WhereVisible.MaxYear): it is @WhereVisible.ZoneName(res.ZoneAt(_crossLat)) there throughout (or the change is outside that span).</div>
+            }
+            @foreach (var c in cr.Rise)
+            {
+                <div class="sheet-row"><span class="k">@(c.Appears ? "First rises" : "Last rises") (culminates at @res.RiseAltitudeDeg.ToString("0.#", Inv)°)</span><span class="v">about @YearOf(c) <small>± @Years(c) per 0.1°</small></span></div>
+            }
+            @foreach (var c in cr.Useful)
+            {
+                <div class="sheet-row"><span class="k">@(c.Appears ? "First rises well" : "Last rises well") (@res.UsefulAltitudeDeg.ToString("0.#", Inv)°)</span><span class="v">about @YearOf(c) <small>± @Years(c) per 0.1°</small></span></div>
+            }
+            <div class="note-dim">Searched @AstroCalendar.YearText(WhereVisible.MinYear) – @AstroCalendar.YearText(WhereVisible.MaxYear) on the mean declination of date.
+                "Per 0.1°" is how far the date moves for 0.1° more or less refraction, horizon height or declination: with horizon refraction
+                varying by ±0.15° from night to night, quote these dates to a few decades at best.</div>
+        }
+
+        <details class="wv-method">
+            <summary class="note-dim">Method and limits</summary>
+            <p class="note-dim">@WhereVisible.Method(res) Mean obliquity at the epoch @res.ObliquityDeg.ToString("0.000", Inv)°.
+                @(res.Target.ParallaxMas > 0 || res.Target.PmRaMas != 0 || res.Target.PmDecMas != 0 ? "The star's own motion is included (Hipparcos/Tycho-2 proper motion, parallax and radial velocity, straight-line space motion)." : "No proper motion (deep-sky object, or none listed).")
+                The bands are for a level horizon at sea level and the centre of a point source; the sky's darkness, twilight and the Moon
+                are not considered except in the magnitude option (a dark moonless sky). Same question as Stellarium's Object Visibility
+                plugin (26.3), by latitude rather than on a world map.</p>
+        </details>
+    }
+</section>
+
+@code {
+    /// <summary>Object to show first (from the details sheet): "hip:…", "tyc:…" or a deep-sky id.</summary>
+    [Parameter] public string? InitialId { get; set; }
+
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const double X0 = 42, StripW = 34, Top = 10, Height = 280;
+
+    private ObserverClock _clock = new(null, 0);
+    private string _query = "";
+    private List<SearchResult> _hits = new();
+    private VisibilityTarget? _target;
+    private int _year;
+    private double _rise = 0, _useful = 1, _tol = 1, _crossLat;
+    private double? _k;
+    private bool _fromExtinction;
+    private string? _error;
+    private string? _shownId;
+    private WhereVisibleResult? _result;
+    private (double ClearanceDeg, double AzimuthDeg, double AltitudeDeg)? _skyline;
+    private (List<VisibilityCrossing> Rise, List<VisibilityCrossing> Useful)? _crossings;
+    private List<Place> _places = new();
+    private List<Label> _labels = new();
+
+    private sealed record Place(string Name, double Lat, bool Current);
+    private sealed record Label(double Lat, double Y, string Text, string Color, bool Site, bool Current);
+
+    protected override void OnInitialized()
+    {
+        _clock = Astronomy.Clock;
+        _year = _clock.Local(Astronomy.Now).Year;
+        _crossLat = Astronomy.Location.Latitude;
+        _places = BuildPlaces();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (InitialId != null && InitialId != _shownId)
+        {
+            _shownId = InitialId;
+            Pick(InitialId);
+        }
+        else if (_target == null && InitialId == null)
+        {
+            Pick("hip:30438"); // Canopus: the classic case
+        }
+    }
+
+    private List<Place> BuildPlaces()
+    {
+        var list = new List<Place> { new(Astronomy.Location.Name ?? "This site", Astronomy.Location.Latitude, true) };
+        foreach (var s in Places.Sites)
+        {
+            if (list.Any(p => Math.Abs(p.Lat - s.Latitude) < 1e-4 && p.Name == s.Name)) continue;
+            list.Add(new Place(s.Name, s.Latitude, false));
+        }
+        return list.Take(12).ToList();
+    }
+
+    private void Find()
+    {
+        var q = _query.Trim();
+        _hits = q.Length < 2 ? new() : Astronomy.Search(q, 20).Where(r => VisibilityTarget.Resolve(r.Id) != null).Take(6).ToList();
+    }
+
+    private void Pick(string id)
+    {
+        var t = VisibilityTarget.Resolve(id);
+        _hits = new();
+        if (t == null) { _error = "That object has no fixed place among the stars (the Sun, Moon and planets move): pick a star or a deep-sky object."; _result = null; return; }
+        _error = null;
+        _target = t;
+        _query = t.Name;
+        if (t.VMag == null) _fromExtinction = false;
+        Recompute();
+    }
+
+    private void Recompute()
+    {
+        if (_target == null) return;
+        try
+        {
+            var loc = Astronomy.Location;
+            var opt = new WhereVisibleOptions
+            {
+                RiseAltitudeDeg = _rise, UsefulAltitudeDeg = _useful, UsefulFromExtinction = _fromExtinction,
+                ZenithToleranceDeg = _tol, ExtinctionV = _k, SiteHeightM = loc.AltitudeMeters, SiteLatitudeDeg = loc.Latitude,
+            };
+            var r = _result = WhereVisible.Compute(_target, _year, opt);
+            _skyline = Astronomy.Horizon is { } h ? WhereVisible.BestAboveSkyline(r.DeclinationDeg, loc.Latitude, h) : null;
+            _crossings = (WhereVisible.Crossings(_target, _crossLat, r.RiseAltitudeDeg),
+                r.UsefulAltitudeDeg > r.RiseAltitudeDeg ? WhereVisible.Crossings(_target, _crossLat, r.UsefulAltitudeDeg) : new());
+            _labels = Labels(r);
+        }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.WhereVisible", ex); }
+    }
+
+    // Labels to the right of the strip, north to south, pushed apart so they do not overlap.
+    private List<Label> Labels(WhereVisibleResult r)
+    {
+        var raw = new List<(double Lat, string Text, string Color, bool Site, bool Current)>();
+        foreach (var b in r.Boundaries()) raw.Add((b.LatDeg, Lat(b.LatDeg), "#cfe0f5", false, false));
+        foreach (var p in _places.Take(6))
+        {
+            string name = p.Name.Length > 14 ? p.Name[..13] + "…" : p.Name;
+            raw.Add((p.Lat, name, p.Current ? "#ffb35c" : "#8fd0ff", true, p.Current));
+        }
+        raw.Sort((a, b) => b.Lat.CompareTo(a.Lat));
+        var ys = raw.Select(x => Yv(x.Lat)).ToArray();
+        const double Gap = 12;
+        for (int i = 1; i < ys.Length; i++) ys[i] = Math.Max(ys[i], ys[i - 1] + Gap);
+        double overflow = ys.Length > 0 ? ys[^1] - (Top + Height) : 0;
+        if (overflow > 0)
+        {
+            ys[^1] -= overflow;
+            for (int i = ys.Length - 2; i >= 0; i--) ys[i] = Math.Min(ys[i], ys[i + 1] - Gap);
+        }
+        return raw.Select((x, i) => new Label(x.Lat, ys[i], x.Text, x.Color, x.Site, x.Current)).ToList();
+    }
+
+    private void SetYear(int y) { _year = Math.Clamp(y, WhereVisible.MinYear, WhereVisible.MaxYear); Recompute(); }
+    private void SetRise(ChangeEventArgs e) { if (Num(e) is { } v) { _rise = Math.Clamp(v, -2, 30); Recompute(); } }
+    private void SetUseful(ChangeEventArgs e) { if (Num(e) is { } v) { _useful = Math.Clamp(v, 0, 60); Recompute(); } }
+    private void SetTol(ChangeEventArgs e) { if (Num(e) is { } v) { _tol = Math.Clamp(v, 0, 10); Recompute(); } }
+    private void SetK(ChangeEventArgs e) { _k = Num(e) is { } v && v > 0 ? Math.Clamp(v, 0.05, 1.5) : null; Recompute(); }
+    private void SetExtinction(ChangeEventArgs e) { _fromExtinction = e.Value is true; Recompute(); }
+    private void SetCrossLat(ChangeEventArgs e) { if (Num(e) is { } v) { _crossLat = Math.Clamp(v, -90, 90); Recompute(); } }
+    private void PickCrossPlace(ChangeEventArgs e) { if (Num(e) is { } v) { _crossLat = v; Recompute(); } }
+
+    private static double? Num(ChangeEventArgs e) =>
+        double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v) && double.IsFinite(v) ? v : null;
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) => bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical);
+
+    // Razor reserves <text>: SVG text goes in as markup (encoded).
+    private static MarkupString SvgText(double x, double y, string text, string fill, double size, string anchor) =>
+        new(string.Create(Inv, $"<text x=\"{x:0.#}\" y=\"{y + 3.5:0.#}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>"));
+
+    private static double Yv(double lat) => Top + (90 - lat) / 180 * Height;
+    private static string Y(double lat) => Yv(lat).ToString("0.##", Inv);
+
+    private static string ZoneColor(VisibilityZone z) => z switch
+    {
+        VisibilityZone.NeverRises => "#2a3140",
+        VisibilityZone.RisesLow => "#a8722a",
+        VisibilityZone.RisesWell => "#3c8a57",
+        _ => "#3a6aa8",
+    };
+
+    private static string LatShort(int lat) => lat == 0 ? "0°" : $"{Math.Abs(lat)}°{(lat > 0 ? "N" : "S")}";
+    private static string Lat(double lat) => $"{Math.Abs(lat).ToString("0.0", Inv)}° {(lat >= 0 ? "N" : "S")}";
+    private static string Dec(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.00", Inv) + "°";
+
+    private static string BoundaryText(VisibilityZone south, VisibilityZone north) =>
+        $"{Capital(WhereVisible.ZoneName(south))} to the south, {WhereVisible.ZoneName(north)} to the north";
+
+    private static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    private static string PlaceText(WhereVisibleResult r, Place p)
+    {
+        var z = r.ZoneAt(p.Lat);
+        double up = r.UpperCulminationDeg(p.Lat);
+        string s = WhereVisible.ZoneName(z) + (z == VisibilityZone.NeverRises
+            ? $" (culminates {(Math.Abs(p.Lat - r.DeclinationDeg) - 90).ToString("0.0", Inv)}° below the horizon)"
+            : $", culminates {up.ToString("0.0", Inv)}°");
+        if (z == VisibilityZone.Circumpolar) s += $", lowest {r.LowerCulminationDeg(p.Lat).ToString("0.0", Inv)}°";
+        if (r.InZenithBand(p.Lat)) s += " · zenith star";
+        return s;
+    }
+
+    private static string YearOf(VisibilityCrossing c) => AstroCalendar.YearText((int)Math.Floor(c.Year));
+    private static string Years(VisibilityCrossing c) =>
+        double.IsFinite(c.YearsPerTenthDegree) ? $"{Math.Round(c.YearsPerTenthDegree).ToString("0", Inv)} y" : "∞";
+
+    private static string StripLabel(WhereVisibleResult r) =>
+        $"Latitude bands for {r.Target.Name} in {AstroCalendar.YearText(r.Year)}: " +
+        string.Join("; ", r.Bands.Select(b => $"{WhereVisible.ZoneName(b.Zone)} from {Lat(b.FromDeg)} to {Lat(b.ToDeg)}"));
+}

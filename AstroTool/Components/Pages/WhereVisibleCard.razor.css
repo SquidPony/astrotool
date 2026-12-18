@@ -1,0 +1,13 @@
+.wv-title { margin-top: 10px; font-weight: 600; color: var(--ink); }
+.wv-layout { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-start; margin-top: 4px; }
+.wv-strip { flex: 0 0 auto; width: 230px; max-width: 100%; height: auto; }
+.wv-side { flex: 1 1 15em; min-width: 0; }
+.wv-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-dim); margin: 4px 0 2px; }
+.wv-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.wv-legend i.wv-zen { border: 1.5px dashed #fff; background: transparent; box-sizing: border-box; }
+.wv-method { margin-top: 8px; }
+.wv-method summary { cursor: pointer; }
+/* Phone landscape: the strip shorter so it does not fill the screen height. */
+@media (max-height: 480px) and (orientation: landscape) {
+    .wv-strip { width: 190px; }
+}
