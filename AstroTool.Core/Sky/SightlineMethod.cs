@@ -1,0 +1,204 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
+namespace AstroTool.Core.Sky;
+
+/// <summary>
+/// How a sightline was measured, stored with it (Romain 2025, "True North and Direction-Finding for Archaeoastronomy":
+/// papers rarely give the instrument, the magnetic declination value and its source, the datum or the imagery date).
+/// Every field is optional: null means "not recorded", and nothing here is ever guessed. Null fields are left out of the
+/// saved JSON, so a log without methods is saved exactly as before.
+/// </summary>
+public sealed record SightlineMethod
+{
+    /// <summary>One of <see cref="SightlineMethods"/>' kinds (phone-sensor, phone-sun-calibrated, instrument, map,
+    /// other). An unknown kind from a newer file is kept as it is and treated as "other".</summary>
+    public string Kind { get; init; } = SightlineMethods.Other;
+
+    /// <summary>The phone's maker and model for phone readings; the instrument (compass, theodolite, total station) for a
+    /// typed reading; the map or imagery and its date for a map measurement.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Instrument { get; init; }
+
+    /// <summary>The magnetic model that gave the declination, e.g. "World Magnetic Model, via Android GeomagneticField on Android 15".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? MagneticModel { get; init; }
+
+    /// <summary>Magnetic declination applied to turn magnetic headings into true ones (degrees, east positive).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? MagneticDeclinationDeg { get; init; }
+
+    /// <summary>Heading (compass) correction in use, degrees added to the reading; 0 = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? HeadingCorrectionDeg { get; init; }
+
+    /// <summary>Tilt (altitude) correction in use, degrees added to the reading; 0 = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? TiltCorrectionDeg { get; init; }
+
+    /// <summary>Where the corrections came from: "heading: Sun sight, 2026-12-16 14:03 UT; tilt: horizon match, …",
+    /// "none".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CorrectionSource { get; init; }
+
+    /// <summary>Where the observer's position came from: "GPS", or "entered by hand or chosen from a list".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PositionSource { get; init; }
+
+    /// <summary>The GPS fix's stated horizontal accuracy (metres, the platform's 68 % radius).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? GpsAccuracyM { get; init; }
+
+    /// <summary>Geodetic datum of the position: "WGS84" for a GPS fix; null when not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Datum { get; init; }
+
+    /// <summary>The horizon profile loaded at the site: "none, a level horizon at 0°", "typed or pasted profile",
+    /// "terrain model: …".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? HorizonSource { get; init; }
+
+    /// <summary>AstroTool version that recorded the sightline.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AppVersion { get; init; }
+}
+
+/// <summary>Method kinds, defaults and text for <see cref="SightlineMethod"/>.</summary>
+public static class SightlineMethods
+{
+    public const string PhoneSensor = "phone-sensor";
+    public const string PhoneSunCalibrated = "phone-sun-calibrated";
+    public const string Instrument = "instrument";
+    public const string Map = "map";
+    public const string Other = "other";
+
+    public const string Wgs84 = "WGS84";
+    public const string PositionGps = "GPS";
+    public const string PositionTyped = "entered by hand or chosen from a list";
+    public const string NoHorizon = "none, a level horizon at 0°";
+    public const string TypedHorizon = "typed or pasted profile";
+    public const string NoCorrection = "none";
+
+    /// <summary>The kinds in the order a picker shows them.</summary>
+    public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, Instrument, Map, Other };
+
+    public static string Label(string? kind) => kind switch
+    {
+        PhoneSensor => "Phone sensor",
+        PhoneSunCalibrated => "Phone, Sun-calibrated compass",
+        Instrument => "Instrument reading, typed in",
+        Map => "Map or imagery",
+        null or "" => "Not recorded",
+        _ => "Other",
+    };
+
+    public static bool IsPhone(string? kind) => kind is PhoneSensor or PhoneSunCalibrated;
+
+    // ±: a phone compass outdoors scatters 2–3° against a conventional one (Tavani 2022, Geospatial Research tests in
+    // docs/research/app-survey-2026-12/archaeo-tools.md); a Sun sight or a skyline match brings it to about 1° at best.
+    // Tilt is the good part of a phone's sensors.
+    public const double PhoneCorrectedAzErrDeg = 1.0, PhoneUncorrectedAzErrDeg = 2.0, PhoneAltErrDeg = 0.5;
+
+    /// <summary>The ± (azimuth, altitude) a method implies, or the defaults given when it implies none (typed
+    /// readings: the observer states their own).</summary>
+    public static (double AzErrDeg, double AltErrDeg) Errors(SightlineMethod? m, double defaultAzErr, double defaultAltErr)
+    {
+        if (m is null || !IsPhone(m.Kind)) return (defaultAzErr, defaultAltErr);
+        bool corrected = m.HeadingCorrectionDeg is { } h && Math.Abs(h) > 1e-9;
+        return (corrected ? PhoneCorrectedAzErrDeg : PhoneUncorrectedAzErrDeg, PhoneAltErrDeg);
+    }
+
+    /// <summary>
+    /// The method of a sightline read from the phone's sensors, from what the app knew at that moment. Kind is
+    /// Sun-calibrated only when the heading correction in use came from a Sun sight; a correction whose origin was
+    /// not kept (set by an older version) is recorded as "source not recorded".
+    /// </summary>
+    public static SightlineMethod ForPhone(string? device, string? magneticModel, double magneticDeclinationDeg,
+        double headingCorrectionDeg, string? headingOrigin, double tiltCorrectionDeg, string? tiltOrigin,
+        string? positionSource, double? gpsAccuracyM, string? horizonSource, string? appVersion)
+    {
+        bool heading = Math.Abs(headingCorrectionDeg) > 1e-9, tilt = Math.Abs(tiltCorrectionDeg) > 1e-9;
+        var parts = new List<string>();
+        if (heading) parts.Add("heading: " + (string.IsNullOrWhiteSpace(headingOrigin) ? "source not recorded" : headingOrigin.Trim()));
+        if (tilt) parts.Add("tilt: " + (string.IsNullOrWhiteSpace(tiltOrigin) ? "source not recorded" : tiltOrigin.Trim()));
+        bool sun = heading && headingOrigin is { } o && o.TrimStart().StartsWith("Sun sight", StringComparison.OrdinalIgnoreCase);
+        return new SightlineMethod
+        {
+            Kind = sun ? PhoneSunCalibrated : PhoneSensor,
+            Instrument = Blank(device),
+            MagneticModel = Blank(magneticModel),
+            MagneticDeclinationDeg = magneticDeclinationDeg,
+            HeadingCorrectionDeg = headingCorrectionDeg,
+            TiltCorrectionDeg = tiltCorrectionDeg,
+            CorrectionSource = parts.Count == 0 ? NoCorrection : string.Join("; ", parts),
+            PositionSource = Blank(positionSource),
+            GpsAccuracyM = gpsAccuracyM,
+            Datum = positionSource == PositionGps ? Wgs84 : null,
+            HorizonSource = Blank(horizonSource),
+            AppVersion = Blank(appVersion),
+        };
+    }
+
+    /// <summary>The method of a typed sightline: what the observer said, plus what the app knows (position, horizon,
+    /// version). Nothing about the instrument is filled in for them.</summary>
+    public static SightlineMethod ForTyped(string kind, string? instrument, string? positionSource, double? gpsAccuracyM,
+        string? horizonSource, string? appVersion) => new()
+    {
+        Kind = string.IsNullOrWhiteSpace(kind) ? Other : kind,
+        Instrument = Blank(instrument),
+        PositionSource = Blank(positionSource),
+        GpsAccuracyM = gpsAccuracyM,
+        Datum = positionSource == PositionGps ? Wgs84 : null,
+        HorizonSource = Blank(horizonSource),
+        AppVersion = Blank(appVersion),
+    };
+
+    /// <summary>Blank text to null, otherwise trimmed.</summary>
+    public static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>Null when the method's numbers are in range, else what is wrong.</summary>
+    public static string? Check(SightlineMethod m)
+    {
+        static bool Bad(double? x, double limit) => x is { } v && (!double.IsFinite(v) || Math.Abs(v) > limit);
+        if (Bad(m.MagneticDeclinationDeg, 180)) return "method: magnetic declination out of range";
+        if (Bad(m.HeadingCorrectionDeg, 180) || Bad(m.TiltCorrectionDeg, 90)) return "method: correction out of range";
+        if (m.GpsAccuracyM is { } a && (!double.IsFinite(a) || a < 0 || a > 1e6)) return "method: GPS accuracy out of range";
+        return null;
+    }
+
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>Signed degrees with a true minus sign: "+1.2°", "−0.4°".</summary>
+    public static string Deg(double v, int decimals = 1)
+    {
+        string s = Math.Abs(v).ToString("F" + decimals, Inv);
+        bool zero = s.Trim('0', '.').Length == 0;
+        return (zero ? "" : v < 0 ? "−" : "+") + s + "°";
+    }
+
+    /// <summary>One line for lists and file descriptions: "Phone sensor (Google Pixel 8) · declination +1.2° (World
+    /// Magnetic Model …) · heading correction +2.3° (heading: Sun sight, …) · GPS ±5 m, WGS84 · horizon: none …".</summary>
+    public static string Summary(SightlineMethod? m)
+    {
+        if (m is null) return "not recorded";
+        var parts = new List<string> { Label(m.Kind) + (m.Instrument is { } i ? $" ({i})" : "") };
+        if (m.MagneticDeclinationDeg is { } d) parts.Add($"declination {Deg(d)}" + (m.MagneticModel is { } mm ? $" ({mm})" : ""));
+        else if (m.MagneticModel is { } mm2) parts.Add("magnetic model: " + mm2);
+        if (m.HeadingCorrectionDeg is { } h && Math.Abs(h) > 1e-9) parts.Add($"heading correction {Deg(h)}");
+        if (m.TiltCorrectionDeg is { } t && Math.Abs(t) > 1e-9) parts.Add($"tilt correction {Deg(t)}");
+        if (m.CorrectionSource is { } cs) parts.Add(cs == NoCorrection ? "no compass or tilt correction" : "corrections from " + cs);
+        if (m.PositionSource is { } ps)
+            parts.Add("position: " + ps + (m.GpsAccuracyM is { } a ? " ±" + a.ToString("0", Inv) + " m" : "") + (m.Datum is { } dt ? ", " + dt : ""));
+        if (m.HorizonSource is { } hs) parts.Add("horizon: " + hs);
+        if (m.AppVersion is { } v) parts.Add("AstroTool " + v);
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The CSV columns this adds at the end of the field-log CSV (old readers keep their columns).</summary>
+    public static readonly string[] CsvColumns =
+    {
+        "method", "instrument", "magnetic_model", "magnetic_declination_deg", "heading_correction_deg", "tilt_correction_deg",
+        "correction_source", "position_source", "gps_accuracy_m", "datum", "horizon_source", "app_version",
+    };
+
+    /// <summary>The cells for <see cref="CsvColumns"/>, unquoted (empty = not recorded).</summary>
+    public static string[] CsvCells(SightlineMethod? m) => m is null
+        ? new string[CsvColumns.Length].Select(_ => "").ToArray()
+        : new[]
+        {
+            m.Kind, m.Instrument ?? "", m.MagneticModel ?? "", N(m.MagneticDeclinationDeg, "F3"), N(m.HeadingCorrectionDeg, "F3"),
+            N(m.TiltCorrectionDeg, "F3"), m.CorrectionSource ?? "", m.PositionSource ?? "", N(m.GpsAccuracyM, "F1"), m.Datum ?? "",
+            m.HorizonSource ?? "", m.AppVersion ?? "",
+        };
+
+    private static string N(double? x, string format) => x is { } v ? v.ToString(format, Inv) : "";
+}

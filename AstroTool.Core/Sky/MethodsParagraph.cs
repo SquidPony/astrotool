@@ -1,0 +1,227 @@
+using System.Globalization;
+using System.Text;
+
+namespace AstroTool.Core.Sky;
+
+/// <summary>
+/// A methods paragraph for a paper, from the field log's sightlines: plain English in the manner of a Journal of
+/// Skyscape Archaeology methods section. It states only what the sightlines recorded (instrument, how azimuths were
+/// obtained and corrected, the magnetic declination value and its source, positions, horizon, ±, dates) and the
+/// software; whatever was not recorded is said to be "not recorded", never filled in.
+/// </summary>
+public static class MethodsParagraph
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>The paragraph. <paramref name="appVersion"/> is the version writing it (null: not known);
+    /// <paramref name="deltaT"/> the ΔT model in use now.</summary>
+    public static string Write(IReadOnlyList<Measurement> list, string? appVersion, DeltaTModel deltaT)
+    {
+        if (list.Count == 0) return "No sightlines were selected.";
+        int n = list.Count;
+        var s = new List<string>();
+
+        // ---- what, where, when
+        var sites = list.Select(m => string.IsNullOrWhiteSpace(m.Site) ? null : m.Site.Trim()).ToList();
+        var named = sites.Where(x => x != null).Select(x => x!).Distinct(StringComparer.Ordinal).ToList();
+        int unnamed = sites.Count(x => x == null);
+        string where = named.Count == 0 ? "at a site whose name was not recorded"
+            : "at " + Join(named.Take(6).Concat(named.Count > 6 ? new[] { $"{named.Count - 6} other sites" } : Array.Empty<string>()).ToList())
+              + (unnamed > 0 ? $" (and {Count(unnamed, "sightline")} with no site name)" : "");
+        double first = list.Min(m => m.Ut), last = list.Max(m => m.Ut);
+        string when = DateOf(first) == DateOf(last) ? $"on {DateOf(first)}" : $"between {DateOf(first)} and {DateOf(last)}";
+        s.Add($"{Cap(Count(n, "sightline"))} {(n == 1 ? "was" : "were")} recorded {where} {when} (dates in UT).");
+
+        // ---- how the azimuths were obtained
+        foreach (var g in list.GroupBy(m => KindGroup(m.Method)).OrderBy(g => g.Key))
+            s.AddRange(KindSentences(g.Key, g.ToList(), n));
+
+        // ---- positions
+        s.Add(PositionSentence(list, n));
+
+        // ---- horizon profile
+        var horizons = list.GroupBy(m => m.Method?.HorizonSource ?? "not recorded").ToList();
+        s.Add(horizons.Count == 1
+            ? $"Horizon profile loaded in the app at the site: {horizons[0].Key}."
+            : "Horizon profile loaded in the app at the site: " + string.Join("; ", horizons.Select(h => $"{h.Key} ({Count(h.Count(), "sightline")})")) + ".");
+
+        // ---- uncertainties
+        string az = Range(list.Select(m => m.AzimuthErrDeg)), alt = Range(list.Select(m => m.AltitudeErrDeg));
+        string unc = $"Stated uncertainties are ±{az} in azimuth and ±{alt} in apparent altitude; each declination range is the extreme of the nine combinations of azimuth and altitude at their stated value and at ± their uncertainty.";
+        if (list.Any(m => SightlineMethods.IsPhone(m.Method?.Kind)))
+            unc += $" For phone readings AstroTool sets ±{SightlineMethods.PhoneCorrectedAzErrDeg:0.0}° in azimuth after a compass correction, ±{SightlineMethods.PhoneUncorrectedAzErrDeg:0.0}° without one, and ±{SightlineMethods.PhoneAltErrDeg:0.0}° in altitude: working figures for a phone's sensors, not a measured scatter.";
+        s.Add(unc);
+
+        // ---- reduction and software
+        var atm = list.GroupBy(m => (P: Math.Round(m.PressureHPa), T: Math.Round(m.TemperatureC))).ToList();
+        string Atm((double P, double T) a) => $"{a.P.ToString("0", Inv)} hPa and {Minus(a.T.ToString("0", Inv))} °C";
+        bool standard = atm.Count == 1 && atm[0].Key == (Math.Round(Archaeo.StandardPressureHPa), Math.Round(Archaeo.StandardTemperatureC));
+        string atmText = standard ? $"the standard atmosphere ({Atm(atm[0].Key)})"
+            : atm.Count == 1 ? Atm(atm[0].Key)
+            : string.Join("; ", atm.Select(a => $"{Atm(a.Key)} ({Count(a.Count(), "sightline")})"));
+        s.Add($"Apparent altitudes were corrected for refraction with Bennett's (1982) formula, scaled for {atmText}, and each sightline was reduced to the declination of its horizon point (topocentric, no parallax) at the observer's latitude.");
+
+        var versions = list.Select(m => m.Method?.AppVersion).Where(v => v != null).Select(v => v!).Distinct().OrderBy(v => v, StringComparer.Ordinal).ToList();
+        int noVersion = list.Count(m => m.Method?.AppVersion == null);
+        s.Add(versions.Count == 0 ? "The AstroTool version that recorded the sightlines was not recorded."
+            : $"The sightlines were recorded with AstroTool {Join(versions)}" + (noVersion > 0 ? $"; for {Count(noVersion, "sightline")} the version was not recorded." : "."));
+        s.Add($"This paragraph was written by AstroTool{(appVersion is { Length: > 0 } v ? " " + v : " (version not known)")}, " +
+              $"with positions from Astronomy Engine (D. Cross) corrected over the long term to JPL's DE441 ephemeris, and ΔT from {DeltaT.Name(deltaT)}.");
+
+        return string.Join(" ", s);
+    }
+
+    // Order: phone, instrument, map, other, not recorded.
+    private static int KindGroup(SightlineMethod? m) => m?.Kind switch
+    {
+        null => 9,
+        SightlineMethods.PhoneSensor or SightlineMethods.PhoneSunCalibrated => 0,
+        SightlineMethods.Instrument => 1,
+        SightlineMethods.Map => 2,
+        _ => 3,
+    };
+
+    private static IEnumerable<string> KindSentences(int group, List<Measurement> g, int total)
+    {
+        string forN = g.Count == total ? "" : $" ({Count(g.Count, "sightline")})";
+        string Instruments(string none)
+        {
+            var named = g.Select(m => m.Method?.Instrument).Where(i => i != null).Select(i => i!).Distinct().ToList();
+            int missing = g.Count(m => m.Method?.Instrument == null);
+            if (named.Count == 0) return none;
+            return Join(named) + (missing > 0 ? $" ({Count(missing, "sightline")}: {none})" : "");
+        }
+
+        switch (group)
+        {
+            case 0:
+                yield return $"Azimuths and altitudes{forN} were read in AstroTool's live sky view from the orientation sensor of a smartphone " +
+                             $"aimed at the skyline (the system's fusion of gyroscope, accelerometer and magnetometer; phone: {Instruments("model not recorded")}).";
+                yield return MagneticSentence(g, phone: true);
+                yield return CorrectionSentence(g);
+                break;
+            case 1:
+                yield return $"Azimuths{forN} were read from an instrument ({Instruments("not recorded")}) and entered by hand as true azimuths, with their apparent altitudes.";
+                yield return MagneticSentence(g, phone: false);
+                break;
+            case 2:
+                yield return $"Azimuths{forN} were measured on maps or imagery (source: {Instruments("source and image date not recorded")}).";
+                break;
+            case 3:
+                yield return $"Azimuths{forN} were obtained by another method ({Instruments("not described")}).";
+                break;
+            default:
+                var notes = g.Select(m => m.Source?.Trim()).Where(x => !string.IsNullOrEmpty(x)).Distinct().Take(4).Select(x => $"\"{x}\"").ToList();
+                yield return $"How {(g.Count == 1 ? "one sightline was" : $"{g.Count} sightlines were")} measured was not recorded" +
+                             (notes.Count > 0 ? $"; the log keeps only a short source note: {Join(notes)}." : ".");
+                break;
+        }
+    }
+
+    private static string MagneticSentence(List<Measurement> g, bool phone)
+    {
+        var with = g.Where(m => m.Method?.MagneticDeclinationDeg != null).ToList();
+        int without = g.Count - with.Count;
+        if (with.Count == 0)
+            return phone ? "The magnetic declination applied was not recorded."
+                         : "Whether a magnetic declination was applied, its value and its source were not recorded.";
+        var parts = with.GroupBy(m => m.Method!.MagneticModel ?? "source not recorded")
+            .Select(x =>
+            {
+                string values = Range(x.Select(m => m.Method!.MagneticDeclinationDeg!.Value), signed: true);
+                return $"{values} ({x.Key})";
+            });
+        string text = phone
+            ? "Magnetic headings were turned to true with a magnetic declination of " + string.Join("; ", parts) + ", computed by the phone for the site and the day."
+            : "A magnetic declination of " + string.Join("; ", parts) + " was applied.";
+        if (without > 0) text += $" For {Count(without, "sightline")} it was not recorded.";
+        return text;
+    }
+
+    private static string CorrectionSentence(List<Measurement> g)
+    {
+        var known = g.Where(m => m.Method?.HeadingCorrectionDeg != null).ToList();
+        if (known.Count == 0) return "Whether a compass correction was in use was not recorded.";
+        var none = known.Where(m => Math.Abs(m.Method!.HeadingCorrectionDeg!.Value) <= 1e-9 && Math.Abs(m.Method.TiltCorrectionDeg ?? 0) <= 1e-9).ToList();
+        var corrected = known.Except(none).ToList();
+        var parts = new List<string>();
+        foreach (var c in corrected.GroupBy(m => (H: m.Method!.HeadingCorrectionDeg!.Value, T: m.Method.TiltCorrectionDeg ?? 0, S: m.Method.CorrectionSource ?? "source not recorded")))
+        {
+            string what = Math.Abs(c.Key.H) > 1e-9 ? $"the compass by {SightlineMethods.Deg(c.Key.H)}" : "";
+            if (Math.Abs(c.Key.T) > 1e-9) what += (what.Length > 0 ? " and " : "") + $"the altitude by {SightlineMethods.Deg(c.Key.T)}";
+            string src = c.Key.S.StartsWith("heading: ", StringComparison.Ordinal) && !c.Key.S.Contains("; ") ? c.Key.S["heading: ".Length..] : c.Key.S;
+            parts.Add($"{what} ({src}{(corrected.Count == g.Count && c.Count() == g.Count ? "" : "; " + Count(c.Count(), "sightline"))})");
+        }
+        var text = new StringBuilder();
+        if (parts.Count > 0) text.Append("The readings were corrected: ").Append(string.Join("; ", parts)).Append('.');
+        if (none.Count > 0)
+            text.Append(text.Length > 0 ? " " : "").Append(none.Count == g.Count
+                ? "No compass or tilt correction (Sun sight or skyline match) was in use."
+                : $"No compass or tilt correction was in use for {Count(none.Count, "sightline")}.");
+        int unknown = g.Count - known.Count;
+        if (unknown > 0) text.Append($" For {Count(unknown, "sightline")} the correction was not recorded.");
+        return text.ToString();
+    }
+
+    private static string PositionSentence(IReadOnlyList<Measurement> list, int n)
+    {
+        var parts = new List<string>();
+        foreach (var g in list.GroupBy(m => m.Method?.PositionSource))
+        {
+            string text;
+            if (g.Key == SightlineMethods.PositionGps)
+            {
+                var acc = g.Where(m => m.Method!.GpsAccuracyM != null).Select(m => m.Method!.GpsAccuracyM!.Value).ToList();
+                string datum = string.Join(", ", g.Select(m => m.Method!.Datum ?? "datum not recorded").Distinct());
+                text = "from the phone's GPS (" + datum + "; " + (acc.Count == 0 ? "accuracy not recorded"
+                    : "stated horizontal accuracy ±" + RangeM(acc) + (acc.Count < g.Count() ? $", not recorded for {Count(g.Count() - acc.Count, "sightline")}" : "")) + ")";
+            }
+            else if (g.Key == null) text = "from a source that was not recorded";
+            else
+            {
+                string datum = string.Join(", ", g.Select(m => m.Method!.Datum).Where(d => d != null).Distinct());
+                text = g.Key + (datum.Length > 0 ? $" ({datum}; accuracy not recorded)" : " (datum and accuracy not recorded)");
+            }
+            parts.Add(g.Count() == n ? text : $"{text} for {Count(g.Count(), "sightline")}");
+        }
+        return "Observer positions came " + Join(parts) + ".";
+    }
+
+    // ---------------------------------------------------------------- text helpers
+
+    private static string DateOf(double ut)
+    {
+        var d = AstroCalendar.FromUtDays(ut);
+        return AstroCalendar.DateText(d, d.Calendar == CalendarKind.Julian);
+    }
+
+    private static string Count(int k, string what) => (k == 1 ? "one" : k.ToString(Inv)) + " " + what + (k == 1 ? "" : "s");
+
+    private static string Cap(string x) => x.Length == 0 ? x : char.ToUpperInvariant(x[0]) + x[1..];
+
+    private static string Minus(string number) => number.StartsWith('-') ? "−" + number[1..] : number;
+
+    private static string Join(IReadOnlyList<string> items) => items.Count switch
+    {
+        0 => "",
+        1 => items[0],
+        2 => items[0] + " and " + items[1],
+        _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1],
+    };
+
+    /// <summary>"1.0°" or "0.5°–1.0°"; signed: "+1.2°" or "+1.1° to +1.3°".</summary>
+    private static string Range(IEnumerable<double> values, bool signed = false)
+    {
+        var v = values.ToList();
+        double lo = v.Min(), hi = v.Max();
+        string F(double x) => signed ? SightlineMethods.Deg(x) : x.ToString("0.0##", Inv) + "°";
+        if (F(lo) == F(hi)) return F(lo);
+        return signed ? $"{F(lo)} to {F(hi)}" : $"{F(lo)}–{F(hi)}";
+    }
+
+    private static string RangeM(List<double> v)
+    {
+        string lo = v.Min().ToString("0", Inv), hi = v.Max().ToString("0", Inv);
+        return lo == hi ? lo + " m" : $"{lo}–{hi} m";
+    }
+}

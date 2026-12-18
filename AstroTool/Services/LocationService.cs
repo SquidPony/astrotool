@@ -98,16 +98,27 @@ public class LocationService
         try
         {
             var text = Preferences.Default.Get<string?>(HorizonKey, null);
-            _astro.Horizon = string.IsNullOrWhiteSpace(text) ? null : HorizonProfile.Parse(text);
+            _astro.Horizon = string.IsNullOrWhiteSpace(text) ? null
+                : HorizonProfile.Parse(text).WithSource(Preferences.Default.Get<string?>(HorizonSourceKey, null));
         }
         catch (Exception ex) { AppLog.Error("LocationService.LoadHorizon", ex); _astro.Horizon = null; }
     }
 
-    /// <summary>Save (or clear, with null) the measured horizon for the current site.</summary>
-    public void SetHorizon(HorizonProfile? profile)
+    // Where the site's profile came from (HorizonProfile.Source), beside it; profiles saved before 2026-12-17 have none.
+    private string HorizonSourceKey => "horizonsrc." + HorizonKey;
+
+    /// <summary>Save (or clear, with null) the measured horizon for the current site, with where it came from
+    /// (<paramref name="source"/>, else the profile's own <see cref="HorizonProfile.Source"/>, else typed).</summary>
+    public void SetHorizon(HorizonProfile? profile, string? source = null)
     {
-        if (profile == null) Preferences.Default.Remove(HorizonKey);
-        else Preferences.Default.Set(HorizonKey, profile.ToText());
+        if (profile == null) { Preferences.Default.Remove(HorizonKey); Preferences.Default.Remove(HorizonSourceKey); }
+        else
+        {
+            source ??= profile.Source ?? SightlineMethods.TypedHorizon;
+            profile = profile.WithSource(source);
+            Preferences.Default.Set(HorizonKey, profile.ToText());
+            Preferences.Default.Set(HorizonSourceKey, source);
+        }
         _astro.Horizon = profile;
     }
 
@@ -143,6 +154,7 @@ public class LocationService
                 AltitudeMeters = height ?? 0,
                 Name = $"GPS {fix.Latitude:F4}°, {fix.Longitude:F4}°" + (fix.Accuracy is { } a ? $" (±{a:F0} m)" : ""),
                 TimeZoneId = TimeZoneInfo.Local.Id,
+                HorizontalAccuracyM = fix.Accuracy,
             });
             return true;
         }

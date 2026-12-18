@@ -17,17 +17,49 @@ public class SensorService : IDisposable
     private double _correction, _altCorrection, _rollCorrection;
 
     /// <summary>Set the Sun-sight correction (degrees) and apply it from the next reading.</summary>
-    public void SetHeadingCorrection(double degrees) { HeadingCorrection = degrees; _correction = degrees; }
+    public void SetHeadingCorrection(double degrees) => SetHeadingCorrection(degrees, "Sun sight");
 
-    /// <summary>Set all three corrections (from a horizon match) and apply them from the next reading.</summary>
-    public void SetCorrections(double heading, double altitude, double roll)
+    /// <summary>Set the compass correction (degrees) and apply it from the next reading; <paramref name="origin"/>
+    /// ("Sun sight", "horizon match", "Moon sight"…) is kept with the time for the field log's methods.</summary>
+    public void SetHeadingCorrection(double degrees, string origin)
     {
-        SetHeadingCorrection(heading);
+        HeadingCorrection = degrees; _correction = degrees;
+        HeadingCorrectionOrigin = Origin(degrees, origin);
+    }
+
+    /// <summary>Set all three corrections (from a horizon match) and apply them from the next reading. A heading left
+    /// as it was keeps its own origin (a level horizon corrects tilt and roll only).</summary>
+    public void SetCorrections(double heading, double altitude, double roll, string origin = "horizon match")
+    {
+        if (heading != HeadingCorrection || heading == 0) SetHeadingCorrection(heading, origin);
         AltitudeCorrection = _altCorrection = altitude;
         RollCorrection = _rollCorrection = roll;
+        TiltCorrectionOrigin = Origin(altitude == 0 && roll == 0 ? 0 : 1, origin);
     }
 
     public void ResetCorrections() => SetCorrections(0, 0, 0);
+
+    /// <summary>Where the compass correction in use came from, with its UT time ("Sun sight, 2026-12-16 14:03 UT");
+    /// "" when there is none, null when it was set before the app kept this.</summary>
+    public string? HeadingCorrectionOrigin
+    {
+        get => Preferences.Default.Get<string?>("sensor.headingCorrectionOrigin", null);
+        private set => Preferences.Default.Set("sensor.headingCorrectionOrigin", value);
+    }
+
+    /// <summary>As <see cref="HeadingCorrectionOrigin"/>, for the tilt and roll corrections.</summary>
+    public string? TiltCorrectionOrigin
+    {
+        get => Preferences.Default.Get<string?>("sensor.tiltCorrectionOrigin", null);
+        private set => Preferences.Default.Set("sensor.tiltCorrectionOrigin", value);
+    }
+
+    private static string Origin(double value, string origin) =>
+        value == 0 ? "" : $"{origin}, {DateTime.UtcNow:yyyy-MM-dd HH:mm} UT";
+
+    /// <summary>The magnetic model behind <see cref="MagneticDeclination"/> (set when the sensors start), for the field
+    /// log's methods; null before the first start.</summary>
+    public string? MagneticModelName { get; private set; }
 
     private Vector3 _dir, _up; // smoothed world vectors (east, north, up)
 
@@ -99,7 +131,10 @@ public class SensorService : IDisposable
     public void Start(double latitude = 0, double longitude = 0, double heightM = 0)
     {
         if (_running || !IsSupported) return;
-        MagneticDeclination = Declination(latitude, longitude, heightM);
+        var dec = Declination(latitude, longitude, heightM);
+        MagneticDeclination = dec ?? 0;
+        MagneticModelName = dec is null ? "none available on this device, no declination applied"
+            : $"World Magnetic Model, via Android GeomagneticField on Android {DeviceInfo.Current.VersionString}";
         _correction = HeadingCorrection;
         _altCorrection = AltitudeCorrection;
         _rollCorrection = RollCorrection;
@@ -191,7 +226,7 @@ public class SensorService : IDisposable
     }
 
     /// <summary>Magnetic declination (degrees east of true north) from the platform's World Magnetic Model.</summary>
-    private static double Declination(double lat, double lon, double heightM)
+    private static double? Declination(double lat, double lon, double heightM)
     {
 #if ANDROID
         try
@@ -202,7 +237,7 @@ public class SensorService : IDisposable
         }
         catch (Exception ex) { AppLog.Error("SensorService.Declination", ex); }
 #endif
-        return 0;
+        return null;
     }
 
     public void Dispose() => Stop();

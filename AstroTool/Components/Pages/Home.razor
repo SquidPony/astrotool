@@ -984,9 +984,11 @@
 
     private void RecordSightline()
     {
-        // Phone compasses are good to about 1° at best; record that uncertainty with the reading.
+        // How it was measured goes with it; the ± follow the method (±1° after a compass correction, ±2° without).
+        var method = AstroTool.Services.SightlineMethodCapture.Phone(Sensors, Astronomy);
+        var (azErr, altErr) = SightlineMethods.Errors(method, 1.0, 0.5);
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
-            1.0, 0.5, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)");
+            azErr, altErr, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)", method: method);
         Log.Add(m);
         _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
     }

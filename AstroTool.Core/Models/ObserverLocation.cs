@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AstroTool.Core.Models;
 
 public class ObserverLocation
@@ -7,6 +9,11 @@ public class ObserverLocation
     public double AltitudeMeters { get; set; }
     public string? Name { get; set; }
     public string? TimeZoneId { get; set; }
+
+    /// <summary>Stated horizontal accuracy (m) of the GPS fix this place came from; null when it was typed, picked from
+    /// a list, or fixed before the app kept it. Left out of the saved JSON when null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HorizontalAccuracyM { get; set; }
 
     public static ObserverLocation Default => new()
     {

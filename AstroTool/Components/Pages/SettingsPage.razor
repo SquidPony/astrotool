@@ -299,7 +299,9 @@
         try
         {
             var p = AstroTool.Core.Sky.HorizonProfile.Parse(_horizonText);
-            Places.SetHorizon(p);
+            // The terrain tool's own CSV, shown in the box and saved from there, is still a terrain profile.
+            Places.SetHorizon(p, AstroTool.Core.Sky.HorizonProfile.LooksComputedFromTerrain(_horizonText)
+                ? "terrain model: AWS Terrain Tiles (Terrarium), CSV from the terrain tool" : AstroTool.Core.Sky.SightlineMethods.TypedHorizon);
             _horizonError = false;
             _horizonMessage = $"Saved {p.Points.Count} points for {Astronomy.Location.Name}.";
         }

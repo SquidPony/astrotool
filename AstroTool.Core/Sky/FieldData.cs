@@ -138,6 +138,7 @@ public static class FieldData
             $"Time {t} UT, JD {F(m.Ut + AstroCalendar.J2000, 6)}",
             $"Observer {(string.IsNullOrWhiteSpace(m.Site) ? "(no site name)" : m.Site.Trim())}: {F(m.LatitudeDeg, 6)}°, {F(m.LongitudeDeg, 6)}°, {F(m.HeightM, 1)} m",
             $"Source: {m.Source}",
+            "Method: " + SightlineMethods.Summary(m.Method),
         };
         if (!string.IsNullOrWhiteSpace(m.Note)) lines.Add("Note: " + m.Note.Trim());
         lines.Add($"Line: {LengthText(lineLengthM)} along the true azimuth (geodesic, WGS84), a drawing of the direction only");
@@ -222,6 +223,20 @@ public static class FieldData
                 Data(w, "note", m.Note);
                 Data(w, "pressureHPa", m.PressureHPa.ToString("R", Inv));
                 Data(w, "temperatureC", m.TemperatureC.ToString("R", Inv));
+                // How it was measured (empty = not recorded), after the older fields.
+                var mt = m.Method;
+                Data(w, "methodKind", mt?.Kind);
+                Data(w, "instrument", mt?.Instrument);
+                Data(w, "magneticModel", mt?.MagneticModel);
+                Data(w, "magneticDeclinationDeg", R(mt?.MagneticDeclinationDeg));
+                Data(w, "headingCorrectionDeg", R(mt?.HeadingCorrectionDeg));
+                Data(w, "tiltCorrectionDeg", R(mt?.TiltCorrectionDeg));
+                Data(w, "correctionSource", mt?.CorrectionSource);
+                Data(w, "positionSource", mt?.PositionSource);
+                Data(w, "gpsAccuracyM", R(mt?.GpsAccuracyM));
+                Data(w, "datum", mt?.Datum);
+                Data(w, "horizonSource", mt?.HorizonSource);
+                Data(w, "appVersion", mt?.AppVersion);
                 w.WriteEndElement();
                 w.WriteStartElement("MultiGeometry");
                 w.WriteStartElement("Point");
@@ -241,6 +256,8 @@ public static class FieldData
         }
         return Encoding.UTF8.GetString(ms.ToArray());
     }
+
+    private static string? R(double? x) => x?.ToString("R", Inv);
 
     private static string Coord(double lat, double lon, double? h) =>
         NormLon(lon).ToString("0.#######", Inv) + "," + lat.ToString("0.#######", Inv) + (h is { } v ? "," + v.ToString("0.#", Inv) : "");
@@ -345,6 +362,20 @@ public static class FieldData
                 w.WriteString("source", m.Source);
                 w.WriteString("note", m.Note);
                 w.WriteString("description", string.Join("\n", Describe(m, lineLengthM)));
+                // How it was measured, flat for GIS attribute tables (null = not recorded); the record below has it too.
+                var mt = m.Method;
+                Str(w, "methodKind", mt?.Kind);
+                Str(w, "instrument", mt?.Instrument);
+                Str(w, "magneticModel", mt?.MagneticModel);
+                NumOrNull(w, "magneticDeclinationDeg", mt?.MagneticDeclinationDeg);
+                NumOrNull(w, "headingCorrectionDeg", mt?.HeadingCorrectionDeg);
+                NumOrNull(w, "tiltCorrectionDeg", mt?.TiltCorrectionDeg);
+                Str(w, "correctionSource", mt?.CorrectionSource);
+                Str(w, "positionSource", mt?.PositionSource);
+                NumOrNull(w, "gpsAccuracyM", mt?.GpsAccuracyM);
+                Str(w, "datum", mt?.Datum);
+                Str(w, "horizonSource", mt?.HorizonSource);
+                Str(w, "appVersion", mt?.AppVersion);
                 w.WritePropertyName("measurement");
                 JsonSerializer.Serialize(w, m, Json);
                 w.WriteEndObject();
@@ -355,6 +386,9 @@ public static class FieldData
         }
         return Encoding.UTF8.GetString(ms.ToArray());
     }
+
+    private static void Str(Utf8JsonWriter w, string name, string? v) { if (v is null) w.WriteNull(name); else w.WriteString(name, v); }
+    private static void NumOrNull(Utf8JsonWriter w, string name, double? v) { if (v is { } x) w.WriteNumber(name, x); else w.WriteNull(name); }
 
     // RFC 7946 §11.2: about 7 decimals (1 cm) is plenty for coordinates.
     private static void Num(Utf8JsonWriter w, double x) => w.WriteNumberValue(Math.Round(x, 7));
@@ -457,7 +491,8 @@ public static class FieldData
         return new FieldSite(name, lat, lon, D("heightM") ?? 0, hz);
     }
 
-    /// <summary>One saved record, checked. Missing text fields become empty; missing atmosphere the standard one.</summary>
+    /// <summary>One saved record, checked. Missing text fields become empty; missing atmosphere the standard one; a missing
+    /// method stays null (not recorded), a method without a kind becomes "other".</summary>
     public static bool ReadRecord(JsonElement el, out Measurement? m, out string? why)
     {
         m = null;
@@ -469,6 +504,7 @@ public static class FieldData
         { why = "unreadable: " + ex.Message; return false; }
         if (m is null) { why = "empty"; return false; }
         m = m with { Site = m.Site ?? "", Source = m.Source ?? "", Note = m.Note ?? "" };
+        if (m.Method is { } mt && string.IsNullOrWhiteSpace(mt.Kind)) m = m with { Method = mt with { Kind = SightlineMethods.Other } };
         why = Check(m);
         if (why != null) { m = null; return false; }
         return true;
@@ -489,7 +525,7 @@ public static class FieldData
         if (m.AzimuthErrDeg < 0 || m.AltitudeErrDeg < 0 || m.AzimuthErrDeg > 180 || m.AltitudeErrDeg > 90) return "uncertainty out of range";
         if (m.DeclinationMinDeg > m.DeclinationMaxDeg) return "declination range reversed";
         if (m.PressureHPa <= 0 || m.PressureHPa > 2000 || m.TemperatureC < -100 || m.TemperatureC > 100) return "atmosphere out of range";
-        return null;
+        return m.Method is { } mt ? SightlineMethods.Check(mt) : null;
     }
 
     // ---------------------------------------------------------------- merge (never deletes)

@@ -35,6 +35,49 @@ The Time panel gains ◀ [step] ▶, ◀ [event] ▶, an "in year X" line and th
 - UiActions: `timeStep` {step, dir}, `timeJump` {target: TimeTarget name, "Rising", "HeliacalRising" or "Lon:45";
   dir; id}, `seasonOfYear` {year (astronomical), lon}.
 
+## 2026-12-17 Sightline methods recorded, editable notes, methods paragraph
+Gap report items 2 and 3 (`docs/research/feature-gaps-2026-12.md`; Romain 2025: papers rarely give the instrument, the
+declination value and source, the datum).
+- **Storage.** `Measurement` gains an optional `Method` (`SightlineMethod`, Core/Sky/SightlineMethod.cs): kind
+  (phone-sensor, phone-sun-calibrated, instrument, map, other), instrument/device, magnetic model and the declination
+  applied, heading and tilt corrections and where they came from, position source, GPS accuracy, datum, horizon source,
+  app version. Null = not recorded; null fields (and a null method) are left out of the saved JSON, so a log without
+  methods saves byte-for-byte as before and `FieldDataSaveCompatTests` still holds. Older builds ignore the new key when
+  reading (tested), but would drop it if they re-saved the log. Same key `measurements.v1`, no migration.
+- **Phone sightlines (● on the sky page)** fill it in automatically (`SightlineMethodCapture.Phone`): DeviceInfo maker and
+  model, "World Magnetic Model, via Android GeomagneticField on Android N" and the value in use (on a platform without
+  it: "none available…, no declination applied"), the corrections and their origin with UT time, GPS accuracy (new
+  `ObserverLocation.HorizontalAccuracyM`, set by Use GPS; a site named "GPS …" from before counts as GPS without
+  accuracy), datum WGS84 only for a GPS fix (typed coordinates: datum not recorded), the horizon profile's source.
+- **Correction origin.** `SensorService` keeps `HeadingCorrectionOrigin` / `TiltCorrectionOrigin` (Preferences) set by
+  `SetHeadingCorrection(deg, origin)` (the one-argument form says "Sun sight", its only caller today) and
+  `SetCorrections(…, origin = "horizon match")`. A level-horizon match leaves the heading as it was and keeps its origin.
+  Corrections set before this have origin null → "source not recorded". **For the compass worker:** a calibration on a
+  star, the Moon or a planet should call `SetHeadingCorrection(deg, "Moon sight")` etc.; only an origin starting
+  "Sun sight" makes the kind phone-sun-calibrated.
+- **± from the method.** Phone: azimuth ±1.0° after a compass correction (Sun sight or skyline match, as before), ±2.0°
+  with no correction at all (was ±1.0°: an uncorrected phone compass scatters 2–3° against a conventional one, Tavani
+  2022 and the Geospatial Research tests in the archaeo survey); altitude ±0.5° (unchanged). Typed: the observer's own.
+  Old records keep their values. Owner question queued: is ±2° right for an uncorrected phone? (default: yes).
+- **Horizon source** sits beside the profile (`horizonsrc.` + the profile's key; `HorizonProfile.Source`): terrain
+  results record the DEM (AWS Terrain Tiles, Terrarium mosaic), distance, k, eye height and date; a profile saved from
+  the text box is "typed or pasted profile" unless it is the terrain tool's own CSV. Profiles saved earlier: "saved
+  profile (source not recorded)".
+- **Typed sightlines.** The Sightline panel asks "Measured with" (instrument / map or imagery / other) and "Instrument,
+  or map and date", remembered between sightlines; no declination is assumed for them.
+- **Field log UI** (new `FieldLogList.razor`, the Tools page only swaps its loop for it): tap a row to edit the note and
+  ±; ± changes re-reduce the declination range (`Measurements.WithErrors`); method fields are editable for typed and old
+  sightlines but shown read-only for phone ones (what the app recorded stays as recorded). Tick rows for the paragraph;
+  none ticked = the whole log.
+- **Methods paragraph** (`MethodsParagraph.Write`): plain sentences in the manner of a JSA methods section, grouped by
+  method; says "not recorded" for any missing fact, quotes the old free-text source notes for sightlines with no method,
+  and names the software (this version, Astronomy Engine with the DE441 long-term fit, the ΔT model in use now,
+  Bennett 1982 with the recorded atmosphere). It never states a declination, datum or instrument that was not stored.
+- **Exports.** CSV: 12 columns after `temperature_c` (method … app_version; empty = not recorded). KML: matching
+  ExtendedData after `temperatureC`, and a "Method:" line in the description. GeoJSON: flat properties (null = not
+  recorded) plus the method inside `properties.measurement`, which import reads back; import checks ranges and keeps a
+  kind it does not know. There is still no CSV or KML import (none existed).
+
 ## 2026-12-17 Tier 1 tests, remaining lines: what they found
 The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
 - **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement
