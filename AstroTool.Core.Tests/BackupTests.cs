@@ -668,3 +668,46 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(0, note.NotIn(log.Take(2)));
     }
 }
+
+/// <summary>After a restore writes the field log, the app's store reads it again (MeasurementStore.Reload).</summary>
+[Collection(FieldLogStoreCollection.Name)]
+public sealed class BackupStoreReloadTests
+{
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    private static readonly DateTimeOffset Now = new(2026, 12, 18, 14, 3, 12, TimeSpan.Zero);
+
+    [Fact]
+    public void Reload_ReadsTheRestoredLogSetsAndKeptPhotos_AndSaysSo()
+    {
+        var prefs = AstroTool.Services.Preferences.Default;
+        lock (prefs)
+        {
+            prefs.Set<string?>(BackupKeys.Measurements, null);
+            prefs.Set<string?>(BackupKeys.SurveySets, null);
+            prefs.Set<string?>(BackupKeys.Orphans, null);
+            var store = new AstroTool.Services.MeasurementStore();
+            Assert.Empty(store.Items);
+            int changed = 0;
+            store.Changed += () => changed++;
+
+            var m = Measurements.Reduce(new SkyTime(9473.25), new GeoLocation(51.18, -1.83, 100), "Stonehenge", 49.9, 0.6, 1, 0.25, "manual")
+                with { Survey = new SurveyMembership { SetId = "s1", JoinedUtc = Now } };
+            var set = SurveySets.Create("Stones", new SurveyRules { Area = "Avebury" }, Now, "s1");
+            var orphan = new OrphanPhoto(new SightlinePhoto { File = "sl-20261218t140312-a123456-1.jpg", Label = "the feature", AddedUtc = Now }, "deleted", Now);
+            prefs.Set<string?>(BackupKeys.Measurements, JsonSerializer.Serialize(new List<Measurement> { m }, Web));
+            prefs.Set<string?>(BackupKeys.SurveySets, JsonSerializer.Serialize(new SurveyBook { Sets = new[] { set }, ActiveId = "s1" }, Web));
+            prefs.Set<string?>(BackupKeys.Orphans, JsonSerializer.Serialize(new List<OrphanPhoto> { orphan }, Web));
+
+            store.Reload();
+            Assert.Single(store.Items);
+            Assert.Equal("s1", store.Active?.Id);
+            Assert.Single(store.View(store.Sets[0]).Members);
+            Assert.Equal(orphan.Photo.File, Assert.Single(store.Orphans).Photo.File);
+            Assert.Equal(1, changed);
+
+            prefs.Set<string?>(BackupKeys.Measurements, null);
+            prefs.Set<string?>(BackupKeys.SurveySets, null);
+            prefs.Set<string?>(BackupKeys.Orphans, null);
+        }
+    }
+}

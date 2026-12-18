@@ -177,12 +177,29 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
                 }
             }
             Directory.CreateDirectory(StagingRoot);
+            CleanStaging();
             return await Task.Run(() => BackupReader.Open(incoming, StagingRoot));
         }
         finally
         {
             try { if (File.Exists(incoming)) File.Delete(incoming); } catch (IOException) { }
         }
+    }
+
+    /// <summary>Remove staging folders left by a restore the app did not finish (it was closed or crashed). One holding a
+    /// photo moved aside by an interrupted Replace is kept (that photo is also in the safety copy).</summary>
+    private static void CleanStaging()
+    {
+        try
+        {
+            foreach (var d in Directory.EnumerateDirectories(StagingRoot, "restore-*"))
+            {
+                string aside = Path.Combine(d, "displaced");
+                if (Directory.Exists(aside) && Directory.EnumerateFileSystemEntries(aside).Any()) continue;
+                Directory.Delete(d, recursive: true);
+            }
+        }
+        catch (Exception ex) { AppLog.Error("Backup.CleanStaging", ex); }
     }
 
     public Task<RestorePlan> PlanAsync(BackupContent content, RestoreMode mode) =>
