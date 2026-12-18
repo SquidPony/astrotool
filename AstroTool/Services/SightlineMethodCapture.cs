@@ -10,11 +10,15 @@ namespace AstroTool.Services;
 /// </summary>
 public static class SightlineMethodCapture
 {
-    /// <summary>A reading from the phone's orientation sensor in the live sky view.</summary>
+    /// <summary>A reading from the phone's orientation sensor in the live sky view; on the gyro heading, with its anchor,
+    /// the minutes since it and the drift assumed (DECISIONS.md 2026-12-17, "Gyro heading").</summary>
     public static SightlineMethod Phone(SensorService sensors, AstronomyService astro) =>
         SightlineMethods.ForPhone(Device(), sensors.MagneticModelName, sensors.MagneticDeclination,
             sensors.HeadingCorrection, sensors.HeadingCorrectionOrigin, sensors.AltitudeCorrection, sensors.TiltCorrectionOrigin,
-            PositionSource(astro), astro.Location.HorizontalAccuracyM, HorizonSource(astro), AppVersion());
+            PositionSource(astro), astro.Location.HorizontalAccuracyM, HorizonSource(astro), AppVersion(),
+            sensors.UsingGyro && sensors.GyroAnchor is { } a
+                ? GyroHeading.MethodText(a, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sensors.TurnedSinceAnchorDeg, sensors.MeasuredDrift)
+                : null);
 
     /// <summary>A reading typed in the Sightline panel: the observer's kind and instrument, the app's site facts.</summary>
     public static SightlineMethod Typed(string kind, string? instrument, AstronomyService astro) =>

@@ -12,7 +12,9 @@ namespace AstroTool.Services;
 /// <summary>
 /// Device attitude for window mode: where the back camera points (true azimuth, altitude) and how the screen is
 /// rolled. Uses the fused orientation sensor (Android rotation vector: gyro + accelerometer + magnetometer,
-/// referenced to magnetic north), corrected to true north with the local magnetic declination.
+/// referenced to magnetic north), corrected to true north with the local magnetic declination. Or, with the gyro heading
+/// (Android's game rotation vector: gyro + accelerometer, no magnetometer), true north from a session anchor on an object,
+/// a typed bearing or the compass before it was disturbed (DECISIONS.md 2026-12-17, "Gyro heading").
 /// </summary>
 public class SensorService : IDisposable
 {
@@ -68,7 +70,10 @@ public class SensorService : IDisposable
     /// log's methods; null before the first start.</summary>
     public string? MagneticModelName { get; private set; }
 
-    private Vector3 _dir, _up; // smoothed world vectors (east, north, up)
+    private Vector3 _dir, _up;         // smoothed world vectors (east, north, up) from the magnetic rotation vector
+    private Vector3 _gameDir, _gameUp; // the same from the game rotation vector (its own, arbitrary "north")
+    private Quaternion _magQ, _gameQ;
+    private bool _hasMagQ, _hasGameQ;
 
     public double Azimuth { get; private set; }   // degrees from true north, through east
     public double Altitude { get; private set; }  // degrees above the horizon
@@ -133,7 +138,11 @@ public class SensorService : IDisposable
 
     public event Action? OnOrientationChanged;
 
-    public bool IsSupported => OrientationSensor.Default.IsSupported;
+    /// <summary>The live sky can run: a compass-based orientation sensor, or at least the gyro's game rotation vector.</summary>
+    public bool IsSupported => CompassAvailable || GyroSupported;
+
+    /// <summary>The fused orientation sensor with the magnetometer (Android's rotation vector).</summary>
+    public bool CompassAvailable => OrientationSensor.Default.IsSupported;
 
     public void Start(double latitude = 0, double longitude = 0, double heightM = 0)
     {
@@ -145,35 +154,75 @@ public class SensorService : IDisposable
         _correction = HeadingCorrection;
         _altCorrection = AltitudeCorrection;
         _rollCorrection = RollCorrection;
-        try
+        _running = true;
+        if (CompassAvailable)
         {
-            OrientationSensor.Default.ReadingChanged += OnReading;
-            OrientationSensor.Default.Start(SensorSpeed.Game);
-            _running = true;
+            try
+            {
+                OrientationSensor.Default.ReadingChanged += OnReading;
+                OrientationSensor.Default.Start(SensorSpeed.Game);
+            }
+            catch (Exception ex) { AppLog.Error("SensorService.Start", ex); }
         }
-        catch (Exception ex) { AppLog.Error("SensorService.Start", ex); }
         StartFieldMonitor();
     }
 
     public void Stop()
     {
         if (!_running) return;
-        try
+        if (CompassAvailable)
         {
-            OrientationSensor.Default.Stop();
-            OrientationSensor.Default.ReadingChanged -= OnReading;
+            try
+            {
+                OrientationSensor.Default.Stop();
+                OrientationSensor.Default.ReadingChanged -= OnReading;
+            }
+            catch (Exception ex) { AppLog.Error("SensorService.Stop", ex); }
         }
-        catch (Exception ex) { AppLog.Error("SensorService.Stop", ex); }
         _running = false;
-        _dir = _up = Vector3.Zero; // don't blend the next session's first reading with stale vectors
+        // Don't blend the next session's first reading with stale vectors.
+        _dir = _up = _gameDir = _gameUp = Vector3.Zero;
+        _hasMagQ = _hasGameQ = false;
         StopFieldMonitor();
+        // The game frame's reference may change when its sensor is registered again: the anchor is for this session only.
+        GyroAnchor = null; AutoGyro = false; MeasuredDrift = null; AnchorLostReason = null;
+        _turned = 0; _lastGameMs = 0; _samples.Clear(); _fieldLeftOkMs = null;
     }
 
     private void OnReading(object? sender, OrientationSensorChangedEventArgs e)
     {
-        // Device axes: x right, y top of the device, z out of the screen. World: x east, y north, z up.
         var q = e.Reading.Orientation;
-        var dir = Vector3.Transform(new Vector3(0, 0, -1), q); // back camera
+        _magQ = q; _hasMagQ = true;
+        Smooth(ref _dir, ref _up, q);
+        double az = GyroHeading.AzimuthDeg(_dir) + MagneticDeclination;
+        UncorrectedAzimuth = GyroHeading.Normalize360(az);
+        CompassAzimuth = GyroHeading.Normalize360(az + _correction);
+        SampleHandOver();
+        if (!GyroDrives) Publish(_dir, _up, MagneticDeclination + _correction);
+    }
+
+    /// <summary>A game rotation vector reading (Android, gyro + accelerometer): drives the view in gyro mode, and always
+    /// counts the turn since the anchor and watches for pauses that lose it.</summary>
+    private void OnGameReading(Quaternion q, long nowMs)
+    {
+        if (_lastGameMs > 0 && nowMs - _lastGameMs > GyroHeading.MaxGapSeconds * 1000 && GyroAnchor != null)
+        {
+            AnchorLostReason = $"the gyro readings paused for {(nowMs - _lastGameMs) / 1000.0:0} s (app in the background?), so its frame may have reset";
+            AppLog.Info("Gyro anchor lost: " + AnchorLostReason);
+            GyroAnchor = null;
+        }
+        _lastYawStep = _hasGameQ ? GyroHeading.YawChangeDeg(_gameQ, q) : 0;
+        _turned += _lastYawStep;
+        _gameQ = q; _hasGameQ = true; _lastGameMs = nowMs;
+        Smooth(ref _gameDir, ref _gameUp, q);
+        GameAzimuth = GyroHeading.AzimuthDeg(_gameDir);
+        if (GyroDrives) Publish(_gameDir, _gameUp, GyroAnchor?.OffsetDeg ?? 0);
+    }
+
+    private static void Smooth(ref Vector3 dir, ref Vector3 up, Quaternion q)
+    {
+        // Device axes: x right, y top of the device, z out of the screen. World: x east, y north, z up.
+        var d = Vector3.Transform(new Vector3(0, 0, -1), q); // back camera
         var screenUp = CurrentRotation() switch
         {
             DisplayRotation.Rotation90 => new Vector3(1, 0, 0),
@@ -181,28 +230,29 @@ public class SensorService : IDisposable
             DisplayRotation.Rotation270 => new Vector3(-1, 0, 0),
             _ => new Vector3(0, 1, 0),
         };
-        var up = Vector3.Transform(screenUp, q);
+        var u = Vector3.Transform(screenUp, q);
         const float k = 0.35f; // light smoothing against sensor jitter
-        _dir = _dir == Vector3.Zero ? dir : Vector3.Normalize(Vector3.Lerp(_dir, dir, k));
-        _up = _up == Vector3.Zero ? up : Vector3.Normalize(Vector3.Lerp(_up, up, k));
+        dir = dir == Vector3.Zero ? d : Vector3.Normalize(Vector3.Lerp(dir, d, k));
+        up = up == Vector3.Zero ? u : Vector3.Normalize(Vector3.Lerp(up, u, k));
+    }
 
-        double az = Math.Atan2(_dir.X, _dir.Y) * 180 / Math.PI + MagneticDeclination;
-        UncorrectedAzimuth = (az % 360 + 360) % 360;
-        az += _correction;
-        Azimuth = (az % 360 + 360) % 360;
-        RawAltitude = Math.Asin(Math.Clamp(_dir.Z, -1, 1)) * 180 / Math.PI;
+    /// <summary>Set the public attitude from one sensor's smoothed vectors; <paramref name="headingOffset"/> turns its
+    /// frame's azimuths into true ones (declination + compass correction, or the gyro anchor's offset).</summary>
+    private void Publish(Vector3 dir, Vector3 up, double headingOffset)
+    {
+        Azimuth = GyroHeading.Normalize360(GyroHeading.AzimuthDeg(dir) + headingOffset);
+        RawAltitude = Math.Asin(Math.Clamp(dir.Z, -1, 1)) * 180 / Math.PI;
         Altitude = Math.Clamp(RawAltitude + _altCorrection, -90, 90);
 
         // Flat on a table the camera looks at the floor: the useful direction is where the screen's top edge points.
-        double top = Math.Atan2(_up.X, _up.Y) * 180 / Math.PI + MagneticDeclination + _correction;
-        TopAzimuth = (top % 360 + 360) % 360;
+        TopAzimuth = GyroHeading.Normalize360(GyroHeading.AzimuthDeg(up) + headingOffset);
 
         // Roll: angle between the screen's up and "towards the zenith" in the plane facing the camera.
-        var right = Vector3.Cross(_dir, Vector3.UnitZ);
-        if (right.LengthSquared() < 1e-6) right = Vector3.Cross(_dir, Vector3.UnitY); // looking straight up/down
+        var right = Vector3.Cross(dir, Vector3.UnitZ);
+        if (right.LengthSquared() < 1e-6) right = Vector3.Cross(dir, Vector3.UnitY); // looking straight up/down
         right = Vector3.Normalize(right);
-        var camUp = Vector3.Cross(right, _dir);
-        RawRoll = Math.Atan2(Vector3.Dot(_up, right), Vector3.Dot(_up, camUp)) * 180 / Math.PI;
+        var camUp = Vector3.Cross(right, dir);
+        RawRoll = Math.Atan2(Vector3.Dot(up, right), Vector3.Dot(up, camUp)) * 180 / Math.PI;
         Roll = RawRoll + _rollCorrection;
 
         OnOrientationChanged?.Invoke();
@@ -292,13 +342,146 @@ public class SensorService : IDisposable
         LastCalibration = new CompassCalibration(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), method, target,
             HeadingCorrection, AltitudeCorrection, sightSigmaDeg, FieldUt, _lat, _lon);
 
-    /// <summary>How far to trust the heading right now (always an estimate; wide when nothing is known).</summary>
-    public HeadingQuality Quality => HeadingQualityModel.Estimate(new HeadingQualityInput(
+    /// <summary>How far to trust the compass right now (always an estimate; wide when nothing is known).</summary>
+    public HeadingQuality CompassQuality => HeadingQualityModel.Estimate(new HeadingQualityInput(
         RotationVectorAccuracyDeg, MagnetometerStatus, Field, Expected, LastCalibration,
         DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _lat, _lon, FieldUt));
 
+    /// <summary>How far to trust the heading in use right now: the anchored gyro's drift model, or the compass's estimate.</summary>
+    public HeadingQuality Quality
+    {
+        get
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (UsingGyro) return GyroHeading.Estimate(GyroAnchor!, now, _turned, MeasuredDrift);
+            if (GyroDrives) return Lost(GyroHeading.NotAnchored());
+            var q = CompassQuality;
+            if (!GyroWanted) return q;
+            var notes = new List<string> { "Gyro heading chosen but not anchored yet: the compass is used until you anchor it (☉ on an object, a known bearing, or the compass before it was disturbed)." };
+            notes.AddRange(q.Notes);
+            return Lost(q with { Label = q.Label + ", gyro not anchored", Notes = notes });
+        }
+    }
+
+    private HeadingQuality Lost(HeadingQuality q) => AnchorLostReason is { } why
+        ? q with { Notes = new[] { $"The gyro anchor was dropped: {why}. Anchor it again." }.Concat(q.Notes).ToList() }
+        : q;
+
     /// <summary>One-sigma heading uncertainty, degrees: recorded as a sightline's azimuth error.</summary>
     public double HeadingSigmaDeg => Quality.SigmaDeg;
+
+    // ---------- gyro heading (DECISIONS.md 2026-12-17, "Gyro heading"): game rotation vector + a session anchor ----------
+
+    /// <summary>Where the live sky's heading comes from: "compass", "gyro" (game rotation vector, anchored) or "auto"
+    /// (the compass; the gyro is offered when the field check warns). Persisted.</summary>
+    public string HeadingSource
+    {
+        get => Preferences.Default.Get("sensor.headingSource", "compass") switch { "gyro" => "gyro", "auto" => "auto", _ => "compass" };
+        set
+        {
+            Preferences.Default.Set("sensor.headingSource", value is "gyro" or "auto" ? value : "compass");
+            if (value != "auto") AutoGyro = false;
+        }
+    }
+
+    /// <summary>In Auto, the user took up the offer of the gyro heading (this session).</summary>
+    public bool AutoGyro { get; set; }
+
+    /// <summary>This device has a game rotation vector (Android: gyroscope + accelerometer). Never on Windows.</summary>
+    public bool GyroSupported => _gyroSupported ??= HasGameRotationVector();
+    private bool? _gyroSupported;
+
+    /// <summary>The gyro heading is chosen (or the only heading there is, on a phone without a compass).</summary>
+    public bool GyroWanted => GyroSupported && (!CompassAvailable || HeadingSource == "gyro" || (HeadingSource == "auto" && AutoGyro));
+
+    /// <summary>The view follows the game rotation vector: anchored, or with no compass to fall back on.</summary>
+    public bool GyroDrives => GyroWanted && _hasGameQ && (GyroAnchor != null || !CompassAvailable);
+
+    /// <summary>The heading in use is the anchored gyro.</summary>
+    public bool UsingGyro => GyroDrives && GyroAnchor != null;
+
+    /// <summary>The anchor in use (session only), null when not anchored.</summary>
+    public GyroAnchor? GyroAnchor { get; private set; }
+
+    /// <summary>Drift seen between the last two independent anchors (session only).</summary>
+    public MeasuredDrift? MeasuredDrift { get; private set; }
+
+    /// <summary>Why the last anchor was dropped, until the next one.</summary>
+    public string? AnchorLostReason { get; private set; }
+
+    /// <summary>Azimuth of the back camera in the game rotation vector's own frame (arbitrary north), smoothed.</summary>
+    public double GameAzimuth { get; private set; }
+
+    /// <summary>The compass heading as corrected (declination and compass correction), whatever drives the view.</summary>
+    public double CompassAzimuth { get; private set; }
+
+    /// <summary>Net turn about the vertical since the anchor, degrees (signed; drives the scale-error part of the model).</summary>
+    public double TurnedSinceAnchorDeg => _turned;
+
+    private double _turned, _lastYawStep;
+    private long _lastGameMs;
+
+    /// <summary>Anchor the gyro heading. A drift between this anchor and the previous one is measured when they qualify.</summary>
+    public void SetGyroAnchor(GyroAnchor a)
+    {
+        if (GyroHeading.Drift(GyroAnchor, a) is { } d) MeasuredDrift = d;
+        GyroAnchor = a;
+        AnchorLostReason = null;
+        _turned = 0;
+        AppLog.Info($"Gyro anchored: {a.Method} on {a.Target}, offset {a.OffsetDeg:F2}°, ±{a.SigmaDeg:F2}°" +
+                    (MeasuredDrift is { } m ? $"; measured drift {m.ChangeDeg:+0.00;-0.00}° in {m.Minutes:F1} min" : ""));
+    }
+
+    /// <summary>Anchor the gyro on a direction now: true azimuth <paramref name="trueAzimuthDeg"/> where the game frame reads
+    /// <paramref name="gameAzimuthDeg"/> (frozen when the user aimed).</summary>
+    public void AnchorOn(long unixMs, string method, string target, double trueAzimuthDeg, double gameAzimuthDeg, double sigmaDeg) =>
+        SetGyroAnchor(new GyroAnchor(unixMs, method, target, GyroHeading.OffsetDeg(trueAzimuthDeg, gameAzimuthDeg), sigmaDeg));
+
+    // Compass hand-over: about once a second while the field check says "as expected", the compass's heading against the
+    // game frame and its sigma, so the gyro can carry on from the compass as it was before a disturbance.
+    private readonly List<HandOverSample> _samples = new();
+    private long _lastSampleMs;
+    private long? _fieldLeftOkMs;
+    private FieldLevel _rawFieldLevel = FieldLevel.Unknown;
+
+    private void SampleHandOver()
+    {
+        if (!_hasGameQ || !_hasMagQ) return;
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (now - _lastSampleMs < 1000 || now - _lastGameMs > 1000) return;
+        if (Expected == null || _rawFieldLevel != FieldLevel.Ok || Field?.Level != FieldLevel.Ok) return;
+        if (Math.Abs(_lastYawStep) > 0.2) return; // turning (over ~10°/s): the two sensors' readings are not quite simultaneous
+        _lastSampleMs = now;
+        double offset = GyroHeading.Normalize360(GyroHeading.YawChangeDeg(_gameQ, _magQ) + MagneticDeclination + _correction);
+        _samples.Add(new HandOverSample(now, offset, CompassQuality.SigmaDeg));
+        if (_samples.Count > 150) _samples.RemoveRange(0, _samples.Count - 150);
+    }
+
+    /// <summary>The compass sample a hand-over would use now (from before the field changed), or null.</summary>
+    public HandOverSample? HandOver =>
+        GyroSupported && CompassAvailable ? GyroHeading.PickHandOver(_samples, _fieldLeftOkMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) : null;
+
+    /// <summary>Anchor the gyro on the compass as it was (see <see cref="HandOver"/>); false when there is no good sample.</summary>
+    public bool HandOverToGyro()
+    {
+        if (HandOver is not { } s) return false;
+        SetGyroAnchor(new GyroAnchor(s.UnixMs, GyroHeading.CompassHandOver, "the compass", s.OffsetDeg, s.SigmaDeg));
+        return true;
+    }
+
+#if ANDROID
+    private static bool HasGameRotationVector()
+    {
+        try
+        {
+            var sm = Android.App.Application.Context.GetSystemService(Android.Content.Context.SensorService).JavaCast<SensorManager>();
+            return sm?.GetDefaultSensor(SensorType.GameRotationVector) != null;
+        }
+        catch (Exception ex) { AppLog.Error("SensorService.HasGameRotationVector", ex); return false; }
+    }
+#else
+    private static bool HasGameRotationVector() => false;
+#endif
 
     private const long FieldHoldMs = 2500; // a level must hold this long before it shows (no flicker while moving)
     private FieldLevel _pendingLevel = FieldLevel.Unknown;
@@ -316,6 +499,10 @@ public class SensorService : IDisposable
             if (g is > 9.0 and < 10.6) dip = MagneticCheck.InclinationDeg(bx, by, bz, x, y, z); // still enough to trust
         }
         var raw = MagneticCheck.Compare(f, dip, e);
+        // For the compass hand-over: when the raw level first left "as expected", before the 2.5 s hold shows it.
+        _rawFieldLevel = raw.Level;
+        if (raw.Level != FieldLevel.Ok) _fieldLeftOkMs ??= nowMs;
+        else if (Field?.Level is FieldLevel.Ok or null) _fieldLeftOkMs = null;
         if (Field == null || raw.Level == Field.Level) { Field = raw; _pendingLevel = raw.Level; _pendingSince = nowMs; return; }
         if (raw.Level != _pendingLevel) { _pendingLevel = raw.Level; _pendingSince = nowMs; return; }
         if (nowMs - _pendingSince >= FieldHoldMs) Field = raw;
@@ -330,9 +517,14 @@ public class SensorService : IDisposable
         try
         {
             var sm = Android.App.Application.Context.GetSystemService(Android.Content.Context.SensorService).JavaCast<SensorManager>();
-            var mag = sm?.GetDefaultSensor(SensorType.MagneticField);
-            if (sm == null || mag == null) return;
+            if (sm == null) return;
+            var mag = sm.GetDefaultSensor(SensorType.MagneticField);
+            var game = sm.GetDefaultSensor(SensorType.GameRotationVector);
+            if (mag == null && game == null) return;
             _fieldListener = new FieldListener(this, sm);
+            // Gyro heading: the game rotation vector runs whenever the live sky does, so a switch or hand-over is instant.
+            if (game != null) sm.RegisterListener(_fieldListener, game, SensorDelay.Game);
+            if (mag == null) return;
             sm.RegisterListener(_fieldListener, mag, SensorDelay.Ui);
             var grav = sm.GetDefaultSensor(SensorType.Gravity);
             _fieldListener.GravityIsFiltered = grav != null;
@@ -353,7 +545,8 @@ public class SensorService : IDisposable
         _fieldListener = null;
     }
 
-    /// <summary>Raw magnetometer (µT, calibrated by Android), gravity and the rotation vector's accuracy, at UI rate.</summary>
+    /// <summary>Raw magnetometer (µT, calibrated by Android), gravity and the rotation vector's accuracy at UI rate; the game
+    /// rotation vector at game rate.</summary>
     private sealed class FieldListener(SensorService owner, SensorManager manager) : Java.Lang.Object, ISensorEventListener
     {
         public SensorManager Manager { get; } = manager;
@@ -384,6 +577,11 @@ public class SensorService : IDisposable
                     case SensorType.Gravity:
                     case SensorType.Accelerometer:
                         _g = _hasG ? Vector3.Lerp(_g, v, GravityIsFiltered ? 0.5f : K) : v; _hasG = true;
+                        break;
+                    case SensorType.GameRotationVector:
+                        // values: x, y, z (axis × sin(θ/2)) and, on API 18+, w = cos(θ/2); same frame convention as MAUI's reading.
+                        float w = e.Values.Count > 3 ? e.Values[3] : MathF.Sqrt(MathF.Max(0, 1 - v.LengthSquared()));
+                        owner.OnGameReading(Quaternion.Normalize(new Quaternion(v, w)), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                         break;
                     case SensorType.RotationVector:
                         // values[4]: estimated heading accuracy in radians, -1 if unavailable (Android SensorEvent docs).
