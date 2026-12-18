@@ -42,6 +42,17 @@ public sealed record SightlineResult(double DeclinationDeg, double MinDeg, doubl
 }
 
 /// <summary>
+/// The sightline to a near foresight seen from a point a few steps from the observer's (<see cref="Archaeo.StepAway"/>):
+/// <see cref="AcrossM"/> to the right (+) or left (−) of the line, facing the foresight; <see cref="AlongM"/> towards it
+/// (+) or back (−). <see cref="Valid"/> is false when the step reaches or passes the foresight.
+/// </summary>
+public readonly record struct StepShift(double AcrossM, double AlongM, double AzimuthDeg, double ApparentAltitudeDeg,
+    double DistanceM, double DeclinationDeg, bool Valid);
+
+/// <summary>One step size of the "a few steps away" table: the shifts left, right, back and forward.</summary>
+public sealed record FewStepsRow(double StepM, StepShift Left, StepShift Right, StepShift Back, StepShift Forward);
+
+/// <summary>
 /// Archaeoastronomy calculations: obliquity over millennia, declination lines (as in Stellarium's ArchaeoLines),
 /// and the azimuth/altitude to declination reduction used for site alignments.
 /// </summary>
@@ -312,6 +323,50 @@ public static class Archaeo
             RefractionDeg = apparentAltDeg - trueAlt, PressureHPa = p, TemperatureC = temp,
             Sun = sun, Moon = moon, MoonMinDeg = moonLo, MoonMaxDeg = moonHi,
         };
+    }
+
+    /// <summary>
+    /// "A few steps away" (Zotti et al.'s question; feature-gaps 2026-12 §3 #6, review 2026-12-18 item 13): the sightline
+    /// to a foresight at horizontal distance <paramref name="distanceM"/>, seen at azimuth <paramref name="azDeg"/> and
+    /// apparent altitude <paramref name="apparentAltDeg"/>, from a point <paramref name="acrossM"/> to the right of the
+    /// line and <paramref name="alongM"/> towards the foresight. In the plane of the ground the new azimuth is
+    /// az + atan2(−across, D − along) (a step of N to the side turns it by atan(N/D)) and the distance
+    /// √(across² + (D − along)²). The foresight's height above the eye is found from the altitude and D and kept
+    /// (<see cref="PointPair.HeightFor"/>: Earth curvature on the ellipsoid's radius along the line and terrestrial
+    /// refraction k), so the new altitude follows from it at the new distance; the eye is taken to stay at the same height
+    /// (level ground). The latitude moves with the step. δ is the horizon point's declination, Bennett refraction removed
+    /// at <paramref name="pressureHPa"/> and <paramref name="temperatureC"/>, as in <see cref="Sightline"/>.
+    /// </summary>
+    public static StepShift StepAway(double azDeg, double apparentAltDeg, double distanceM, double acrossM, double alongM,
+        double latDeg, double pressureHPa = StandardPressureHPa, double temperatureC = StandardTemperatureC,
+        double k = PointPair.StandardK, double? radiusM = null)
+    {
+        double r = radiusM ?? PointPair.RadiusAlong(latDeg, azDeg);
+        double ahead = distanceM - alongM;
+        if (!(distanceM > 0) || !(ahead > 0) || !double.IsFinite(acrossM))
+            return new StepShift(acrossM, alongM, double.NaN, double.NaN, double.NaN, double.NaN, false);
+        double height = PointPair.HeightFor(apparentAltDeg, distanceM, r, k);
+        double az = azDeg + Math.Atan2(-acrossM, ahead) / Deg;
+        az = (az % 360 + 360) % 360;
+        double d = Math.Sqrt(acrossM * acrossM + ahead * ahead);
+        double alt = double.IsFinite(height) ? PointPair.ApparentAltitude(0, height, d, r, k) : apparentAltDeg;
+        // The step's northward part: along the line (cos az) and to its right (az + 90°: −sin az).
+        double north = alongM * Math.Cos(azDeg * Deg) - acrossM * Math.Sin(azDeg * Deg);
+        double lat = Math.Clamp(latDeg + north / PointPair.RadiusAlong(latDeg, 0) / Deg, -90, 90);
+        double dec = DeclinationOf(az, alt - RefractionFromApparent(alt, pressureHPa, temperatureC), lat);
+        return new StepShift(acrossM, alongM, az, alt, d, dec, double.IsFinite(height));
+    }
+
+    /// <summary>The sightline as measured (no step) and, for each step size, the shifts left and right, back and
+    /// forward (<see cref="StepAway"/>).</summary>
+    public static (StepShift Here, List<FewStepsRow> Rows) FewSteps(double azDeg, double apparentAltDeg, double distanceM,
+        IEnumerable<double> stepsM, double latDeg, double pressureHPa = StandardPressureHPa, double temperatureC = StandardTemperatureC,
+        double k = PointPair.StandardK)
+    {
+        StepShift At(double across, double along) => StepAway(azDeg, apparentAltDeg, distanceM, across, along, latDeg, pressureHPa, temperatureC, k);
+        var rows = stepsM.Where(n => double.IsFinite(n) && n > 0).Distinct().OrderBy(n => n)
+            .Select(n => new FewStepsRow(n, At(-n, 0), At(n, 0), At(0, -n), At(0, n))).ToList();
+        return (At(0, 0), rows);
     }
 
     /// <summary>

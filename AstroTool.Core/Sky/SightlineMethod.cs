@@ -12,7 +12,7 @@ namespace AstroTool.Core.Sky;
 public sealed record SightlineMethod
 {
     /// <summary>One of <see cref="SightlineMethods"/>' kinds (phone-sensor, phone-sun-calibrated, phone-gyro, instrument,
-    /// map, other). An unknown kind from a newer file is kept as it is and treated as "other".</summary>
+    /// map, two-points, other). An unknown kind from a newer file is kept as it is and treated as "other".</summary>
     public string Kind { get; init; } = SightlineMethods.Other;
 
     /// <summary>The phone's maker and model for phone readings; the instrument (compass, theodolite, total station) for a
@@ -57,6 +57,10 @@ public sealed record SightlineMethod
 
     /// <summary>For an azimuth from an instrument set-up reduced by Sun sights: the sights and the orientation.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public InstrumentReductionRecord? Reduction { get; init; }
+
+    /// <summary>For an azimuth computed from two surveyed points (kind <see cref="SightlineMethods.TwoPoints"/>): the
+    /// points, their ± and the distance (null otherwise, and for sightlines recorded before 2026-12-18).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PointPairRecord? PointPair { get; init; }
 }
 
 /// <summary>Method kinds, defaults and text for <see cref="SightlineMethod"/>.</summary>
@@ -69,6 +73,9 @@ public static class SightlineMethods
     public const string PhoneGyro = "phone-gyro";
     public const string Instrument = "instrument";
     public const string Map = "map";
+    /// <summary>The geodesic azimuth between two surveyed points (GNSS fixes, saved sites or typed coordinates) with its
+    /// ± from their horizontal ± (review 2026-12-18 item 12); the points are in <see cref="SightlineMethod.PointPair"/>.</summary>
+    public const string TwoPoints = "two-points";
     public const string Other = "other";
 
     public const string Wgs84 = "WGS84";
@@ -83,7 +90,7 @@ public static class SightlineMethods
     public const string ChartViewCentre = "the sky chart's view centre, set by hand: not a measurement";
 
     /// <summary>The kinds in the order a picker shows them.</summary>
-    public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, Other };
+    public static readonly IReadOnlyList<string> Kinds = new[] { PhoneSensor, PhoneSunCalibrated, PhoneGyro, Instrument, Map, TwoPoints, Other };
 
     public static string Label(string? kind) => kind switch
     {
@@ -92,6 +99,7 @@ public static class SightlineMethods
         PhoneGyro => "Phone, gyro heading (no compass)",
         Instrument => "Instrument reading, typed in",
         Map => "Map or imagery",
+        TwoPoints => "Two GNSS or surveyed points",
         null or "" => "Not recorded",
         _ => "Other",
     };
@@ -177,7 +185,13 @@ public static class SightlineMethods
             return "method: north conversion out of range";
         if (m.Reduction is { } r && (r.SunSights < 1 || !double.IsFinite(r.OrientationDeg) || Bad(r.OrientationErrDeg, 180)))
             return "method: instrument reduction out of range";
+        if (m.PointPair is { } pp && (!double.IsFinite(pp.DistanceM) || pp.DistanceM < 0 || Bad(pp.RefractionK, 10) || Bad(pp.EyeHeightM, 1000)
+                                      || BadPoint(pp.From) || BadPoint(pp.To)))
+            return "method: two-point positions out of range";
         return null;
+
+        static bool BadPoint(SurveyPoint? p) => p is { } q && (!double.IsFinite(q.LatDeg) || Math.Abs(q.LatDeg) > 90 || !double.IsFinite(q.LonDeg)
+            || Math.Abs(q.LonDeg) > 360 || !double.IsFinite(q.HorizontalErrM) || q.HorizontalErrM < 0 || Bad(q.HeightM, 1e5) || Bad(q.HeightErrM, 1e5));
     }
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -207,6 +221,9 @@ public static class SightlineMethods
         if (m.Reduction is { } r)
             parts.Add($"{r.Method}: {r.SunSights} Sun sight{(r.SunSights == 1 ? "" : "s")}, orientation {r.OrientationDeg.ToString("F4", Inv)}° ±{r.OrientationErrDeg.ToString("0.000#", Inv)}°"
                       + (r.ScatterDeg is { } sc ? $" (scatter {sc.ToString("0.000#", Inv)}°)" : ""));
+        if (m.PointPair is { } pp)
+            parts.Add($"from {pp.From?.Describe() ?? "a point not recorded"} to {pp.To?.Describe() ?? "a point not recorded"}, {pp.DistanceM.ToString("0.###", Inv)} m"
+                      + (pp.AltitudeFromHeights ? $"; altitude from the heights, k = {(pp.RefractionK ?? PointPair.StandardK).ToString("0.###", Inv)}, eye {(pp.EyeHeightM ?? 0).ToString("0.0#", Inv)} m" : ""));
         if (m.HorizonSource is { } hs) parts.Add("horizon: " + hs);
         if (m.AppVersion is { } v) parts.Add("AstroTool " + v);
         return string.Join(" · ", parts);
@@ -219,6 +236,7 @@ public static class SightlineMethods
         "correction_source", "position_source", "gps_accuracy_m", "datum", "horizon_source", "app_version",
         "north_type", "azimuth_as_read_deg", "north_correction_deg", "north_correction_err_deg", "north_model", "reading_date",
         "reduction", "sun_sights", "orientation_deg", "orientation_err_deg", "orientation_scatter_deg",
+        "point_from", "point_to", "point_distance_m", "altitude_from_heights",
     };
 
     /// <summary>The cells for <see cref="CsvColumns"/>, unquoted (empty = not recorded).</summary>
@@ -233,6 +251,8 @@ public static class SightlineMethods
             m.North?.Model ?? "", m.North?.ReadingDate ?? "",
             m.Reduction?.Method ?? "", m.Reduction is { } r ? r.SunSights.ToString(Inv) : "", N(m.Reduction?.OrientationDeg, "F4"),
             N(m.Reduction?.OrientationErrDeg, "F4"), N(m.Reduction?.ScatterDeg, "F4"),
+            m.PointPair?.From?.Describe() ?? "", m.PointPair?.To?.Describe() ?? "", N(m.PointPair?.DistanceM, "F3"),
+            m.PointPair is { } p2 ? (p2.AltitudeFromHeights ? "yes" : "no") : "",
         };
 
     private static string N(double? x, string format) => x is { } v ? v.ToString(format, Inv) : "";

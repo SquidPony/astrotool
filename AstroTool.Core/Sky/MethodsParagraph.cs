@@ -144,7 +144,7 @@ public static class MethodsParagraph
         return "under a minute";
     }
 
-    // Order: phone compass, phone gyro, instrument, map, other, not recorded.
+    // Order: phone compass, phone gyro, instrument, map, two surveyed points, other, not recorded.
     private static int KindGroup(SightlineMethod? m) => m?.Kind switch
     {
         null => 9,
@@ -152,7 +152,8 @@ public static class MethodsParagraph
         SightlineMethods.PhoneGyro => 1,
         SightlineMethods.Instrument => 2,
         SightlineMethods.Map => 3,
-        _ => 4,
+        SightlineMethods.TwoPoints => 4,
+        _ => 5,
     };
 
     private static IEnumerable<string> KindSentences(int group, List<Measurement> g, int total)
@@ -196,6 +197,9 @@ public static class MethodsParagraph
                 yield return $"Azimuths{forN} were measured on maps or imagery (source: {Instruments("source and image date not recorded")}).";
                 break;
             case 4:
+                foreach (var t in TwoPointSentences(g, forN, Instruments("not recorded"))) yield return t;
+                break;
+            case 5:
                 yield return $"Azimuths{forN} were obtained by another method ({Instruments("not described")}).";
                 break;
             default:
@@ -203,6 +207,36 @@ public static class MethodsParagraph
                 yield return $"How {(g.Count == 1 ? "one sightline was" : $"{g.Count} sightlines were")} measured was not recorded" +
                              (notes.Count > 0 ? $"; the log keeps only a short source note: {Join(notes)}." : ".");
                 break;
+        }
+    }
+
+    // Azimuths from two surveyed points (review 2026-12-18 item 12): how, the ± formula and the distances; the altitudes
+    // computed from the heights, with the curvature and refraction model.
+    private static IEnumerable<string> TwoPointSentences(List<Measurement> g, string forN, string instruments)
+    {
+        var pairs = g.Select(m => m.Method?.PointPair).ToList();
+        int missing = pairs.Count(p => p == null);
+        yield return $"Azimuths{forN} were computed from the positions of two surveyed points, the observer's station and the foresight " +
+                     $"(positions from {instruments}; WGS84), as the geodesic azimuth from the first to the second at the first by Vincenty's (1975) inverse method; " +
+                     "each azimuth's uncertainty is σ_az = atan(√(σA² + σB²)/d), where σA and σB are the two points' stated horizontal uncertainties, " +
+                     "taken as their errors across the line, and d is their distance.";
+        var known = pairs.Where(p => p != null).Select(p => p!).ToList();
+        if (known.Count > 0)
+        {
+            string dist = known.Count == 1 ? $"{known[0].DistanceM.ToString("0.#", Inv)} m"
+                : $"{known.Min(p => p.DistanceM).ToString("0.#", Inv)} m to {known.Max(p => p.DistanceM).ToString("0.#", Inv)} m";
+            yield return $"The points were {dist} apart" + (missing > 0 ? $"; for {Count(missing, "sightline")} the points were not recorded." : ".");
+        }
+        else yield return "The points themselves were not recorded with the sightlines.";
+        var alt = known.Where(p => p.AltitudeFromHeights).ToList();
+        if (alt.Count > 0)
+        {
+            var ks = alt.Select(p => (p.RefractionK ?? PointPair.StandardK).ToString("0.###", Inv)).Distinct().ToList();
+            var eyes = alt.Select(p => (p.EyeHeightM ?? 0).ToString("0.0#", Inv)).Distinct().ToList();
+            yield return $"For {(alt.Count == g.Count ? (g.Count == 1 ? "it" : "all of them") : Count(alt.Count, "sightline"))} the apparent altitude of the foresight was computed from the two points' heights " +
+                         $"(observer's eye {Join(eyes.Select(e => e + " m").ToList())} above the ground) over a sphere of the ellipsoid's radius of curvature along the line, " +
+                         $"with a coefficient of terrestrial refraction k = {Join(ks)} (refraction k·d/2R), its uncertainty from the heights' (atan(√(σhA² + σhB²)/d)) and the distance's, in quadrature; " +
+                         "the day-to-day variation of terrestrial refraction is not included.";
         }
     }
 
