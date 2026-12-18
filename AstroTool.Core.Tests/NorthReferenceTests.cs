@@ -191,6 +191,9 @@ public class NorthReferenceTests
         Assert.True(u16.Reference!.CorrectionDeg < 0);
         Assert.Null(u16.Warning); // 2.94° from zone 16's meridian: still inside the usual band
         Assert.NotNull(NorthTypes.Convert(NorthTypes.Itm, 90, new GeoLocation(51.18, -1.83)).Warning); // Irish grid used in Wiltshire
+        Assert.NotNull(NorthTypes.Convert(NorthTypes.Osgb, 90, new GeoLocation(53.6947, -6.4755)).Warning); // OS grid at Newgrange
+        Assert.Null(NorthTypes.Convert(NorthTypes.Osgb, 90, new GeoLocation(55.30, -5.79)).Warning); // Mull of Kintyre
+        Assert.Null(NorthTypes.Convert(NorthTypes.Osgb, 90, new GeoLocation(58.1977, -6.7448)).Warning); // Callanish, Lewis
         Assert.False(NorthTypes.Convert(NorthTypes.Itm, 90, Cahokia).Ok); // 82° from its central meridian
     }
 
