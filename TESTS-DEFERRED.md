@@ -65,6 +65,18 @@ Run these on a copy of the owner's settings and data where the check loads an ol
 
 ---
 
+### Full backup (W19, 2026-12-18; BackupTests pass: round trip, refusals, Add never overwrites, Replace safety copy, undo on failure, old data; Windows and Android builds compile; the app was not run: it would use the owner's real data folder; DECISIONS.md "Full backup")
+Run these on a copy of the owner's data first (a second Windows user profile, or a phone without the field log), never on the only copy.
+- Windows, Settings › Backup › Back up everything: `astrotool-export-backup-<date>.zip` appears in the cache folder (Show in folder); open it in Explorer: README, manifest.json, data/, readable/ (CSV opens in a spreadsheet, GeoJSON in QGIS), photos/. Counts in the message match the field log. The per-place horizon (`horizon.v1.36.060,-107.961` in the owner's preferences.dat) is in data/settings.json. [Tier 2]
+- Windows, Restore from backup… with that file onto the same data: the preview says every count "already here", "Nothing to add" is greyed out; Cancel leaves no `restore-staging/restore-*` folder behind. [Tier 2]
+- Windows, a second profile with no data: Restore (Add) brings back sightlines, survey sets (the active one active), sites (the current one current, its horizon drawn), photos (thumbnails show), my lines and instruments; the sky options themselves stay the new profile's (Add keeps settings the phone already has; Replace restores them). [Tier 2]
+- Windows, Replace everything on a profile with other data: the second confirmation appears; afterwards the card names `before-restore-<stamp>.zip` in `<AppData>/backups`; restoring that file with Replace gives the earlier data back. Night mode and the dimmer follow the backup at once. [Tier 2]
+- Phone: Back up everything with the real field log and photos: how long does it take and how large is it; the share sheet offers Drive, Gmail, Files; save to Drive and open the ZIP on the PC. The "Last backup" line appears; record a sightline and the reminder says 1 sightline is not in it. [Tier 3]
+- Phone: pick the backup from Drive (the picker streams it into the cache): the preview opens within a few seconds for a 100+ MB file; a file of another kind (a photo, a PDF) is refused with "not an AstroTool backup". [Tier 3]
+- Phone: Android's listing of settings (default shared preferences) finds the per-place horizon keys; check data/settings.json in a phone backup holds `horizon.v1.*` keys if any place horizons were saved. [Tier 3]
+- Phone, after a Replace: leave and reopen the app (and force-stop it): the restored field log, sites and settings are what it shows; alerts are rescheduled (Alerts page lists the next ones). [Tier 3]
+- A crash or force-stop in the middle of a Replace (hard to provoke: try with a large backup) leaves the phone part-restored; the safety copy restores it. Note what was seen. [Tier 3]
+
 ## Tier 1: automatable Core unit tests
 
 Pure computations on AstroTool.Core (numbers against published values or against another route to the same number). Each group names the test file

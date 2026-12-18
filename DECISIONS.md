@@ -3009,3 +3009,70 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **No world map.** The bands are latitude-only, so a map adds context, not information; Natural Earth coastlines at a
   usable size would add a few hundred KB to the APK and a second drawing path. Left out; the strip marks this site and up
   to five saved sites instead.
+
+## 2026-12-18: Full backup (Settings › Backup)
+- **Why.** The field log exists only on the phone; a lost phone is a lost season (gap report §6 question 8, default:
+  file export plus an "export everything" backup, import only adds). Core `AstroTool.Core/Services/Backup.cs`,
+  `BackupWriter.cs`, `BackupReader.cs`, `BackupRestore.cs` (tests: BackupTests); app `AstroTool/Services/BackupService.cs`,
+  card `AstroTool/Components/Pages/BackupCard.razor` in Settings under Observer.
+- **The file.** `astrotool-export-backup-YYYY-MM-DD.zip` in the app's cache, through `ExportFiles.WriteStream` (so the
+  name keeps the one export prefix rather than the `astrotool-backup-` the brief named), read back and checked, then
+  offered through the share sheet (Windows: named in place, Show in folder). Inside: `manifest.json` (written last:
+  format `astrotool-backup` version 1, app version, time, device model and OS, counts, every other member's size and
+  SHA-256, photos named in the data but missing, notes), `data/measurements.v1.json`, `data/surveysets.v1.json`,
+  `data/photoorphans.v1.json` exactly as stored, `data/sites.v1.json`, `data/settings.json` (every other setting with
+  its kind: string, bool, int or double, values as invariant text), `photos/…` (stored, not deflated), and for use
+  without the app `readable/field-data.csv` and `readable/field-data.geojson` (with the photo columns), plus a README.
+  Streamed: each photo is read once into the ZIP. Refused above 1024 MB (a field season at 2048 px is far below; the
+  share sheet and cloud apps cope with that) with a message pointing to the per-set ZIP exports.
+- **What is covered** (every place the app keeps the user's data, found by grepping Preferences, SkySettings.Load/Store
+  and the app data folder; `BackupKeys.Settings` holds the list and a test scans the source for keys it lacks):
+  field log `measurements.v1`, survey sets `surveysets.v1`, kept photos of deleted sightlines `photoorphans.v1`;
+  photos (`<AppData>/photos/`, own names only); saved sites with their horizons and sources (`<AppData>/sites.v1.json`);
+  `sky.options.v1` (layers, display, my lines = UserLines, instruments and field of view, cultural lists, Perf, Targets),
+  `sky.defaults.v2`, `deltat.model.v1`; the single saved site of earlier versions `observer.location.v1`; alerts
+  `alerts.v1`; instrument reductions `instrument.session`; sightline panel memory `sightline.methodKind`, `.instrument`,
+  `.northType`, `.readingDate`, `.declSource`, `.statedDecl`, `.statedDeclErr`, `.utmZone`; live sky and sensor
+  corrections `camera.scale`, `sensor.headingCorrection`, `.altitudeCorrection`, `.rollCorrection`,
+  `.headingCorrectionOrigin`, `.tiltCorrectionOrigin`, `.liveMode`, `.startLive`, `.cameraOn`, `.calibration`,
+  `.headingSource`; screen `screen.orientation`, `screen.fullscreen`, `screen.tapsky`, `screen.dim`, `ui.night`; and the
+  horizons saved per position for places that are not saved sites, `horizon.v1.<lat>,<lon>` and
+  `horizonsrc.horizon.v1.<lat>,<lon>` (found by listing the platform's settings: Android's default shared preferences,
+  which MAUI uses; on Windows MAUI's `Settings/preferences.dat` beside the data folder; plus every saved site's position
+  and the current place in case listing fails). The Calendars card keeps no saved choices (component state only).
+- **Not covered, on purpose.** Caches (`Cache/looks`, `survey`, `terrarium`), logs (perf.log, the app log), Android's
+  alarm list for alerts (`astrotool.alerts`: `alerts.scheduledCount`, `alerts.pending.v1`, made again from `alerts.v1`),
+  the web view's copy of night mode (localStorage `astro.night`), SiteStore's own `.bak`/`.tmp`/`.unreadable-*` files,
+  the safety copies themselves (`<AppData>/backups`), restore staging, and `backup.last.v1` (this phone's own note).
+  Nothing secret is kept by the app, so nothing had to be left out for that reason.
+- **Reading a backup.** Refused, with nothing kept, when: not a ZIP or damaged; no manifest, another format or a newer
+  version; a member the manifest names is missing, doubled, larger or smaller than stated, or fails its SHA-256; a path
+  the format does not use (only the fixed data paths and `photos/<own photo name>`); data that does not read as the app's
+  types. Files the manifest does not name are listed in the preview and never read. Settings with unknown keys or values
+  that do not read as their kind are left out and listed.
+- **Add (default).** Only what is missing is added; nothing on the phone is changed or removed. Matching: sightlines by
+  the same sighting (FieldData.SameSighting; they have no id), survey sets and sites by id (sites also by name and place),
+  photos by name with their SHA-256 compared (a different picture of the same name: the phone's kept, reported), my
+  lines by kind, value, place and label, instruments by name, settings by key. Allowed additions to existing things:
+  a sightline already here gains photo records it lacks; the survey-set list, site list and sky options' lines and
+  instruments gain entries. A sightline whose survey set is closed on the phone is added outside the set (reported). The
+  active survey set and current site change only if the phone has none. Add is refused when the phone's own field log
+  does not read (adding would write over it); Replace still works then.
+- **Replace everything.** Only after choosing it and a second "Yes, replace everything". First a safety copy of the
+  phone's data, with photos, goes to `<AppData>/backups/astrotool-export-before-restore-<stamp>.zip` and is read back
+  and checked; if that fails nothing is changed. Then the field log, survey sets, kept-photo list, sites and every
+  setting become the backup's (settings it lacks are reset to the default). Photos are never deleted: the phone's photos
+  the backup lacks stay and are listed as kept photos; a phone photo of the same name but other content is replaced
+  (it is in the checked safety copy). The card says where the safety copy is and offers to share it (app storage goes
+  with an uninstall). Add also writes a safety copy first, without photos (Add changes no photo).
+- **Never half-applied.** Commit plans again against the phone as it is then, then copies photos in (to a temporary
+  name, checked against its SHA-256, moved without overwriting), writes the site list, then the settings (kept photos,
+  then survey sets, then the log, then the rest); every step pushes its undo, and any failure undoes them all in reverse
+  and says so. A crash in the middle of a commit cannot be undone that way: the safety copy is the way back.
+- **After a restore** the services that hold data in memory read it again: MeasurementStore.Reload (new, additive),
+  sky options copied into the live object, LocationService.Restore (the current site and horizon), alerts re-read and
+  rescheduled; after Replace also ΔT model, night mode, dimmer and screen settings. SiteStore gained Snapshot and
+  ReplaceAll.
+- **Last backup.** `backup.last.v1` notes when, the counts and each sightline's key; Settings shows the date and, when
+  sightlines were recorded or imported since, how many are not in it. "Written" means written, checked and offered to the
+  share sheet: the app cannot know where she saved it.
