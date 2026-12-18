@@ -9,6 +9,9 @@ namespace AstroTool.Core.Services;
 /// <summary>A photo taken out of a backup into the staging folder, its size and SHA-256 checked.</summary>
 public sealed record StagedPhoto(string File, string Path, long Bytes, string Sha256);
 
+/// <summary>A kept copy (<see cref="KeptCopies"/>) taken out of a backup into the staging folder, checked.</summary>
+public sealed record StagedKept(string Folder, string Name, string Path, long Bytes, string Sha256);
+
 /// <summary>
 /// A backup read and checked: every member the manifest names was there with its size and SHA-256, the data read as
 /// the app's own types, and the photos copied into a staging folder (deleted again by <see cref="Dispose"/>).
@@ -28,6 +31,8 @@ public sealed class BackupContent : IDisposable
     /// <summary>Settings in the backup that are left out: unknown keys (from another version) or values that do not read.</summary>
     public IReadOnlyList<string> SkippedSettings { get; init; } = Array.Empty<string>();
     public IReadOnlyDictionary<string, StagedPhoto> Photos { get; init; } = new Dictionary<string, StagedPhoto>();
+    /// <summary>Copies the phone kept aside (review 2 #5); empty from <see cref="BackupReader.Check"/>, which extracts nothing.</summary>
+    public IReadOnlyList<StagedKept> Kept { get; init; } = Array.Empty<StagedKept>();
     /// <summary>Files in the ZIP the manifest does not name: never read.</summary>
     public IReadOnlyList<string> Extras { get; init; } = Array.Empty<string>();
     /// <summary>Field-log keys whose text could not be read on the phone the backup was made on: that text, never parsed
@@ -51,8 +56,8 @@ public sealed class BackupContent : IDisposable
 
     public void Dispose()
     {
-        foreach (var p in Photos.Values)
-            try { if (File.Exists(p.Path)) File.Delete(p.Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        foreach (var path in Photos.Values.Select(p => p.Path).Concat(Kept.Select(k => k.Path)))
+            try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         try { if (Directory.Exists(StagingFolder) && !Directory.EnumerateFileSystemEntries(StagingFolder).Any()) Directory.Delete(StagingFolder); }
         catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
@@ -106,10 +111,20 @@ public static class BackupReader
         var photos = new Dictionary<string, StagedPhoto>(StringComparer.Ordinal);
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
         var unreadable = new Dictionary<string, string>(StringComparer.Ordinal);
+        var kept = new List<StagedKept>();
         try
         {
             foreach (var m in manifest.Members)
             {
+                if (KeptCopies.TryParseZipPath(m.Path, out var keptFolder, out var keptName))
+                {
+                    if (stagingRoot == null) { Read(entries, m, Stream.Null); continue; }
+                    // Flat in the staging folder: "kept-<folder>-<name>" never meets a photo's "sl-…" name.
+                    string path = Path.Combine(staging, "kept-" + keptFolder + "-" + keptName);
+                    kept.Add(new StagedKept(keptFolder, keptName, path, m.Bytes, m.Sha256));
+                    using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) Read(entries, m, f);
+                    continue;
+                }
                 if (m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal))
                 {
                     if (stagingRoot == null) { Read(entries, m, Stream.Null); continue; }
@@ -182,13 +197,14 @@ public static class BackupReader
                 Extras = entries.Keys.Where(k => k != BackupWriter.ManifestPath && manifest.Members.All(m => m.Path != k)).OrderBy(k => k, StringComparer.Ordinal).ToList(),
                 StagingFolder = staging,
                 UnreadableText = unreadable,
+                Kept = kept,
             };
         }
         catch
         {
             if (stagingRoot != null)
             {
-                new BackupContent { Photos = photos, StagingFolder = staging }.Dispose();
+                new BackupContent { Photos = photos, Kept = kept, StagingFolder = staging }.Dispose();
                 foreach (var f in Directory.Exists(staging) ? Directory.EnumerateFiles(staging).ToList() : new List<string>())
                     try { File.Delete(f); } catch (IOException) { }
                 try { if (Directory.Exists(staging)) Directory.Delete(staging); } catch (IOException) { }
@@ -237,7 +253,7 @@ public static class BackupReader
         {
             if (m?.Path == null || m.Sha256 == null || m.Bytes < 0) throw new BackupException("The backup's manifest is damaged (a member without a name, size or hash).");
             bool photo = m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal) && SightlinePhotos.IsOwnFileName(m.Path[BackupWriter.PhotoDir.Length..]);
-            if (!photo && !DataPaths.Contains(m.Path)) throw new BackupException($"The backup names {m.Path}, which is not a file this app writes: not restored.");
+            if (!photo && !DataPaths.Contains(m.Path) && !KeptCopies.TryParseZipPath(m.Path, out _, out _)) throw new BackupException($"The backup names {m.Path}, which is not a file this app writes: not restored.");
             if (!seen.Add(m.Path)) throw new BackupException($"The backup's manifest names {m.Path} twice.");
             if (m.Bytes > (photo ? MaxPhotoBytes : MaxDataBytes)) throw new BackupException($"{m.Path} in the backup is too large to be one this app wrote.");
             if (!entries.ContainsKey(m.Path)) throw new BackupException($"The backup is incomplete: {m.Path} is missing.");

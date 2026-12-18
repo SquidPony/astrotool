@@ -24,6 +24,8 @@ public sealed record BackupCounts
     public int Settings { get; init; }
     /// <summary>Horizons saved per position for places that are not saved sites.</summary>
     public int PlaceHorizons { get; init; }
+    /// <summary>Copies the app kept aside (set-aside files, unreadable site files).</summary>
+    public int KeptCopies { get; init; }
 }
 
 /// <summary>The backup's <c>manifest.json</c>: written last, it lists every other member with its SHA-256.</summary>
@@ -73,7 +75,7 @@ public static class BackupWriter
     public static string UnreadablePath(string key) => UnreadableDir + key + ".txt";
 
     /// <summary>Member kinds in the manifest.</summary>
-    public const string KindData = "data", KindPhoto = "photo", KindReadable = "readable", KindReadme = "readme", KindUnreadable = "unreadable";
+    public const string KindData = "data", KindPhoto = "photo", KindReadable = "readable", KindReadme = "readme", KindUnreadable = "unreadable", KindKept = "kept";
 
     /// <summary>The notes a backup made before review 2 #1 carries when a field-log member is the unreadable text as stored
     /// (the reader then restores everything else).</summary>
@@ -98,7 +100,8 @@ public static class BackupWriter
     {
         long text = new[] { s.MeasurementsJson, s.SurveySetsJson, s.OrphansJson }.Concat(s.UnreadableStored.Values).Sum(t => t == null ? 0 : 3L * t.Length)
             + s.Settings.Sum(p => 3L * p.Value.Length + 200) + 64L * 1024;
-        long photos = s.PhotoFiles.Sum(f => SightlinePhotos.OwnPath(s.PhotoFolder, f) is { } p && File.Exists(p) ? new FileInfo(p).Length + 300 : 0);
+        long photos = s.PhotoFiles.Sum(f => SightlinePhotos.OwnPath(s.PhotoFolder, f) is { } p && File.Exists(p) ? new FileInfo(p).Length + 300 : 0)
+            + s.Kept.Sum(k => k.Bytes + 300);
         // The readable copies are about as large as the stored log again, twice over.
         long readable = 4L * (s.MeasurementsJson?.Length ?? 0);
         return text + photos + readable + 64L * 1024;
@@ -127,6 +130,7 @@ public static class BackupWriter
             Instruments = instruments,
             Settings = s.Settings.Count,
             PlaceHorizons = s.Settings.Count(p => p.Key.StartsWith("horizon.v1.", StringComparison.Ordinal)),
+            KeptCopies = s.Kept.Count,
         };
     }
 
@@ -190,6 +194,26 @@ public static class BackupWriter
                     when.Year is > 1980 and < 2107 ? new DateTimeOffset(when) : null, s => src.CopyTo(s)));
             }
 
+            // Copies the app kept aside, byte for byte (review 2 #5).
+            int keptWritten = 0;
+            foreach (var k in snap.Kept)
+            {
+                FileStream src;
+                try { src = new FileStream(k.Path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    notes.Add($"The kept copy {k.Name} could not be read ({e.Message}) and is not in the backup.");
+                    continue;
+                }
+                using (src)
+                {
+                    var when = File.GetLastWriteTimeUtc(k.Path);
+                    members.Add(Entry(zip, KeptCopies.ZipPath(k.Folder, k.Name), KindKept, CompressionLevel.Optimal,
+                        when.Year is > 1980 and < 2107 ? new DateTimeOffset(when) : null, s => src.CopyTo(s)));
+                }
+                keptWritten++;
+            }
+
             if (log != null)
             {
                 Text(CsvPath, KindReadable, Measurements.ToCsv(log, SightlinePhotos.CsvColumns, SightlinePhotos.CsvCells));
@@ -202,7 +226,7 @@ public static class BackupWriter
                 CreatedUtc = info.CreatedUtc,
                 Device = info.Device,
                 DeviceId = info.DeviceId,
-                Counts = Count(snap),
+                Counts = Count(snap) with { KeptCopies = keptWritten },
                 MissingPhotos = missing.Distinct(StringComparer.Ordinal).ToList(),
                 UnreadableSettings = snap.Unreadable,
                 Notes = notes,
@@ -253,6 +277,9 @@ public static class BackupWriter
           .Append(c.MyLines.ToString(Inv)).Append(") and instruments (").Append(c.Instruments.ToString(Inv)).Append(") inside sky.options.v1\n");
         foreach (var mem in m.Members.Where(x => x.Kind == KindUnreadable))
             sb.Append("  ").Append(mem.Path).Append(": stored text that could not be read on the phone (not restored; see the note below)\n");
+        if (c.KeptCopies > 0)
+            sb.Append("  ").Append(KeptCopies.ZipDir).Append(": ").Append(c.KeptCopies.ToString(Inv))
+              .Append(" copies the app kept aside (replaced horizon surveys, stored values or site files that could not be read), as they were\n");
         sb.Append("  ").Append(ManifestPath).Append(": what is here, with the SHA-256 of every file\n");
         if (m.MissingPhotos.Count > 0)
             sb.Append("\n").Append(m.MissingPhotos.Count.ToString(Inv)).Append(" photo(s) named in the data were not on the device: listed in manifest.json (missingPhotos).\n");

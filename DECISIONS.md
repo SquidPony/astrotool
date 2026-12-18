@@ -3307,3 +3307,14 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   option stays there, for correcting a row's kind by hand. The methods paragraph says a row was computed from two points
   by Vincenty's method only when the row carries its points; for rows of that kind without points it says "the two-point
   kind was recorded but the points were not stored, so how its azimuth was obtained is not stated here".
+- **#5 Kept copies are backed up and can be reached.** The full backup now holds the files of the set-aside folder
+  (replaced horizon surveys, unreadable field-log values) and the saved-site files moved aside as unreadable
+  (`sites.v1.json.unreadable-*` beside the site file), byte for byte under `kept/set-aside/` and `kept/sites/`
+  (`KeptCopies`, member kind `kept`, counted in `manifest.counts.keptCopies`, named in the README). Only names the app
+  writes are taken (ASCII letters, digits, `.-_`; in the site folder only the unreadable copies; never the live
+  `sites.v1.json`, a link or a `.tmp`), and the reader refuses any other `kept/` path. Add and Replace alike put a copy
+  back only where no file of that name is; a different file of that name stays and the preview says so. Settings ›
+  Backup has a "Kept copies…" list of every set-aside file, unreadable site file and safety copy (`backups/`), with what
+  each is, its date and size, Share (Windows: copy to the export folder) and on Windows Show in folder. A copy is shared
+  through the cache under `astrotool-export-kept-<name>.{txt,json}` (the export kinds gain `txt` and `json`), or as the
+  safety copy ZIP it is. Safety copies are listed but not put into backups (each is itself a backup).

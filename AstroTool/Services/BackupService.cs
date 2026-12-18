@@ -84,6 +84,10 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
     public string PhotoFolder => SightlinePhotoService.Folder;
 
     public string DeviceId => BackupService.DeviceId();
+
+    /// <summary>The set-aside folder (replaced horizon surveys, unreadable field-log values) and the folder of the
+    /// saved-site file (its unreadable copies), review 2 #5.</summary>
+    public IReadOnlyDictionary<string, string> KeptFolders => BackupService.KeptFolders;
 }
 
 /// <summary>
@@ -295,6 +299,53 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
             }
             catch (Exception ex) { AppLog.Error("Backup.Reload.Screen", ex); }
         }
+    }
+
+    /// <summary>Where the app keeps copies aside (<see cref="KeptCopies"/>); the set-aside folder is the same one
+    /// MeasurementStore and LocationService write to.</summary>
+    public static IReadOnlyDictionary<string, string> KeptFolders => new Dictionary<string, string>
+    {
+        [KeptCopies.SetAside] = LocationService.SetAsideFolder,
+        [KeptCopies.Sites] = FileSystem.AppDataDirectory,
+    };
+
+    /// <summary>One copy kept on this device, for Settings › Backup › Kept copies: what it is and where.</summary>
+    public sealed record KeptEntry(string What, string Name, string Path, long Bytes, DateTime WrittenUtc, bool SafetyCopy = false);
+
+    /// <summary>Every copy the app keeps on this device, newest first: set-aside files, unreadable site files, and the
+    /// safety copies written before a restore (review 2 #5).</summary>
+    public static List<KeptEntry> KeptList()
+    {
+        var list = KeptCopies.List(KeptFolders).Select(k => new KeptEntry(
+            k.Folder == KeptCopies.Sites ? "saved-site file that could not be read"
+                : k.Name.StartsWith("horizon-", StringComparison.Ordinal) ? "replaced horizon survey"
+                : "stored value that could not be read", k.Name, k.Path, k.Bytes, k.WrittenUtc)).ToList();
+        try
+        {
+            if (Directory.Exists(SafetyFolder))
+                foreach (var f in Directory.EnumerateFiles(SafetyFolder, ExportFiles.Prefix + "*.zip"))
+                {
+                    var info = new FileInfo(f);
+                    if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    list.Add(new KeptEntry("safety copy before a restore", info.Name, f, info.Length, info.LastWriteTimeUtc, SafetyCopy: true));
+                }
+        }
+        catch (Exception ex) { AppLog.Error("Backup.KeptList", ex); }
+        return list.OrderByDescending(k => k.WrittenUtc).ToList();
+    }
+
+    /// <summary>Offer a kept copy through the share sheet (Windows: copied to the export folder): copied into the cache
+    /// first, as only the cache is shared. Returns the copy's path.</summary>
+    public async Task<string> ShareKeptAsync(KeptEntry k)
+    {
+        if (k.SafetyCopy) return await ShareSafetyCopyAsync(k.Path);
+        string shared = await Task.Run(() => ExportFiles.WriteStream(FileSystem.CacheDirectory, KeptCopies.ShareStem(k.Name), KeptCopies.ShareExtension(k.Name), s =>
+        {
+            using var f = File.OpenRead(k.Path);
+            f.CopyTo(s);
+        }));
+        await FileTransfer.ShareAsync("AstroTool kept copy: " + k.Name, new[] { shared });
+        return shared;
     }
 
     /// <summary>Offer a safety copy through the share sheet: copied into the cache first (only the cache is shared).</summary>

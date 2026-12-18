@@ -37,6 +37,9 @@ public sealed class BackupTests : IDisposable
         public int FailOnWrite = -1;
         public int Writes;
         public string PhotoFolder { get; } = photoFolder;
+        /// <summary>The folders of kept copies (review 2 #5): none unless a test sets them.</summary>
+        public Dictionary<string, string> Kept { get; } = new(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, string> KeptFolders => Kept;
         /// <summary>The device the backups in these tests are made on, unless a test says otherwise.</summary>
         public string DeviceId { get; set; } = TestDevice;
 
@@ -584,6 +587,67 @@ public sealed class BackupTests : IDisposable
         BackupRestore.Commit(c2, phone2, RestoreMode.Replace, Now, Safety(phone2, new List<string>()));
         Assert.Null(phone2.Text(BackupKeys.SurveySets));
         Assert.Null(phone2.Text(BackupKeys.SurveySets + ".prev"));
+    }
+
+    // ------------------------------------------------------------------------------------------ kept copies (review 2 #5)
+
+    private MemStore WithKeptFolders(MemStore s)
+    {
+        string root = Path.GetDirectoryName(s.PhotoFolder)!;
+        s.Kept[KeptCopies.SetAside] = Path.Combine(root, "set-aside");
+        s.Kept[KeptCopies.Sites] = Path.Combine(root, "data");
+        return s;
+    }
+
+    [Fact]
+    public void KeptCopies_AreBackedUp_AndPutBackOnlyWhereMissing()
+    {
+        var old = WithKeptFolders(FullStore("old"));
+        Directory.CreateDirectory(old.Kept[KeptCopies.SetAside]);
+        Directory.CreateDirectory(old.Kept[KeptCopies.Sites]);
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.SetAside], "horizon-callanish-20261218-101500.txt"), "# replaced survey\n90,1.5\n");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.SetAside], "measurements.v1-unreadable-20261218-213000.json"), "[{\"ut\": 1, broken");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "sites.v1.json.unreadable-20261218-090000"), "{not json");
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "sites.v1.json"), "{}");       // the live site file: not a kept copy
+        File.WriteAllText(Path.Combine(old.Kept[KeptCopies.Sites], "notes.txt"), "someone else's");  // not the app's
+        string zip = Backup(old);
+
+        var manifest = BackupReader.Verify(zip);
+        Assert.Equal(3, manifest.Counts.KeptCopies);
+        Assert.Equal(3, manifest.Members.Count(m => m.Kind == BackupWriter.KindKept));
+        Assert.Contains(manifest.Members, m => m.Path == "kept/sites/sites.v1.json.unreadable-20261218-090000");
+        Assert.DoesNotContain(manifest.Members, m => m.Path.EndsWith("notes.txt") || m.Path == "kept/sites/sites.v1.json");
+
+        // The new phone already has one of them with other content: kept as it is; the other two are put back.
+        var phone = WithKeptFolders(NewStore("phone"));
+        Directory.CreateDirectory(phone.Kept[KeptCopies.SetAside]);
+        string mine = Path.Combine(phone.Kept[KeptCopies.SetAside], "horizon-callanish-20261218-101500.txt");
+        File.WriteAllText(mine, "the phone's own");
+        using var c = Open(zip);
+        Assert.Equal(3, c.Kept.Count);
+        var r = BackupRestore.Commit(c, phone, RestoreMode.Add, Now, null);
+        Assert.Equal(2, r.Plan.KeptToAdd.Count);
+        Assert.Equal("the phone's own", File.ReadAllText(mine));
+        Assert.Equal("[{\"ut\": 1, broken", File.ReadAllText(Path.Combine(phone.Kept[KeptCopies.SetAside], "measurements.v1-unreadable-20261218-213000.json")));
+        Assert.Equal("{not json", File.ReadAllText(Path.Combine(phone.Kept[KeptCopies.Sites], "sites.v1.json.unreadable-20261218-090000")));
+        Assert.Contains(r.Plan.Conflicts, x => x.Contains("horizon-callanish") && x.Contains("the phone's is kept"));
+        Assert.Contains(r.Plan.Describe(), l => l.StartsWith("Kept copies") && l.Contains("2 put back"));
+    }
+
+    [Theory]
+    [InlineData("kept/set-aside/../sites.v1.json")]
+    [InlineData("kept/sites/sites.v1.json")]
+    [InlineData("kept/other/x.txt")]
+    [InlineData("kept/set-aside/.hidden")]
+    public void KeptCopyPaths_AreRecognisedStrictly(string path) => Assert.False(KeptCopies.TryParseZipPath(path, out _, out _));
+
+    [Fact]
+    public void KeptCopy_ShareNames_AreExportNames()
+    {
+        Assert.Equal("astrotool-export-kept-measurements-v1-unreadable-20261218-213000-json.json",
+            ExportFiles.FileName(KeptCopies.ShareStem("measurements.v1-unreadable-20261218-213000.json"), KeptCopies.ShareExtension("measurements.v1-unreadable-20261218-213000.json")));
+        Assert.Equal("txt", KeptCopies.ShareExtension("sites.v1.json.unreadable-20261218-090000"));
+        Assert.True(KeptCopies.ShareStem(new string('a', 200)).Length <= 80);
     }
 
     // ------------------------------------------------------------------------------------------ calibration of one device (review 2 #2)

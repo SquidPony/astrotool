@@ -23,6 +23,9 @@ public sealed class RestorePlan
     public List<string> PhotosToAdd { get; } = new();
     /// <summary>Replace only: photos on the phone of the same name but other content, replaced by the backup's.</summary>
     public List<string> PhotosToReplace { get; } = new();
+    /// <summary>Kept copies from the backup to put back (no file of that name here), in Add and Replace alike (review 2 #5).</summary>
+    public List<StagedKept> KeptToAdd { get; } = new();
+    public int KeptInBackup, KeptHere;
 
     public int SightlinesInBackup, SightlinesAdded, SightlinesHere, PhotoRecordsAttached;
     public int SetsInBackup, SetsAdded, SetsHere;
@@ -39,7 +42,7 @@ public sealed class RestorePlan
     public List<string> Conflicts { get; } = new();
     public List<string> Notes { get; } = new();
 
-    public bool HasChanges => Changes.Count > 0 || Sites != null || PhotosToAdd.Count > 0 || PhotosToReplace.Count > 0;
+    public bool HasChanges => Changes.Count > 0 || Sites != null || PhotosToAdd.Count > 0 || PhotosToReplace.Count > 0 || KeptToAdd.Count > 0;
 
     /// <summary>Plain-English lines for the preview.</summary>
     public IReadOnlyList<string> Describe()
@@ -63,6 +66,8 @@ public sealed class RestorePlan
             if (PhotosKeptAsOrphans > 0)
                 l.Add($"{N(PhotosKeptAsOrphans, "photo", "photos")} on this phone but not in the backup {(PhotosKeptAsOrphans == 1 ? "is" : "are")} kept, listed under Kept photos of deleted sightlines.");
         }
+        if (KeptInBackup > 0)
+            l.Add($"Kept copies (replaced horizon surveys, unreadable stored values or site files): {KeptToAdd.Count} put back, {KeptHere} already here (never overwritten).");
         if (DeviceBoundWhy != null)
             l.Add($"Sensor calibration (compass and tilt corrections, the Sun-sight record, camera scale, heading source): left out, because {DeviceBoundWhy}. " +
                   "This phone keeps its own; calibrate it here (Sun sight or horizon match) before measuring.");
@@ -88,8 +93,12 @@ public static class BackupRestore
 {
     private static readonly JsonSerializerOptions Json = BackupSnapshot.Json;
 
-    public static RestorePlan Plan(BackupContent b, IBackupStore store, RestoreMode mode, DateTimeOffset nowUtc) =>
-        mode == RestoreMode.Add ? PlanAdd(b, store) : PlanReplace(b, store, nowUtc);
+    public static RestorePlan Plan(BackupContent b, IBackupStore store, RestoreMode mode, DateTimeOffset nowUtc)
+    {
+        var plan = mode == RestoreMode.Add ? PlanAdd(b, store) : PlanReplace(b, store, nowUtc);
+        PlanKept(plan, b, store);
+        return plan;
+    }
 
     /// <summary>True when the backup was made on this device, so its calibration settings apply here (review 2 #2).</summary>
     public static bool SameDevice(BackupManifest m, IBackupStore store) =>
@@ -338,6 +347,26 @@ public static class BackupRestore
         return plan;
     }
 
+    /// <summary>Kept copies: put back only where no file of that name is (a different one of that name stays as it is).</summary>
+    private static void PlanKept(RestorePlan plan, BackupContent b, IBackupStore store)
+    {
+        var folders = store.KeptFolders;
+        foreach (var k in b.Kept)
+        {
+            plan.KeptInBackup++;
+            if (!folders.TryGetValue(k.Folder, out var dir) || string.IsNullOrEmpty(dir))
+            {
+                plan.Notes.Add($"Kept copy {k.Name}: this device has no {k.Folder} folder for it; it stays in the backup file.");
+                continue;
+            }
+            string here = Path.Combine(dir, k.Name);
+            if (!File.Exists(here) && !Directory.Exists(here)) { plan.KeptToAdd.Add(k); continue; }
+            if (File.Exists(here) && Sha256(here) == k.Sha256.ToLowerInvariant()) { plan.KeptHere++; continue; }
+            plan.KeptHere++;
+            plan.Conflicts.Add($"Kept copy {k.Name} differs from the one of that name on this phone: the phone's is kept (the backup's stays in the backup file).");
+        }
+    }
+
     private static RestorePlan Counted(RestorePlan plan, BackupContent b)
     {
         plan.SightlinesInBackup = b.Measurements.Count;
@@ -403,6 +432,12 @@ public static class BackupRestore
                 CopyIn(b.Photos[name], here, undo);
             }
             foreach (var name in plan.PhotosToAdd) CopyIn(b.Photos[name], SightlinePhotos.OwnPath(folder, name)!, undo);
+            foreach (var k in plan.KeptToAdd)
+            {
+                string dir = store.KeptFolders[k.Folder];
+                if (!Directory.Exists(dir)) { Directory.CreateDirectory(dir); undo.Push(("remove the folder " + k.Folder, () => { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); })); }
+                CopyIn(new StagedPhoto(k.Name, k.Path, k.Bytes, k.Sha256), Path.Combine(dir, k.Name), undo);
+            }
 
             if (plan.Sites != null)
             {

@@ -175,6 +175,10 @@ public interface IBackupStore
     /// text.
     /// </summary>
     string? HeldText(string key) => Get(key, PrefKind.String)?.Value;
+
+    /// <summary>The folders of copies the app keeps aside (<see cref="KeptCopies.Folders"/> → full path), backed up and
+    /// put back when missing (review 2 #5). By default none.</summary>
+    IReadOnlyDictionary<string, string> KeptFolders => new Dictionary<string, string>();
 }
 
 /// <summary>A backup or restore that cannot go ahead; <see cref="Exception.Message"/> is for the user.</summary>
@@ -207,13 +211,15 @@ public sealed class BackupSnapshot
     public IReadOnlyDictionary<string, string> UnreadableStored { get; init; } = new Dictionary<string, string>();
     /// <summary>What the backup should say about how the snapshot was taken.</summary>
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+    /// <summary>Copies the app kept aside (set-aside files, unreadable site files), review 2 #5.</summary>
+    public IReadOnlyList<KeptFile> Kept { get; init; } = Array.Empty<KeptFile>();
 
     /// <summary>The same, without the photos (the safety copy before an Add, which changes no photo).</summary>
     public BackupSnapshot WithoutPhotos() => new()
     {
         MeasurementsJson = MeasurementsJson, SurveySetsJson = SurveySetsJson, OrphansJson = OrphansJson,
         Settings = Settings, Sites = Sites, PhotoFolder = PhotoFolder, Unreadable = Unreadable,
-        UnreadableStored = UnreadableStored, Notes = Notes,
+        UnreadableStored = UnreadableStored, Notes = Notes, Kept = Kept,
     };
 
     /// <summary>The field log parsed (empty when there is none), or null when the saved text does not read.</summary>
@@ -293,8 +299,16 @@ public sealed class BackupSnapshot
                 .OrderBy(n => n, StringComparer.Ordinal).ToList()
             : new List<string>();
 
+        var kept = new List<KeptFile>();
+        foreach (var k in KeptCopies.List(store.KeptFolders))
+        {
+            if (k.Bytes <= KeptCopies.MaxBytes) kept.Add(k);
+            else notes.Add($"The kept copy {k.Name} is larger than {BackupWriter.Mb(KeptCopies.MaxBytes)} MB and is not in the backup; share it from Settings › Backup › Kept copies.");
+        }
+
         return new BackupSnapshot
         {
+            Kept = kept,
             MeasurementsJson = held[BackupKeys.Measurements],
             SurveySetsJson = held[BackupKeys.SurveySets],
             OrphansJson = held[BackupKeys.Orphans],

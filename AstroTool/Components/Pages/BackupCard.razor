@@ -110,6 +110,35 @@
             }
         </div>
     }
+
+    @* Kept copies (review 2 #5): what the app set aside and the safety copies, reachable after the message that named them. *@
+    <div class="row"><button class="btn-astro" @onclick="ToggleKept">@(_kept == null ? "Kept copies…" : $"Hide kept copies ({_kept.Count})")</button></div>
+    @if (_kept != null)
+    {
+        <div class="note-dim">Copies the app keeps in its own storage and never deletes: replaced horizon surveys, stored
+            values or site files that could not be read (set aside before anything was saved over them), and the safety
+            copies written before a restore. All but the safety copies are also in each backup. They go when the app is
+            uninstalled: share any you want to keep.</div>
+        @if (_kept is { Count: 0 })
+        {
+            <div class="note-dim">None on this device.</div>
+        }
+        else
+        {
+            <ul class="note">
+                @foreach (var k in _kept)
+                {
+                    <li>@k.Name <span class="note-dim">(@k.What, @Local(new DateTimeOffset(k.WrittenUtc, TimeSpan.Zero)), @Size(k.Bytes))</span>
+                        <button class="btn-astro" disabled="@_busy" @onclick="() => ShareKept(k)">@(OperatingSystem.IsWindows() ? "Copy to the export folder" : "Share")</button>
+                        @if (OperatingSystem.IsWindows())
+                        {
+                            <button class="btn-astro" @onclick="() => AstroTool.Services.FileTransfer.ShowInFolder(new[] { k.Path })">Show in folder</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
 </section>
 
 @code {
@@ -120,6 +149,32 @@
     private BackupContent? _content;
     private RestorePlan? _plan;
     private RestoreMode _mode = RestoreMode.Add;
+    private List<AstroTool.Services.BackupService.KeptEntry>? _kept;
+
+    private static string Size(long b) => b < 1024 ? $"{b.ToString(CultureInfo.InvariantCulture)} B"
+        : b < 1024 * 1024 ? $"{(b / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)} kB" : $"{BackupWriter.Mb(b)} MB";
+
+    private void ToggleKept()
+    {
+        if (_kept != null) { _kept = null; return; }
+        LoadKept();
+    }
+
+    private void LoadKept()
+    {
+        try { _kept = AstroTool.Services.BackupService.KeptList(); }
+        catch (Exception ex) { AppLog.Error("Backup.Kept", ex); _kept = new(); }
+    }
+
+    private Task ShareKept(AstroTool.Services.BackupService.KeptEntry k) => Run("Copying " + k.Name + "…", async () =>
+    {
+        string shared = await Backup.ShareKeptAsync(k);
+        if (OperatingSystem.IsWindows())
+        {
+            _paths = new List<string> { shared };
+            Say("Copied: " + AstroTool.Services.FileTransfer.Where(_paths) + ".", false);
+        }
+    });
 
     private static string Count(int n, string what) => $"{n.ToString(CultureInfo.InvariantCulture)} {what}{(n == 1 ? "" : "s")}";
     private static string Local(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
@@ -186,6 +241,7 @@
               " Night mode and screen settings are applied now; a few others apply when the app is next started.";
         Say(p.Conflicts.Count > 0 ? done + $" {Count(p.Conflicts.Count, "item")} not as in the backup (listed in the preview before)." : done, false);
         Close();
+        if (_kept != null) LoadKept();
     });
 
     private Task ShareSafety() => Run("Copying the safety copy…", async () =>

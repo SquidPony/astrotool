@@ -21,6 +21,9 @@ public static class ExportFiles
         ["csv"] = "text/csv",
         ["zip"] = "application/zip",
         ["ics"] = "text/calendar",
+        // Kept copies shared as they are (Settings › Backup › Kept copies, review 2 #5).
+        ["txt"] = "text/plain",
+        ["json"] = "application/json",
     };
 
     /// <summary>The fixed file name for a kind, e.g. "astrotool-export-field-data.kml".</summary>
