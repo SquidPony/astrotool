@@ -1420,3 +1420,6 @@ AVM metadata; web/ has the pages read).
   in SightlinePanel after the north conversion). 1279 tests pass. IGRF-14 coefficients NOT downloaded (owner's yes
   needed): magnetic north uses a stated declination until scripts/fetch-igrf14.ps1 is run.
   Running: W11 sightline photos (.claude/worktrees/w11-photos), W12 night basics (.claude/worktrees/w12-night).
+- Merged W11 photos (d216a5e), W12 night basics (b7094d8), W13 .ics export. Version 1.24.0 (8c46453); APK 1.24.0 built
+  at 8c46453 (before W13). 1325 tests pass. Running: W14 Windows Tier 2 checks (.claude/worktrees/w14-qa, restores the
+  owner's data from its first snapshot), W15 parapegma builder (.claude/worktrees/w15-parapegma).
