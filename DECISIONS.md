@@ -2,6 +2,44 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-18 Night basics: dimmer, night mode everywhere, tap sky to hide, sky edge to edge (feature gaps "Night and screen")
+Gap report `docs/research/feature-gaps-2026-12.md` (Night and screen), `app-survey-2026-12/field-live-platform.md` §1,
+`landscape-locks.md` §2–4, `user-wishes.md` #6. Code: `Services/ScreenDimmer.cs`, `Components/Sky/NightControls.razor`,
+`Services/ScreenSettings.cs` (insets, tap setting, bars), `MainPage.xaml.cs`, `wwwroot/js/screen.js`, `app.css`, Home.
+- **Dimmer: one level, two parts.** Any level above 0 puts the window's backlight at its lowest
+  (`LayoutParams.ScreenBrightness = 0.01`, not 0: a few older devices switch the backlight off at 0); further steps add
+  a black veil over the whole page, at most 85% so something always stays readable. The window value is only ever the
+  platform minimum, never a computed "system level minus x", so the dimmer cannot raise brightness above the system's
+  (reading the real level is unreliable with auto-brightness). Android drops a window's override when another app is
+  in front, so leaving the app restores the phone's own brightness; it is set again on resume. Windows: veil only.
+- **Dimmer independent of night vision**, persisted (`screen.dim`). Controls: ◐ in the sky view (a low strip with
+  the night switch and the slider, so the sky shows the effect) and Settings › Display. Owner question queued: should
+  it switch itself off by day or with night vision? Default: no, it stays as set.
+- **Night vision completeness.** The CSS filter on `.astro-app` covers everything Blazor draws (panels, sheets,
+  menus, toasts, tour card, photos, the camera `<video>`). Outside it: `<html class="night">` (js/screen.js) makes the
+  root black and filters the error strip; remembered in localStorage so the next start's first paint is already
+  black/red. The system bars cannot be tinted: in night vision they get dark icons on the page's black (MainPage
+  background black, three-button scrim off), so a bar that shows gives off almost no light. Web view background black
+  from creation (Android `SetBackgroundColor`, WebView2 `WEBVIEW2_DEFAULT_BACKGROUND_COLOR`) plus an inline style in
+  index.html: no white flash. App theme forced dark (`UserAppTheme = Dark`) so the web view's system pickers
+  (`<select>`, date, time) are dark rather than white; they and the keyboard still cannot be red.
+- **Tap empty sky.** A tap with nothing under it first closes what is open (details sheet, a panel, the mode list);
+  with nothing open it hides or shows the buttons. Not while the live sky asks something (calibration, bearing, gyro
+  offer, skyline match). A touch that slid more than 6 px (now also in the live sky, where it was counted as a tap
+  before) or was cancelled by the system (edge swipes) is never a tap. Setting `screen.tapsky` in Preferences, not in
+  `SkyOptions`, default on (Settings › Display).
+- **Clean view label.** In the live sky, "Live sky · Auto: held up" (· camera) faint at the bottom left; the compass
+  ± chip was already in the heading line, which stays.
+- **Edge to edge in full screen.** MainPage uses `SafeAreaEdges.None` while full screen is on (Android), `Container`
+  otherwise (unchanged). The cutout comes from `ViewCompat.GetRootWindowInsets(decor).GetInsets(DisplayCutout)` in dp
+  (= CSS px), read by js/screen.js through a static `[JSInvokable("ScreenInsets")]` at start, on full-screen changes
+  and after every resize (again 350 ms later), into `--cut-l/t/r/b`; env(safe-area-inset-*) is not trusted in the
+  Android web view. Rather than moving every control, `.astro-main` is padded by the insets on the sides the tab bar or
+  rail does not cover (`--edge-*`), so all controls stay where they were relative to the page, and only the sky canvas
+  and camera picture reach out under the cutout (negative offsets, `overflow: clip` with a clip margin). sky.js keeps
+  names out of the strips outside the page's box. The unused `.status-bar-safe-area` is hidden so a web view that does
+  report env() cannot push the app down.
+
 ## 2026-12-17 Gyro heading: anchored game rotation vector with an honest drift (feature gap 9)
 Gap report item 9 (`docs/research/feature-gaps-2026-12.md`; `app-survey-2026-12/field-live-platform.md` §6.2: no
 mainstream app falls back when the magnetometer is missing or disturbed). Code: `AstroTool.Core/Sky/GyroHeading.cs`
