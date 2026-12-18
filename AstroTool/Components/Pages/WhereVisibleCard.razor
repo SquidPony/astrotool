@@ -270,12 +270,13 @@
     private static double Yv(double lat) => Top + (90 - lat) / 180 * Height;
     private static string Y(double lat) => Yv(lat).ToString("0.##", Inv);
 
+    // Neighbouring bands differ in lightness as well as hue, so they stay apart under the night-mode filter (one hue).
     private static string ZoneColor(VisibilityZone z) => z switch
     {
         VisibilityZone.NeverRises => "#2a3140",
-        VisibilityZone.RisesLow => "#a8722a",
-        VisibilityZone.RisesWell => "#3c8a57",
-        _ => "#3a6aa8",
+        VisibilityZone.RisesLow => "#8a5a1e",
+        VisibilityZone.RisesWell => "#4fae6c",
+        _ => "#2f5a96",
     };
 
     private static string LatShort(int lat) => lat == 0 ? "0°" : $"{Math.Abs(lat)}°{(lat > 0 ? "N" : "S")}";
