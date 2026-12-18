@@ -548,6 +548,15 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Full screen, landscape both ways (cutout left, then right): no black strip on the cutout side; with the cutout on the left the tab rail is wider by the cutout and its icons are clear of it; on the right the buttons and time bar stop short of it while the sky runs under it; after hiding the buttons (rail gone) the sky also runs under a left cutout. Turning the phone moves the gap to the right side within half a second. [Tier 3]
 - Full screen off: the page sits inside the bars and cutout exactly as in 1.22.0 (no change). [Tier 3]
 
+### Parapegma card (subagent, 2026-12-18; ParapegmaTests pass; Windows build compiles; the app was not run: another worker was using it; DECISIONS.md "Parapegma")
+- Tools › Parapegma, defaults (Athens, 430 BCE, all 20 stars, ΔT spread on): Compute shows progress and finishes (the Core build takes 3.8 s on the loaded PC; time it in the app); the table runs from "Cancer 1 · June solstice" through four anchors; Sirius' morning rising reads Cancer 31 / 28 Jul with Sun −10.2°, AV 9.9°. [Tier 2]
+- The Euktemon table fills after Compute: 10 rows, Δ about +11 for the Pleiades, −1 for the Eagle's evening rising, +4 and −1 for the two Dog entries; row tooltips show Hannah's notes; "Use Hannah's setting" resets the inputs and recomputes. [Tier 2]
+- Paste "Sirius; MR; Cancer 27" and "Spica; sideways; Leo 1": one row compared, one error line; "Back to Euktemon" restores the bundled rows; a recompute keeps the pasted comparison. [Tier 2]
+- Physical model check with k 0.25: progress, then a row per morning rising and evening setting with implied AV; Cancel stops it. Several seconds per star: note the total for 20 stars. [Tier 2]
+- Sky › on a row opens the sky at that moment from Athens (a guest visit, local mean time), the star selected and on the horizon with the Sun at the stated altitude. [Tier 2]
+- This site chip uses the current site and its name in the caption; Egyptian column toggles; a CE year (e.g. 150 CE at Alexandria, Ptolemy's epoch) computes. [Tier 2]
+- Phone: the wide table scrolls sideways inside the card in portrait; Compute for 20 stars with ΔT spread takes how long on the S24 (PC × 1.5–2.5 expected)? [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

@@ -2951,3 +2951,30 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **Times.** DTSTART/DTEND in UTC ("Z"); the engine's UT is within 0.9 s of UTC, said in each description with ΔT and
   its σ and model. TRANSP:TRANSPARENT (sky events do not block the day). An instant has no DTEND. Optional display
   alarm (at the time, 15 min, 1 h, 1 day before); default none.
+
+## 2026-12-18: Parapegma (Tools card, near-miss from the feature-gap survey)
+- **Phases and model:** the four visible phases (morning rising, evening rising, morning setting, evening setting) by
+  the classical arcus visionis, the same definition as Tools › Heliacal rising (star at true altitude 0°, Sun's centre
+  without refraction): rising crossings are "seen" when the Sun is at least AV down; morning rising = first seen rising
+  after unseen ones with the Sun in the east, evening rising = last seen rising with the Sun in the west; settings
+  likewise. The morning rising agrees with `Heliacal.Find` to the day (Sirius, Memphis, 2000 BCE: 18 July).
+- **AV for the phases opposite the Sun:** 4° smaller by default (evening rising, morning setting), after P. V.
+  Neugebauer 1925, Tafel 28 (11° against 7° for a first-magnitude star, as quoted by Hannah 2018); adjustable, 0 = one
+  value. The main AV stays the app's by-magnitude default (11.5° + 1.1° V) plus an offset.
+- **Comparison data:** only values read in a citable source are bundled: Euktemon's entries in Geminus's parapegma from
+  the Pleiades' to the Dog's morning rising, with Hannah's Julian equivalents and his computed dates (R. Hannah,
+  arXiv:1801.05851, 2018; Athens, 430 BCE, Neugebauer's method). Fed Hannah's Sun depressions, the engine lands within
+  2 days of all ten of his computed dates (test). No Ptolemy *Phaseis* table: no edition was at hand; a paste box takes
+  any dates (sign day, days from the solstice or Julian date). Δ is counted from the June solstice so it is
+  epoch-robust; Julian Δ is meaningful only near the source's epoch.
+- **Dating:** year from the June solstice (Cancer 1, as Geminus begins); sign day by the Sun's true longitude, day 1 =
+  the local day of the ingress (Geminus counts Kallippos's schematic signs, so his day numbers may differ by a day or
+  two); local mean time; Egyptian civil date by the Calendars code (the *Phaseis* uses the fixed Alexandrian year, not
+  given).
+- **Spread:** AV ±1° from the same daily track (no recompute); ΔT ±σ (cautious σ) recomputed only for 13 days around
+  each phase: 20 stars at Athens take 3.4 s plain and 3.8 s with the spread on the loaded PC. At 430 BCE ΔT
+  moves no phase.
+- **Physical model:** optional check of morning risings and evening settings with `HeliacalPhysical` (k editable,
+  default 0.25); not for the two opposite phases, which its twilight-only search skips by design.
+- **Stars:** 20, one catalogue star per group (η Tau for the Pleiades, Aldebaran for the Hyades, γ Ori for Orion's
+  shoulder, κ Ori for "all of Orion", β Del for the Dolphin…), as Hannah chooses where he gives a choice.
