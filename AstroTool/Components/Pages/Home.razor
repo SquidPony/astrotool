@@ -1111,7 +1111,7 @@
             changed = true;
         }
         _fieldLevel = level;
-        return changed;
+        return changed || _panel == Panel.Compass; // the open panel shows live field readings
     }
 
     public async ValueTask DisposeAsync()
