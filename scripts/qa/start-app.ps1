@@ -8,6 +8,10 @@
   steal focus while the owner is at the PC. -Visible runs it normally.
   Stops the instance this script started last time (pid in artifacts/qa/app.pid); never touches others.
   Writes the app log to %TEMP%\AstroTool.log (cleared on start).
+  The Windows build keeps its settings and saved data (field log, sites, horizons) in the owner's own folder
+  (%LOCALAPPDATA%\User Name\com.squidpony.astrotool), which QA runs change. Before each launch this script copies its
+  Settings and Data folders to artifacts\qa\data-snapshots\<time> (the last 10 are kept); restore one with
+  scripts/qa/restore-app-data.ps1 (2026-12-18, after QA runs were found writing into the owner's real field log).
 
 .EXAMPLE
   pwsh -NoProfile -File scripts/qa/start-app.ps1 -Build
@@ -43,6 +47,20 @@ if ($Build) {
     if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 }
 if (-not (Test-Path $exe)) { throw "No build at $exe (use -Build)" }
+
+# Snapshot the owner's app data before QA changes it (see the description).
+$appData = Join-Path $env:LOCALAPPDATA 'User Name\com.squidpony.astrotool'
+$snapRoot = Join-Path $stateDir 'data-snapshots'
+if (Test-Path $appData) {
+    $snap = Join-Path $snapRoot (Get-Date -Format 'yyyyMMdd-HHmmss')
+    New-Item -ItemType Directory -Force $snap | Out-Null
+    foreach ($d in 'Settings', 'Data') {
+        $src = Join-Path $appData $d
+        if (Test-Path $src) { Copy-Item $src (Join-Path $snap $d) -Recurse -Force }
+    }
+    Get-ChildItem $snapRoot -Directory | Sort-Object Name -Descending | Select-Object -Skip 10 | Remove-Item -Recurse -Force
+    Write-Host "App data snapshot: $snap"
+}
 
 Remove-Item (Join-Path $env:TEMP 'AstroTool.log') -ErrorAction SilentlyContinue
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port"
