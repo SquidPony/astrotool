@@ -5,7 +5,7 @@ namespace AstroTool.Core.Services;
 /// <summary>
 /// Writes an export file for the share sheet, and nothing else: only into the directory given (the app's cache), only
 /// under names <c>astrotool-export-{stem}.{ext}</c> (the field log's fixed <c>astrotool-export-field-data.{kml,geojson,csv}</c>,
-/// <c>survey-set</c> for a survey set; saved sites and horizons use their own stems of lower-case letters, digits and hyphens), so each export overwrites the
+/// <c>survey-set</c> for a survey set, <c>site-events</c> for the calendar (.ics); saved sites and horizons use their own stems of lower-case letters, digits and hyphens), so each export overwrites the
 /// previous one of its name and never another file. Refuses a name that is a directory or a link, and a directory that
 /// does not exist (it is not created).
 /// </summary>
@@ -20,6 +20,7 @@ public static class ExportFiles
         ["geojson"] = "application/geo+json",
         ["csv"] = "text/csv",
         ["zip"] = "application/zip",
+        ["ics"] = "text/calendar",
     };
 
     /// <summary>The fixed file name for a kind, e.g. "astrotool-export-field-data.kml".</summary>
