@@ -3255,3 +3255,50 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   the azimuth is left as copied, the north is true and the altitude is as copied or taken from the horizon profile (its
   note then says so); typing over the azimuth or altitude gives the remembered typed kind.
   The panel opens on the view centre, so opening it does the same (unless a magnetic or grid north is selected).
+
+## 2026-12-18: Home-screen widget (Android, feature survey "field-live-platform" item 6)
+- **Why.** PhotoPills sets the bar with fully offline widgets (twilight, Moon rise/set/phase, plans); an archaeoastronomer
+  in the field wants today's skyline sunrise and the next alignment day without opening the app. Core
+  `AstroTool.Core/Sky/WidgetSnapshot.cs` (tests: WidgetSnapshotTests), app `AstroTool/Platforms/Android/SkyWidgets.cs`,
+  layouts `Platforms/Android/Resources/layout/sky_widget*.xml`, `xml/sky_widget*_info.xml`.
+- **Two widgets.** "AstroTool: sky today" (4 × 2 by default) and "AstroTool: Sun and Moon" (2 × 1). Both are resizable
+  and share the drawing: on Android 12+ the launcher picks among three layouts by size (compact two lines under 220 dp
+  wide or 95 dp tall; four lines; eight lines from 165 dp tall with the phase name, the next event on two lines and the
+  standstill season); on older Android the size the launcher reports picks. Each line shares the height and shrinks its
+  text between 15 and 11 sp (API 26+) rather than clip. White on the app's navy (95% opaque so the wallpaper never shows
+  through), red #E5483C on black in night vision (`ui.night`); the next of today's times to come is bold amber (light red
+  at night). No grey text.
+- **What it shows.** Today = the site's local calendar day (its zone, or LMT/LAT/fixed offset as the site says; the phone's
+  zone when the site has none), not "the next 24 hours": the owner plans by date, and the times match the Events list and
+  the .ics export for that date. Sunrise and sunset over the saved skyline (SiteEventCalendar.Crossings: upper limb,
+  refraction for 1010 hPa and 10 °C, as the .ics export) marked "skyline", else on a level horizon with exactly
+  EventEngine's searches (upper limb, standard refraction) marked "level"; civil and astronomical twilight by the Sun's
+  centre at −6° and −18° (geometric, as EventEngine; never the skyline); moonrise and moonset (same rule as the Sun) in
+  time order; the Moon's % lit and phase name (the details sheet's names: principal phases ±6°). "Sun up/down all day" and
+  "none" for polar days and nights.
+- **Next site event.** The first sunrise still to come on the local day of a solstice, equinox or cross-quarter (Sun at
+  apparent longitude 0, 45, … 315°), with its azimuth over the skyline; a season day without a sunrise (polar winter) is
+  skipped. Inside a lunar standstill season (± 1.5 years of the mean-node standstill, SiteEventCalendar's definition) the
+  moonrise nearest the next monthly extreme competes and wins when sooner (extremes come every 13.7 days, so in a season
+  the widget mostly shows those). Outside a season the tall layout names the next season's start ("Minor standstill
+  season from Nov 2032").
+- **Updates, battery.** One alarm for all widgets: `AlarmManager.Set(Rtc)` (inexact, does not wake the phone; due while
+  asleep it fires on waking) 30 s after the next listed time or the next site event or local midnight, whichever is
+  first. Also: the refresh arrow; the app (MainLayout) on start, when the site list or current site changes and when night
+  vision changes (debounced 1.5 s, explicit broadcast); BootReceiver after a reboot or app update; the phone's
+  TIMEZONE_CHANGED and TIME_SET (allowed for manifest receivers on Android 8+). `updatePeriodMillis` is 0. No network.
+  After a failure it retries in an hour. No widget placed: nothing is computed and the alarm is cancelled.
+- **Safety.** Computed with `goAsync` on a background thread, 8 s limit. Any exception, the limit, or no saved site:
+  the widget says "Open AstroTool" (or "Open AstroTool to choose a site") rather than numbers it is not sure of. The site is
+  read with the new `SiteStore.ReadCurrent` (the file or its backup, read only: no migration, nothing moved aside, so it
+  cannot disturb the app writing the list), else the single saved place of older versions (no skyline). The ΔT model is
+  the app's (restored in MauiProgram, which runs before any receiver).
+- **Tap.** Opens the app on the sky view: the intent carries `astrotool.openSky`; MainActivity (with CLEAR_TOP |
+  SINGLE_TOP, so a running app is brought forward, not started twice) hands it to `LaunchRequest`, and MainLayout
+  navigates to /sky unless the sky is already showing (a live-sky URL is left alone).
+- **No new settings key**, so nothing for BackupKeys. Windows: nothing (Android-only code under Platforms/Android or
+  `#if ANDROID`).
+- **Owner questions (defaults applied).** (1) After the evening's last event, show tomorrow's sunrise instead of today's
+  until midnight? Default: no, the calendar day, as the Events list. (2) Should the next event include heliacal risings of
+  chosen stars or the site's own saved alignments (My lines)? Default: not yet (solstices, equinoxes, cross-quarters and
+  standstill extremes only). (3) Wear OS tile or complication? Default: not started.

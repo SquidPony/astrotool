@@ -563,6 +563,21 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - A few steps away?: with D = 50 m and an east-facing sightline at 52° N, 2 m right gives about +1.4° and 2 m left about −1.4°; D = 10 000 m gives 0.00 on every row; forward with N ≥ D shows "—". [Tier 2]
 - A = a saved site 1 km from the place shown: the "A is … from the place shown" warning appears. [Tier 2]
 
+### Home-screen widget (subagent W22, 2026-12-18; WidgetSnapshotTests pass; Android and Windows builds compile; not installed or run; DECISIONS.md "Home-screen widget")
+- Long-press the home screen › Widgets › AstroTool: two entries, "AstroTool: sky today" (4 × 2) and "AstroTool: Sun and Moon" (2 × 1), each with a readable preview. Place both. [Tier 3]
+- 4 × 2 with a saved site and a skyline: header "<site>  as of HH:MM" and the refresh arrow; "Sunrise HH:MM · Sunset HH:MM · skyline" matching the app's Horizon calendar / .ics times for today to the minute; Civil and Astro dawn–dusk matching the Events list; Moon line in time order with "% lit"; "Next: <season> sunrise, <date> HH:MM, az NNN.N°" matching the .ics export's season sunrise for that day. A site with no skyline says "level" and its times match the Events list. [Tier 3]
+- The next of today's times to come is bold amber; after it passes (screen on, within a few minutes; inexact alarm) the widget redraws, "as of" moves on and the mark moves to the next time. At local midnight it turns to the new day. [Tier 3]
+- Resize the 4 × 2: wider and taller (about 4 × 3) adds the phase name line, the next event on two lines and the standstill line ("Minor standstill season from Nov 2032"); shrink to 2 × 1 gives the two compact lines. No text is cut off or smaller than about 11 sp at any size; on Android 11 or older too if a device is to hand. [Tier 3]
+- 2 × 1: "Sun ↑HH:MM ↓HH:MM" and "Moon ↓HH:MM ↑HH:MM · NN%"; the arrows render (no boxes). [Tier 3]
+- Tap the widget with the app closed: it opens on the sky view. With the app open on Settings (in the background): it comes forward on the sky view, not a second copy of the app; Back behaves as before. [Tier 3]
+- Refresh arrow: "as of" updates within a second or two, no app opening. [Tier 3]
+- Switch the current site in the app (site picker), add a skyline, or turn night vision on and off: within a few seconds the widget shows the new site / "skyline" / red-on-black (and back to white on navy). [Tier 3]
+- Night vision on: the whole widget is red on black (text, refresh arrow, amber mark turned light red); legible in a dark room, nothing white. [Tier 3]
+- Airplane mode, reboot the phone without opening the app: the widget shows today's values again after the boot (no "Open AstroTool"), and keeps updating the next day. [Tier 3]
+- Change the phone's time zone (Settings › Date and time) with a site that has no zone of its own: the widget redraws in the new zone. [Tier 3]
+- A fresh install with no site saved yet: the widget says "Open AstroTool to choose a site"; after choosing one in the app it fills in. [Tier 3]
+- Battery: over a day with the widget placed, Settings › Battery shows no noticeable AstroTool use (about 10 redraws a day, no wake-ups); the app log (Settings › app log) has no SkyWidgets errors and the compute takes well under the 8 s limit (look for "SkyWidgets" lines). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
