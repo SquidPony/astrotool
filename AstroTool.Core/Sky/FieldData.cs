@@ -522,7 +522,9 @@ public static class FieldData
         if (m.AzimuthDeg < 0 || m.AzimuthDeg > 360) return "azimuth out of range (0–360°)";
         if (Math.Abs(m.ApparentAltitudeDeg) > 90 || Math.Abs(m.DeclinationDeg) > 90
             || Math.Abs(m.DeclinationMinDeg) > 90 || Math.Abs(m.DeclinationMaxDeg) > 90) return "altitude or declination out of range";
-        if (m.AzimuthErrDeg < 0 || m.AltitudeErrDeg < 0 || m.AzimuthErrDeg > 180 || m.AltitudeErrDeg > 90) return "uncertainty out of range";
+        // An azimuth ± over 180° means the direction is unknown; gyro sightlines recorded before the σ was capped
+        // (review 2026-12-18 #8) can hold one, and they must still import.
+        if (m.AzimuthErrDeg < 0 || m.AltitudeErrDeg < 0 || m.AltitudeErrDeg > 90) return "uncertainty out of range";
         if (m.DeclinationMinDeg > m.DeclinationMaxDeg) return "declination range reversed";
         if (m.PressureHPa <= 0 || m.PressureHPa > 2000 || m.TemperatureC < -100 || m.TemperatureC > 100) return "atmosphere out of range";
         return m.Method is { } mt ? SightlineMethods.Check(mt) : null;

@@ -1170,6 +1170,7 @@
             _toast = "North is not set yet: anchor the gyro heading first (☉ on an object in the crosshair, or a known bearing).";
             return;
         }
+        if (Sensors.UsingGyro && GyroHeading.RecordRefusal(Sensors.HeadingSigmaDeg) is { } drifted) { _toast = drifted; return; }
         // How it was measured goes with it. The azimuth error is the live heading estimate (calibration, sensor accuracy,
         // field check: DECISIONS.md 2026-12-17 compass trust; or the gyro's anchor and drift); the altitude error follows the method.
         var method = AstroTool.Services.SightlineMethodCapture.Phone(Sensors, Astronomy);

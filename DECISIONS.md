@@ -3062,3 +3062,10 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **#7 Site-file problems shown in Settings.** `SiteStore.LoadProblems` (the set-aside and backup notes of
   `LoadNotes`; a migration is news, not a problem) are shown as warnings at the top of Settings › Saved sites, not only in
   the app log.
+- **#8 Gyro σ capped; no recording when it has drifted.** The gyro σ grew without bound (3 h at 1°/min is 180°), so
+  a late sightline could hold an azimuth ± the import check rejected. Now `GyroHeading.Estimate` caps the σ shown and
+  recorded at 180° (`MaxSigmaDeg`); above ±25° (`MaxRecordSigmaDeg`, about 25 min after an anchor at the assumed drift)
+  the chip says "re-anchor" and Record refuses with a message to re-anchor (`RecordRefusal`). The compass σ is not
+  refused (its model stays under about 130°). `FieldData.Check` no longer rejects an azimuth ± over 180° (it means the
+  direction is unknown), so rows recorded before the cap still import, and the field-log editor lets their note be
+  edited without touching that ±.

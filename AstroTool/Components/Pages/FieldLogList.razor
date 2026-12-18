@@ -341,7 +341,8 @@
     private async Task SaveEdit()
     {
         if (_editing is not { } original) return;
-        if (!double.IsFinite(_azErr) || !double.IsFinite(_altErr) || _azErr < 0 || _altErr < 0 || _azErr > 180 || _altErr > 90)
+        // An older gyro row may hold an azimuth ± over 180° (review 2026-12-18 #8): its note can still be edited.
+        if (!double.IsFinite(_azErr) || !double.IsFinite(_altErr) || _azErr < 0 || _altErr < 0 || (_azErr > 180 && _azErr != original.AzimuthErrDeg) || _altErr > 90)
         { _editError = "The ± values must be 0–180° (azimuth) and 0–90° (altitude)."; return; }
         var edited = original with { Note = _note.Trim() };
         if (edited.AzimuthErrDeg != _azErr || edited.AltitudeErrDeg != _altErr) edited = Measurements.WithErrors(edited, _azErr, _altErr);

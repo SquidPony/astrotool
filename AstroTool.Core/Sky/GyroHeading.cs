@@ -62,6 +62,20 @@ public static class GyroHeading
     /// <summary>Two anchors at least this far apart give a measured drift.</summary>
     public const double MinDriftMinutes = 2;
 
+    /// <summary>Above this one-sigma (degrees) a gyro heading is not recorded as a sightline: re-anchor first (review
+    /// 2026-12-18 #8). About 25 minutes after an anchor at the assumed drift.</summary>
+    public const double MaxRecordSigmaDeg = 25;
+
+    /// <summary>The σ shown and recorded never exceeds this (degrees): beyond it the direction is simply unknown, and a
+    /// field-log row stays within what <see cref="FieldData.Check"/> has always accepted.</summary>
+    public const double MaxSigmaDeg = 180;
+
+    /// <summary>Why a sightline may not be recorded on the gyro heading with this σ, or null when it may.</summary>
+    public static string? RecordRefusal(double sigmaDeg) =>
+        !double.IsFinite(sigmaDeg) || sigmaDeg > MaxRecordSigmaDeg
+            ? $"Not recorded: the gyro heading has drifted to about ±{Num(Math.Min(sigmaDeg, MaxSigmaDeg))}° (over ±{MaxRecordSigmaDeg.ToString("0", Inv)}°). Re-anchor it first (☉ on an object, a known bearing, or the skyline), then record."
+            : null;
+
     /// <summary>Default ± of a typed bearing (assumed: a bearing from a survey or a GIS measurement); the user can change it.</summary>
     public const double TypedBearingSigmaDeg = 0.5;
 
@@ -180,7 +194,7 @@ public static class GyroHeading
     public static HeadingQuality Estimate(GyroAnchor a, long nowUnixMs, double netTurnDeg, MeasuredDrift? measured)
     {
         double rate = RateDegPerMinute(measured);
-        double sigma = SigmaDeg(a, nowUnixMs, netTurnDeg, rate);
+        double sigma = Math.Min(MaxSigmaDeg, SigmaDeg(a, nowUnixMs, netTurnDeg, rate));
         double minutes = Math.Max(0, (nowUnixMs - a.UnixMs) / 60000.0);
         var notes = new List<string>
         {
@@ -194,9 +208,11 @@ public static class GyroHeading
             notes.Add($"Drift measured between the last two anchors: {SightlineMethods.Deg(measured.ChangeDeg)} in {measured.Minutes.ToString("0", Inv)} min " +
                       $"({measured.DegPerMinute.ToString("0.0#", Inv)}° a minute, including the anchors' own errors)" +
                       (measured.DegPerMinute > DriftDegPerMinute ? "; the estimate uses it." : "; the estimate keeps the assumed rate."));
+        if (sigma > MaxRecordSigmaDeg)
+            notes.Insert(0, $"Over ±{MaxRecordSigmaDeg.ToString("0", Inv)}°: sightlines are not recorded on it until it is anchored again.");
         notes.Add("The magnetic field does not affect it. Re-anchor (☉ on an object, or a known bearing) to reset the drift.");
         var level = sigma <= HeadingQualityModel.GoodDeg ? HeadingLevel.Good : sigma <= HeadingQualityModel.FairDeg ? HeadingLevel.Fair : HeadingLevel.Poor;
-        return new HeadingQuality(sigma, level, Label(sigma, a, nowUnixMs), notes);
+        return new HeadingQuality(sigma, level, Label(sigma, a, nowUnixMs) + (sigma > MaxRecordSigmaDeg ? ", re-anchor" : ""), notes);
     }
 
     /// <summary>The quality while the gyro heading is chosen but not anchored and there is no compass to fall back on.</summary>
