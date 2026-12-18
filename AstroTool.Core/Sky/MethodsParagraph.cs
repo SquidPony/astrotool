@@ -312,7 +312,10 @@ public static class MethodsParagraph
             else
             {
                 string datum = string.Join(", ", g.Select(m => m.Method!.Datum).Where(d => d != null).Distinct());
-                text = g.Key + (datum.Length > 0 ? $" ({datum}; accuracy not recorded)" : " (datum and accuracy not recorded)");
+                // "came from coordinates entered by hand…", "came from <whatever was typed>": not "came entered by hand".
+                string from = g.Key == SightlineMethods.PositionTyped ? "from coordinates "
+                    : g.Key.StartsWith("from ", StringComparison.OrdinalIgnoreCase) ? "" : "from ";
+                text = from + g.Key + (datum.Length > 0 ? $" ({datum}; accuracy not recorded)" : " (datum and accuracy not recorded)");
             }
             parts.Add(g.Count() == n ? text : $"{text} for {Count(g.Count(), "sightline")}");
         }
