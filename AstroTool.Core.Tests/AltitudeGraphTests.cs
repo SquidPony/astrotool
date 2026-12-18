@@ -192,6 +192,32 @@ public class AltitudeGraphTests
         Assert.All(table.Rows.Where(r => r.Status == SkylineStatus.Above), r => Assert.True(r.ClearanceDeg > 0.2));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Skyline_crossings_match_the_site_calendars_first_and_last_gleam(bool moon)
+    {
+        // A rolling skyline, 1° to 6°: the .ics export and the widget find first and last gleam with SiteEventCalendar.Crossings
+        // (upper limb, Bennett's refraction); the graph's skyline moments (upper limb, Sæmundsson's) agree to a few seconds.
+        var pts = Enumerable.Range(0, 72).Select(i => (i * 5.0, 3.5 + 2.5 * Math.Sin(i * 5.0 * Math.PI / 40))).ToList();
+        var sky = new HorizonProfile(pts);
+        var from = Ut(2026, 4, 2, 0);
+        var to = from.AddDays(2);
+        var g = AltitudeGraph.Compute(T(moon ? "moon" : "sun"), Stonehenge, from, to, sky, new AltitudeGraphOptions { StepMinutes = 2, DeltaTShifts = false });
+        var mine = g.Events.Where(e => e.Kind is GraphEventKind.ClearsSkyline or GraphEventKind.BehindSkyline).ToList();
+        var theirs = SiteEventCalendar.Crossings(moon, Stonehenge, from, to, sky.AltitudeAt);
+        Assert.True(theirs.Count >= 3);
+        Assert.Equal(theirs.Count, mine.Count);
+        for (int i = 0; i < theirs.Count; i++)
+        {
+            double ds = (mine[i].Time - theirs[i].Time) * 86400;
+            _out.WriteLine($"{(moon ? "Moon" : "Sun")} {mine[i].Kind}: {theirs[i].Time} vs {mine[i].Time} ({ds:+0.0;-0.0} s), skyline {theirs[i].SkylineAltDeg:F2}°");
+            Assert.Equal(theirs[i].Rising, mine[i].Kind == GraphEventKind.ClearsSkyline);
+            Assert.True(Math.Abs(ds) <= 4, $"{mine[i].Kind} at {theirs[i].Time}: {ds:F1} s");
+            Assert.Equal(theirs[i].AzimuthDeg, mine[i].Point.AzimuthDeg, 0.05);
+        }
+    }
+
     [Fact]
     public void Twilight_spans_cover_the_window_in_order_and_match_the_event_list()
     {
