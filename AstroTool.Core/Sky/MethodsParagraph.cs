@@ -71,6 +71,75 @@ public static class MethodsParagraph
         return string.Join(" ", s);
     }
 
+    /// <summary>
+    /// The paragraph for a survey set: the set's name and its inclusion rules with when they were written relative to the
+    /// first sightline (wall-clock times, UTC), any later amendment (when, and after how many sightlines), then the
+    /// paragraph for every member (excluded ones were measured the same way), then the counts and each exclusion's
+    /// reason, and whether the set is closed. Empty rule fields are "not recorded".
+    /// </summary>
+    public static string Write(SurveySetView v, string? appVersion, DeltaTModel deltaT)
+    {
+        var set = v.Set;
+        var s = new List<string>();
+        var first = v.FirstJoinedUtc;
+        int n = v.Members.Count;
+
+        // ---- the set and its rules, with their timing
+        string name = $"The structures were recorded as the survey set \"{set.Name}\"";
+        if (set.Rules.Count == 0)
+            s.Add(name + "; its inclusion rules were not recorded.");
+        else
+        {
+            var original = set.Rules[0];
+            string when = $"were written down in AstroTool on {SurveySets.Utc(original.WrittenUtc)}";
+            if (first is { } f)
+            {
+                var gap = f - original.WrittenUtc;
+                when += gap >= TimeSpan.Zero
+                    ? $", {Span(gap)} before the first sightline was recorded ({SurveySets.Utc(f)})"
+                    : $", {Span(-gap)} after the first sightline was recorded ({SurveySets.Utc(f)})";
+            }
+            else when += "; no sightline had been recorded in the set when this paragraph was written";
+            s.Add($"{name}, whose inclusion rules {when}: {SurveySets.RulesText(original.Rules)}.");
+            if (set.Rules.Count > 1)
+            {
+                var amendments = set.Rules.Skip(1).Select(r =>
+                    $"{SurveySets.Utc(r.WrittenUtc)} (after {Count(v.Members.Count(m => m.Survey!.JoinedUtc < r.WrittenUtc), "sightline")})").ToList();
+                s.Add($"The rules were amended {(amendments.Count == 1 ? "once" : amendments.Count.ToString(Inv) + " times")}, on {Join(amendments)}; " +
+                      $"as last amended they read: {SurveySets.RulesText(set.Current)}.");
+            }
+        }
+
+        // ---- how every member was measured
+        if (n > 0) s.Add(Write(v.Members, appVersion, deltaT));
+
+        // ---- counts and exclusions
+        if (n == 0) s.Add("No sightline has been recorded in the set.");
+        else if (v.Excluded.Count == 0 && n == 1)
+            s.Add("The one sightline measured was kept and is analysed.");
+        else if (v.Excluded.Count == 0)
+            s.Add($"Every structure measured was kept: none of the {Count(n, "sightline")} was excluded, and all {n.ToString(Inv)} are analysed.");
+        else
+        {
+            var reasons = SurveySets.Reasons(v).Select(r => r.Count == 1 ? $"\"{r.Reason}\"" : $"\"{r.Reason}\" ({r.Count.ToString(Inv)})").ToList();
+            s.Add($"Of the {Count(n, "sightline")} measured, {v.Excluded.Count.ToString(Inv)} {(v.Excluded.Count == 1 ? "was" : "were")} excluded from the analysis after measurement, " +
+                  $"each with a stated reason: {Join(reasons)}; the analysis uses the remaining {v.Included.Count.ToString(Inv)}, and the excluded ones are kept in the exported data.");
+        }
+        int back = SurveySets.Reversals(set);
+        if (back > 0) s.Add($"{Cap(Count(back, "exclusion"))} {(back == 1 ? "was" : "were")} later taken back; the set's record keeps {(back == 1 ? "it" : "them")}.");
+        s.Add(set.ClosedUtc is { } c ? $"The set was closed on {SurveySets.Utc(c)}." : "The set was still open when this paragraph was written.");
+        return string.Join(" ", s);
+    }
+
+    /// <summary>"3 days", "2 h 5 min", "40 min", "under a minute".</summary>
+    private static string Span(TimeSpan t)
+    {
+        if (t.TotalDays >= 2) return $"{Math.Floor(t.TotalDays).ToString(Inv)} days";
+        if (t.TotalHours >= 1) return $"{Math.Floor(t.TotalHours).ToString(Inv)} h {t.Minutes.ToString(Inv)} min";
+        if (t.TotalMinutes >= 1) return $"{Math.Floor(t.TotalMinutes).ToString(Inv)} min";
+        return "under a minute";
+    }
+
     // Order: phone, instrument, map, other, not recorded.
     private static int KindGroup(SightlineMethod? m) => m?.Kind switch
     {

@@ -4,15 +4,16 @@ using System.Text.Json.Serialization;
 
 namespace AstroTool.Core.Sky;
 
-/// <summary>One recorded sightline at a site. <c>Method</c> (how it was measured) is left out of the saved JSON
-/// when not recorded, so a log without it is saved exactly as before 2026-12-17.</summary>
+/// <summary>One recorded sightline at a site. <c>Method</c> (how it was measured) and <c>Survey</c> (its survey set, if
+/// any) are left out of the saved JSON when not recorded, so a log without them is saved exactly as before 2026-12-17.</summary>
 public sealed record Measurement(
     double Ut, double LatitudeDeg, double LongitudeDeg, double HeightM, string Site,
     double AzimuthDeg, double ApparentAltitudeDeg, double AzimuthErrDeg, double AltitudeErrDeg,
     double DeclinationDeg, double DeclinationMinDeg, double DeclinationMaxDeg,
     string Source, string Note = "",
     double PressureHPa = Archaeo.StandardPressureHPa, double TemperatureC = Archaeo.StandardTemperatureC,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SightlineMethod? Method = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SightlineMethod? Method = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurveyMembership? Survey = null);
 
 /// <summary>Measurement helpers: reduction, compass calibration against the Sun, CSV export.</summary>
 public static class Measurements
@@ -56,12 +57,16 @@ public static class Measurements
     /// whose centre is seen there (mean parallax); then the atmosphere used for the refraction. The method columns
     /// (<see cref="SightlineMethods.CsvColumns"/>, empty = not recorded) come last, so readers of the older file keep theirs.
     /// </summary>
-    public static string ToCsv(IEnumerable<Measurement> list)
+    public static string ToCsv(IEnumerable<Measurement> list) => ToCsv(list, Array.Empty<string>(), null);
+
+    /// <summary>The same CSV with <paramref name="extraColumns"/> after all the others, each row's cells from
+    /// <paramref name="extraCells"/> (quoted as needed here).</summary>
+    public static string ToCsv(IEnumerable<Measurement> list, IReadOnlyList<string> extraColumns, Func<Measurement, IEnumerable<string>>? extraCells)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine("time_ut,jd_ut,site,latitude_deg,longitude_deg,height_m,azimuth_deg,azimuth_err_deg,apparent_altitude_deg,altitude_err_deg,declination_deg,declination_min_deg,declination_max_deg,source,note,declination_moon_centre_deg,pressure_hpa,temperature_c,"
-            + string.Join(",", SightlineMethods.CsvColumns));
+            + string.Join(",", SightlineMethods.CsvColumns) + (extraColumns.Count > 0 ? "," + string.Join(",", extraColumns) : ""));
         foreach (var m in list)
         {
             var t = new SkyTime(m.Ut);
@@ -75,7 +80,8 @@ public static class Measurements
                 m.DeclinationDeg.ToString("F3", inv), m.DeclinationMinDeg.ToString("F3", inv), m.DeclinationMaxDeg.ToString("F3", inv),
                 Q(m.Source), Q(m.Note),
                 r.Moon.CentreDeg.ToString("F3", inv), m.PressureHPa.ToString("F0", inv), m.TemperatureC.ToString("F0", inv))
-                + "," + string.Join(",", SightlineMethods.CsvCells(m.Method).Select(Q)));
+                + "," + string.Join(",", SightlineMethods.CsvCells(m.Method).Select(Q))
+                + (extraColumns.Count > 0 ? "," + string.Join(",", (extraCells?.Invoke(m) ?? Enumerable.Repeat("", extraColumns.Count)).Select(Q)) : ""));
         }
         return sb.ToString();
     }

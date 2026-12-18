@@ -150,6 +150,17 @@ public static class Curvigram
         return new(d0, Math.Max(MinSigmaDeg, Math.Sqrt(Math.Max(0, m2 - m1 * m1))));
     }
 
+    /// <summary>A saved sightline as a curvigram input: its azimuth, altitude, their ± (as σ), latitude and atmosphere;
+    /// <paramref name="skyline"/> is the horizon the test draws its random azimuths on (null: its own altitude).</summary>
+    public static OrientationInput FromMeasurement(Measurement m, string name, HorizonProfile? skyline = null) =>
+        new(name, m.LatitudeDeg, m.AzimuthDeg, m.AzimuthErrDeg, m.ApparentAltitudeDeg, m.AltitudeErrDeg,
+            PressureHPa: m.PressureHPa, TemperatureC: m.TemperatureC, Skyline: skyline);
+
+    /// <summary>The curvigram inputs of a survey set: its included sightlines only, in log order (the excluded ones are
+    /// listed and counted by <see cref="SurveySets"/>, not tested).</summary>
+    public static List<OrientationInput> FromSurveySet(SurveySetView v, Func<Measurement, string> name, Func<Measurement, HorizonProfile?>? skyline = null) =>
+        v.Included.Select(m => FromMeasurement(m, name(m), skyline?.Invoke(m))).ToList();
+
     /// <summary>The declination and σ of one input.</summary>
     public static ReducedOrientation Reduce(OrientationInput o) => o.IsDirect
         ? new(o.DeclinationDeg ?? 0, Math.Max(MinSigmaDeg, Math.Abs(o.DeclinationSigmaDeg)))
