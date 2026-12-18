@@ -1,3 +1,5 @@
+using System.Text.Json;
+using AstroTool.Core.Services;
 using AstroTool.Core.Sky;
 
 namespace AstroTool.Services;
@@ -6,7 +8,10 @@ namespace AstroTool.Services;
 /// The field log of recorded sightlines and its survey sets, persisted on the device. The sets are saved under their
 /// own key, so a log saved before them loads unchanged (no sets, nothing active). Photos: each sightline's records
 /// (<see cref="Measurement.Photos"/>) and the list of kept photos whose sightline was deleted (<see cref="Orphans"/>);
-/// the files themselves are handled by SightlinePhotoService, never here.
+/// the files themselves are handled by SightlinePhotoService, never here. Each of the three values is guarded
+/// (<see cref="GuardedJson{T}"/>, review 2026-12-18 #6): one that cannot be read is copied to the set-aside folder before
+/// anything is saved over it, the previous good copy is kept on every save, and a failed save is reported
+/// (<see cref="SaveError"/>, <see cref="Notices"/>) rather than only logged.
 /// </summary>
 public sealed class MeasurementStore
 {
@@ -16,13 +21,33 @@ public sealed class MeasurementStore
     private readonly List<Measurement> _items;
     private SurveyBook _book;
     private List<OrphanPhoto> _orphans;
+    private readonly GuardedJson<List<Measurement>> _logStore;
+    private readonly GuardedJson<SurveyBook> _setStore;
+    private readonly GuardedJson<List<OrphanPhoto>> _orphanStore;
+
+    /// <summary>Where unreadable values are copied (the app's data folder; shared with replaced horizon surveys).</summary>
+    public static string SetAsideFolder => Path.Combine(FileSystem.AppDataDirectory, "set-aside");
 
     public MeasurementStore()
     {
-        _items = SkySettings.Load<List<Measurement>>(Key) ?? new();
-        _book = SkySettings.Load<SurveyBook>(SetsKey) ?? new SurveyBook();
-        _orphans = SkySettings.Load<List<OrphanPhoto>>(OrphansKey) ?? new();
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web); // as SkySettings wrote these values
+        string? Get(string k) => Preferences.Default.Get<string?>(k, null);
+        void Set(string k, string v) => Preferences.Default.Set(k, v);
+        string dir = SetAsideFolder;
+        _logStore = new(Key, "The field log", Get, Set, dir, json);
+        _setStore = new(SetsKey, "The survey sets", Get, Set, dir, json);
+        _orphanStore = new(OrphansKey, "The list of photos kept from deleted sightlines", Get, Set, dir, json);
+        _items = _logStore.Load() ?? new();
+        _book = _setStore.Load() ?? new SurveyBook();
+        _orphans = _orphanStore.Load() ?? new();
+        foreach (var n in Notices) AppLog.Info("Field log: " + n);
     }
+
+    /// <summary>What happened when the log was loaded (a value set aside, a previous copy used), for the field-log card.</summary>
+    public IReadOnlyList<string> Notices => _logStore.Notes.Concat(_setStore.Notes).Concat(_orphanStore.Notes).ToList();
+
+    /// <summary>Why the last save of the log, the sets or the photo list failed; null when they all saved.</summary>
+    public string? SaveError => _logStore.LastError ?? _setStore.LastError ?? _orphanStore.LastError;
 
     /// <summary>Wall clock for survey-set times (a test can set it).</summary>
     public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
@@ -38,8 +63,11 @@ public sealed class MeasurementStore
     public bool Remove(Measurement m)
     {
         if (SetOf(m) != null) return false;
-        if (!_items.Remove(m)) return false;
-        KeepOrphans(new[] { m });
+        int i = _items.IndexOf(m);
+        if (i < 0) return false;
+        // Its photos are listed as kept first; if that list cannot be saved, the sightline stays.
+        if (!KeepOrphans(new[] { m })) { Changed?.Invoke(); return false; }
+        _items.RemoveAt(i);
         Save();
         return true;
     }
@@ -62,8 +90,8 @@ public sealed class MeasurementStore
     public int Clear()
     {
         var gone = _items.Where(m => SetOf(m) == null).ToList();
+        if (!KeepOrphans(gone)) { Changed?.Invoke(); return 0; }
         int n = _items.RemoveAll(m => SetOf(m) == null);
-        KeepOrphans(gone);
         Save();
         return n;
     }
@@ -117,16 +145,22 @@ public sealed class MeasurementStore
         return n;
     }
 
-    private void KeepOrphans(IEnumerable<Measurement> deleted)
+    // False when the photos could not be listed as kept (the caller then keeps the sightline).
+    private bool KeepOrphans(IEnumerable<Measurement> deleted)
     {
         var add = deleted.SelectMany(m => SightlinePhotos.Orphans(m, Clock())).Where(o => _orphans.All(x => x.Photo.File != o.Photo.File)).ToList();
-        if (add.Count == 0) return;
+        if (add.Count == 0) return true;
         _orphans.AddRange(add);
         // Saved before the log, so a photo is never left in neither list.
-        SkySettings.Store(OrphansKey, _orphans);
+        if (_orphanStore.Save(_orphans) is not { } error) return true;
+        _orphans.RemoveAll(o => add.Contains(o));
+        AppLog.Info("Field log: " + error);
+        return false;
     }
 
-    private void SaveOrphans() { SkySettings.Store(OrphansKey, _orphans); Changed?.Invoke(); }
+    private void SaveOrphans() { Report(_orphanStore.Save(_orphans)); Changed?.Invoke(); }
+
+    private static void Report(string? error) { if (error != null) AppLog.Info("Field log: " + error); }
 
     /// <summary>
     /// Append the sightlines of an import that are not already in the log (same time within 1 s and azimuth within
@@ -143,7 +177,7 @@ public sealed class MeasurementStore
         return plan;
     }
 
-    private void Save() { SkySettings.Store(Key, _items); Changed?.Invoke(); }
+    private void Save() { Report(_logStore.Save(_items)); Changed?.Invoke(); }
 
     public string Csv() => Measurements.ToCsv(_items);
 
@@ -210,7 +244,7 @@ public sealed class MeasurementStore
         if (r is not { } done) return why;
         _items[i] = done.Measurement;
         _book = _book with { Sets = _book.Sets.Select(s => s.Id == set.Id ? done.Set : s).ToList() };
-        SkySettings.Store(SetsKey, _book);
+        Report(_setStore.Save(_book));
         Save();
         return null;
     }
@@ -228,5 +262,5 @@ public sealed class MeasurementStore
         return null;
     }
 
-    private void SaveSets() { SkySettings.Store(SetsKey, _book); Changed?.Invoke(); }
+    private void SaveSets() { Report(_setStore.Save(_book)); Changed?.Invoke(); }
 }

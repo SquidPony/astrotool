@@ -3049,3 +3049,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   Settings › Observer asks "Use <site>" / "Add a new site here" (`LocationService.PendingGps`, `ResolveGps`); further off,
   add a new site. The question is dropped when another site is chosen. The first-run GPS on a phone (no sites yet) never
   asks. The 15 m figure matches `SavedSites.SamePlaceM`.
+- **#6 The field log, survey sets and kept-photo list are guarded like the site file.** They loaded through
+  `SkySettings.Load`, which returned null on any error, so the store started empty and the next sightline overwrote the
+  saved log; `Store` swallowed save errors. Now each goes through `GuardedJson<T>` (Core): a value that does not
+  deserialize (or is `null`) is first copied, byte for byte, to `set-aside/<key>-unreadable-<UTC stamp>.json` in the app
+  data folder (new file, never overwritten), then the previous good copy (`<key>.prev`) is used if it reads; if the copy
+  cannot be written, saving that value is refused so it stays as it is. Every successful save first writes the value it
+  replaces to `<key>.prev` (only a value known to read). Load notes and the last save error are shown at the top of the
+  Tools › Field log card (`MeasurementStore.Notices`, `SaveError`), and logged. Deleting a sightline with photos keeps it
+  when the kept-photo list cannot be saved. Same keys and JSON as before, so older builds read the data unchanged; the
+  `.prev` keys are new and ignored by them.

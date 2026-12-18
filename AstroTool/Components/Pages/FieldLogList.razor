@@ -8,6 +8,16 @@
 @* The field log's sightlines inside the Tools page's Field log card: tap one to edit its note, ± and (for typed ones)
    how it was measured, and to add or view its photos; tick some and write a methods paragraph for a paper. Core:
    Measurements, SightlineMethod, MethodsParagraph, SightlinePhotos (files: Services/SightlinePhotoService). *@
+@* Review 2026-12-18 #6: a log, survey-set book or photo list that could not be read (and was set aside), and any save that
+   failed, are shown here, not only written to the app log. *@
+@foreach (var n in Log.Notices)
+{
+    <div class="note err" role="alert">⚠ @n</div>
+}
+@if (Log.SaveError is { } saveError)
+{
+    <div class="note err" role="alert">⚠ @saveError</div>
+}
 @foreach (var m in Log.Items.AsEnumerable().Reverse().Take(30))
 {
     var mm = m;
