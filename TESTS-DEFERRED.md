@@ -574,6 +574,7 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Unreadable sky options (second Windows profile: put `{"userLines":[{"valueDeg":"x"}]}` under `sky.options.v1` with a good `.prev`): the app starts with the previous options (my lines there); Settings › Backup shows "The sky options … could not be read; it was kept as …" and the file is under Kept copies; toggling a layer does not touch the set-aside file. [Tier 2]
 - Instrument readings card with a broken `instrument.session`: the card opens empty with the warning that it was kept aside; typing a value saves a new session; the old text is in the set-aside file. [Tier 2]
 - Restore › Replace from a backup whose sky options differ: the sky layers and my lines change at once; toggle a layer, restart: the restored lines are still there. [Tier 2]
+- Field log › Export CSV with a two-points row: the last ten columns are the points' numbers; open the file in a spreadsheet and in QGIS (Add delimited text, X = point_to_lon_deg, Y = point_to_lat_deg): the foresight lands where it should; western longitudes read as negative numbers. [Tier 2]
 
 ## Tier 4: needs a source or the owner
 

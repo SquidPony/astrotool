@@ -387,10 +387,12 @@ public sealed class SightlinePhotoTests : IDisposable
         var a = SightlinePhotos.Attach(SightlinePhotos.Attach(M(100), P(M(100), 1)), P(M(100), 2, "the feature; west"));
         var b = M(200);
         var csv = Measurements.ToCsv(new[] { a, b }, SightlinePhotos.CsvColumns, SightlinePhotos.CsvCells).Split('\n');
-        Assert.EndsWith(",photo_files,photo_labels", csv[0].TrimEnd('\r'));
-        Assert.StartsWith(Measurements.ToCsv(Array.Empty<Measurement>()).TrimEnd('\r', '\n'), csv[0]);
-        Assert.EndsWith($",photos/{P(a, 1).File}; photos/{P(a, 2).File},\"looking along the line; the feature, west\"", csv[1].TrimEnd('\r'));
-        Assert.EndsWith(",,", csv[2].TrimEnd('\r'));
+        // The photo columns follow every older column; only the two points' numbers (review 2 #7) come after them.
+        string points = "," + string.Join(",", SightlineMethods.CsvPointColumns), none = new string(',', SightlineMethods.CsvPointColumns.Length);
+        Assert.EndsWith(",photo_files,photo_labels" + points, csv[0].TrimEnd('\r'));
+        Assert.StartsWith(Measurements.ToCsv(Array.Empty<Measurement>()).TrimEnd('\r', '\n')[..^points.Length], csv[0]);
+        Assert.EndsWith($",photos/{P(a, 1).File}; photos/{P(a, 2).File},\"looking along the line; the feature, west\"" + none, csv[1].TrimEnd('\r'));
+        Assert.EndsWith(",," + none, csv[2].TrimEnd('\r'));
 
         var gj = SightlinePhotos.AddToGeoJson(FieldData.ToGeoJson(new FieldSite("Hut", 52, -1.5, 100, null), new[] { a, b }, 1000), new[] { a, b });
         using var doc = JsonDocument.Parse(gj);
@@ -410,7 +412,8 @@ public sealed class SightlinePhotoTests : IDisposable
         log.Add(M(100));
         log.AddPhoto(log.Items[0], P(M(100), 1));
         var header = SurveySetExport.ToCsv(log.View(log.Sets[0]), photoColumns: true).Split('\n')[0].TrimEnd('\r');
-        Assert.EndsWith(",survey_set,survey_rules,survey_rules_written_utc,survey_rules_versions,survey_set_closed_utc,joined_utc,included,exclusion_reason,excluded_utc,photo_files,photo_labels", header);
+        Assert.EndsWith(",survey_set,survey_rules,survey_rules_written_utc,survey_rules_versions,survey_set_closed_utc,joined_utc,included,exclusion_reason,excluded_utc,photo_files,photo_labels,"
+                        + string.Join(",", SightlineMethods.CsvPointColumns), header);
         Assert.DoesNotContain("photo_files", SurveySetExport.ToCsv(log.View(log.Sets[0])));
     }
 

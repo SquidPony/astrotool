@@ -3328,3 +3328,13 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   the options from before the restore can no longer be saved over the restored ones. The backup reader leaves out
   (as "not one this version uses") a `sky.options.v1` or `instrument.session` that is not a JSON object, and a restore
   sets or removes their `.prev` with them (`BackupKeys.Guarded`).
+- **#7 The two points as numbers in the CSV.** Ten columns, `point_from_lat_deg`, `point_from_lon_deg`,
+  `point_from_err_m`, `point_from_height_m`, `point_from_height_err_m` and the same for `point_to`
+  (`SightlineMethods.CsvPointColumns`): WGS84 degrees to 8 decimals, metres, invariant culture, ASCII minus, empty when
+  not recorded. They are added after every other column of each CSV the app writes (the field log, the backup's
+  readable copy, the bundles with their photo columns and the survey-set CSV with its set columns), so no column
+  written before them moves; positional readers keep working and readers by header name (skyscapeR, QGIS, the
+  Curvigram list) find them. `point_from` and `point_to` keep their readable descriptions (with the point's label),
+  `point_distance_m` and `altitude_from_heights` are unchanged. The app's own field-data import reads GeoJSON/JSON
+  (the full saved record), not the CSV, so it needed no change; the Curvigram's CSV reader finds its columns by name
+  and was checked by its test.

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 using AstroTool.Core.Sky;
@@ -142,15 +143,16 @@ public class SightlineMethodTests
                      "method,instrument,magnetic_model,magnetic_declination_deg,heading_correction_deg,tilt_correction_deg,correction_source,position_source,gps_accuracy_m,datum,horizon_source,app_version," +
                      "north_type,azimuth_as_read_deg,north_correction_deg,north_correction_err_deg,north_model,reading_date," +
                      "reduction,sun_sights,orientation_deg,orientation_err_deg,orientation_scatter_deg," +
-                     "point_from,point_to,point_distance_m,altitude_from_heights", lines[0]);
+                     "point_from,point_to,point_distance_m,altitude_from_heights," +
+                     "point_from_lat_deg,point_from_lon_deg,point_from_err_m,point_from_height_m,point_from_height_err_m,point_to_lat_deg,point_to_lon_deg,point_to_err_m,point_to_height_m,point_to_height_err_m", lines[0]);
         Assert.Equal(5, lines.Length);
-        // Old sightlines: the method cells are empty (not recorded).
-        Assert.EndsWith(",1010,10" + new string(',', 27), lines[1]);
-        Assert.EndsWith(",1005,8" + new string(',', 27), lines[2]);
+        // Old sightlines: the method cells are empty (not recorded), and so are the point numbers after them.
+        Assert.EndsWith(",1010,10" + new string(',', 27 + 10), lines[1]);
+        Assert.EndsWith(",1005,8" + new string(',', 27 + 10), lines[2]);
         // The phone sightline: every recorded value, the correction source quoted (it holds a comma).
         Assert.EndsWith(",phone-sun-calibrated,Google Pixel 8,\"World Magnetic Model, via Android GeomagneticField on Android 15\"" +
-                        ",-3.140,2.300,0.000,\"heading: Sun sight, 2026-12-16 14:03 UT\",GPS,4.2,WGS84,\"none, a level horizon at 0°\",1.23.0" + new string(',', 15), lines[3]);
-        Assert.EndsWith(",instrument,Leica TS06 total station,,,,,,entered by hand or chosen from a list,,,typed or pasted profile,1.23.0" + new string(',', 15), lines[4]);
+                        ",-3.140,2.300,0.000,\"heading: Sun sight, 2026-12-16 14:03 UT\",GPS,4.2,WGS84,\"none, a level horizon at 0°\",1.23.0" + new string(',', 15 + 10), lines[3]);
+        Assert.EndsWith(",instrument,Leica TS06 total station,,,,,,entered by hand or chosen from a list,,,typed or pasted profile,1.23.0" + new string(',', 15 + 10), lines[4]);
     }
 
     [Fact]
@@ -357,6 +359,31 @@ public class SightlineMethodTests
         Assert.Contains("Azimuths (one sightline) were computed from the positions of two surveyed points", mixed);
         Assert.Contains("The points were 1113 m apart.", mixed);
         Assert.Contains("For one sightline the two-point kind was recorded but the points were not stored, so how its azimuth was obtained is not stated here", mixed);
+    }
+
+    [Fact]
+    public void Csv_gives_the_two_points_as_numbers_last_with_an_ascii_minus()
+    {
+        // Review 2 #7: "−1.000000 ±3 m" in point_from is for reading; these columns are for skyscapeR, QGIS or a spreadsheet.
+        var rec = new PointPairRecord
+        {
+            From = new SurveyPoint { LatDeg = 52.0000001, LonDeg = -1.25, HorizontalErrM = 3, HeightM = 120.5, HeightErrM = 0.25, Label = "saved site Stone A" },
+            To = new SurveyPoint { LatDeg = -33.5, LonDeg = 151.125, HorizontalErrM = 0.02 },
+            DistanceM = 1112.3,
+        };
+        var m = TwoPointRow(true) with { Method = TwoPointRow(true).Method! with { PointPair = rec } };
+        var de = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE"); // a comma as the decimal separator must not leak in
+            var lines = Measurements.ToCsv(new[] { m, Typed() }).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToArray();
+            Assert.EndsWith(",point_distance_m,altitude_from_heights,point_from_lat_deg,point_from_lon_deg,point_from_err_m,point_from_height_m,point_from_height_err_m,point_to_lat_deg,point_to_lon_deg,point_to_err_m,point_to_height_m,point_to_height_err_m", lines[0]);
+            Assert.EndsWith(",52.00000010,-1.25000000,3,120.5,0.25,-33.50000000,151.12500000,0.02,,", lines[1]);
+            Assert.EndsWith(",1.23.0" + new string(',', 15 + 10), lines[2]);
+            // Every column keeps its place: the point numbers are the last ten cells of each row.
+            Assert.Equal(lines[0].Split(',').Length, Regex.Split(lines[2], ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)").Length);
+        }
+        finally { CultureInfo.CurrentCulture = de; }
     }
 
     [Fact]
