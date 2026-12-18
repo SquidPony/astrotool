@@ -1393,3 +1393,7 @@ AVM metadata; web/ has the pages read).
   Overhead / Auto, with Camera a separate switch. If "in-air" meant held up and "live view" meant camera, say so.
 - Research: 8 subagent surveys in the session scratchpad `survey/` (mobile, desktop/web, archaeo tools, user wishes,
   cultural/teaching, field/live/platform, landscape/locks, our inventory); a synthesis goes to docs/research/.
+- Keep-awake while the live sky is on (c0978b5). APK 1.22.0 of c0978b5 built (artifacts/android); NOT installed: the
+  phone was unreachable at 18:20 PT (phone-connect exit 3). Install when it is (standing permission). 1019 tests pass.
+- Gap report: docs/research/feature-gaps-2026-12.md (541734d), surveys in docs/research/app-survey-2026-12/.
+- Tier 1 deferred tests: a subagent works them in its own worktree branch; merge after checking its report.
