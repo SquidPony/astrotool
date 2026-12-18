@@ -105,13 +105,13 @@ public static class MethodsParagraph
                     : $", {Span(-gap)} after the first sightline was recorded ({SurveySets.Utc(f)})";
             }
             else when += "; no sightline had been recorded in the set when this paragraph was written";
-            s.Add($"{name}, whose inclusion rules {when}: {SurveySets.RulesText(original.Rules)}.");
+            s.Add($"{name}, whose inclusion rules {when}: {Stop(SurveySets.RulesText(original.Rules))}");
             if (set.Rules.Count > 1)
             {
                 var amendments = set.Rules.Skip(1).Select(r =>
                     $"{SurveySets.Utc(r.WrittenUtc)} (after {Count(v.Members.Count(m => m.Survey!.JoinedUtc < r.WrittenUtc), "sightline")})").ToList();
                 s.Add($"The rules were amended {(amendments.Count == 1 ? "once" : amendments.Count.ToString(Inv) + " times")}, on {Join(amendments)}; " +
-                      $"as last amended they read: {SurveySets.RulesText(set.Current)}.");
+                      $"as last amended they read: {Stop(SurveySets.RulesText(set.Current))}");
             }
         }
 
@@ -329,6 +329,9 @@ public static class MethodsParagraph
         var d = AstroCalendar.FromUtDays(ut);
         return AstroCalendar.DateText(d, d.Calendar == CalendarKind.Julian);
     }
+
+    // Ends a sentence that closes on the user's own words, which may already end in a full stop (QA 2026-12-18: "3 m..").
+    private static string Stop(string s) => s.TrimEnd().EndsWith('.') || s.TrimEnd().EndsWith('!') || s.TrimEnd().EndsWith('?') ? s.TrimEnd() : s.TrimEnd() + ".";
 
     private static string Count(int k, string what) => (k == 1 ? "one" : k.ToString(Inv)) + " " + what + (k == 1 ? "" : "s");
 
