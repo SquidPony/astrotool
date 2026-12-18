@@ -393,6 +393,14 @@ Sky-view checks assume the default site unless a line names another.
 - The card at 360 px wide: selects, date inputs, chips and the twilight row wrap without overflow. [needs app]
 - Android: the share sheet offers the calendar app for text/calendar; Google Calendar or Samsung Calendar imports the events with the reminder chosen. [needs phone]
 
+### Where visible (subagent, 2026-12-18; WhereVisibleTests pass; Windows build compiles; app not run)
+- Tools › Where visible: opens on Canopus at the sky's year; the strip shows circumpolar (blue) south, rises well (green), a thin amber band, never rises (grey) north of about 37.9° N; the dashed zenith band near 52.7° S; boundary labels and this site's orange mark do not overlap. [needs app]
+- Type "Acrux", pick it, epoch 3000 BCE: Britain-latitude saved sites read "rises…"; set 2000 CE: "never rises (culminates … below the horizon)". Crossing latitude 51.18: "Last rises (culminates at 0°) about 2617 BCE ± 24 y per 0.1°". [needs app]
+- "by magnitude" on Canopus: the "Well above" box greys out, the method text names the altitude and k; type k 0.4 and the boundary moves north. A deep-sky object with no magnitude leaves "by magnitude" disabled. [needs app]
+- Sky view: tap a star (and M42) › details sheet › "Where visible…" opens /where-visible for it; "‹ Sky" comes back to the sky; the Moon and planets show no button. A faint (Tycho-2) star found by search also opens. [needs app]
+- At a site with a terrain skyline: the note under Places says by how much the star clears the skyline at best, or that it stays hidden. [needs app]
+- Layout at 360 px and 411 px portrait and 780×360 landscape: the strip and the lists sit side by side in landscape, stacked in portrait, no horizontal scrolling; the controls row wraps. With night mode on, the strip follows it like the rest of the page (no bright band colours left). [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -556,6 +564,9 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Sky › on a row opens the sky at that moment from Athens (a guest visit, local mean time), the star selected and on the horizon with the Sun at the stated altitude. [Tier 2]
 - This site chip uses the current site and its name in the caption; Egyptian column toggles; a CE year (e.g. 150 CE at Alexandria, Ptolemy's epoch) computes. [Tier 2]
 - Phone: the wide table scrolls sideways inside the card in portrait; Compute for 20 stars with ΔT spread takes how long on the S24 (PC × 1.5–2.5 expected)? [Tier 3]
+
+### Where visible (subagent, 2026-12-18)
+- On the phone, details sheet › Where visible… for a bright star: the page opens without delay (no visible pause while the crossings are found); back to the sky keeps the sky's time and place. [needs phone]
 
 ## Tier 4: needs a source or the owner
 
