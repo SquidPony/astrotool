@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android's own backup on Android 12 and later (android:dataExtractionRules): the cloud backup and the transfer to a
+    new phone. Everything else is backed up: the field log, survey sets, saved sites, the other settings and the
+    set-aside copies. DECISIONS.md 2026-12-18 "Device-bound settings stay on the device".
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- The settings that calibrate this phone's compass, tilt sensor and camera (DeviceBoundSettings): never onto
+             another phone, where they would bias every azimuth and mark it as calibrated. -->
+        <exclude domain="sharedpref" path="device_bound.xml" />
+        <!-- Sightline photos: they can pass the 25 MB cloud quota, and above it Android backs up nothing of the app (not
+             even the field log). They travel in the app's own backup and in a transfer to a new phone (below). -->
+        <exclude domain="file" path="photos" />
+        <!-- The app's safety copies before a restore (whole backups, with photos) and a restore's working folder. -->
+        <exclude domain="file" path="backups" />
+        <exclude domain="file" path="restore-staging" />
+        <!-- Diagnostics and the web view's own profile (its caches and a night-mode hint for the first paint). -->
+        <exclude domain="external" path="perf.log" />
+        <exclude domain="root" path="app_webview" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- No quota here: photos and the safety copies go along. Calibration never does. -->
+        <exclude domain="sharedpref" path="device_bound.xml" />
+        <exclude domain="file" path="restore-staging" />
+        <exclude domain="external" path="perf.log" />
+        <exclude domain="root" path="app_webview" />
+    </device-transfer>
+</data-extraction-rules>
