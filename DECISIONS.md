@@ -3429,3 +3429,46 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   `point_distance_m` and `altitude_from_heights` are unchanged. The app's own field-data import reads GeoJSON/JSON
   (the full saved record), not the CSV, so it needed no change; the Curvigram's CSV reader finds its columns by name
   and was checked by its test.
+
+## 2026-12-18: Deposit bundle (feature-gaps 2026-12 item 10; archaeo-tools §3 #17)
+
+- **What it is.** A fourth export next to the ZIP with photos, in the field log and in each survey set: the same data
+  files and photos plus `sites/`, `methods.txt`, `metadata.json`, `README.md` (in place of README.txt) and
+  `checksums.sha256`. Core: `DepositBundle`, `CsvDictionary`; the ZIP writer is `FieldBundle.WriteZip`, the one the
+  photo bundle uses, so the size limit (200 MB, checked against an estimate before writing) and the streamed writing
+  are the same. Files: `astrotool-export-field-data-deposit.zip`, `astrotool-export-survey-set-deposit.zip`.
+- **Sites.** Each sightline goes to the nearest saved site within 15 m (`SavedSites.GpsAtSiteM`, the rule that makes a
+  GPS fix "at" a site). Sightlines with no saved site within 15 m are grouped within 15 m of the first of them; that
+  sightline's position, height, GPS ± and most common site name stand for the group, it is marked `saved_site = no`,
+  and it gets no horizon (none was saved for it; inventing one from the current site would be wrong).
+  `sites/sites.csv` starts with the saved-site CSV's six columns so Settings › Saved sites can import it back, then
+  datum (WGS84: the app's datum for all positions, typed ones included), accuracy, folder, count, what horizon files
+  there are and the horizon's full source text.
+- **Horizon files.** For a saved site with a horizon: `landscape.ini` + `horizon.txt` (the existing Stellarium
+  writer, loose in the site's folder: copy the folder into Stellarium's landscapes folder, or zip it), the skyscapeR
+  `az,alt` CSV (named `horizon-skyscaper.csv`) and `horizon-sources.csv` (one row per azimuth range from
+  `HorizonProfile.Spans`, with the kind, the source's label as recorded, ± range, ± in words and DEM error). There is no
+  separate instrument field in the horizon sources; the label is what the user or the terrain tool recorded, so the
+  column is called `instrument_or_model` and says so. The horizon is the one saved at export; each sightline's
+  `horizon_source` says what was loaded when it was measured, and the README says that.
+- **Methods.** `methods.txt` is `MethodsParagraph.Write` for exactly the bundled sightlines (the survey-set overload for
+  a set), with the app version and ΔT model in force.
+- **Column dictionary that cannot drift.** `CsvDictionary` holds unit and meaning for every column; the README and
+  metadata describe the columns read from the header row of each CSV actually written (files in site folders share one
+  entry), and a test fails when any column array the app writes (`Measurements.CsvBaseColumns`, now an array the header
+  is built from, the method, point, survey-set, photo, sites and horizon-sources columns) has no entry, and when the
+  field log header is not exactly those arrays.
+- **ΔT, said honestly.** The reduction of a sightline to declination is geometric and does not use ΔT; the metadata says
+  so, names the model in force at export, and gives every model's ΔT (and σ) at the first and last sightline. The model
+  in force when a Sun sight was taken is not stored with the sightline, and the README says that too.
+- **Conventions written out.** Azimuth from true north clockwise; apparent altitude; declination of date (the equator at
+  the sightline's time, no precession), refraction removed, no parallax; WGS84; heights above sea level (EGM2008 when the
+  phone converted a GPS height, Android 14+, else possibly ellipsoidal); UT with Julian dates before 1582.
+- **Licence and citation left to her.** The README and metadata say "LICENCE: to be chosen by the author"; the citation
+  is a stub "AstroTool <version> [software]. Author(s), year and URL or DOI: to be completed by the author." No URL is
+  invented.
+- **Personal data.** Nothing is added beyond what was recorded; the README says the phone's maker and model are in the
+  method records (instrument column) and that the photos keep their EXIF (possibly a position), so she checks notes and
+  photos before publishing.
+- **Checksums.** SHA-256 of every other entry, hashed as written (photos while streaming), in `sha256sum` format
+  (hex, two spaces, path), written last; checked by a test against the unzipped bytes.

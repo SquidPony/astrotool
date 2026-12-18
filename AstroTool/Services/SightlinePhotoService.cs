@@ -186,4 +186,24 @@ public sealed class SightlinePhotoService
         await FileTransfer.ShareAsync(title, new[] { path });
         return (path, result!);
     }
+
+    /// <summary>
+    /// As <see cref="ExportBundleAsync"/>, the deposit bundle (<see cref="DepositBundle"/>: sites with their horizons,
+    /// methods, metadata, README and checksums besides the data and photos) as <c>astrotool-export-{stem}.zip</c>.
+    /// </summary>
+    public async Task<(string Path, FieldBundle.Result Result)> ExportDepositAsync(string stem, DepositBundle.Input input)
+    {
+        var photos = SightlinePhotos.All(input.Sightlines);
+        string folder = Folder;
+        var sizes = photos.Select(p => SightlinePhotos.OwnPath(folder, p.File) is { } f && File.Exists(f) ? new FileInfo(f).Length : 0L).ToList();
+        long estimate = await Task.Run(() => DepositBundle.Estimate(input, photos, sizes));
+        if (FieldBundle.Check(estimate) is { } why) throw new InvalidOperationException(why);
+
+        FieldBundle.Result? result = null;
+        string path = await Task.Run(() => ExportFiles.WriteStream(FileSystem.CacheDirectory, stem, "zip", s =>
+            result = DepositBundle.Write(s, input, photos,
+                f => SightlinePhotos.OwnPath(folder, f) is { } p && File.Exists(p) ? File.OpenRead(p) : null)));
+        await FileTransfer.ShareAsync(input.Title, new[] { path });
+        return (path, result!);
+    }
 }

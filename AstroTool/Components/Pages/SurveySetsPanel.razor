@@ -136,6 +136,7 @@
             <option value="csv">CSV</option>
             <option value="geojson">GeoJSON</option>
             <option value="zip">ZIP with photos</option>
+            <option value="deposit">Deposit bundle (ZIP)</option>
         </select>
         <button class="btn-astro" @onclick="() => Export(v)" disabled="@(v.Members.Count == 0 || _busy)">Export set</button>
         <button class="btn-astro" @onclick="() => WriteParagraph(v)">Methods paragraph</button>
@@ -254,6 +255,29 @@
         try
         {
             var site = Site();
+            if (_format == "deposit")
+            {
+                // The ZIP with photos plus sites, horizons, the set's methods paragraph, metadata, README and checksums
+                // (astrotool-export-survey-set-deposit.zip).
+                var members = v.Members.ToList();
+                string? version = AstroTool.Services.SightlineMethodCapture.AppVersion();
+                var data = new[]
+                {
+                    new FieldBundle.DataFile("survey-set.csv", SurveySetExport.ToCsv(v, photoColumns: true)),
+                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow), members)),
+                    new FieldBundle.DataFile("survey-set.kml", FieldData.ToKml(site, members, 5000)),
+                };
+                var input = new DepositBundle.Input($"AstroTool survey set · {v.Set.Name}", "survey set", members, data,
+                    MethodsParagraph.Write(v, version, Astronomy.DeltaTModel), Places.Store?.Sites ?? Array.Empty<SavedSite>(),
+                    version, Astronomy.DeltaTModel, DateTimeOffset.UtcNow, v.Set.Name);
+                var (path, r) = await Photos.ExportDepositAsync("survey-set-deposit", input);
+                string with = $"a deposit bundle of survey set \"{v.Set.Name}\" ({SurveySets.CountLine(v)}) with {r.Photos} {(r.Photos == 1 ? "photo" : "photos")}"
+                    + (r.Missing.Count > 0 ? $"; {r.Missing.Count} photo file(s) missing, listed in photos-missing.txt" : "");
+                _error = r.Missing.Count > 0;
+                _message = (OperatingSystem.IsWindows() ? $"Saved {with}: {Path.GetFileName(path)} in {Path.GetDirectoryName(path)}." : $"Exported {with}.")
+                    + " Its README leaves the licence for you to choose.";
+                return;
+            }
             if (_format == "zip")
             {
                 // CSV, GeoJSON and KML of every member, with their photos (astrotool-export-survey-set-bundle.zip).

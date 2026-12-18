@@ -377,6 +377,13 @@ Sky-view checks assume the default site unless a line names another.
 - Sightline panel › Reduce instrument readings: a target with no V circle at a site with a mixed profile: Save to log; the row's note names the source and the ± matches Horizon sources at that azimuth; Save again: "Already in the log … Not saved again." [needs app]
 - Sightline panel in the free view: Use view centre › Save: the field log row reads "Other (the sky chart's view centre, set by hand: not a measurement)"; type an azimuth over it › Save: the remembered typed kind again. [needs app]
 
+### Deposit bundle (W27, 2026-12-18; DepositBundleTests pass with the whole Core suite; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Deposit bundle")
+- Tools › Field log › Export as "Deposit bundle" › Export: `astrotool-export-field-data-deposit.zip` in the cache; the message says how many sightlines and photos and that the licence is left to choose. Unzip: field-data.csv/.geojson/.kml, methods.txt, sites/sites.csv, a folder per saved site with a horizon (landscape.ini, horizon.txt, horizon-skyscaper.csv, horizon-sources.csv), photos/, metadata.json, README.md, checksums.sha256. `sha256sum -c checksums.sha256` (Git Bash) prints OK for every file. [needs app]
+- Same from Survey sets › a set › "Deposit bundle (ZIP)" › Export set: survey-set.* files, methods.txt is the set's paragraph (rules first), metadata.json has kind "survey set" and the set's name. [needs app]
+- Copy a site folder from the bundle into Stellarium's user landscapes folder (or zip it and use Add/remove landscapes): Stellarium lists the landscape under the site's name and the skyline matches the app's. In R: `h <- read.csv("horizon-skyscaper.csv"); skyscapeR::createHor(h$az, h$alt, alt.unc = 0.5, loc = c(lat, lon, elev))` draws the same skyline. [needs app] [needs Stellarium/R]
+- Settings › Saved sites › Import the bundle's sites/sites.csv: every site is offered as a duplicate of the one it came from (same name within 15 m), and a sightline position with no saved site ("saved_site" no) is offered as new. [needs app]
+- README.md opens readably in a Markdown viewer (GitHub, Zenodo's preview): the column tables render, no row broken by a "|" in a note. [needs app]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -601,6 +608,10 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Instrument readings card with a broken `instrument.session`: the card opens empty with the warning that it was kept aside; typing a value saves a new session; the old text is in the set-aside file. [Tier 2]
 - Restore › Replace from a backup whose sky options differ: the sky layers and my lines change at once; toggle a layer, restart: the restored lines are still there. [Tier 2]
 - Field log › Export CSV with a two-points row: the last ten columns are the points' numbers; open the file in a spreadsheet and in QGIS (Add delimited text, X = point_to_lon_deg, Y = point_to_lat_deg): the foresight lands where it should; western longitudes read as negative numbers. [Tier 2]
+
+### Deposit bundle (W27, 2026-12-18; Android not compiled by this worker; DECISIONS.md "Deposit bundle")
+- Android build compiles with the deposit bundle (FieldLogTransfer, SurveySetsPanel, SightlinePhotoService.ExportDepositAsync). [Tier 3]
+- On the phone: Field log › Deposit bundle › Export opens the share sheet with `astrotool-export-field-data-deposit.zip`; with 30 or more photos it takes no more than a few seconds and the UI stays responsive; save it to Drive and unzip on a PC: `sha256sum -c checksums.sha256` all OK, the photos byte-identical to the app's copies. [Tier 3]
 
 ## Tier 4: needs a source or the owner
 
