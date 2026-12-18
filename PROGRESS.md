@@ -1416,3 +1416,7 @@ AVM metadata; web/ has the pages read).
   Full copy taken 2026-12-18 00:00 at C:/code/astrotool-data-backup/2026-12-18-0000 (after QA runs earlier that
   night: W5 added and removed test lines, the saved-sites migration wrote Data/sites.v1.json; old keys untouched).
   start-app.ps1 now snapshots Settings+Data before each launch; restore with scripts/qa/restore-app-data.ps1.
+- Merged W9 instrument + north type (2d8ed5f) and W10 mixed-source horizons (horizon looked up at the TRUE azimuth
+  in SightlinePanel after the north conversion). 1279 tests pass. IGRF-14 coefficients NOT downloaded (owner's yes
+  needed): magnetic north uses a stated declination until scripts/fetch-igrf14.ps1 is run.
+  Running: W11 sightline photos (.claude/worktrees/w11-photos), W12 night basics (.claude/worktrees/w12-night).
