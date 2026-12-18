@@ -507,7 +507,11 @@ public sealed class SightlinePhotoTests : IDisposable
     }
 }
 
-/// <summary>Tests that use the app's MeasurementStore over the shared in-memory Preferences run one at a time.</summary>
+/// <summary>
+/// Tests that use the shared in-memory Preferences stand-in (the app's MeasurementStore, SkySettings) run one at a time:
+/// SurveySetTests, SightlinePhotoTests, DecanLayerSaveCompatTests, SavedSitesTests. A test that clears or sets
+/// Preferences belongs here; a private lock only guards against its own class.
+/// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class FieldLogStoreCollection
 {

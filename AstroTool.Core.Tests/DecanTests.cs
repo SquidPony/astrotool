@@ -215,10 +215,11 @@ public class DecanTests
 /// The sky option for the decan layer (<c>SkyOptions.EgyptDecans</c>, AstroTool/Services/SkySettings.cs, compiled into
 /// the tests with stand-ins for MAUI Preferences): options saved before it existed load with it off and keep the rest.
 /// </summary>
+[Collection(FieldLogStoreCollection.Name)] // the Preferences stand-in is one shared store: no other test may run alongside
 public class DecanLayerSaveCompatTests
 {
     private const string Key = "sky.options.v1";
-    private static readonly object Gate = new(); // the Preferences stand-in is one shared store
+    private static readonly object Gate = new();
 
     // The shape a build before the decan layer stored (1.18.1: MUL.APIN existed, egyptDecans did not), with
     // non-default values so a lost field shows.
@@ -259,6 +260,7 @@ public class DecanLayerSaveCompatTests
         {
             Preferences.Default.Clear();
             Preferences.Default.Set("sky.defaults.v2", true);
+            int errorsBefore = AstroTool.AppLog.Errors.Count; // other tests may log on purpose (unreadable saves)
             var s = new SkySettings();
             s.Options.EgyptDecans = true;
             s.Save();
@@ -268,7 +270,7 @@ public class DecanLayerSaveCompatTests
             // An older build reads this JSON with System.Text.Json's default for unknown members: skipped, no error.
             Assert.Equal(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Skip,
                 new JsonSerializerOptions(JsonSerializerDefaults.Web).UnmappedMemberHandling);
-            Assert.Empty(AstroTool.AppLog.Errors);
+            Assert.Equal(errorsBefore, AstroTool.AppLog.Errors.Count);
         }
     }
 }

@@ -11,6 +11,7 @@ namespace AstroTool.Core.Tests;
 /// list file's round trip and safety (atomic write, backup, an unreadable file set aside), and site files (KML, CSV)
 /// both ways with the import rules (only adds; same name and place skipped and reported).
 /// </summary>
+[Collection(FieldLogStoreCollection.Name)] // one test clears the shared in-memory Preferences
 public sealed class SavedSitesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "astrotool-sitetest-" + Guid.NewGuid().ToString("N"));
