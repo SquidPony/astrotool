@@ -62,6 +62,14 @@ public static class Measurements
     /// </summary>
     public static string ToCsv(IEnumerable<Measurement> list) => ToCsv(list, Array.Empty<string>(), null);
 
+    /// <summary>The first columns of the field log's CSV, in order (each described in <see cref="CsvDictionary"/>).</summary>
+    public static readonly string[] CsvBaseColumns =
+    {
+        "time_ut", "jd_ut", "site", "latitude_deg", "longitude_deg", "height_m", "azimuth_deg", "azimuth_err_deg",
+        "apparent_altitude_deg", "altitude_err_deg", "declination_deg", "declination_min_deg", "declination_max_deg",
+        "source", "note", "declination_moon_centre_deg", "pressure_hpa", "temperature_c",
+    };
+
     /// <summary>The same CSV with <paramref name="extraColumns"/> after the method columns, each row's cells from
     /// <paramref name="extraCells"/> (quoted as needed here); then the point columns, added last (review 2 #7) so that no
     /// column written before them moves, extras included.</summary>
@@ -69,7 +77,7 @@ public static class Measurements
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
-        sb.AppendLine("time_ut,jd_ut,site,latitude_deg,longitude_deg,height_m,azimuth_deg,azimuth_err_deg,apparent_altitude_deg,altitude_err_deg,declination_deg,declination_min_deg,declination_max_deg,source,note,declination_moon_centre_deg,pressure_hpa,temperature_c,"
+        sb.AppendLine(string.Join(",", CsvBaseColumns) + ","
             + string.Join(",", SightlineMethods.CsvColumns) + (extraColumns.Count > 0 ? "," + string.Join(",", extraColumns) : "")
             + "," + string.Join(",", SightlineMethods.CsvPointColumns));
         foreach (var m in list)

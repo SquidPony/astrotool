@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace AstroTool.Core.Sky;
@@ -40,14 +41,34 @@ public static class FieldBundle
     /// (<see cref="SightlinePhotos.IsOwnFileName"/>); any other is listed as missing and not read.
     /// </summary>
     public static Result Write(Stream output, IReadOnlyList<DataFile> data, IReadOnlyList<SightlinePhoto> photos,
-        Func<string, Stream?> open, string title, DateTimeOffset exportedUtc)
+        Func<string, Stream?> open, string title, DateTimeOffset exportedUtc) =>
+        WriteZip(output, data, photos, open, (packed, missing) =>
+        {
+            var tail = new List<DataFile> { new("README.txt", Readme(title, data, packed, missing, exportedUtc)) };
+            if (missing.Count > 0) tail.Add(MissingList(missing));
+            return tail;
+        }, checksumFile: null);
+
+    /// <summary>photos-missing.txt: the photos the data names whose files were not found.</summary>
+    internal static DataFile MissingList(IReadOnlyList<string> missing) =>
+        new("photos-missing.txt", "Photos named in the data whose files were not on the device when this was exported:\n"
+            + string.Join("\n", missing.Select(m => SightlinePhotos.Folder + "/" + m)) + "\n");
+
+    /// <summary>
+    /// The ZIP: <paramref name="data"/>, then the photos, then the files <paramref name="closing"/> gives once it is known
+    /// which photos were packed and which were missing; with <paramref name="checksumFile"/>, last of all that file, a
+    /// SHA-256 line ("hex  path", as sha256sum writes and checks it) for every other entry, hashed as it is written.
+    /// </summary>
+    internal static Result WriteZip(Stream output, IReadOnlyList<DataFile> data, IReadOnlyList<SightlinePhoto> photos,
+        Func<string, Stream?> open, Func<int, IReadOnlyList<string>, IReadOnlyList<DataFile>> closing, string? checksumFile)
     {
         var missing = new List<string>();
+        var sums = checksumFile != null ? new List<(string Path, string Hex)>() : null;
         int packed = 0;
         long bytes = 0;
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8))
         {
-            foreach (var d in data) Text(zip, d.Name, d.Text);
+            foreach (var d in data) Text(zip, d.Name, d.Text, sums);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in photos)
             {
@@ -56,28 +77,39 @@ public static class FieldBundle
                 if (s == null) { missing.Add(p.File); continue; }
                 using (s)
                 {
-                    var e = zip.CreateEntry(SightlinePhotos.BundlePath(p), CompressionLevel.NoCompression);
+                    string path = SightlinePhotos.BundlePath(p);
+                    var e = zip.CreateEntry(path, CompressionLevel.NoCompression);
                     if (p.TakenUtc is { Year: > 1980 and < 2107 } t) e.LastWriteTime = t;
                     using var w = e.Open();
-                    s.CopyTo(w);
-                    bytes += s.CanSeek ? s.Length : 0;
+                    using var hash = sums != null ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
+                    var buffer = new byte[81920];
+                    int n;
+                    long copied = 0;
+                    while ((n = s.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        w.Write(buffer, 0, n);
+                        hash?.AppendData(buffer, 0, n);
+                        copied += n;
+                    }
+                    bytes += copied;
+                    if (hash != null) sums!.Add((path, Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()));
                 }
                 packed++;
             }
-            Text(zip, "README.txt", Readme(title, data, packed, missing, exportedUtc));
-            if (missing.Count > 0)
-                Text(zip, "photos-missing.txt", "Photos named in the data whose files were not on the device when this was exported:\n"
-                    + string.Join("\n", missing.Select(m => SightlinePhotos.Folder + "/" + m)) + "\n");
+            foreach (var d in closing(packed, missing)) Text(zip, d.Name, d.Text, sums);
+            if (checksumFile != null)
+                Text(zip, checksumFile, string.Concat(sums!.Select(x => x.Hex + "  " + x.Path + "\n")), null);
         }
         return new Result(packed, missing, bytes);
     }
 
-    private static void Text(ZipArchive zip, string name, string text)
+    private static void Text(ZipArchive zip, string name, string text, List<(string, string)>? sums)
     {
         var e = zip.CreateEntry(name, CompressionLevel.Optimal);
         using var w = e.Open();
         var b = new UTF8Encoding(false).GetBytes(text);
         w.Write(b, 0, b.Length);
+        sums?.Add((name, Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant()));
     }
 
     private static string Readme(string title, IReadOnlyList<DataFile> data, int photos, IReadOnlyList<string> missing, DateTimeOffset exportedUtc)

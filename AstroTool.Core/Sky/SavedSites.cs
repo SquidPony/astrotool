@@ -249,7 +249,7 @@ public static class SavedSites
 
     /// <summary>RFC 4180 rows (quoted fields may hold commas, quotes and line breaks); the delimiter is a comma unless
     /// the first line has semicolons and no commas.</summary>
-    internal static List<List<string>> CsvRows(string text)
+    public static List<List<string>> CsvRows(string text)
     {
         text = text.TrimStart('\uFEFF');
         int nl = text.IndexOf('\n');
