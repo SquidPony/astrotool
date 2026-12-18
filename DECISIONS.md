@@ -2,6 +2,55 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 Gyro heading: anchored game rotation vector with an honest drift (feature gap 9)
+Gap report item 9 (`docs/research/feature-gaps-2026-12.md`; `app-survey-2026-12/field-live-platform.md` §6.2: no
+mainstream app falls back when the magnetometer is missing or disturbed). Code: `AstroTool.Core/Sky/GyroHeading.cs`
+(pure maths, `GyroHeadingTests`), `SensorService` (game rotation vector, anchor, hand-over samples), Home's ☉, heading
+panel and live bar, Settings' live-sky card.
+- **Source switch** (`sensor.headingSource`, persisted): Compass (default, as before) / Gyro / Auto. Shown only where
+  Android has a `TYPE_GAME_ROTATION_VECTOR` (gyro + accelerometer, no magnetometer); Windows never shows it. Auto is the
+  compass; while the field check is at Warning it offers the gyro in the live bar (hand-over, ☉ anchor, bearing, Not
+  now); nothing switches on its own. Not now waits until the field is back to "as expected". A phone with a game
+  rotation vector but no compass (no `TYPE_ROTATION_VECTOR`) now gets the live sky, always on the gyro; until it is
+  anchored north is unknown, the chip says "gyro: north not set" and ● refuses to record.
+- **Anchor** = offset between the game frame's azimuth and true azimuth (true = game + offset), for the session only:
+  dropped when the live sky stops, and when the game readings pause for more than 10 s (the app went to the
+  background; the frame may have reset). Ways to anchor: (1) ☉ on the Sun, Moon, a planet or a bright star (the
+  calibration flow; objects are looked for around the heading shown, or, with no usable heading, at the crosshair's
+  altitude within 4° in any azimuth, and the user confirms the name; same refusals for > 70° altitude and tilt; sight
+  sigma as the compass flow); (2) a known bearing: aim, Mark (game azimuth frozen), type the true azimuth and its ±
+  (default ±0.5°, assumed); sigma = sqrt(±² + (aim / cos alt)²); (3) hand-over from the compass: the compass's offset
+  against the game frame is sampled once a second while the field check says "as expected" (raw and shown) and the
+  phone turns under ~10°/s; the hand-over takes the newest sample from at least 5 s before the raw check first left
+  "as expected" (the shown level waits 2.5 s), at most 2 min old, with the compass's own sigma at that moment; (4) Match
+  horizon on a terrain skyline re-anchors (±1.0°, as for the compass). A ☉ anchor also sets the tilt correction (same
+  sensor either way); it never touches the compass correction or its calibration record.
+- **Drift model** (stated, not measured): sigma = sqrt(anchor² + (rate × minutes)² + (1% × |net turn about the
+  vertical since the anchor|)²). Rate = 1.0°/min, an **assumption**: Android publishes no bound for the game rotation
+  vector ("allowed to drift by the same order of magnitude as the gyroscope drifts around the Z axis",
+  source.android.com, sensor types); the Android 16 CDD §7.3.4 only strongly recommends a stationary gyro calibration
+  error under 0.01 rad/s (34°/min) and §7.3.9 high-fidelity sensors under 0.002 rad/s (7°/min) — limits, far above
+  what a phone with working online bias calibration does at rest; apps integrating the gyro during play saw 25–65° in
+  under 10 minutes (Zhou et al., "Use it free", MobiCom 2014). 1% of the turn is an assumed gyro scale error (the CDD's
+  high-fidelity gyro: ≤ 0.2% non-linearity; ordinary phones are not bound). The net turn is the signed twist about the
+  vertical between successive game readings (swing–twist of q_new·q_old⁻¹), so turning back and forth cancels, as a
+  scale error would. When two independent anchors (not hand-overs) are ≥ 2 min apart, the change in offset over the
+  time is shown as a measured drift; it only ever widens the rate (max of assumed and measured), never narrows it
+  (owner question below).
+- **Chip and panel.** The chip reads "gyro ±4°, 4 min since Arcturus" (landmark / compass / skyline for the other
+  anchors), same colour bands; the field-check ⚠ and its toast are left out while the anchored gyro is in use (the field
+  does not affect it). The panel (now "Heading: …") has the Compass/Gyro/Auto switch and the three anchor buttons; its
+  notes give the anchor, the drift so far split into time and turn, the measured drift if any, and "re-anchor".
+- **Sightlines** on the gyro: kind `phone-gyro` ("Phone, gyro heading (no compass)", a phone kind, read-only in the
+  log); `CorrectionSource` = "heading: gyro heading anchored on Arcturus (star sight, ±0.6°) at 2026-12-17 14:03 UT,
+  4.0 min before; drift assumed 1.0°/min plus 1% of 95° turned" (+ tilt origin); magnetic model, declination and
+  compass correction are null (none was used). The azimuth ± is the drift-inclusive sigma. The methods paragraph has
+  its own sentences for them (and the compass ±1/±2° working-figure sentence now only for compass kinds). CSV/KML/
+  GeoJSON columns are unchanged.
+- **Owner questions (defaults applied):** is 1.0°/min a fair drift to assume (default yes; a lower figure only after
+  measuring her phone: anchor on a star, wait 10 min still, anchor again and read the measured drift)? Should a
+  measured drift smaller than the assumption be allowed to narrow the ± (default no)?
+
 ## 2026-12-17 My lines, bearings to places, "Which days?" (feature gaps 11 and 5)
 Layers › My lines (`Components/Sky/MyLinesPanel.razor`, `AstroTool.Core/Sky/SkyLines.cs`, drawn by `drawMyLines` in
 `sky.js`), bearings (`AstroTool.Core/Sky/Geodesy.cs`), Sightline › Which days? (`AstroTool.Core/Sky/WhichDays.cs`).

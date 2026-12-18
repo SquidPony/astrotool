@@ -42,6 +42,21 @@
                 Open the sky view with the live sky on</label>
             <div class="note-dim">The compass is the weak part: ☉ in the live sky calibrates it on the Sun, the Moon, a planet or a bright
                 star in the crosshair, and the live sky shows how far to trust it (tap "compass ±…").</div>
+            @if (Sensors.GyroSupported && Sensors.CompassAvailable)
+            {
+                @* Gyro heading (DECISIONS.md 2026-12-17): only where the phone has a game rotation vector. *@
+                <div class="row">
+                    <select class="astro-input" value="@Sensors.HeadingSource" @onchange="SetHeadingSource" aria-label="Heading from">
+                        <option value="compass">Heading from the compass</option>
+                        <option value="gyro">Heading from the gyro (anchored, drifts)</option>
+                        <option value="auto">Auto: compass, gyro offered when the field is disturbed</option>
+                    </select>
+                </div>
+                <div class="note-dim">Near magnetic rock, metal or a magnetic phone case the compass can be far off. The gyro heading ignores the
+                    magnetic field: anchor it once on an object in the crosshair (☉), on a landmark of known bearing, or on the compass before the
+                    disturbance; its ± then grows with time (assumed @GyroHeading.DriftDegPerMinute.ToString("0.0")° a minute) until you anchor it again.
+                    The anchor lasts while the live sky is on.</div>
+            }
             <CompassDetails />
             <div class="note-dim">Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
             <div class="row">
@@ -537,6 +552,8 @@
     }
 
     private string? _sensorMessage;
+
+    private void SetHeadingSource(ChangeEventArgs e) => Sensors.HeadingSource = e.Value?.ToString() ?? "compass";
 
     private void SetLiveMode(ChangeEventArgs e)
     {
