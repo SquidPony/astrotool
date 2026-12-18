@@ -174,6 +174,27 @@ public sealed class SiteStore
         }
     }
 
+    /// <summary>A copy of the whole list as kept (sites and which is current), for a backup.</summary>
+    public SiteBook Snapshot()
+    {
+        lock (_gate) return new SiteBook { Format = _book.Format, CurrentId = _book.CurrentId, Sites = _book.Sites.ToList() };
+    }
+
+    /// <summary>Put a whole list in place of this one (a restore from backup; the caller keeps the old list to put back).
+    /// Sites without an id get one; a current id that names no site is dropped. Saved before it returns.</summary>
+    public void ReplaceAll(SiteBook book)
+    {
+        ArgumentNullException.ThrowIfNull(book);
+        lock (_gate)
+        {
+            var sites = (book.Sites ?? new()).Where(s => s != null).Select(s => string.IsNullOrWhiteSpace(s.Id) ? s with { Id = SavedSite.NewId() } : s).ToList();
+            var previous = _book;
+            _book = new SiteBook { Format = book.Format, CurrentId = sites.Any(s => s.Id == book.CurrentId) ? book.CurrentId : null, Sites = sites };
+            try { SaveLocked(); }
+            catch { _book = previous; throw; }
+        }
+    }
+
     private void SaveLocked()
     {
         string json = JsonSerializer.Serialize(_book, Json);
