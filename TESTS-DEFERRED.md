@@ -312,11 +312,21 @@ Sky-view checks assume the default site unless a line names another.
 - Search: "Roman" lists the six; "Orion Nebula" lists M42 first and "Roman: Orion Nebula" after it; "Roman Orion" opens the Roman entry; choosing one with the layer off draws only that frame. [needs app] (Core search tests pass.)
 - Settings → credits shows the new NASA/STScI sentence for Roman, and the layer's checkbox reads "Famous deep looks (Hubble, Webb, Roman…)" without wrapping badly at 360 px. [needs app]
 
+### Calendars card (2026-12-17; CalendarConverterTests pass; checked on Windows: sky's date, typed Julian/Long Count/Hebrew/Roman entries, Bennett, Sothic at Alexandria 139 CE)
+- Tools › Calendars, Enter a date › Islamic: 1 Ramadan 1447 converts, and the Civil/Astronomical chips move the result by one day.
+- Tools › Calendars, Enter a date › Egyptian civil: Nabonassar 887, Thoth 1 gives 20 Jul 139; epagomenal day 6 is refused with a message.
+- Tools › Calendars, "Set the sky to this day" on a BCE date: the sky opens on that day at the same clock time, and the card (back on Tools) shows that day under "The sky's date".
+- Tools › Calendars, Maya "Other value…" correlation: type 584280; the line names it "custom" and the dates move by three days.
+- Tools › Calendars, the "Lunar crescent" link scrolls to the crescent card.
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
 2026-12-11 night run on 1.18.0 (S24 Ultra, lying in landscape on the charger, 892×412 CSS px, so no portrait/narrow-screen checks; release WebView not debuggable, so no CDP):
 numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[needs owner]" = the phone must be held, moved, turned upright or taken offline.
+
+### Calendars card (2026-12-17)
+- Phone (portrait, about 390 px wide): the Calendars card's entry row wraps without clipping (Long Count: five boxes and the era select), and the chips and Compute button are at least 40 px tall.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
 - Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows). [2026-12-11 phone: first full sky 0.70 s after page load, firstFrame 0.89–0.96 s after process start; the fetch order needs devtools, which the release WebView does not allow]
