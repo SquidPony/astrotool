@@ -92,7 +92,7 @@ public static class BackupWriter
         : $"The backup would be about {Mb(estimatedBytes)} MB, more than the {Mb(maxBytes)} MB a backup file may be. " +
           "Export the field log with its photos in parts (by survey set) from Tools › Field log, and tell the developer.";
 
-    internal static string Mb(long b) => (b / (1024.0 * 1024.0)).ToString(b < 10L * 1024 * 1024 ? "0.0" : "0", Inv);
+    public static string Mb(long b) => (b / (1024.0 * 1024.0)).ToString(b < 10L * 1024 * 1024 ? "0.0" : "0", Inv);
 
     /// <summary>Count what a snapshot holds (also used for the restore preview).</summary>
     public static BackupCounts Count(BackupSnapshot s)
