@@ -221,11 +221,12 @@
         catch (Exception ex) { AppLog.Error("InstrumentReduction", ex); _problems.Add("Could not reduce: " + ex.Message); }
     }
 
-    // The target's apparent altitude: from its vertical reading, else the loaded horizon profile at its azimuth.
+    // The target's apparent altitude: from its vertical reading, else the loaded horizon profile at its true azimuth with
+    // the ± and name of the source in force there (review 2026-12-18 #3).
     private (double Alt, double Err, string? Note)? AltitudeOf(ReducedTarget t)
     {
         if (t.ApparentAltitudeDeg is { } a) return (a, Math.Abs(S.AltErrDeg), null);
-        if (Astronomy.Horizon is { } hp) return (hp.AltitudeAt(t.TrueAzimuthDeg), 0.2, "altitude from the horizon profile");
+        if (Astronomy.Horizon is { } hp) return InstrumentReduction.AltitudeFromProfile(hp, t.TrueAzimuthDeg);
         return null;
     }
 
@@ -247,6 +248,17 @@
         string note = Name(t) + (alt.Note is { } n ? $" ({n})" : "");
         var m = Measurements.Reduce(r.Sights[0].Sight.Time, Astronomy.Where, Astronomy.Location.Name ?? "", t.TrueAzimuthDeg, alt.Alt,
             t.ErrDeg, alt.Err, "instrument, Sun-sight reduction", note, method: method);
+        // Pressing Save twice (or again after reopening the panel) must not log the same reduction twice: same first sight
+        // time and true azimuth (FieldData.SameSighting), also from a Sun-sight reduction.
+        if (Log.Items.FirstOrDefault(x => x.Method?.Reduction != null && FieldData.SameSighting(x, m)) is { } dup)
+        {
+            bool same = Math.Abs(dup.ApparentAltitudeDeg - m.ApparentAltitudeDeg) < 1e-9 && Math.Abs(dup.AltitudeErrDeg - m.AltitudeErrDeg) < 1e-9
+                && Math.Abs(dup.AzimuthErrDeg - m.AzimuthErrDeg) < 1e-9;
+            await OnSaved.InvokeAsync(same
+                ? $"Already in the log: {Name(t)} at az {dup.AzimuthDeg:F3}° from this set-up. Not saved again."
+                : $"Not saved: {Name(t)} from this set-up is already in the log (az {dup.AzimuthDeg:F3}°, alt {dup.ApparentAltitudeDeg:F2}° ± {dup.AltitudeErrDeg:0.###}°). To replace it, delete or edit that sightline in the field log first.");
+            return;
+        }
         Log.Add(m);
         await OnSaved.InvokeAsync($"Saved {Name(t)}: az {t.TrueAzimuthDeg:F3}° true ± {t.ErrDeg:0.000}°, alt {alt.Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log).");
     }

@@ -187,4 +187,25 @@ public class GyroHeadingTests
         // The ordinary search still finds it from its own direction.
         Assert.Contains(SkyCalibration.Candidates(t, where, pick.AzimuthDeg + 1, pick.AltitudeDeg), c => c.Id == pick.Id);
     }
+    // Review 2026-12-18 #8: the σ grows without bound (3 h at 1°/min is 180°); it is capped for display and recording,
+    // a sightline is refused above 25°, and an old row with a larger σ still imports.
+    [Fact]
+    public void A_drifted_gyro_is_capped_refuses_to_record_and_old_rows_still_import()
+    {
+        var a = new GyroAnchor(T0, "star sight", "Arcturus", 100, 0.6);
+        var fresh = GyroHeading.Estimate(a, T0 + 5 * 60_000, 30, null);
+        Assert.Null(GyroHeading.RecordRefusal(fresh.SigmaDeg));
+        var late = GyroHeading.Estimate(a, T0 + 30 * 60_000, 30, null);
+        Assert.InRange(late.SigmaDeg, 25, 31);
+        Assert.Contains("re-anchor", late.Label);
+        Assert.StartsWith("Not recorded: the gyro heading has drifted to about ±30°", GyroHeading.RecordRefusal(late.SigmaDeg));
+        var hours = GyroHeading.Estimate(a, T0 + 5 * 3_600_000, 720, new MeasuredDrift(40, 4));
+        Assert.Equal(GyroHeading.MaxSigmaDeg, hours.SigmaDeg);
+        Assert.NotNull(GyroHeading.RecordRefusal(double.NaN));
+
+        // A row recorded before the cap, with σ > 180°, still passes the import check.
+        var old = Measurements.Reduce(new SkyTime(9473.25), new GeoLocation(58.197, -6.745, 40), "Callanish", 100, 1, 250, 0.5, "phone gyro", "");
+        Assert.Null(FieldData.Check(old));
+        Assert.Equal("uncertainty out of range", FieldData.Check(old with { AzimuthErrDeg = -1 }));
+    }
 }

@@ -8,6 +8,11 @@
    as KML or CSV. Core: AstroTool.Core/Sky/SavedSites.cs, AstroTool.Core/Services/SiteStore.cs. *@
 <div class="sites" id="saved-sites">
     <div class="sites-head">Saved sites (@Places.Sites.Count)</div>
+    @foreach (var problem in Places.SiteLoadProblems)
+    {
+        @* Review 2026-12-18 #7: shown here, not only in the app log. The set-aside file is next to the site file in the app's data folder. *@
+        <div class="note err" role="alert">⚠ @problem</div>
+    }
     @if (Places.Store == null)
     {
         <div class="note err">The site list cannot be opened on this device; the place above is still kept as your site.</div>

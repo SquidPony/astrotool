@@ -9,6 +9,16 @@
 @* The field log's sightlines inside the Tools page's Field log card: tap one to edit its note, ± and (for typed ones)
    how it was measured, and to add or view its photos; tick some and write a methods paragraph for a paper. Core:
    Measurements, SightlineMethod, MethodsParagraph, SightlinePhotos (files: Services/SightlinePhotoService). *@
+@* Review 2026-12-18 #6: a log, survey-set book or photo list that could not be read (and was set aside), and any save that
+   failed, are shown here, not only written to the app log. *@
+@foreach (var n in Log.Notices)
+{
+    <div class="note err" role="alert">⚠ @n</div>
+}
+@if (Log.SaveError is { } saveError)
+{
+    <div class="note err" role="alert">⚠ @saveError</div>
+}
 @foreach (var m in Log.Items.AsEnumerable().Reverse().Take(30))
 {
     var mm = m;
@@ -341,7 +351,8 @@
     private async Task SaveEdit()
     {
         if (_editing is not { } original) return;
-        if (!double.IsFinite(_azErr) || !double.IsFinite(_altErr) || _azErr < 0 || _altErr < 0 || _azErr > 180 || _altErr > 90)
+        // An older gyro row may hold an azimuth ± over 180° (review 2026-12-18 #8): its note can still be edited.
+        if (!double.IsFinite(_azErr) || !double.IsFinite(_altErr) || _azErr < 0 || _altErr < 0 || (_azErr > 180 && _azErr != original.AzimuthErrDeg) || _altErr > 90)
         { _editError = "The ± values must be 0–180° (azimuth) and 0–90° (altitude)."; return; }
         var edited = original with { Note = _note.Trim() };
         if (edited.AzimuthErrDeg != _azErr || edited.AltitudeErrDeg != _altErr) edited = Measurements.WithErrors(edited, _azErr, _altErr);

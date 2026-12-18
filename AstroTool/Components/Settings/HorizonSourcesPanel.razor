@@ -159,10 +159,11 @@
         if (Astronomy.Horizon is not { } hp || index >= hp.Layers.Count) return;
         var l = hp.Layers[index];
         var next = hp.WithoutLayer(index);
-        Places.SetHorizon(next);
+        string? aside = Places.SetHorizon(next);
         _error = false;
-        _message = next == null ? "Removed the only source: the horizon is level now."
-            : $"Removed {HorizonLayer.KindName(l.Kind)} source" + (index == 0 && next.Layers.Count > 0 ? "; the next source is the base now, interpolated all round." : ".");
+        _message = (next == null ? "Removed the only source: the horizon is level now."
+            : $"Removed {HorizonLayer.KindName(l.Kind)} source" + (index == 0 && next.Layers.Count > 0 ? "; the next source is the base now, interpolated all round." : "."))
+            + (aside != null ? " " + aside : "");
         await Saved.InvokeAsync();
     }
 }

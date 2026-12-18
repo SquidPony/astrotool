@@ -169,9 +169,8 @@
     {
         try
         {
-            int kept = Terrain.Save();
-            _message = $"Saved {Terrain.Result!.Profile.Points.Count} points as the horizon for {Astronomy.Location.Name}."
-                + (kept > 0 ? $" {kept} measured source{(kept == 1 ? " was" : "s were")} kept on top of it (Horizon sources)." : "");
+            string kept = Terrain.Save();
+            _message = $"Saved {Terrain.Result!.Profile.Points.Count} points as the horizon for {Astronomy.Location.Name}." + kept;
             await Saved.InvokeAsync();
         }
         catch (Exception ex) { _message = ex.Message; }

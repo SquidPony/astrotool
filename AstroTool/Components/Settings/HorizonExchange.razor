@@ -105,12 +105,12 @@
     {
         if (_import is not { } imp) return;
         // Measured sources already on the site's profile stay on top of the imported skyline.
-        int kept = 0;
+        IReadOnlyList<HorizonLayer> kept = Array.Empty<HorizonLayer>();
         var profile = Astronomy.Horizon is { } current ? current.WithBase(imp.Profile, out kept) : imp.Profile;
-        Places.SetHorizon(profile);
+        string? aside = Places.SetHorizon(profile);
         _import = null;
         _error = false;
-        _message = $"Saved {imp.Profile.Points.Count} points for {PlaceName}." + (kept > 0 ? $" {kept} measured source{(kept == 1 ? " was" : "s were")} kept on top (Settings › Horizon sources)." : "");
+        _message = $"Saved {imp.Profile.Points.Count} points for {PlaceName}." + HorizonSources.KeptText(kept) + (aside != null ? " " + aside : "");
         await Saved.InvokeAsync();
     }
 

@@ -33,13 +33,15 @@ public class SensorService : IDisposable
     }
 
     /// <summary>Set all three corrections (from a horizon match) and apply them from the next reading. A heading left
-    /// as it was keeps its own origin (a level horizon corrects tilt and roll only).</summary>
+    /// as it was keeps its own origin (a level horizon corrects tilt and roll only); so do a tilt and roll left as they
+    /// were (a sight too low to set the tilt passes the current one back: SkyCalibration.TiltOriginChanges).</summary>
     public void SetCorrections(double heading, double altitude, double roll, string origin = "horizon match")
     {
         if (heading != HeadingCorrection || heading == 0) SetHeadingCorrection(heading, origin);
+        bool tiltOrigin = SkyCalibration.TiltOriginChanges(AltitudeCorrection, RollCorrection, altitude, roll);
         AltitudeCorrection = _altCorrection = altitude;
         RollCorrection = _rollCorrection = roll;
-        TiltCorrectionOrigin = Origin(altitude == 0 && roll == 0 ? 0 : 1, origin);
+        if (tiltOrigin) TiltCorrectionOrigin = Origin(altitude == 0 && roll == 0 ? 0 : 1, origin);
     }
 
     public void ResetCorrections()

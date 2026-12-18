@@ -59,6 +59,10 @@ public class LocationService
 
     public IReadOnlyList<SavedSite> Sites => Store?.Sites ?? Array.Empty<SavedSite>();
 
+    /// <summary>Problems met when the site list was opened (its file set aside, the backup copy used), for Settings ›
+    /// Saved sites; empty normally.</summary>
+    public IReadOnlyList<string> SiteLoadProblems => Store?.LoadProblems ?? Array.Empty<string>();
+
     /// <summary>The current saved site (the observer's own), whether or not a guest place is shown just now.</summary>
     public SavedSite? CurrentSite => Store?.Current;
 
@@ -94,6 +98,7 @@ public class LocationService
         }
         _home = _guest = null;
         _homeHorizon = null;
+        PendingGps = null; // another site chosen: a GPS question still open is answered
         var loc = site.ToLocation();
         _astro.Location = loc;
         SkySettings.Store(Key, loc);
@@ -241,9 +246,12 @@ public class LocationService
 
     /// <summary>Save (or clear, with null) the measured horizon for the place shown, with where it came from
     /// (<paramref name="source"/>, else the profile's own <see cref="HorizonProfile.Source"/>, else typed): into the
-    /// current saved site when that is the place shown, and under the place's position as before.</summary>
-    public void SetHorizon(HorizonProfile? profile, string? source = null)
+    /// current saved site when that is the place shown, and under the place's position as before. When the profile it
+    /// replaces held measured points the new one does not keep, that profile is first copied to a file in the app's data
+    /// folder (<see cref="SetAsideFolder"/>); the returned note says where (null when nothing was set aside).</summary>
+    public string? SetHorizon(HorizonProfile? profile, string? source = null)
     {
+        string? note = KeepReplacedSurvey(_astro.Horizon, profile is { } np ? np.WithSource(source ?? np.Source ?? SightlineMethods.TypedHorizon) : null);
         if (profile == null) { Preferences.Default.Remove(HorizonKey); Preferences.Default.Remove(HorizonSourceKey); }
         else
         {
@@ -262,6 +270,50 @@ public class LocationService
             catch (Exception ex) { AppLog.Error("LocationService.SetHorizon", ex); }
         }
         _astro.Horizon = profile;
+        return note;
+    }
+
+    /// <summary>Folder in the app's data directory where replaced horizon surveys are kept (never deleted by the app).</summary>
+    public static string SetAsideFolder => Path.Combine(FileSystem.AppDataDirectory, "set-aside");
+
+    // A survey's points are the one thing in a horizon that cannot be computed again: keep a copy of a profile that held
+    // measured points before it is replaced by one without them (beyond sites.v1.json.bak, which the next save rotates).
+    private string? KeepReplacedSurvey(HorizonProfile? old, HorizonProfile? replacement)
+    {
+        try
+        {
+            var lost = HorizonSources.MeasuredLost(old, replacement);
+            if (lost.Count == 0) return null;
+            var l = _astro.Location;
+            var now = DateTime.UtcNow;
+            string path = SetAside.Write(SetAsideFolder, "horizon-" + HorizonFiles.Slug(l.Name ?? "place"), "txt",
+                HorizonSources.SetAsideText(old!, l.Name, l.Latitude, l.Longitude, now), now);
+            AppLog.Info($"Horizon: the replaced profile held {lost.Count} measured source(s); kept as {path}");
+            return $"The profile it replaced held measured points; a copy was kept in the app's data folder as set-aside/{Path.GetFileName(path)}.";
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("LocationService.KeepReplacedSurvey", ex);
+            return "The profile it replaced held measured points, and a copy could not be kept (" + ex.Message + ").";
+        }
+    }
+
+    /// <summary>A GPS fix near a saved site but not at it, waiting for "use that site" or "add a new site here".</summary>
+    public sealed record GpsChoice(SavedSite Near, double DistanceM, ObserverLocation Fix);
+
+    /// <summary>Set when the last GPS fix was near a saved site but not at it (<see cref="ResolveGps"/> answers it); null
+    /// otherwise.</summary>
+    public GpsChoice? PendingGps { get; private set; }
+
+    /// <summary>Answer <see cref="PendingGps"/>: switch to the saved site, or add the fix as a new site and use it. Returns
+    /// what was done, for the message; null when nothing was pending.</summary>
+    public string? ResolveGps(bool useSaved)
+    {
+        if (PendingGps is not { } p) return null;
+        PendingGps = null;
+        if (useSaved && UseSite(p.Near.Id)) return $"Using your saved site \"{p.Near.Name}\" ({p.DistanceM:F0} m from the fix).";
+        Set(p.Fix);
+        return "Added your GPS position as a new site; rename it in the list below.";
     }
 
     /// <summary>Ask for a GPS fix and use it (with the device's time zone). Returns false with <see cref="ErrorMessage"/> set on failure.</summary>
@@ -270,6 +322,7 @@ public class LocationService
         IsLoading = true;
         ErrorMessage = null;
         GpsNote = null;
+        PendingGps = null;
         try
         {
             var status = await MainThread.InvokeOnMainThreadAsync(async () =>
@@ -290,18 +343,7 @@ public class LocationService
             if (height is { } hE && fix.AltitudeReferenceSystem == AltitudeReferenceSystem.Ellipsoid)
                 height = await SeaLevelHeightAsync(fix.Latitude, fix.Longitude, hE);
 #endif
-            // Standing at a saved site (within the fix's stated accuracy, at least 30 m): switch to it, keeping its name,
-            // height and horizon, rather than adding a near copy each time.
-            double near = Math.Max(30, fix.Accuracy ?? 0);
-            var close = Sites.Select(s => (Site: s, D: SavedSites.DistanceM(s.Latitude, s.Longitude, fix.Latitude, fix.Longitude)))
-                .Where(x => x.D <= near).OrderBy(x => x.D).FirstOrDefault();
-            if (close.Site is { } at)
-            {
-                UseSite(at.Id);
-                GpsNote = $"You are {close.D:F0} m from your saved site \"{at.Name}\"; using it.";
-                return true;
-            }
-            Set(new ObserverLocation
+            var here = new ObserverLocation
             {
                 Latitude = fix.Latitude,
                 Longitude = fix.Longitude,
@@ -309,7 +351,25 @@ public class LocationService
                 Name = $"GPS {fix.Latitude:F4}°, {fix.Longitude:F4}°" + (fix.Accuracy is { } a ? $" (±{a:F0} m)" : ""),
                 TimeZoneId = TimeZoneInfo.Local.Id,
                 HorizontalAccuracyM = fix.Accuracy,
-            });
+            };
+            // Standing at a saved site (within 15 m, or the fix's accuracy if smaller): switch to it, keeping its name,
+            // height and horizon, rather than adding a near copy each time. A site a little further off (an outlier stone
+            // tens of metres from the main one) is not taken silently: ask (review 2026-12-18 #5).
+            var match = SavedSites.MatchGps(Sites, fix.Latitude, fix.Longitude, fix.Accuracy);
+            if (match.At is { } at)
+            {
+                UseSite(at.Id);
+                GpsNote = $"You are {match.DistanceM:F0} m from your saved site \"{at.Name}\"; using it.";
+                return true;
+            }
+            if (match.Near is { } near)
+            {
+                PendingGps = new GpsChoice(near, match.DistanceM, here);
+                GpsNote = $"Your saved site \"{near.Name}\" is {match.DistanceM:F0} m away" +
+                          (fix.Accuracy is { } acc ? $" (this fix ±{acc:F0} m)" : "") + ". Use it, or add a new site here?";
+                return true;
+            }
+            Set(here);
             GpsNote = "Added your GPS position as a new site; rename it in the list below.";
             return true;
         }

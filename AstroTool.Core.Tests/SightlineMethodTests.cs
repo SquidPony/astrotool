@@ -266,7 +266,49 @@ public class SightlineMethodTests
         Assert.Contains("No compass or tilt correction (Sun sight or skyline match) was in use.", p);
         Assert.Contains("Horizon profile loaded in the app at the site: not recorded.", p);
         Assert.Contains("The AstroTool version that recorded the sightlines was not recorded. This paragraph was written by AstroTool (version not known),", p);
-        Assert.Contains("±2.0° without one", p);
+        // Review 2026-12-18 #2: what was recorded, not a fixed figure the app may not have used.
+        Assert.Contains("For the sightline read with the phone's compass the azimuth ± recorded with it is ±2.0°. For one sightline the AstroTool version was not recorded, so whether its ± is the live estimate or a fixed figure is not known.", p);
+        Assert.DoesNotContain("without one", p);
+    }
+
+    // Review 2026-12-18 #2: phone sightlines record the live heading σ (compass trust) or the gyro's drift model; the
+    // paragraph gives the recorded range and the model, and keeps an older version's fixed figure apart.
+    [Fact]
+    public void Paragraph_states_the_recorded_phone_uncertainty_and_its_model()
+    {
+        Measurement Compass(double azErr, string? version, double ut) => Measurements.Reduce(new SkyTime(ut), Callanish, "Callanish", 180.5, 0.62, azErr, 0.5,
+            "phone sensor", "", null, null, PhoneSun() with { AppVersion = version });
+        var gyroMethod = SightlineMethods.ForPhone("Google Pixel 8", null, 0, 0, null, 0, null, SightlineMethods.PositionGps, 4.2,
+            SightlineMethods.NoHorizon, "1.24.0", "anchored on Arcturus (star sight, ±0.5°) 3 min before");
+        var gyro = Measurements.Reduce(new SkyTime(9473.4), Callanish, "Callanish", 100, 1, 3.2, 0.5, "phone gyro", "", null, null, gyroMethod);
+
+        var live = new[] { Compass(9.8, "1.24.0", 9473.25), Compass(4.2, "1.24.0", 9473.3) };
+        string p = MethodsParagraph.Write(live, "1.24.0", DeltaTModel.EspenakMeeus);
+        Assert.Contains("For all 2 sightlines read with the phone's compass the azimuth ± recorded with each is ±4.2°–9.8°. From AstroTool 1.23.0 on it is the app's live estimate", p);
+        Assert.Contains("±5°, ±10°, ±20° or ±30° by its magnetometer accuracy status", p);
+        Assert.Contains("grows from 25% to all of it over 120 minutes", p);
+        Assert.Contains("The apparent altitude ± of the phone readings (±0.5°) is a working figure", p);
+        foreach (var fixedFigure in new[] { "after a compass correction", "without one", "AstroTool sets ±" })
+            Assert.DoesNotContain(fixedFigure, p);
+
+        var mixed = new[] { Compass(9.8, "1.24.0", 9473.25), Compass(2.0, "1.22.3", 9473.3), Compass(1.0, null, 9473.35), gyro };
+        p = MethodsParagraph.Write(mixed, "1.24.0", DeltaTModel.EspenakMeeus);
+        Assert.Contains("For the 3 sightlines read with the phone's compass the azimuth ± recorded with each is ±1.0°–9.8° (±9.8° for the one sightline recorded by AstroTool 1.23.0 or later).", p);
+        Assert.Contains("; for one sightline recorded by an earlier version it is a fixed working figure that version set (±2.0°), not the live estimate; for one sightline the AstroTool version was not recorded", p);
+        Assert.Contains("For the one sightline read with the gyro heading the azimuth ± recorded with it is ±3.2°, the drift model above at the moment of recording.", p);
+    }
+
+    // Review 2026-12-18 #9: a sightline copied from the chart's view centre (panned by hand) says it is not a measurement.
+    [Fact]
+    public void A_chart_view_centre_is_labelled_as_not_a_measurement()
+    {
+        var method = SightlineMethods.ForTyped(SightlineMethods.Other, SightlineMethods.ChartViewCentre, SightlineMethods.PositionTyped, null,
+            SightlineMethods.NoHorizon, "1.24.0");
+        var m = Measurements.Reduce(new SkyTime(9473.25), Callanish, "Callanish", 120, 1, 0.5, 0.2, "sky chart view centre", "", null, null, method);
+        Assert.False(SightlineMethods.IsPhone(method.Kind));
+        Assert.Contains("not a measurement", SightlineMethods.Summary(method));
+        Assert.Contains("obtained by another method (the sky chart's view centre, set by hand: not a measurement)",
+            MethodsParagraph.Write(new[] { m }, "1.24.0", DeltaTModel.EspenakMeeus));
     }
 
     [Fact]

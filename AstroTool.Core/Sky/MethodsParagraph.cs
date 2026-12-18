@@ -53,9 +53,8 @@ public static class MethodsParagraph
         // ---- uncertainties
         string az = Range(list.Select(m => m.AzimuthErrDeg)), alt = Range(list.Select(m => m.AltitudeErrDeg));
         string unc = $"Stated uncertainties are ±{az} in azimuth and ±{alt} in apparent altitude; each declination range is the extreme of the nine combinations of azimuth and altitude at their stated value and at ± their uncertainty.";
-        if (list.Any(m => m.Method?.Kind is SightlineMethods.PhoneSensor or SightlineMethods.PhoneSunCalibrated))
-            unc += $" For phone readings AstroTool sets ±{SightlineMethods.PhoneCorrectedAzErrDeg:0.0}° in azimuth after a compass correction, ±{SightlineMethods.PhoneUncorrectedAzErrDeg:0.0}° without one, and ±{SightlineMethods.PhoneAltErrDeg:0.0}° in altitude: working figures for a phone's sensors, not a measured scatter.";
         s.Add(unc);
+        s.AddRange(PhoneUncertaintySentences(list, n));
 
         // ---- reduction and software
         var atm = list.GroupBy(m => (P: Math.Round(m.PressureHPa), T: Math.Round(m.TemperatureC))).ToList();
@@ -206,6 +205,60 @@ public static class MethodsParagraph
                 break;
         }
     }
+
+    /// <summary>The first version whose phone sightlines record the live heading estimate as their azimuth ± (the
+    /// compass trust pack, DECISIONS.md 2026-12-17); earlier ones recorded a fixed working figure.</summary>
+    public static readonly Version LiveHeadingSigmaSince = new(1, 23, 0);
+
+    // How the phone readings' ± came about (review 2026-12-18 #2): the azimuth ± recorded with each sightline is the live
+    // heading estimate (compass) or the drift model (gyro), so state the recorded range and the model, never a fixed figure.
+    private static IEnumerable<string> PhoneUncertaintySentences(IReadOnlyList<Measurement> list, int n)
+    {
+        var compass = list.Where(m => KindGroup(m.Method) == 0).ToList();
+        var gyro = list.Where(m => KindGroup(m.Method) == 1).ToList();
+        if (compass.Count == 0 && gyro.Count == 0) yield break;
+        string Of(List<Measurement> g, string what) => g.Count == n ? (n == 1 ? $"the sightline {what}" : $"all {n} sightlines {what}") : $"the {Count(g.Count, "sightline")} {what}";
+
+        if (compass.Count > 0)
+        {
+            var old = compass.Where(m => ParseVersion(m.Method?.AppVersion) is { } v && v < LiveHeadingSigmaSince).ToList();
+            int unknown = compass.Count(m => ParseVersion(m.Method?.AppVersion) == null);
+            var live = compass.Where(m => ParseVersion(m.Method?.AppVersion) is { } v && v >= LiveHeadingSigmaSince).ToList();
+            var text = new StringBuilder();
+            text.Append($"For {Of(compass, "read with the phone's compass")} the azimuth ± recorded with {(compass.Count == 1 ? "it" : "each")} is ±{Range(compass.Select(m => m.AzimuthErrDeg))}");
+            if (live.Count > 0)
+            {
+                text.Append(live.Count == compass.Count ? "" : $" (±{Range(live.Select(m => m.AzimuthErrDeg))} for the {Count(live.Count, "sightline")} recorded by AstroTool {LiveHeadingSigmaSince.ToString(3)} or later)");
+                text.Append($". From AstroTool {LiveHeadingSigmaSince.ToString(3)} on it is the app's live estimate of the heading's one-sigma uncertainty at the moment of recording, a stated model and not a measured scatter: " +
+                            $"the phone's own heading accuracy (or, when it gives none, ±{Deg0(HeadingQualityModel.StatusSigmaDeg(3))}, ±{Deg0(HeadingQualityModel.StatusSigmaDeg(2))}, ±{Deg0(HeadingQualityModel.StatusSigmaDeg(1))} or ±{Deg0(HeadingQualityModel.StatusSigmaDeg(0))} by its magnetometer accuracy status), " +
+                            "widened to the heading error a local magnetic disturbance could cause when the measured field differs from the World Magnetic Model's, " +
+                            "combined in quadrature with the model's declination uncertainty at the site (NOAA's WMM error model); " +
+                            $"after a sight on the Sun, the Moon, a planet, a bright star or a terrain skyline, the smaller of that and the sight's own ± combined with a share of the sensor's error that grows from {(HeadingQualityModel.CalibrationFloorShare * 100).ToString("0", Inv)}% to all of it over {HeadingQualityModel.CalibrationFadeMinutes.ToString("0", Inv)} minutes " +
+                            $"(a calibration over {HeadingQualityModel.StaleHours.ToString("0", Inv)} h old, made over {HeadingQualityModel.StaleDistanceKm.ToString("0", Inv)} km away or under a field changed by over {(HeadingQualityModel.StaleFieldFraction * 100).ToString("0", Inv)}% is not counted)");
+            }
+            if (old.Count > 0)
+                text.Append($"{(live.Count > 0 ? "; for" : ". For")} {Count(old.Count, "sightline")} recorded by an earlier version it is a fixed working figure that version set (±{Range(old.Select(m => m.AzimuthErrDeg))}), not the live estimate");
+            if (unknown > 0)
+                text.Append($"{(live.Count > 0 || old.Count > 0 ? "; for" : ". For")} {Count(unknown, "sightline")} the AstroTool version was not recorded, so whether {(unknown == 1 ? "its ± is" : "their ± is")} the live estimate or a fixed figure is not known");
+            text.Append('.');
+            yield return text.ToString();
+        }
+        if (gyro.Count > 0)
+            yield return $"For {Of(gyro, "read with the gyro heading")} the azimuth ± recorded with {(gyro.Count == 1 ? "it" : "each")} is ±{Range(gyro.Select(m => m.AzimuthErrDeg))}, the drift model above at the moment of recording.";
+        var phone = compass.Concat(gyro).ToList();
+        yield return $"The apparent altitude ± of the phone readings (±{Range(phone.Select(m => m.AltitudeErrDeg))}) is a working figure for a phone's tilt sensor, not a measured scatter.";
+    }
+
+    private static Version? ParseVersion(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return null;
+        // "1.24.0", "1.24.0-beta", "1.24.0+abc": the numeric part.
+        int end = 0;
+        while (end < v.Length && (char.IsAsciiDigit(v[end]) || v[end] == '.')) end++;
+        return Version.TryParse(v[..end].TrimEnd('.'), out var r) ? r : null;
+    }
+
+    private static string Deg0(double d) => d.ToString("0", Inv) + "°";
 
     // Typed azimuths read against magnetic or grid north, and how they were turned to true (feature-gaps item 8).
     private static IEnumerable<string> NorthSentences(IReadOnlyList<Measurement> list, int n)

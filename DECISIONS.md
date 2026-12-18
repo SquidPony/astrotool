@@ -3139,3 +3139,73 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **Last backup.** `backup.last.v1` notes when, the counts and each sightline's key; Settings shows the date and, when
   sightlines were recorded or imported since, how many are not in it. "Written" means written, checked and offered to the
   share sheet: the app cannot know where she saved it.
+
+## 2026-12-18: Review fixes (docs/research/review-2026-12-18.md)
+- **#1 A new horizon base keeps every measured source.** `HorizonProfile.WithBase` skipped layer 0, so a survey entered at
+  a site with no horizon yet (it becomes the base) was dropped by the next terrain skyline or import. Now every measured
+  layer is kept on top; a measured base, which `FromLayers` widened to the whole circle, gets back the arc its points span
+  (`HorizonLayer.SpanOf`), or stays all round when its points go all round (the message then says it still covers the
+  new skyline everywhere). The terrain and import messages name each kept source and its range
+  (`HorizonSources.KeptText`). Second safety beyond `sites.v1.json.bak` (which the next site save rotates away):
+  `LocationService.SetHorizon` copies a profile that held measured points the new one lacks
+  (`HorizonSources.MeasuredLost`: same label and points) to `set-aside/horizon-<place>-<UTC stamp>.txt` in the app
+  data folder before replacing it (also on removing a measured source and on "flat horizon"); the file is the storage
+  text with one comment line, so pasting it back into Settings › Horizon profile restores the sources. New files never
+  overwrite (`SetAside.Write`, FileMode.CreateNew); the app never deletes them.
+- **#2 Methods paragraph: the phone ± as recorded.** The fixed "±1.0° after a compass correction, ±2.0° without one"
+  sentence is gone (it contradicted the recorded ± since the compass trust pack). For compass readings the paragraph now
+  gives the range of azimuth ± recorded and describes the live heading model with the model's own constants
+  (`HeadingQualityModel`: phone accuracy or status ±5/10/20/30°, field-check widening, WMM declination σ in quadrature,
+  calibration sight ± with a 25 %→100 % share over 120 min, staleness 12 h / 1 km / 5 %). Rows from versions before 1.23.0
+  (`MethodsParagraph.LiveHeadingSigmaSince`) are said to carry that version's fixed figure, and rows without a version are
+  said to be unknown, rather than guessed. Gyro readings get their recorded range after the existing drift-model
+  sentence; the phone altitude ± is given as the recorded range and called a working figure.
+- **#3 Instrument targets read off the profile.** A target with no vertical reading now takes the profile's altitude and
+  the ± of the source in force at its true azimuth (`HorizonProfile.At`), rounded up to 0.001° as the Sightline panel
+  does, and its note is `FromProfileNote: <source>`, so the methods paragraph counts it and names the source
+  (`InstrumentReduction.AltitudeFromProfile`). A source that states no ± still gets the old 0.2°, and the note says
+  "± not stated there; 0.2° assumed". "Save to log" refuses a second save of the same target from the same set-up (an
+  earlier Sun-sight-reduced sightline with `FieldData.SameSighting`): an identical one is "already in the log"; one with a
+  changed altitude or ± asks her to delete or edit the earlier row first, so no two rows share time and azimuth (which the
+  import merge would also treat as one).
+- **#4 Tilt origin only when the tilt changes.** `SensorService.SetCorrections` relabelled the tilt/roll origin on every
+  call, so a compass sight below 3° (which hands the current tilt back) took the credit for a horizon-match tilt. Now the
+  origin changes only when the tilt or roll value changes, or both become zero (`SkyCalibration.TiltOriginChanges`),
+  as the gyro branch of `ApplySight` already did by calling it only when `TiltUsed`.
+- **#5 GPS takes a saved site only when standing at it.** The old rule switched to any saved site within
+  max(30 m, the fix's accuracy), so an outlier stone 20 m from the main one could never get its own position, and a
+  network fix (±hundreds of metres) took whatever site was near. Now (`SavedSites.MatchGps`): within 15 m, or the fix's
+  accuracy when that is smaller, switch to the site as before; within 150 m (or the accuracy when larger) but not at it,
+  Settings › Observer asks "Use <site>" / "Add a new site here" (`LocationService.PendingGps`, `ResolveGps`); further off,
+  add a new site. The question is dropped when another site is chosen. The first-run GPS on a phone (no sites yet) never
+  asks. The 15 m figure matches `SavedSites.SamePlaceM`.
+- **#6 The field log, survey sets and kept-photo list are guarded like the site file.** They loaded through
+  `SkySettings.Load`, which returned null on any error, so the store started empty and the next sightline overwrote the
+  saved log; `Store` swallowed save errors. Now each goes through `GuardedJson<T>` (Core): a value that does not
+  deserialize (or is `null`) is first copied, byte for byte, to `set-aside/<key>-unreadable-<UTC stamp>.json` in the app
+  data folder (new file, never overwritten), then the previous good copy (`<key>.prev`) is used if it reads; if the copy
+  cannot be written, saving that value is refused so it stays as it is. Every successful save first writes the value it
+  replaces to `<key>.prev` (only a value known to read). Load notes and the last save error are shown at the top of the
+  Tools › Field log card (`MeasurementStore.Notices`, `SaveError`), and logged. Deleting a sightline with photos keeps it
+  when the kept-photo list cannot be saved. Same keys and JSON as before, so older builds read the data unchanged; the
+  `.prev` keys are new and ignored by them.
+- **#7 Site-file problems shown in Settings.** `SiteStore.LoadProblems` (the set-aside and backup notes of
+  `LoadNotes`; a migration is news, not a problem) are shown as warnings at the top of Settings › Saved sites, not only in
+  the app log.
+- **#8 Gyro σ capped; no recording when it has drifted.** The gyro σ grew without bound (3 h at 1°/min is 180°), so
+  a late sightline could hold an azimuth ± the import check rejected. Now `GyroHeading.Estimate` caps the σ shown and
+  recorded at 180° (`MaxSigmaDeg`); above ±25° (`MaxRecordSigmaDeg`, about 25 min after an anchor at the assumed drift)
+  the chip says "re-anchor" and Record refuses with a message to re-anchor (`RecordRefusal`). The compass σ is not
+  refused (its model stays under about 130°). `FieldData.Check` no longer rejects an azimuth ± over 180° (it means the
+  direction is unknown), so rows recorded before the cap still import, and the field-log editor lets their note be
+  edited without touching that ±.
+- **#9 "Use view centre" says what it copied.** In the live sky (`SightlinePanel.Live`, Home's `_ar`) it now copies the
+  phone's reading as the Record button does (`Sensors.Azimuth/Altitude`, so in the table and overhead charts too), sets
+  the azimuth ± to the live heading σ (rounded up to 0.01°) and the altitude ± by the phone method, keeps the time it
+  was read, and saves with `SightlineMethodCapture.Phone` (compass, Sun-calibrated or gyro kind) and source "phone sensor,
+  view centre". It refuses, like Record, when the gyro is not anchored or has drifted past ±25°. In the chart panned by
+  hand there is no matching kind, so it saves kind Other with instrument `SightlineMethods.ChartViewCentre` ("the sky
+  chart's view centre, set by hand: not a measurement"); the values copied are as before. Either label holds only while
+  the azimuth is left as copied, the north is true and the altitude is as copied or taken from the horizon profile (its
+  note then says so); typing over the azimuth or altitude gives the remembered typed kind.
+  The panel opens on the view centre, so opening it does the same (unless a magnetic or grid north is selected).

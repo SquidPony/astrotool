@@ -347,4 +347,12 @@ public static class SkyCalibration
             refusal = $"That reading is {Math.Abs(heading):0}° in heading and {Math.Abs(tilt):0}° in tilt from {target.Name}: centre it in the crosshair and try again, or pick another object.";
         return new SightOffsets(heading, tilt, tiltUsed, sigma, refusal);
     }
+
+    /// <summary>
+    /// Whether setting the tilt and roll corrections to these values gives them a new origin (review 2026-12-18 #4): only
+    /// when either actually changes, or both become zero (no origin then). A sight below <see cref="MinTiltAltitudeDeg"/>
+    /// keeps the tilt as it was (<see cref="SightOffsets.TiltUsed"/> false), so it must not take the credit for it.
+    /// </summary>
+    public static bool TiltOriginChanges(double oldTiltDeg, double oldRollDeg, double newTiltDeg, double newRollDeg) =>
+        newTiltDeg != oldTiltDeg || newRollDeg != oldRollDeg || (newTiltDeg == 0 && newRollDeg == 0);
 }

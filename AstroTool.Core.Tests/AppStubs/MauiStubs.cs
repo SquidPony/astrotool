@@ -7,11 +7,19 @@ namespace AstroTool
     {
         public static readonly List<string> Errors = new();
         public static void Error(string where, Exception ex) { lock (Errors) Errors.Add(where + ": " + ex.Message); }
+        public static readonly List<string> Infos = new();
+        public static void Info(string message) { lock (Infos) Infos.Add(message); }
     }
 }
 
 namespace AstroTool.Services
 {
+    /// <summary>MAUI <c>FileSystem</c>: the app's data folder, here a folder under the temp directory.</summary>
+    internal static class FileSystem
+    {
+        public static string AppDataDirectory { get; set; } = Path.Combine(Path.GetTempPath(), "astrotool-tests-appdata");
+    }
+
     /// <summary>In-memory MAUI <c>Preferences.Default</c>: Get/Set by key.</summary>
     internal sealed class Preferences
     {

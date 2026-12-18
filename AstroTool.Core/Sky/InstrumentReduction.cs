@@ -147,6 +147,25 @@ public static class InstrumentReduction
     };
 
     /// <summary>Apparent altitude from a vertical-circle reading.</summary>
+    /// <summary>What a target is assumed to have as its altitude ± when it has no vertical reading and the horizon profile
+    /// states none at its azimuth (degrees); said so in the sightline's note.</summary>
+    public const double UnstatedProfileErrDeg = 0.2;
+
+    /// <summary>
+    /// A target's apparent altitude when it has no vertical reading: the horizon profile at its TRUE azimuth, with the ±
+    /// of the source in force there (rounded up to 0.001°, as the Sightline panel does, so it is never smaller than the
+    /// source states) and a note naming that source (<see cref="HorizonSources.FromProfileNote"/>, which the methods
+    /// paragraph counts). A source that states no ± gets <see cref="UnstatedProfileErrDeg"/>, and the note says it was assumed.
+    /// </summary>
+    public static (double Alt, double Err, string Note) AltitudeFromProfile(HorizonProfile hp, double trueAzimuthDeg)
+    {
+        var r = hp.At(trueAzimuthDeg);
+        string note = HorizonSources.FromProfileNote + ": " + (r.Source ?? "source not recorded");
+        return r.Err is { } e
+            ? (r.Alt, Math.Ceiling(e * 1000 - 1e-6) / 1000, note)
+            : (r.Alt, UnstatedProfileErrDeg, note + $" (± not stated there; {UnstatedProfileErrDeg.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}° assumed)");
+    }
+
     public static double Altitude(double reading, VerticalCircle kind) => kind == VerticalCircle.ZenithAngle ? 90 - reading : reading;
 
     /// <summary>Parse a clock time "hh:mm", "hh:mm:ss" or "hh:mm:ss.s" (also with spaces or 'h m s'), to seconds after

@@ -2,6 +2,7 @@
 @inject AstronomyService Astronomy
 @inject AstroTool.Services.LocationService Places
 @inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.SensorService Sensors
 @implements IDisposable
 
 @* Reduce a measured sightline (azimuth + apparent horizon altitude) to declination and list matching targets. *@
@@ -74,7 +75,7 @@
         }
     }
     <div class="row">
-        <button class="btn-astro" @onclick="UseView">Use view centre</button>
+        <button class="btn-astro" title="@(Live ? "The phone's reading now (compass or gyro heading, with its live ±): saved as a phone reading while these values are unchanged" : "The chart's view centre, panned by hand: saved as \"view centre, not a measurement\" unless you type a reading")" @onclick="UseView">Use view centre</button>
         @if (Astronomy.Horizon is { } hp)
         {
             <button class="btn-astro" title="The saved profile's altitude at this azimuth and, where its source states one, its ±; they follow the azimuth until you type an altitude or ±" @onclick="() => UseHorizon(hp)">Horizon altitude here</button>
@@ -87,6 +88,10 @@
             <button class="btn-astro" title="Standard-atmosphere pressure at the site's height (@Astronomy.Where.HeightM.ToString("F0") m)" @onclick="UseSitePressure">Pressure for site height</button>
         }
     </div>
+    @if (FromView && _viewNote != null)
+    {
+        <div class="note-dim">@_viewNote</div>
+    }
     @if (SkylineHere() is { } skyline)
     {
         <div class="note-dim" title="The source in force at this azimuth (Settings › Horizon sources)">@skyline</div>
@@ -155,6 +160,8 @@
 @code {
     [Parameter] public double ViewAz { get; set; }
     [Parameter] public double ViewAlt { get; set; }
+    /// <summary>True when the sky view is the live sky (the phone's sensors drive it).</summary>
+    [Parameter] public bool Live { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<(double Az, double Alt)> OnShow { get; set; }
 
@@ -182,8 +189,13 @@
         // A horizon altitude still linked to the profile: say where it came from (the profile at the TRUE azimuth).
         if (_linked && Alt == _linkedAlt && AltErr == _linkedErr && Astronomy.Horizon is { } hz)
             note = (note.Length > 0 ? note + "; " : "") + HorizonSources.FromProfileNote + ": " + (hz.At(TrueAz).Source ?? "source not recorded");
-        var method = AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy) with { North = _north?.Reference };
-        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", TrueAz, Alt, TrueAzErr, Math.Abs(AltErr), "manual", note, Pressure, Temperature, method);
+        // Copied from the view centre and not typed over: say what it really is (review 2026-12-18 #9).
+        bool fromView = FromView;
+        var method = fromView ? _viewMethod!
+            : AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy) with { North = _north?.Reference };
+        string source = !fromView ? "manual" : SightlineMethods.IsPhone(method.Kind) ? _viewSource! : "sky chart view centre";
+        var when = fromView && SightlineMethods.IsPhone(method.Kind) ? _viewTime : Astronomy.Now; // a phone reading: when it was read
+        var m = Measurements.Reduce(when, Astronomy.Where, Astronomy.Location.Name ?? "", TrueAz, Alt, TrueAzErr, Math.Abs(AltErr), source, note, Pressure, Temperature, method);
         Log.Add(m);
         string asRead = _north?.Reference is { } n ? $" (read {n.OriginalAzimuthDeg:F2}° against {NorthTypes.Label(n.Type).ToLowerInvariant()})" : "";
         _saved = $"Saved: az {TrueAz:F2}° true{asRead}, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log; Tools has the field log and a curvigram of them all).";
@@ -247,7 +259,10 @@
 
     protected override void OnInitialized()
     {
-        Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1); Compute();
+        Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1);
+        // The panel opens on the view centre: label it as "Use view centre" does (unless the azimuths are being typed
+        // against another north, which is remembered and left alone).
+        if (North == NorthTypes.True) UseView(); else Compute();
         Astronomy.Changed += OnSkyChanged;
     }
 
@@ -268,10 +283,47 @@
 
     private void ReturnHome() { Places.ReturnHome(); Compute(); }
 
+    // "Use view centre" (review 2026-12-18 #9). In the live sky the view centre is the phone's reading, so it is recorded
+    // as one (compass or gyro, as the Record button does) with the live ±; in the chart panned by hand it is not a
+    // measurement and is saved as such. Either holds only while the azimuth and altitude are left as copied.
+    private SightlineMethod? _viewMethod;
+    private string? _viewSource, _viewNote;
+    private double _viewAz, _viewAlt;
+    private SkyTime _viewTime;
+
+    // The altitude may instead be taken from the horizon profile (its note then says so); typed over, it is a typed reading.
+    private bool FromView => _viewMethod != null && Az == _viewAz && North == NorthTypes.True
+        && (Alt == _viewAlt || (_linked && Alt == _linkedAlt && AltErr == _linkedErr));
+
     // The view's azimuth is true: switch the north back to true rather than read it as magnetic or grid.
     private void UseView()
     {
-        Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2);
+        _viewMethod = null; _viewNote = null; _viewSource = null;
+        if (Live)
+        {
+            if (Sensors.GyroDrives && !Sensors.UsingGyro)
+            {
+                _saved = "North is not set yet: anchor the gyro heading first (☉ on an object in the crosshair, or a known bearing).";
+                return;
+            }
+            double sigma = Sensors.HeadingSigmaDeg;
+            if (Sensors.UsingGyro && GyroHeading.RecordRefusal(sigma) is { } drifted) { _saved = drifted; return; }
+            var method = AstroTool.Services.SightlineMethodCapture.Phone(Sensors, Astronomy);
+            Az = Math.Round(Sensors.Azimuth, 2); Alt = Math.Round(Sensors.Altitude, 2);
+            AzErr = Math.Ceiling(sigma * 100 - 1e-6) / 100; // rounded up: never narrower than the live estimate
+            AltErr = SightlineMethods.Errors(method, AzErr, AltErr).AltErrDeg;
+            _viewMethod = method;
+            _viewTime = Astronomy.Now;
+            _viewSource = Sensors.UsingGyro ? "phone gyro heading, view centre" : "phone sensor, view centre";
+            _viewNote = $"The phone's reading now ({(Sensors.UsingGyro ? "gyro heading" : "compass")}, ±{AzErr:0.0#}° live estimate): saved as a phone reading unless you type over the azimuth or altitude.";
+        }
+        else
+        {
+            Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2);
+            _viewMethod = AstroTool.Services.SightlineMethodCapture.Typed(SightlineMethods.Other, SightlineMethods.ChartViewCentre, Astronomy);
+            _viewNote = "The chart's view centre, panned by hand: saved as \"view centre, not a measurement\" unless you type a reading over it.";
+        }
+        _viewAz = Az; _viewAlt = Alt;
         if (North != NorthTypes.True) { North = NorthTypes.True; RememberNorth(); } else Compute();
     }
 
