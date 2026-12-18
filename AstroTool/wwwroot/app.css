@@ -428,6 +428,7 @@ html, body {
 .sheet-row .v { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
 .sheet-photo img { display: block; width: 100%; max-width: 480px; aspect-ratio: 1; margin: 0 auto; border-radius: 6px; background: #000; }
 .sheet-photo-btn { width: 100%; min-height: var(--tap); border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--accent-ink); cursor: pointer; font-size: 14px; }
+.sheet-photo-btn + .sheet-photo-btn { margin-top: 6px; }
 .sheet-photo-meta { margin-top: 6px; font-size: 13px; color: var(--ink-dim); text-align: center; }
 .sheet-photo-credit { margin-top: 4px; font-size: 11px; line-height: 1.35; color: var(--ink-dim); }
 .sheet-photo-credit a { color: var(--accent-ink); }

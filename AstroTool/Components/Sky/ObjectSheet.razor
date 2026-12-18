@@ -83,10 +83,17 @@
                     }
                 </div>
             }
-            @if (Info.Kind is "Star" or "Deep sky")
+            @if (_graphable || Info.Kind is "Star" or "Deep sky")
             {
                 <div class="sheet-section">
-                    <button class="sheet-photo-btn" @onclick="OpenWhereVisible" title="From which latitudes it can be seen, at any epoch">Where visible…</button>
+                    @if (_graphable)
+                    {
+                        <button class="sheet-photo-btn" @onclick="OpenAltitudeGraph" title="Its altitude through the night against this site's skyline, and an ephemeris table">Altitude graph…</button>
+                    }
+                    @if (Info.Kind is "Star" or "Deep sky")
+                    {
+                        <button class="sheet-photo-btn" @onclick="OpenWhereVisible" title="From which latitudes it can be seen, at any epoch">Where visible…</button>
+                    }
                 </div>
             }
             @foreach (var sec in Info.Sections)
@@ -122,6 +129,8 @@
     private IReadOnlyList<StarCultureName>? _cultureNames;
 
     private void OpenWhereVisible() => Nav.NavigateTo("/where-visible?id=" + Uri.EscapeDataString(Info?.Id ?? ""));
+    private void OpenAltitudeGraph() => Nav.NavigateTo("/altitude-graph?id=" + Uri.EscapeDataString(Info?.Id ?? ""));
+    private bool _graphable; // the altitude graph can follow this object (EphemerisTarget.Resolve)
 
     // Survey photo: only for stars and deep-sky objects, only on tap; one image held at a time (dropped on a new object).
     private string? _photoFor;
@@ -136,6 +145,7 @@
         if (id == _photoFor) return;
         ResetPhoto();
         _photoFor = id;
+        _graphable = EphemerisTarget.Resolve(id) != null;
         _cultureNames = Info?.Kind == "Star" ? StarNames.ForId(id) : null;
         _look = Info?.Kind == ObjectDescriber.LookKind ? FamousDeepLooks.Find(id) : null;
         _lookCached = _look != null && Looks.Source.IsCached(_look.ImageUrl);

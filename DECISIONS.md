@@ -3302,3 +3302,47 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   until midnight? Default: no, the calendar day, as the Events list. (2) Should the next event include heliacal risings of
   chosen stars or the site's own saved alignments (My lines)? Default: not yet (solstices, equinoxes, cross-quarters and
   standstill extremes only). (3) Wear OS tile or complication? Default: not started.
+
+## 2026-12-18: Altitude graph and ephemeris (Tools card, details sheet "Altitude graph…")
+- **What.** Core `AstroTool.Core/Sky/Ephemeris.cs` (EphemerisTarget, EphemerisPoint), `AltitudeGraph.cs` (sampling,
+  moments, windows, hour ticks), `EphemerisTable.cs` (rows, CSV); tests AltitudeGraphTests. App
+  `Components/Pages/AltitudeGraphCard.razor` (Tools, `#altitude-graph`) and `/altitude-graph?id=…` (from the details
+  sheet, for every object it can follow: Sun, Moon, planets, Pluto, Jupiter's four moons, stars, faint stars, deep-sky
+  objects, famous pictures' centres).
+- **Positions.** Each sample is computed afresh with the sky view's own functions (SkyEngine.Place, PlaceGalileanMoons,
+  StarProjector), so any era works and the graph agrees with the sky to the digit. Curve = apparent altitude of the
+  centre with Astronomy Engine's normal refraction (Sæmundsson, 1010 hPa, 10 °C; Bennett's inverse below −1°), as drawn.
+- **Level rise and set = the almanac convention of the event list**: the upper limb of the Sun and Moon (centre of
+  anything else) at geometric −34′ × air density at the site height, bisected to 0.5 s. They agree with EventEngine to
+  under a second (tests, 2026 and 2500 BCE). Not "the curve crossing 0°": that would differ from every other rise time in
+  the app by up to ~20 s. Transit = hour angle 0 against apparent sidereal time (agrees with EventEngine's culmination).
+- **Skyline moments**: the chosen limb (upper by default = first and last gleam; centre or lower limb selectable for the
+  Sun and Moon when a skyline is saved) as geometric limb refracted at its own altitude, against the skyline's stored
+  (apparent) altitude at the object's azimuth. Agrees with SiteEventCalendar.Crossings (the .ics export and widget, which
+  use Bennett) to a few seconds (test). With no skyline no skyline moments are listed (the level rise and set say it).
+  The skyline's stated ± becomes a time spread: ± / the rate the limb climbs past the skyline (null when unstated,
+  "grazing" when the rate is ~0). In the table a row is "uncertain" when |clearance| ≤ that ±.
+- **ΔT per moment.** Each moment is solved again with ΔT + 1σ (cautious σ: the larger of the model's and Huber's) by
+  DeltaT.ShiftOnThisThread; the shift is shown when ≥ 1 s. Stars come out ~0 (a star's place at a given UT does not
+  depend on ΔT), the Sun seconds, the Moon minutes in deep time. The CSV header explains this rather than giving a
+  blanket "times ± σ".
+- **Windows.** Night = sunset (AE search from local noon of the date) to the next sunrise; Day = sunrise to sunset of
+  the date; 24 h = local noon to noon (keeps a night whole); Custom = a date and time plus hours (0.5 to 9,000). Polar
+  day/night fall back to noon-to-noon (or midnight-to-midnight) with a note. Picking the Sun switches Night to Day.
+  Graph sampling: about 360 samples on a "nice" step (1 min upward), so a dip shorter than one step can be missed (said in
+  the method note). Windows over 4 days are not drawn (the table still covers them).
+- **Twilight bands** from the Sun's geometric centre at −6/−12/−18°; "day" while the upper limb is above the level
+  horizon by the rise convention. Colours differ in lightness so they survive the red night filter.
+- **Table/CSV.** Steps 1 min to 1 day, at most 5,000 rows (stated in the header when cut). Columns: jd_ut, UT and local
+  date/time (astronomical years, calendar column J/G), apparent and geometric altitude, azimuth, RA/Dec of date, distance
+  (au and km) and lit fraction/phase angle where relevant, the Sun's geometric altitude, skyline altitude and ±, the
+  limb's altitude, clearance, above_skyline yes/no/uncertain. Numbers invariant ("." decimals) at 3 decimals of a degree
+  (the engine is good to ~1′), RA to 1e-5 h. The header block ("# " lines, as the curvigram and horizon exports) states
+  site, window, clock, calendar convention, ΔT model/value/σ, ephemeris and star/deep-sky sources, coordinate frame,
+  refraction and atmosphere, rise convention, skyline source and the moments of the graph when it covers the same window.
+  Shared through FileTransfer as `astrotool-export-ephemeris.csv`.
+- **No new settings key** (nothing for BackupKeys). Choices on the card are not remembered between visits.
+- **Owner questions (defaults applied).** (1) Should "rise/set over a level horizon" follow the chosen limb rather than
+  the almanac's upper limb? Default: almanac, so the times match the event list. (2) Should the card remember its object,
+  window and step? Default: no (the sheet passes the object; the Tools card starts on the Moon). (3) Is a 5,000-row cap
+  enough (1-min step = 3.5 days)? Default: yes.
