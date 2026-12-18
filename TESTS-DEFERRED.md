@@ -85,7 +85,6 @@ Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move
 ### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
 Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.cs, MeasurementSaveCompatTests.cs, SkyEngineJplTests.cs (HorizonProfileTests, MeasurementTests, ShowpieceTests and JplHorizonsTests named in the notes do not exist)
 
-- [Refraction below −1°] sky.js refraction() equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to 90°. [Tier 2]
 
 ### Babylonian calendar, zodiac, planetary phenomena, Goal-Year, Saros
 Test file: new BabylonianCalendarTests.cs, PlanetPhenomenaTests.cs, GoalYearTests.cs and SarosSchemeTests.cs

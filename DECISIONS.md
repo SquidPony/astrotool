@@ -37,6 +37,11 @@ The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
   21 %, more than the check's "6 % or 1 mas/yr" (386 of 1,996 sampled components exceed it, none exceeds half a
   step). The test asserts the half-step there. At 4 mas/yr the error is 20″ after 5,000 years, below what matters
   for V 8–10 stars; the 2-byte packing stays.
+- **sky.js refraction = the engine's.** The check was filed under Tier 2 but needs no app: the test cuts
+  `bennettInverse`, `BENNETT_JOIN` and `refraction` out of sky.js as written, runs them in Node, and compares with
+  `RefractionAngle(Normal)` every 0.005° from −10° to 90°: worst difference 1e-14′ (limit 0.01′). The test checks
+  nothing (and says so) on a machine without `node`. Test: `ArchaeoAuditTests.Sky_js_refraction_equals_the_engine_
+  from_minus_10_to_90`.
 
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
