@@ -11,6 +11,18 @@ The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
   17,907–18,242, 14,278–14,680 and 11,823–12,401 s. A setting statement also matches a second ΔT 7,000 s lower
   (the Moon setting on the other side of greatest eclipse at the same magnitude); expected, not a bug.
   Test: `EclipseRecordTests.Lunar_magnitude_at_rising_or_setting_holds_SMH_table_S14`.
+- **Binary motions changed only their own rows (round 5).** stars.csv at ba541a1 against a750380 (the commit that
+  applied binary_motions.csv), compared cell by cell by Hipparcos number: same 41,095 rows in the same order, exactly
+  the 135 rows listed in binary_motions.csv differ, and only in pmra, pmdec, parallax and radial velocity. One-off
+  check (script outside the repo); the current values are held by `StarMotionTests` (binary_motions.csv rows).
+- **Round-5 grid culling drew the same grid.** Round 5's Node bench (`gridbench.js`, session scratchpad; it records
+  every grid segment that reaches a 411 × 755 screen) on sky.js before and after 854310f, with that commit's wwwroot
+  and stars.csv: 48,580 on-screen segments in 72 views, byte-identical lists. (Round 15's later rewrite had its own
+  144-view check: "Grid frame cost" above.)
+- **Castor and Porrima's new motions moved no pinned test.** No test pins a published place or passage of α Gem or
+  γ Vir at an ancient date (Gray 2009's tables 3.1a/3.2a, used by `Star_places_against_Sachs_and_Hunger`, list only
+  the Cancer and Scorpius Normal Stars). The tests that use them without pins (the Moon's monthly passages by all 32
+  Normal Stars, Goal-Year passages and phenomena) pass with the centre-of-mass motions; nothing needed re-pinning.
 
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and

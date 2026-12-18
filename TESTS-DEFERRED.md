@@ -81,7 +81,6 @@ looser than the new fit. Lines marked SUPERSEDED name the newer expected value.
 ### Re-running the existing suite
 Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move)
 
-- [Castor, γ Vir, Miras] Normal Stars and close-approach tests that pin α Gem or γ Vir places or passages (ancient dates) still pass, or are re-pinned by up to the shift above.
 
 ### Archaeo, Heliacal, LunarExtremes, Measurements and the existing JPL tests
 Test file: ArchaeoTests.cs, StandstillHeliacalTests.cs, HeliacalVisibilityTests.cs, MeasurementSaveCompatTests.cs, SkyEngineJplTests.cs (HorizonProfileTests, MeasurementTests, ShowpieceTests and JplHorizonsTests named in the notes do not exist)
@@ -155,8 +154,6 @@ All checks of this group have tests (2026-12-11; names in PROGRESS.md).
 ### StarMotion and StarProjector
 Test file: new StarMotionTests.cs (pins against SOFA starpm)
 
-- [Binary motions, ΔT lunar correction, grid culling] No row other than the 135 listed in `binary_motions.csv` differs from commit ba541a1 in any cell; in those rows only pm, parallax, radial velocity differ.
-- [Binary motions, ΔT lunar correction, grid culling] Node: scratchpad `r5/scripts/gridbench.js` before/after segment lists identical (72 views).
 
 ### Time zones, observer clock, Chinese time
 Test file: TimeSystemsTests.cs (ChineseTime and LocalTimeZones in a new EclipseRecordTests.cs)
