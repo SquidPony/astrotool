@@ -115,4 +115,17 @@ public sealed class ExportFilesTests : IDisposable
             Assert.Equal(ExportFiles.Prefix + "field-data." + ext, ExportFiles.FileName(ext));
         Assert.Equal("application/vnd.google-earth.kml+xml", ExportFiles.Kinds["kml"]);
     }
+
+    [Fact]
+    public void Survey_set_files_have_their_own_fixed_names_and_nothing_else_is_accepted()
+    {
+        Assert.Equal("astrotool-export-survey-set.csv", ExportFiles.FileName("csv", "survey-set"));
+        Assert.Equal(ExportFiles.FileName("kml"), ExportFiles.FileName("kml", "field-data"));
+        string p = ExportFiles.Write(_dir, "geojson", "{}", "survey-set");
+        Assert.Equal(Path.Combine(_dir, "astrotool-export-survey-set.geojson"), p);
+        Assert.Equal("{}", File.ReadAllText(p));
+        Assert.Throws<ArgumentException>(() => ExportFiles.Write(_dir, "csv", "x", "../evil"));
+        Assert.Throws<ArgumentException>(() => ExportFiles.Write(_dir, "csv", "x", "other"));
+        Assert.Throws<ArgumentException>(() => ExportFiles.FileName("exe", "survey-set"));
+    }
 }
