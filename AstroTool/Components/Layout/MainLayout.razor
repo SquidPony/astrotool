@@ -18,6 +18,12 @@
     <AstroTool.Components.Tour.TourCard />
 </div>
 
+@if (ScreenDimmer.OverlayOpacity > 0)
+{
+    @* The dimmer's black veil (ScreenDimmer): over everything, touches pass through. *@
+    <div class="dimmer" style="opacity: @ScreenDimmer.OverlayOpacity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"></div>
+}
+
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
@@ -31,10 +37,22 @@
     {
         Places.Restore();
         NightVision.Changed += OnNight;
+        ScreenDimmer.Changed += OnDim;
+        ScreenSettings.Changed += OnScreen;
         _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
     }
 
-    private void OnNight() => InvokeAsync(StateHasChanged);
+    private void OnNight() => InvokeAsync(async () => { StateHasChanged(); await PushScreen(); });
+    private void OnDim() => InvokeAsync(StateHasChanged);
+    private void OnScreen() => InvokeAsync(PushScreen);
+
+    /// <summary>Night vision on the page root too (its background and anything outside the app's own box), and the
+    /// insets the controls keep clear of when the page runs edge to edge (ScreenSettings.Insets).</summary>
+    private async Task PushScreen()
+    {
+        try { await JS.InvokeVoidAsync("AstroTool.screen.update", NightVision.Enabled, ScreenSettings.Insets()); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -43,6 +61,7 @@
         {
             _actions = DotNetObjectReference.Create(Actions);
             await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
+            await PushScreen();
 #if ANDROID
             // First run on a phone: use where the observer actually is.
             if (!Places.HasSaved) _ = Places.UseGpsAsync();
@@ -51,5 +70,11 @@
         catch (Exception ex) { AppLog.Error("MainLayout.RegisterActions", ex); }
     }
 
-    public void Dispose() { _actions?.Dispose(); NightVision.Changed -= OnNight; }
+    public void Dispose()
+    {
+        _actions?.Dispose();
+        NightVision.Changed -= OnNight;
+        ScreenDimmer.Changed -= OnDim;
+        ScreenSettings.Changed -= OnScreen;
+    }
 }

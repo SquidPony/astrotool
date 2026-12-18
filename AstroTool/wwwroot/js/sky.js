@@ -931,10 +931,17 @@
         const page = S.canvas && S.canvas.parentElement;
         if (!page) return;
         const c = S.canvas.getBoundingClientRect();
-        for (const el of page.querySelectorAll('.sky-heading, .sky-loc, .sky-fabs, .sky-bottom, .sheet, .panel, .toast')) {
+        for (const el of page.querySelectorAll('.sky-heading, .sky-loc, .sky-fabs, .sky-bottom, .sheet, .panel, .toast, .clean-mode')) {
             const r = el.getBoundingClientRect();
             if (r.width > 0 && r.height > 0) uiRects.push(r.left - c.left - 5, r.top - c.top - 3, r.right - c.left + 5, r.bottom - c.top + 3);
         }
+        // Full screen, edge to edge: the canvas reaches past the page's box under the camera cutout (app.css --edge-*).
+        // No names there.
+        const p = page.getBoundingClientRect();
+        if (p.left > c.left + 0.5) uiRects.push(-5, -5, p.left - c.left, c.height + 5);
+        if (p.top > c.top + 0.5) uiRects.push(-5, -5, c.width + 5, p.top - c.top);
+        if (p.right < c.right - 0.5) uiRects.push(p.right - c.left, -5, c.width + 5, c.height + 5);
+        if (p.bottom < c.bottom - 0.5) uiRects.push(-5, p.bottom - c.top, c.width + 5, c.height + 5);
     }
     function addUiBoxes() {
         if (performance.now() - uiAt > 400) refreshUiRects();
@@ -2502,9 +2509,10 @@
             else if (d > 10) { S.view.fov = g.fov0 * g.pinch / d; clampView(); S.dirty = true; notifyView(); }
             return;
         }
+        // A finger that slid is no tap, in the live sky too (where it does not turn the view).
+        if (Math.hypot(e.offsetX - g.x0, e.offsetY - g.y0) > 6) g.moved = true;
         if (S.arMode) return;
         const dx = e.offsetX - g.lastX, dy = e.offsetY - g.lastY;
-        if (Math.hypot(e.offsetX - g.x0, e.offsetY - g.y0) > 6) g.moved = true;
         if (!g.moved) return;
         g.lastX = e.offsetX; g.lastY = e.offsetY;
         const degPerPx = 1 / pxPerDeg();
@@ -2522,6 +2530,11 @@
             const id = hitTest(e.offsetX, e.offsetY);
             tapped(id);
         }
+    }
+    // The system took the touch (an edge swipe for the bars or back, a scroll): never a tap.
+    function onPointerCancel(e) {
+        if (S.gesture) S.gesture.moved = true;
+        onPointerUp(e);
     }
     function tapped(id) {
         S.selected = id;
@@ -2607,7 +2620,7 @@
             S.canvas.addEventListener('pointerdown', onPointerDown);
             S.canvas.addEventListener('pointermove', onPointerMove);
             S.canvas.addEventListener('pointerup', onPointerUp);
-            S.canvas.addEventListener('pointercancel', onPointerUp);
+            S.canvas.addEventListener('pointercancel', onPointerCancel);
             S.canvas.addEventListener('wheel', onWheel, { passive: false });
             S._ro = new ResizeObserver(onResize); S._ro.observe(S.canvas);
             onResize();
@@ -2623,7 +2636,7 @@
                 S.canvas.removeEventListener('pointerdown', onPointerDown);
                 S.canvas.removeEventListener('pointermove', onPointerMove);
                 S.canvas.removeEventListener('pointerup', onPointerUp);
-                S.canvas.removeEventListener('pointercancel', onPointerUp);
+                S.canvas.removeEventListener('pointercancel', onPointerCancel);
                 S.canvas.removeEventListener('wheel', onWheel);
             }
             api.stopCamera();

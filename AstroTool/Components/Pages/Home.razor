@@ -94,7 +94,8 @@
                 <button class="fab" title="@(Sensors.GyroWanted ? "Anchor the gyro heading on what is in the crosshair: the Sun, the Moon, a planet or a bright star" : "Calibrate the compass on what is in the crosshair: the Sun, the Moon, a planet or a bright star")" @onclick="CalibrateOnObject">☉</button>
             }
         }
-        <button class="fab" title="Hide the buttons: only the sky (⛶ in the corner brings them back)" aria-label="Hide the buttons" @onclick="HideControls">⛶</button>
+        <button class="fab @(NightVision.Enabled || ScreenDimmer.On ? "on" : "")" title="Night: red screen and the dimmer" aria-label="Night vision and dimmer" @onclick="() => Toggle(Panel.Night)">◐</button>
+        <button class="fab" title="@HideTitle" aria-label="Hide the buttons" @onclick="HideControls">⛶</button>
     </div>
 
     @if (_panel == Panel.Search)
@@ -174,6 +175,17 @@
     else if (_panel == Panel.MyLines)
     {
         <MyLinesPanel O="O" ViewAz="_view.Az" ViewAlt="_view.Alt" OnChanged="ApplyOptions" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
+    }
+    else if (_panel == Panel.Night)
+    {
+        @* Night vision and the dimmer, a low strip so the sky shows how dark it gets (Settings › Display has the same). *@
+        <div class="seeing-panel night-panel">
+            <div class="seeing-head">
+                <b>Night</b>
+                <button class="sheet-btn" title="Close" @onclick="() => _panel = Panel.None">✕</button>
+            </div>
+            <NightControls OnChange="StateHasChanged" />
+        </div>
     }
     else if (_panel == Panel.Seeing)
     {
@@ -418,6 +430,11 @@
 
     @if (_clean)
     {
+        @if (_ar)
+        {
+            @* What the live sky is doing, faint, while the buttons are hidden (the compass chip stays in the heading line). *@
+            <div class="clean-mode">Live sky · @ModeLabel@(_camera ? " · camera" : "")</div>
+        }
         <button class="fab clean-restore" title="Show the buttons again" aria-label="Show the buttons again" @onclick="() => _clean = false">⛶</button>
     }
 
@@ -429,7 +446,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, Compass, MyLines }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, Compass, MyLines, Night }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -670,11 +687,21 @@
     private static string? TrackableId(string? id) =>
         id != null && SkyEngine.Bodies.Any(b => b.Id == id) ? id : null;
 
+    /// <summary>
+    /// A tap on the sky (sky.js: a short touch that did not slide). On an object: select it. On empty sky: close what
+    /// is open (the details, a panel, the mode list); with nothing open, hide or show the buttons (⛶), unless that is
+    /// turned off (Settings › Display) or the live sky is asking something (calibration, a bearing, the gyro offer,
+    /// lining up the skyline).
+    /// </summary>
     [JSInvokable]
     public Task OnSkyTap(string? id) => InvokeAsync(async () =>
     {
-        if (id == null) { await ClearSelection(); return; }
-        await Select(id, center: false);
+        if (id != null) { await Select(id, center: false); return; }
+        if (_selected != null) { await ClearSelection(); return; }
+        if (_panel != Panel.None || _modeMenu) { _panel = Panel.None; _modeMenu = false; StateHasChanged(); return; }
+        if (!ScreenSettings.TapSkyHides || _sight != null || _bearing != null || _gyroOffer || _matching) return;
+        if (_clean) _clean = false; else HideControls();
+        StateHasChanged();
     });
 
     [JSInvokable]
@@ -926,6 +953,9 @@
     }
 
     private void HideControls() { _clean = true; _panel = Panel.None; _modeMenu = false; }
+    private static string HideTitle => ScreenSettings.TapSkyHides
+        ? "Hide the buttons: only the sky (a tap on empty sky, or ⛶ in the corner, brings them back)"
+        : "Hide the buttons: only the sky (⛶ in the corner brings them back)";
     private static bool CameraSupported => DeviceInfo.Current.Platform == DevicePlatform.Android;
     private double TopAz => ((_view.Az + 180) % 360 + 360) % 360; // table chart: view azimuth = top of phone + 180
 

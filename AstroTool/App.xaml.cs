@@ -6,6 +6,10 @@ public partial class App : Application
 	{
 		AppLog.Info("AstroTool.App: ctor");
 		InitializeComponent();
+		// Always dark, whatever the phone's own setting: the pickers the web view opens as system dialogs (lists,
+		// dates, times) and other system pop-ups follow the app's theme, and a white one at night spoils dark
+		// adaptation. The page itself is dark in either case.
+		UserAppTheme = AppTheme.Dark;
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)

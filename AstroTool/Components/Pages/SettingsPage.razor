@@ -84,8 +84,9 @@
                 </select>
             </div>
             <label class="check"><input type="checkbox" checked="@ScreenSettings.FullScreen" @onchange="e => ScreenSettings.FullScreen = e.Value is true" />
-                Full screen: hide the status and navigation bars (swipe in from the edge to see them for a moment)</label>
-            <div class="note-dim">"With the phone" follows Android's own auto-rotate switch. In the sky view, ⛶ hides the buttons too, leaving only the sky.</div>
+                Full screen: hide the status and navigation bars (swipe in from the edge to see them for a moment); the sky reaches under the camera cutout</label>
+            <div class="note-dim">"With the phone" follows Android's own auto-rotate switch. In the sky view, ⛶ hides the buttons too, leaving only the sky.
+                In night vision any bar that shows has dark icons on black (Android does not let an app turn them red).</div>
         </section>
     }
 
@@ -166,7 +167,8 @@
         <label class="full">Star size @Sky.Options.StarScale.ToString("0.0")×
             <input type="range" min="0.6" max="1.8" step="0.1" value="@Sky.Options.StarScale" @onchange="e => SetDouble(v => Sky.Options.StarScale = v, e)" />
         </label>
-        <label class="check"><input type="checkbox" checked="@NightVision.Enabled" @onchange="ToggleNight" /> Night vision (red screen, keeps your eyes dark-adapted)</label>
+        <AstroTool.Components.Sky.NightControls />
+        <label class="check" title="A tap where there is nothing to select hides the sky view's buttons, and the next one brings them back. A tap first closes the details or a panel if one is open."><input type="checkbox" checked="@ScreenSettings.TapSkyHides" @onchange="e => ScreenSettings.TapSkyHides = e.Value is true" /> Tap empty sky to hide or show the sky view's buttons</label>
         <label class="check" title="Adds a Telescope targets button to the sky view's Search: about 220 famous deep-sky objects, double and variable stars, sorted by how high they climb in tonight's dark hours, each with what equipment shows it and what to look for."><input type="checkbox" checked="@Sky.Options.Targets" @onchange="e => { Sky.Options.Targets = (bool)e.Value!; Sky.Save(); }" /> Telescope targets list (in the sky view's Search)</label>
         <label class="check" title="For testing: every 10 s the sky view writes how long it takes to draw to the phone's system log (tag AstroToolPerf). Restart the app after turning it on to time start-up too."><input type="checkbox" checked="@Sky.Options.Perf" @onchange="e => { Sky.Options.Perf = (bool)e.Value!; Sky.Save(); }" /> Record performance (for testing)@(PerfLog.MeasureBuild ? " · always on in this test build" : "")</label>
     </section>
@@ -567,7 +569,6 @@
         _sensorMessage = "Corrections cleared: the compass uses the magnetic sensor and the declination model only.";
     }
 
-    private void ToggleNight(ChangeEventArgs e) => NightVision.Set((bool)e.Value!);
 
     private void SetDeltaT(ChangeEventArgs e)
     {

@@ -9,17 +9,20 @@ namespace AstroTool;
 public class MainActivity : MauiAppCompatActivity
 {
     // Screen orientation lock and full screen (Settings › Screen): applied at start and again whenever Android may
-    // have brought the bars back (resume, focus).
+    // have brought the bars back (resume, focus). The dimmer's backlight override lives on this window, so Android
+    // drops it whenever another app is in front; it is set again on resume.
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
         ScreenSettings.Apply(this);
+        ScreenDimmer.Apply(this);
     }
 
     protected override void OnResume()
     {
         base.OnResume();
         ScreenSettings.Apply(this);
+        ScreenDimmer.Apply(this);
     }
 
     public override void OnWindowFocusChanged(bool hasFocus)
