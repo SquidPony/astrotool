@@ -1,0 +1,193 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject LocationService Places
+@implements IDisposable
+
+@* "Export events to calendar (.ics)" on the Events page: a site's solstice and cross-quarter sunrises over its skyline,
+   lunar extremes, phases, eclipses, heliacal risings, twilight and visit dates, as an iCalendar file through the share
+   sheet (Windows: written to the cache folder). Core: AstroTool.Core/Sky/SiteEventCalendar.cs, AstroTool.Core/Services/IcsCalendar.cs. *@
+<details class="card alerts-card ics-card" id="ics-export">
+    <summary class="card-title">Export events to calendar (.ics)</summary>
+    <div class="note-dim">For planning visits: from today to @SiteEventCalendar.MaxYears years ahead. Each event carries the numbers
+        (azimuth over the site's skyline, declination, ±, ΔT) and keeps its id, so importing again updates the events instead of copying them.</div>
+
+    <label class="full">Site
+        <select class="astro-input" @bind="_siteId">
+            <option value="">This place: @CurrentName</option>
+            @foreach (var s in Places.Sites) { <option value="@s.Id">@s.Name</option> }
+        </select>
+    </label>
+    <div class="grid2">
+        <label>From<input class="astro-input" type="date" @bind="_from" /></label>
+        <label>To<input class="astro-input" type="date" @bind="_to" /></label>
+    </div>
+
+    <div class="toggles alert-toggles ics-toggles">
+        <label><input type="checkbox" @bind="_seasons" /> Solstices and equinoxes: sunrise and sunset</label>
+        <label><input type="checkbox" @bind="_crossQuarters" /> Cross-quarters: sunrise and sunset</label>
+        <label><input type="checkbox" @bind="_phases" /> Full and new Moon</label>
+        <label><input type="checkbox" @bind="_eclipses" /> Eclipses seen from the site</label>
+    </div>
+    <label class="full">Moonrise and moonset at the monthly lunar extremes
+        <select class="astro-input" @bind="_lunar">
+            <option value="@LunarExtremeChoice.Off">Off</option>
+            <option value="@LunarExtremeChoice.NearStandstills">Near a major or minor standstill (± @SiteEventCalendar.StandstillSeasonYears.ToString("0.#", CultureInfo.InvariantCulture) years)</option>
+            <option value="@LunarExtremeChoice.EveryMonth">Every month</option>
+        </select>
+    </label>
+    @if (_lunar == LunarExtremeChoice.NearStandstills && StandstillHint is { } hint) { <div class="note-dim">@hint</div> }
+
+    <div class="field-label ics-label">Heliacal rising</div>
+    <div class="chips">
+        @foreach (var id in SiteEventCalendar.SuggestedHeliacalStars)
+        {
+            var k = id;
+            <button class="chip @(_stars.Contains(k) ? "on" : "")" @onclick="() => ToggleStar(k)">@StarName(k)</button>
+        }
+    </div>
+
+    <div class="field-label ics-label">Twilight on the season days and visit dates</div>
+    <div class="toggles ics-twilight">
+        <label><input type="checkbox" @bind="_civil" /> Civil</label>
+        <label><input type="checkbox" @bind="_nautical" /> Nautical</label>
+        <label><input type="checkbox" @bind="_astronomical" /> Astronomical</label>
+    </div>
+    <label class="full">Visit dates (sunrise, sunset, moonrise, moonset)
+        <input class="astro-input" placeholder="2027-06-19, 2027-06-20" @bind="_visits" />
+    </label>
+    <label class="full">Reminder
+        <select class="astro-input" @bind="_alarm">
+            <option value="-1">None</option>
+            <option value="0">At the time</option>
+            <option value="15">15 min before</option>
+            <option value="60">1 hour before</option>
+            <option value="1440">1 day before</option>
+        </select>
+    </label>
+
+    <div class="row">
+        <button class="btn-astro primary" @onclick="Export" disabled="@_busy">Export .ics</button>
+        @if (_busy) { <button class="btn-astro" @onclick="Cancel">Cancel</button> <span class="note-dim">Computing… heliacal risings over many years take longest.</span> }
+        @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows() && !_busy) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+    </div>
+    @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+    @foreach (var n in _notes) { <div class="note-dim">@n</div> }
+    @if (_preview.Count > 0)
+    {
+        <div class="ics-preview">
+            @foreach (var (when, what) in _preview) { <div class="ev-detail"><span class="ics-when">@when</span> @what</div> }
+            @if (_total > _preview.Count) { <div class="note-dim">and @(_total - _preview.Count) more.</div> }
+        </div>
+    }
+</details>
+
+@code {
+    private string _siteId = "";
+    private DateTime _from = DateTime.Today, _to = DateTime.Today.AddMonths(12);
+    private bool _seasons = true, _crossQuarters = true, _phases = true, _eclipses = true;
+    private LunarExtremeChoice _lunar = LunarExtremeChoice.NearStandstills;
+    private readonly HashSet<string> _stars = new();
+    private bool _civil, _nautical, _astronomical;
+    private string _visits = "";
+    private int _alarm = -1;
+
+    private bool _busy, _error;
+    private string? _message;
+    private List<string> _notes = new();
+    private List<(string When, string What)> _preview = new();
+    private int _total;
+    private List<string>? _saved;
+    private CancellationTokenSource? _cts;
+
+    private string CurrentName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "current location" : Astronomy.Location.Name!;
+
+    private static string StarName(string id) => SkyCatalog.Star(id)?.DisplayName ?? id;
+
+    private void ToggleStar(string id) { if (!_stars.Remove(id)) _stars.Add(id); }
+
+    /// <summary>The standstill season the range touches, or the next one.</summary>
+    private string? StandstillHint
+    {
+        get
+        {
+            try
+            {
+                var s = SiteEventCalendar.NextStandstillSeason(SkyTime.FromUtc(DateTime.SpecifyKind(_from, DateTimeKind.Utc)));
+                string M(SkyTime t) => t.Utc?.ToString("MMM yyyy", CultureInfo.InvariantCulture) ?? "";
+                return $"{(s.Major ? "Major" : "Minor")} standstill {M(s.Epoch)}: season {M(s.Start)} – {M(s.End)}.";
+            }
+            catch (Exception) { return null; }
+        }
+    }
+
+    /// <summary>The chosen site: the place in use (its skyline, and its saved id unless visiting) or a saved site.</summary>
+    private CalendarSite Site()
+    {
+        if (_siteId.Length > 0 && Places.Sites.FirstOrDefault(s => s.Id == _siteId) is { } saved)
+            return new CalendarSite(saved.Name, new GeoLocation(saved.Latitude, saved.Longitude, saved.HeightM),
+                SiteEventCalendar.ClockFor(saved.TimeZoneId, saved.Longitude, TimeZoneInfo.Local), saved.Profile(), saved.Id);
+        string? id = Places.IsGuest ? null : Places.CurrentSite?.Id;
+        return new CalendarSite(CurrentName, Astronomy.Where, Astronomy.Clock, Astronomy.Horizon, id);
+    }
+
+    private async Task Export()
+    {
+        _message = null; _error = false; _notes = new(); _preview = new(); _total = 0;
+        var site = Site();
+        var clock = site.Clock;
+        SkyTime Day(DateTime d) => clock.FromLocal(new CalendarDate(d.Year, d.Month, d.Day, 0, 0, 0, CalendarKind.Gregorian));
+        var visits = new List<CalendarDate>();
+        foreach (var part in _visits.Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!DateTime.TryParseExact(part.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var v))
+            {
+                _error = true; _message = $"\"{part}\" is not a date: write visit dates as yyyy-mm-dd, separated by commas.";
+                return;
+            }
+            visits.Add(new CalendarDate(v.Year, v.Month, v.Day, 0, 0, 0, CalendarKind.Gregorian));
+        }
+        var options = new CalendarExportOptions
+        {
+            From = Day(_from), To = Day(_to.AddDays(1)), // the To day is included
+            SolsticesAndEquinoxes = _seasons, CrossQuarters = _crossQuarters, FullAndNewMoon = _phases, Eclipses = _eclipses,
+            LunarExtremes = _lunar, HeliacalStarIds = SiteEventCalendar.SuggestedHeliacalStars.Where(_stars.Contains).ToList(),
+            Twilight = (_civil ? TwilightLevels.Civil : 0) | (_nautical ? TwilightLevels.Nautical : 0) | (_astronomical ? TwilightLevels.Astronomical : 0),
+            VisitDates = visits,
+        };
+        // The real clock, not the sky's (possibly simulated) time: this is for real visits.
+        var now = SkyTime.Now;
+        if (SiteEventCalendar.RangeProblem(options.From, options.To, now) is { } problem) { _error = true; _message = problem; return; }
+
+        _busy = true;
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        try
+        {
+            var result = await Task.Run(() => SiteEventCalendar.Build(site, options, now, token), token);
+            _notes = result.Notes.ToList();
+            if (result.Events.Count == 0) { _message = "No events for these choices and dates; nothing exported."; return; }
+            int? alarm = _alarm >= 0 ? _alarm : null;
+            string ics = SiteEventCalendar.ToIcs(site, result.Events, DateTime.UtcNow, alarm);
+            _total = result.Events.Count;
+            _preview = result.Events.Take(8).Select(e =>
+            {
+                var d = clock.Local(e.Start);
+                return ($"{d.Day} {TimeText.MonthName(d.Month)} {d.Year} {TimeText.Clock(d)}", e.Summary);
+            }).ToList();
+            _saved = await FileTransfer.ExportAsync($"Sky events at {site.Name}", new[] { FileTransfer.Text("site-events", "ics", ics) });
+            string count = _total == 1 ? "1 event" : $"{_total} events";
+            _message = OperatingSystem.IsWindows()
+                ? $"Saved {count}: {FileTransfer.Where(_saved)}. Open it with your calendar program to import."
+                : $"Exported {count} for {site.Name}. Choose your calendar app in the share sheet to import them.";
+        }
+        catch (OperationCanceledException) { _message = "Cancelled; nothing exported."; }
+        catch (Exception ex) { _error = true; _message = "Could not export: " + ex.Message; AppLog.Error("CalendarExport", ex); }
+        finally { _busy = false; _cts?.Dispose(); _cts = null; }
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}
