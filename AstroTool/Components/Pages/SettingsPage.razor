@@ -1,6 +1,7 @@
 @page "/settings"
 @using AstroTool.Core.Sky
 @using AstroTool.Services
+@using AstroTool.Components.Sky
 @inject AstronomyService Astronomy
 @inject LocationService Places
 @inject SkySettings Sky
@@ -39,9 +40,10 @@
             </div>
             <label class="check"><input type="checkbox" checked="@Sensors.StartLive" @onchange="e => Sensors.StartLive = e.Value is true" />
                 Open the sky view with the live sky on</label>
-            <div class="note-dim">Corrections in use: compass @Signed(Sensors.HeadingCorrection), tilt @Signed(Sensors.AltitudeCorrection), roll @Signed(Sensors.RollCorrection)
-                (from ☉ Sun sights and horizon matches; the magnetic declination for your place is applied automatically).
-                Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
+            <div class="note-dim">The compass is the weak part: ☉ in the live sky calibrates it on the Sun, the Moon, a planet or a bright
+                star in the crosshair, and the live sky shows how far to trust it (tap "compass ±…").</div>
+            <CompassDetails />
+            <div class="note-dim">Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
             <div class="row">
                 <button class="btn-astro" @onclick="ResetSensors">Reset corrections</button>
             </div>
@@ -512,7 +514,6 @@
     }
 
     private string? _sensorMessage;
-    private static string Signed(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.0") + "°";
 
     private void SetLiveMode(ChangeEventArgs e)
     {

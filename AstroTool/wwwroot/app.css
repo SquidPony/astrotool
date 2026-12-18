@@ -585,6 +585,17 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .lm-name { font-size: 14px; font-weight: 600; }
 .lm-what { font-size: 12px; color: var(--ink-dim); line-height: 1.3; }
 
+/* Compass trust (2026-12-17): heading quality chip in the header line, its panel, and the details shared with Settings. */
+.compass-q { pointer-events: auto; display: inline-block; margin: 0 6px 0 0; padding: 1px 8px; min-height: 24px; border-radius: 12px; font: inherit;
+    font-size: 12px; text-shadow: none; cursor: pointer; background: rgba(8,14,30,0.8); border: 1px solid rgba(140,176,230,0.5); color: #e2ecfa; vertical-align: baseline; }
+.compass-q.q-good { border-color: #6fcf8f; color: #b9f0c8; }
+.compass-q.q-fair { border-color: #d9c36a; color: #f3e6ad; }
+.compass-q.q-poor, .compass-q.q-field { border-color: #e0915e; color: #ffd2b0; }
+.compass-notes { margin: 6px 0; padding-left: 18px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.compass-details { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.compass-warn { color: #ffd2b0; }
+.compass-caution { color: #f3e6ad; }
+
 /* Buttons hidden (⛶): only the sky and its heading line; a faint button in the corner brings them back. */
 .sky-page.clean { --timebar-h: 0px; }
 .sky-page.clean .sky-fabs, .sky-page.clean .sky-bottom, .sky-page.clean .live-bar, .sky-page.clean .live-menu,

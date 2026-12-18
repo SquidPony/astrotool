@@ -1,0 +1,62 @@
+@using AstroTool.Services
+@inject SensorService Sensors
+@inject AstronomyService Astronomy
+
+@* What the heading rests on (DECISIONS.md 2026-12-17): the magnetic model and declination applied, the measured field
+   against the model, and the corrections in use with when and how they were set. Used by the live sky's compass panel
+   and the Settings live-sky card. *@
+<div class="compass-details">
+    @{
+        var l = Astronomy.Location;
+        var e = Sensors.Expected ?? SensorService.Expectation(l.Latitude, l.Longitude, l.AltitudeMeters);
+        var f = Sensors.Field;
+        var cal = Sensors.LastCalibration;
+    }
+    @if (e == null)
+    {
+        <div>No magnetic model on this device (it has no compass): headings here come from the sky view, not from sensors.</div>
+    }
+    else
+    {
+        <div><b>Magnetic declination applied:</b> @Deg(e.DeclinationDeg) @(e.DeclinationDeg >= 0 ? "east" : "west") of true north
+            (@e.Model, for @(l.Name ?? "this place") today; the model's own error here is about ±@MagneticCheck.DeclinationSigmaDeg(e.HorizontalNt).ToString("0.0")°).</div>
+        @if (MagneticCheck.PolarNote(e) is { } polar) { <div class="compass-warn">@polar</div> }
+        @if (f != null)
+        {
+            <div><b>Magnetic field:</b> measured @f.MeasuredUt.ToString("0.0") µT@(f.MeasuredDipDeg is { } d ? $", dip {d:0.0}°" : "")
+                · model @f.ExpectedUt.ToString("0.0") µT, dip @f.ExpectedDipDeg.ToString("0.0")°
+                (@Pct(f.StrengthDiffFraction)@(f.DipDiffDeg is { } dd ? $", dip {Signed(dd)}" : ", dip shown when the phone is still")):
+                @(f.Level == FieldLevel.Ok ? "as expected." : "")</div>
+            @if (f.Message != null) { <div class="@(f.Level == FieldLevel.Warning ? "compass-warn" : "compass-caution")">@f.Message</div> }
+        }
+        else if (Sensors.FieldUt == null)
+        {
+            <div><b>Magnetic field:</b> checked against the model while the live sky is on.</div>
+        }
+        @if (Sensors.MagnetometerStatus is { } st)
+        {
+            <div><b>Magnetometer status:</b> @(st switch { 3 => "high", 2 => "medium", 1 => "low", _ => "unreliable" })@(Sensors.RotationVectorAccuracyDeg is { } rv ? $"; Android's heading estimate ±{rv:0}°" : "").</div>
+        }
+    }
+    <div><b>Corrections in use:</b> compass @Signed(Sensors.HeadingCorrection), tilt @Signed(Sensors.AltitudeCorrection), roll @Signed(Sensors.RollCorrection).
+        @if (cal != null)
+        {
+            <span>Set by @cal.Method on @cal.Target, @HeadingQualityModel.Ago(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - cal.UnixMs) ago
+                (@DateTimeOffset.FromUnixTimeMilliseconds(cal.UnixMs).ToLocalTime().ToString("d MMM HH:mm"); that sight ±@cal.SightSigmaDeg.ToString("0.0")°).</span>
+        }
+        else if (Sensors.HeadingCorrection != 0 || Sensors.AltitudeCorrection != 0 || Sensors.RollCorrection != 0)
+        {
+            <span>Set by a Sun sight or horizon match before the app kept a record of when.</span>
+        }
+        else
+        {
+            <span>None: the heading is the magnetic sensor plus the declination.</span>
+        }
+    </div>
+</div>
+
+@code {
+    private static string Deg(double d) => Math.Abs(d).ToString("0.0") + "°";
+    private static string Signed(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.0") + "°";
+    private static string Pct(double fr) => $"{Math.Abs(fr) * 100:0}% {(fr >= 0 ? "stronger" : "weaker")}";
+}

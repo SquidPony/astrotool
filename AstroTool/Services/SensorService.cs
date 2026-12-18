@@ -1,6 +1,9 @@
 using System.Numerics;
+using System.Text.Json;
+using AstroTool.Core.Sky;
 using Microsoft.Maui.Devices.Sensors;
 #if ANDROID
+using Android.Hardware;
 using Android.Runtime;
 #endif
 
@@ -37,7 +40,11 @@ public class SensorService : IDisposable
         TiltCorrectionOrigin = Origin(altitude == 0 && roll == 0 ? 0 : 1, origin);
     }
 
-    public void ResetCorrections() => SetCorrections(0, 0, 0);
+    public void ResetCorrections()
+    {
+        SetCorrections(0, 0, 0);
+        LastCalibration = null;
+    }
 
     /// <summary>Where the compass correction in use came from, with its UT time ("Sun sight, 2026-12-16 14:03 UT");
     /// "" when there is none, null when it was set before the app kept this.</summary>
@@ -131,10 +138,10 @@ public class SensorService : IDisposable
     public void Start(double latitude = 0, double longitude = 0, double heightM = 0)
     {
         if (_running || !IsSupported) return;
-        var dec = Declination(latitude, longitude, heightM);
-        MagneticDeclination = dec ?? 0;
-        MagneticModelName = dec is null ? "none available on this device, no declination applied"
-            : $"World Magnetic Model, via Android GeomagneticField on Android {DeviceInfo.Current.VersionString}";
+        _lat = latitude; _lon = longitude;
+        Expected = Expectation(latitude, longitude, heightM);
+        MagneticDeclination = Expected?.DeclinationDeg ?? 0;
+        MagneticModelName = Expected?.Model ?? "none available on this device, no declination applied";
         _correction = HeadingCorrection;
         _altCorrection = AltitudeCorrection;
         _rollCorrection = RollCorrection;
@@ -145,6 +152,7 @@ public class SensorService : IDisposable
             _running = true;
         }
         catch (Exception ex) { AppLog.Error("SensorService.Start", ex); }
+        StartFieldMonitor();
     }
 
     public void Stop()
@@ -158,6 +166,7 @@ public class SensorService : IDisposable
         catch (Exception ex) { AppLog.Error("SensorService.Stop", ex); }
         _running = false;
         _dir = _up = Vector3.Zero; // don't blend the next session's first reading with stale vectors
+        StopFieldMonitor();
     }
 
     private void OnReading(object? sender, OrientationSensorChangedEventArgs e)
@@ -225,20 +234,170 @@ public class SensorService : IDisposable
 #endif
     }
 
-    /// <summary>Magnetic declination (degrees east of true north) from the platform's World Magnetic Model.</summary>
-    private static double? Declination(double lat, double lon, double heightM)
+    /// <summary>
+    /// The field the platform's World Magnetic Model expects here and now (Android's <c>GeomagneticField</c>: declination,
+    /// dip, total and horizontal strength), or null where there is no model (Windows).
+    /// </summary>
+    public static MagneticExpectation? Expectation(double lat, double lon, double heightM)
     {
 #if ANDROID
         try
         {
-            var field = new Android.Hardware.GeomagneticField((float)lat, (float)lon, (float)heightM,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            return field.Declination;
+            var field = new GeomagneticField((float)lat, (float)lon, (float)heightM, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            return new MagneticExpectation(field.FieldStrength, field.Inclination, field.Declination, field.HorizontalStrength,
+                $"World Magnetic Model, Android {Android.OS.Build.VERSION.Release}'s built-in copy");
         }
-        catch (Exception ex) { AppLog.Error("SensorService.Declination", ex); }
+        catch (Exception ex) { AppLog.Error("SensorService.Expectation", ex); }
 #endif
         return null;
     }
+
+    // ---------- compass trust: magnetometer check, sensor accuracy, calibrations (DECISIONS.md 2026-12-17) ----------
+
+    private double _lat, _lon;
+
+    /// <summary>The model's field for the place the live sky started at (null on Windows or before the first start).</summary>
+    public MagneticExpectation? Expected { get; private set; }
+
+    /// <summary>Measured field compared with the model; its level changes only after holding for a couple of seconds.</summary>
+    public FieldCheck? Field { get; private set; }
+
+    /// <summary>Smoothed total field strength from the magnetometer, µT (null until it reports).</summary>
+    public double? FieldUt { get; private set; }
+
+    /// <summary>Android's magnetometer status (3 high .. 0 unreliable), null where unknown.</summary>
+    public int? MagnetometerStatus { get; private set; }
+
+    /// <summary>Android's own heading accuracy estimate from the rotation vector, degrees, where the phone gives one.</summary>
+    public double? RotationVectorAccuracyDeg { get; private set; }
+
+    /// <summary>The last Sun, star or horizon calibration (with the corrections it set), persisted; null if none.</summary>
+    public CompassCalibration? LastCalibration
+    {
+        get
+        {
+            var json = Preferences.Default.Get("sensor.calibration", "");
+            if (json.Length == 0) return null;
+            try { return JsonSerializer.Deserialize<CompassCalibration>(json); } catch { return null; }
+        }
+        set
+        {
+            if (value == null) Preferences.Default.Remove("sensor.calibration");
+            else Preferences.Default.Set("sensor.calibration", JsonSerializer.Serialize(value));
+        }
+    }
+
+    /// <summary>Keep how the corrections now in use were set: method ("star sight", "Sun sight", "horizon match"), object, sigma.</summary>
+    public void NoteCalibration(string method, string target, double sightSigmaDeg) =>
+        LastCalibration = new CompassCalibration(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), method, target,
+            HeadingCorrection, AltitudeCorrection, sightSigmaDeg, FieldUt, _lat, _lon);
+
+    /// <summary>How far to trust the heading right now (always an estimate; wide when nothing is known).</summary>
+    public HeadingQuality Quality => HeadingQualityModel.Estimate(new HeadingQualityInput(
+        RotationVectorAccuracyDeg, MagnetometerStatus, Field, Expected, LastCalibration,
+        DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _lat, _lon, FieldUt));
+
+    /// <summary>One-sigma heading uncertainty, degrees: recorded as a sightline's azimuth error.</summary>
+    public double HeadingSigmaDeg => Quality.SigmaDeg;
+
+    private const long FieldHoldMs = 2500; // a level must hold this long before it shows (no flicker while moving)
+    private FieldLevel _pendingLevel = FieldLevel.Unknown;
+    private long _pendingSince;
+
+    private void OnField(double bx, double by, double bz, double? gx, double? gy, double? gz, long nowMs)
+    {
+        double f = MagneticCheck.Magnitude(bx, by, bz);
+        FieldUt = f;
+        if (Expected is not { } e) return;
+        double? dip = null;
+        if (gx is { } x && gy is { } y && gz is { } z)
+        {
+            double g = MagneticCheck.Magnitude(x, y, z);
+            if (g is > 9.0 and < 10.6) dip = MagneticCheck.InclinationDeg(bx, by, bz, x, y, z); // still enough to trust
+        }
+        var raw = MagneticCheck.Compare(f, dip, e);
+        if (Field == null || raw.Level == Field.Level) { Field = raw; _pendingLevel = raw.Level; _pendingSince = nowMs; return; }
+        if (raw.Level != _pendingLevel) { _pendingLevel = raw.Level; _pendingSince = nowMs; return; }
+        if (nowMs - _pendingSince >= FieldHoldMs) Field = raw;
+    }
+
+#if ANDROID
+    private FieldListener? _fieldListener;
+
+    private void StartFieldMonitor()
+    {
+        if (_fieldListener != null) return;
+        try
+        {
+            var sm = Android.App.Application.Context.GetSystemService(Android.Content.Context.SensorService).JavaCast<SensorManager>();
+            var mag = sm?.GetDefaultSensor(SensorType.MagneticField);
+            if (sm == null || mag == null) return;
+            _fieldListener = new FieldListener(this, sm);
+            sm.RegisterListener(_fieldListener, mag, SensorDelay.Ui);
+            var grav = sm.GetDefaultSensor(SensorType.Gravity);
+            _fieldListener.GravityIsFiltered = grav != null;
+            grav ??= sm.GetDefaultSensor(SensorType.Accelerometer);
+            if (grav != null) sm.RegisterListener(_fieldListener, grav, SensorDelay.Ui);
+            var rv = sm.GetDefaultSensor(SensorType.RotationVector);
+            if (rv != null) sm.RegisterListener(_fieldListener, rv, SensorDelay.Ui);
+        }
+        catch (Exception ex) { AppLog.Error("SensorService.StartFieldMonitor", ex); }
+    }
+
+    private void StopFieldMonitor()
+    {
+        if (_fieldListener == null) return;
+        try { _fieldListener.Manager.UnregisterListener(_fieldListener); }
+        catch (Exception ex) { AppLog.Error("SensorService.StopFieldMonitor", ex); }
+        _fieldListener.Dispose();
+        _fieldListener = null;
+    }
+
+    /// <summary>Raw magnetometer (µT, calibrated by Android), gravity and the rotation vector's accuracy, at UI rate.</summary>
+    private sealed class FieldListener(SensorService owner, SensorManager manager) : Java.Lang.Object, ISensorEventListener
+    {
+        public SensorManager Manager { get; } = manager;
+        public bool GravityIsFiltered { get; set; }
+        private const float K = 0.15f; // ~1 s smoothing at the UI rate
+        private Vector3 _b, _g;
+        private bool _hasB, _hasG;
+
+        public void OnAccuracyChanged(Sensor? sensor, [GeneratedEnum] SensorStatus accuracy)
+        {
+            if (sensor?.Type == SensorType.MagneticField) owner.MagnetometerStatus = (int)accuracy;
+        }
+
+        public void OnSensorChanged(SensorEvent? e)
+        {
+            if (e?.Sensor == null || e.Values == null || e.Values.Count < 3) return;
+            try
+            {
+                var v = new Vector3(e.Values[0], e.Values[1], e.Values[2]);
+                switch (e.Sensor.Type)
+                {
+                    case SensorType.MagneticField:
+                        _b = _hasB ? Vector3.Lerp(_b, v, K) : v; _hasB = true;
+                        owner.MagnetometerStatus = (int)e.Accuracy;
+                        owner.OnField(_b.X, _b.Y, _b.Z, _hasG ? _g.X : null, _hasG ? _g.Y : null, _hasG ? _g.Z : null,
+                            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                        break;
+                    case SensorType.Gravity:
+                    case SensorType.Accelerometer:
+                        _g = _hasG ? Vector3.Lerp(_g, v, GravityIsFiltered ? 0.5f : K) : v; _hasG = true;
+                        break;
+                    case SensorType.RotationVector:
+                        // values[4]: estimated heading accuracy in radians, -1 if unavailable (Android SensorEvent docs).
+                        owner.RotationVectorAccuracyDeg = e.Values.Count > 4 && e.Values[4] > 0 ? e.Values[4] * 180 / Math.PI : null;
+                        break;
+                }
+            }
+            catch (Exception ex) { AppLog.Error("SensorService.FieldListener", ex); }
+        }
+    }
+#else
+    private void StartFieldMonitor() { }
+    private void StopFieldMonitor() { }
+#endif
 
     public void Dispose() => Stop();
 }

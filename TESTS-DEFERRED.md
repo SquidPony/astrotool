@@ -422,6 +422,16 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - On the phone: a heliacal-rising jump (about 2 s) and a standstill jump (about 0.3 s) show "Searching…" and leave the sky responsive; pressing ▶ again while searching does nothing.
 - Sidereal-day steps 20 times in a row keep a chosen star on the same spot of the screen (the fields drop the seconds; steps use the exact instant until the fields are edited).
 
+### Compass trust pack (2026-12-17; CompassTrustTests pass; Windows and Android builds compile)
+- Live sky, night, a bright star in the crosshair (window and camera): ☉ names it ("Calibrate on Arcturus? heading …, tilt …"), the other buttons offer the next nearest names, Calibrate saves, and the star then sits on the crosshair. [Tier 3]
+- Daytime: ☉ with the Sun on the camera picture gives the same correction as before (within a few tenths of a degree of a repeat), and no stars are offered. [Tier 3]
+- The "compass ±N°" chip appears within a second of turning the live sky on, changes colour after a calibration (should read about ±1–2°), and widens again after two hours. [Tier 3]
+- Rotation vector accuracy: note in the compass panel whether this phone gives "Android's heading estimate ±N°" or only a magnetometer status. [Tier 3]
+- Field check, clean site away from metal: measured field within ~5% of the model and dip within ~3° when the phone is held still; no warning. [Tier 3]
+- Field check, near a car, a steel table or a magnet (MagSafe or a magnetic case/mount): within about 3 s the chip shows ⚠ and one message names the percentage; moving away clears it. [Tier 3]
+- Compass panel and Settings card: declination shown with east/west and "Android N's built-in copy"; corrections show "Set by star sight on …, N min ago". [Tier 3]
+- A sightline recorded with ● after calibration has ± azimuth equal to the chip's value (field log). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
