@@ -1442,3 +1442,5 @@ AVM metadata; web/ has the pages read).
   Running: W23 fixes for it (.claude/worktrees/w23-fixes).
 - Merged W24 altitude graph + ephemeris CSV (967b7ad); SkyTime ":60" text fix. 1480 tests pass. Running: W23 second-
   review fixes (.claude/worktrees/w23-fixes), W25 ΔT uncertainty as areas (.claude/worktrees/w25-areas).
+- Merged W23 second-review fixes (32ca758). 1505 tests; Windows + Android compile. Running: W25 ΔT areas,
+  W26 Android Auto Backup rules (device-bound calibration in its own prefs file, excluded) (.claude/worktrees/w26-abr).
