@@ -1,0 +1,11 @@
+@page "/altitude-graph"
+
+@* Reached from an object's details sheet ("Altitude graph…"): the Tools card for that object, on its own page. *@
+<div class="page">
+    <h2 class="page-h">Altitude graph <small class="sub"><a href="">‹ Sky</a> · <a href="tools#altitude-graph">Tools</a></small></h2>
+    <AltitudeGraphCard InitialId="@Id" />
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public string? Id { get; set; }
+}

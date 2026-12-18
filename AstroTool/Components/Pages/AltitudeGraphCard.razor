@@ -1,0 +1,652 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Components.Sky
+@using AstroTool.Services
+@implements IDisposable
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+
+@* Altitude against time for one object at the current site, any era, with the skyline at its azimuth, twilight bands and
+   its moments; and the ephemeris table with a CSV (AstroTool.Core/Sky/AltitudeGraph.cs, EphemerisTable.cs). *@
+<section class="card" id="altitude-graph">
+    <div class="card-title">Altitude through the night</div>
+    <p class="note-dim">How high an object stands, hour by hour, at @SiteName, against this site's skyline at the object's azimuth;
+        twilight shaded; when it rises, culminates and sets over a level horizon and when it clears the skyline. Any era.
+        Tap the graph to read a moment. The table below gives the numbers at a chosen step, with a CSV to share.</p>
+
+    <div class="row">
+        <input class="astro-input" placeholder="Object (Sirius, Moon, Venus, M42…)" @bind="_query" @bind:event="oninput" @bind:after="Find" aria-label="Object" />
+    </div>
+    <div class="row ag-chips">
+        @foreach (var id in QuickIds)
+        {
+            var pick = id;
+            <button class="chip @(_target?.Id == pick ? "on" : "")" @onclick="() => Pick(pick)">@Title(pick)</button>
+        }
+    </div>
+    @foreach (var r in _hits)
+    {
+        var hit = r;
+        <button class="result" @onclick="() => Pick(hit.Id)"><b>@hit.Name</b><small>@hit.Detail</small></button>
+    }
+
+    <div class="row ag-chips">
+        <span class="field-label">Window</span>
+        <button class="chip @(_window == GraphWindow.Night ? "on" : "")" @onclick="() => SetWindow(GraphWindow.Night)" title="Sunset to sunrise">Night</button>
+        <button class="chip @(_window == GraphWindow.Day ? "on" : "")" @onclick="() => SetWindow(GraphWindow.Day)" title="Sunrise to sunset">Day</button>
+        <button class="chip @(_window == GraphWindow.NoonToNoon ? "on" : "")" @onclick="() => SetWindow(GraphWindow.NoonToNoon)" title="Local noon to the next noon">24 h</button>
+        <button class="chip @(_window == GraphWindow.Custom ? "on" : "")" @onclick="() => SetWindow(GraphWindow.Custom)" title="From the date and time below, for a chosen length">Custom</button>
+    </div>
+    <div class="row">
+        <DateFields Value="_date" ValueChanged="SetDate" />
+    </div>
+    <div class="row ag-chips">
+        <button class="chip" @onclick="() => StepDays(-1)" title="One day earlier" aria-label="One day earlier">‹ day</button>
+        <button class="chip" @onclick="() => StepDays(1)" title="One day later" aria-label="One day later">day ›</button>
+        <button class="chip" @onclick="SkyDate" title="The sky view's date and time">Sky's date</button>
+        @if (_window == GraphWindow.Custom)
+        {
+            <label class="check" title="Length of the window from the date and time above">for <input class="astro-input" type="number" min="0.5" max="9000" step="1" style="width:5em" value="@_hours.ToString("0.##", Inv)" @onchange="SetHours" /> h</label>
+        }
+        @if (_target?.HasDisc == true && Astronomy.Horizon != null)
+        {
+            <select class="astro-input" style="flex:0 1 9em" value="@_limb" @onchange="SetLimb" aria-label="Limb against the skyline" title="The part of the disc counted against the skyline">
+                <option value="@LimbChoice.UpperLimb">upper limb</option>
+                <option value="@LimbChoice.Centre">centre</option>
+                <option value="@LimbChoice.LowerLimb">lower limb</option>
+            </select>
+        }
+    </div>
+    <div class="row">
+        <input class="astro-input" placeholder="Compare with… (optional second object)" @bind="_otherQuery" @bind:event="oninput" @bind:after="FindOther" aria-label="Second object" />
+        @if (_other != null) { <button class="chip on" @onclick="ClearOther" title="Remove the second curve">@_other.Name ✕</button> }
+    </div>
+    @foreach (var r in _otherHits)
+    {
+        var hit = r;
+        <button class="result" @onclick="() => PickOther(hit.Id)"><b>@hit.Name</b><small>@hit.Detail</small></button>
+    }
+
+    @if (_error != null) { <div class="note err">@_error</div> }
+    @if (_note != null) { <div class="note-dim">@_note</div> }
+    @if (_busy) { <div class="note-dim">Computing…</div> }
+
+    @if (_result is { } g && _target != null)
+    {
+        <div class="ag-title">@_target.Name · @WindowTitle(g)</div>
+        <div class="ag-layout">
+            <svg class="ag-chart" viewBox="0 0 @W @H" role="img" aria-label="@ChartLabel(g)">
+                @Static(g)
+                @if (_sel is int si && si < g.Samples.Count)
+                {
+                    var s = g.Samples[si];
+                    <line x1="@X(g, s.Point.Time)" x2="@X(g, s.Point.Time)" y1="@Top" y2="@(H - Bottom)" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="2 2" />
+                    <circle cx="@X(g, s.Point.Time)" cy="@Y(s.Point.AltitudeDeg)" r="3" fill="#ffffff" />
+                }
+                @{
+                    int cols = Math.Min(g.Samples.Count, 180);
+                    double cw = (W - Left - Right) / (double)cols;
+                }
+                @for (int c = 0; c < cols; c++)
+                {
+                    int ix = (int)Math.Round((c + 0.5) / cols * (g.Samples.Count - 1));
+                    <rect x="@((Left + c * cw).ToString("0.##", Inv))" y="0" width="@((cw + 0.2).ToString("0.##", Inv))" height="@H" fill="transparent" style="cursor:crosshair" @onclick="() => Select(ix)" />
+                }
+            </svg>
+            <div class="ag-side">
+                <div class="ag-legend">
+                    <span><i style="background:#ffe08a"></i>@_target.Name</span>
+                    @if (_overlay != null && _other != null) { <span><i style="background:#7fc4ff"></i>@_other.Name</span> }
+                    <span><i style="background:#c8894a"></i>@(g.HasSkyline ? "skyline at its azimuth" : "level horizon (no skyline saved)")</span>
+                    <span><i class="ag-tw" style="background:@TwilightColour(TwilightLevel.Civil)"></i>civil</span>
+                    <span><i class="ag-tw" style="background:@TwilightColour(TwilightLevel.Nautical)"></i>nautical</span>
+                    <span><i class="ag-tw" style="background:@TwilightColour(TwilightLevel.Astronomical)"></i>astronomical</span>
+                </div>
+                @if (_sel is int sj && sj < g.Samples.Count)
+                {
+                    var s = g.Samples[sj];
+                    <div class="ag-readout">
+                        <button class="chip" @onclick="() => Select(sj - 1)" aria-label="Earlier sample">◀</button>
+                        <div class="ag-read">
+                            <b>@LocalText(s.Point.Time)</b> <small>@UtText(s.Point.Time)</small><br />
+                            alt <b>@Deg(s.Point.AltitudeDeg, "0.00")</b> <small>(geometric @Deg(s.Point.GeometricAltitudeDeg, "0.00"))</small> · az <b>@Deg(s.Point.AzimuthDeg, "0.0")</b><br />
+                            @SkylineText(g, s)
+                            @if (_overlay != null && _other != null && sj < _overlay.Length) { <br /><small>@_other.Name alt @Deg(_overlay[sj], "0.0")</small> }
+                        </div>
+                        <button class="chip" @onclick="() => Select(sj + 1)" aria-label="Later sample">▶</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="note-dim">Tap the graph to read the time, altitude and azimuth.</div>
+                }
+                @foreach (var e in g.Events)
+                {
+                    var ev = e;
+                    <div class="ev ag-ev">
+                        <span class="ev-icon">@Icon(ev.Kind)</span>
+                        <div class="ev-main" @onclick="() => SelectTime(ev.Time)" style="cursor:pointer">
+                            <div class="ev-title">@MomentTitle(ev.Kind) <small>@LocalText(ev.Time)</small></div>
+                            <div class="ev-detail">@MomentDetail(g, ev)</div>
+                        </div>
+                        <button class="ev-go" @onclick="() => ShowInSky(ev.Time)" title="Show the sky at this moment">Sky ›</button>
+                    </div>
+                }
+                @if (g.Events.Count == 0) { <div class="note-dim">No rising, setting, transit or skyline crossing in this window.</div> }
+            </div>
+        </div>
+        <details class="wv-method">
+            <summary class="note-dim">Method and conventions</summary>
+            <p class="note-dim">Curve: apparent altitude of the centre (standard refraction: Sæmundsson's formula for 1010 hPa and 10 °C, as
+                the sky view), every @EphemerisTable.StepText(g.StepMinutes); a dip shorter than one step can be missed. Rise and set "over
+                a level horizon" use the almanac convention of the app's events: the @(_target.HasDisc ? "upper limb" : "centre") at
+                @((g.LevelRiseGeometricDeg * 60).ToString("0.0", Inv))′ geometric (−34′ × the air density at the site's height). Transit:
+                hour angle 0. Skyline: the @EphemerisTable.LimbText(g.Limb)'s apparent altitude (geometric limb, refracted at its own
+                altitude) against the skyline's stored altitude at the object's azimuth; "±" is how many minutes the skyline's stated
+                ± moves the moment. Twilight: the Sun's centre at −6°, −12°, −18°. "ΔT" after a moment: how far it moves if ΔT
+                (@DeltaT.ShortName(DeltaT.Current), ± @SigmaText(g.DeltaTSigmaSeconds) here) is larger by its 1σ: nothing for the
+                stars, which keep their place at a given UT; most for the Moon. Times on the observer's clock
+                (@Astronomy.Clock.Offset(g.From).Label), dates in the @CalName calendar. The CSV header states all of this.</p>
+        </details>
+    }
+    else if (_tooLong && _target != null)
+    {
+        <div class="note-dim">Windows longer than @AltitudeGraph.MaxGraphDays.ToString("0", Inv) days are not drawn; the table below covers them.</div>
+    }
+
+    @if (_target != null)
+    {
+        <div class="card-title sub">Ephemeris table</div>
+        <div class="row ag-chips">
+            <label class="check">Every
+                <select class="astro-input" style="width:6.5em" value="@_step.ToString(Inv)" @onchange="SetStep" aria-label="Step">
+                    @foreach (var st in EphemerisTable.Steps) { <option value="@st.ToString(Inv)">@EphemerisTable.StepText(st)</option> }
+                </select>
+            </label>
+            <button class="btn-astro" @onclick="BuildTable" disabled="@_tableBusy">@(_tableBusy ? "Computing…" : "Show table")</button>
+            <button class="btn-astro primary" @onclick="ExportCsv" disabled="@_tableBusy">Share CSV</button>
+            @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows() && !_tableBusy) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+        </div>
+        <div class="note-dim">Same window as the graph@(WindowSpanText()). Up to @EphemerisTable.MaxRows.ToString("N0", Inv) rows; a 1-day step over a long custom window gives the object at the same clock time each day.</div>
+        @if (_tableMsg != null) { <div class="note @(_tableErr ? "err" : "")">@_tableMsg</div> }
+        @if (_table is { } tb)
+        {
+            bool solar = tb.Target.IsSolarSystem && tb.Target.Kind != SkyObjectKind.Sun;
+            <div class="data-wrap ag-table">
+                <table class="data-table">
+                    <thead><tr><th>Local</th><th>UT</th><th>Alt</th><th>Geom.</th><th>Az</th><th>Skyline</th><th>Clear</th><th>Sun</th><th>RA</th><th>Dec</th>@if (solar) { <th>Lit</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var r in tb.Rows.Take(ShownRows))
+                        {
+                            <tr class="@(r.Status == SkylineStatus.Below ? "dim" : r.Status == SkylineStatus.Uncertain ? "is-amber" : "")">
+                                <td>@LocalText(r.Point.Time)</td>
+                                <td>@UtText(r.Point.Time)</td>
+                                <td>@r.Point.AltitudeDeg.ToString("0.00", Inv)</td>
+                                <td>@r.Point.GeometricAltitudeDeg.ToString("0.00", Inv)</td>
+                                <td>@r.Point.AzimuthDeg.ToString("0.00", Inv)</td>
+                                <td>@r.SkylineDeg.ToString("0.00", Inv)@(r.SkylineErrDeg is { } e ? "±" + e.ToString("0.0#", Inv) : "")</td>
+                                <td>@r.ClearanceDeg.ToString("+0.00;−0.00", Inv)</td>
+                                <td>@r.SunGeometricDeg.ToString("0.0", Inv)</td>
+                                <td>@RaText(r.Point.RaHours)</td>
+                                <td>@r.Point.DecDeg.ToString("+0.00;−0.00", Inv)</td>
+                                @if (solar) { <td>@(((r.Point.IlluminatedFraction ?? 0) * 100).ToString("0.0", Inv))%</td> }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="note-dim">@tb.Rows.Count.ToString("N0", Inv) rows@(tb.Rows.Count > ShownRows ? $", the first {ShownRows} shown (the CSV has all)" : "")@(tb.Truncated ? $"; stopped at {EphemerisTable.MaxRows:N0}: take a longer step for the rest" : "").
+                Degrees; alt apparent (refracted), geom. without refraction; RA/Dec of date; Sun = its geometric altitude;
+                dim rows: hidden by the skyline; amber: within the skyline's ±.</div>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>Object to show first (from the details sheet): any id the sky uses.</summary>
+    [Parameter] public string? InitialId { get; set; }
+
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly string[] QuickIds = { "sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn" };
+    private const double W = 360, H = 210, Left = 28, Right = 6, Top = 6, Bottom = 20;
+    private const int ShownRows = 300;
+
+    private string _query = "", _otherQuery = "";
+    private List<SearchResult> _hits = new(), _otherHits = new();
+    private EphemerisTarget? _target, _other;
+    private string? _shownId;
+    private GraphWindow _window = GraphWindow.Night;
+    private CalendarDate _date;
+    private double _hours = 12;
+    private LimbChoice _limb = LimbChoice.UpperLimb;
+
+    private AltitudeGraphResult? _result;
+    private double[]? _overlay;
+    private int? _sel;
+    private string? _error, _note;
+    private bool _busy, _tooLong;
+    private double _yMin = -20, _yMax = 90;
+    private SkyTime _from, _to;
+    private CancellationTokenSource? _cts;
+
+    private double _step = 10;
+    private EphemerisTable? _table;
+    private bool _tableBusy, _tableErr;
+    private string? _tableMsg;
+    private List<string>? _saved;
+
+    private ObserverClock Clock => Astronomy.Clock;
+    private string SiteName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "this site" : Astronomy.Location.Name!;
+    private string CalName => Clock.Calendar switch { CalendarKind.Julian => "Julian", CalendarKind.Gregorian => "Gregorian", _ => "Julian (before 1582) / Gregorian" };
+
+    protected override void OnInitialized()
+    {
+        var c = Clock;
+        _date = c.Local(Astronomy.Now);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (InitialId != null && InitialId != _shownId)
+        {
+            _shownId = InitialId;
+            await Pick(InitialId);
+        }
+        else if (_target == null && InitialId == null)
+        {
+            await Pick("moon");
+        }
+    }
+
+    private static string Title(string id) => EphemerisTarget.Resolve(id)?.Name ?? id;
+
+    private void Find()
+    {
+        var q = _query.Trim();
+        _hits = q.Length < 2 ? new() : Astronomy.Search(q, 20).Where(r => EphemerisTarget.Resolve(r.Id) != null).Take(6).ToList();
+    }
+
+    private void FindOther()
+    {
+        var q = _otherQuery.Trim();
+        _otherHits = q.Length < 2 ? new() : Astronomy.Search(q, 20).Where(r => EphemerisTarget.Resolve(r.Id) != null).Take(6).ToList();
+    }
+
+    private async Task Pick(string id)
+    {
+        _hits = new();
+        var t = EphemerisTarget.Resolve(id);
+        if (t == null) { _error = "That object can't be followed here."; return; }
+        _error = null;
+        bool wasSun = _target?.Kind == SkyObjectKind.Sun;
+        _target = t;
+        _query = t.Name;
+        // The Sun is the one object a night window shows nothing of.
+        if (t.Kind == SkyObjectKind.Sun && _window == GraphWindow.Night) _window = GraphWindow.Day;
+        else if (wasSun && t.Kind != SkyObjectKind.Sun && _window == GraphWindow.Day) _window = GraphWindow.Night;
+        _table = null; _tableMsg = null;
+        await Recompute();
+    }
+
+    private async Task PickOther(string id)
+    {
+        _otherHits = new();
+        _other = EphemerisTarget.Resolve(id);
+        _otherQuery = _other?.Name ?? "";
+        await Recompute();
+    }
+
+    private async Task ClearOther() { _other = null; _otherQuery = ""; _overlay = null; await Recompute(); }
+
+    private async Task SetWindow(GraphWindow w) { _window = w; _table = null; await Recompute(); }
+    private async Task SetDate(CalendarDate d) { _date = d; _table = null; await Recompute(); }
+    private async Task StepDays(int days)
+    {
+        var c = Clock;
+        _date = c.Local(c.FromLocal(_date).AddDays(days));
+        _table = null;
+        await Recompute();
+    }
+    private async Task SkyDate() { _date = Clock.Local(Astronomy.Now); _table = null; await Recompute(); }
+    private async Task SetHours(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var h) && double.IsFinite(h))
+        {
+            _hours = Math.Clamp(h, 0.5, 9000);
+            _table = null;
+            await Recompute();
+        }
+    }
+    private async Task SetLimb(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<LimbChoice>(e.Value?.ToString(), out var l)) { _limb = l; _table = null; await Recompute(); }
+    }
+    private void SetStep(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var s)) { _step = s; _table = null; _tableMsg = null; }
+    }
+
+    private void Select(int i)
+    {
+        if (_result is not { } g || g.Samples.Count == 0) return;
+        _sel = Math.Clamp(i, 0, g.Samples.Count - 1);
+    }
+
+    private void SelectTime(SkyTime t)
+    {
+        if (_result is not { } g || g.Samples.Count == 0) return;
+        _sel = (int)Math.Clamp(Math.Round((t - g.From) * 1440 / g.StepMinutes), 0, g.Samples.Count - 1);
+    }
+
+    private void ShowInSky(SkyTime t)
+    {
+        if (_target == null) return;
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(t);
+        Astronomy.SetRate(0);
+        Nav.NavigateTo("/?select=" + Uri.EscapeDataString(_target.Id));
+    }
+
+    /// <summary>The window for the current choices, and a note when it fell back.</summary>
+    private (SkyTime From, SkyTime To, string? Note) CurrentWindow()
+    {
+        var c = Clock;
+        if (_window == GraphWindow.Custom)
+        {
+            var from = c.FromLocal(_date with { Second = 0, Calendar = c.Calendar });
+            return (from, from.AddHours(_hours), null);
+        }
+        return AltitudeGraph.Window(_window, _date, Astronomy.Where, c);
+    }
+
+    private async Task Recompute()
+    {
+        if (_target is not { } target) return;
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true; _error = null;
+        try
+        {
+            var (from, to, note) = CurrentWindow();
+            _from = from; _to = to; _note = note;
+            _tooLong = to - from > AltitudeGraph.MaxGraphDays;
+            if (_tooLong) { _result = null; _overlay = null; _sel = null; return; }
+            var where = Astronomy.Where;
+            var skyline = Astronomy.Horizon;
+            var other = _other;
+            var opt = new AltitudeGraphOptions { Limb = _limb };
+            var (g, overlay) = await Task.Run(() =>
+            {
+                var r = AltitudeGraph.Compute(target, where, from, to, skyline, opt, cts.Token);
+                var o = other != null ? AltitudeGraph.Overlay(other, where, r.Samples, cts.Token) : null;
+                return (r, o);
+            }, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _result = g; _overlay = overlay;
+            Scale(g, overlay);
+            _sel = null;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.AltitudeGraph", ex); }
+        finally { if (_cts == cts) _busy = false; }
+    }
+
+    // Altitude range: the horizon always in view, not too much of the ground (at most 30° below).
+    private void Scale(AltitudeGraphResult g, double[]? overlay)
+    {
+        double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+        foreach (var s in g.Samples)
+        {
+            lo = Math.Min(lo, Math.Min(s.Point.AltitudeDeg, s.SkylineDeg));
+            hi = Math.Max(hi, Math.Max(s.Point.AltitudeDeg, s.SkylineDeg));
+        }
+        if (overlay != null) foreach (var a in overlay) { lo = Math.Min(lo, a); hi = Math.Max(hi, a); }
+        _yMin = Math.Clamp(Math.Floor(lo / 10) * 10, -30, -10);
+        _yMax = Math.Clamp(Math.Ceiling((hi + 3) / 10) * 10, 10, 90);
+    }
+
+    // ---------- drawing ----------
+
+    private string X(AltitudeGraphResult g, SkyTime t) => Xv(g, t).ToString("0.##", Inv);
+    private static double Xv(AltitudeGraphResult g, SkyTime t) => Left + (t - g.From) / Math.Max(1e-9, g.To - g.From) * (W - Left - Right);
+    private double Yv(double alt) => Top + (_yMax - Math.Clamp(alt, _yMin, _yMax)) / (_yMax - _yMin) * (H - Top - Bottom);
+    private string Y(double alt) => Yv(alt).ToString("0.##", Inv);
+
+    // Lighter for brighter skies, so the bands stay apart under the night-vision filter (one hue).
+    private static string TwilightColour(TwilightLevel l) => l switch
+    {
+        TwilightLevel.Day => "#2b4f80",
+        TwilightLevel.Civil => "#22406a",
+        TwilightLevel.Nautical => "#182e50",
+        TwilightLevel.Astronomical => "#101f38",
+        _ => "#060b18",
+    };
+
+    private MarkupString Static(AltitudeGraphResult g)
+    {
+        var sb = new StringBuilder();
+        double x0 = Left, x1 = W - Right, y0 = Top, y1 = H - Bottom;
+        sb.Append(Inv, $"<rect x=\"{x0}\" y=\"{y0}\" width=\"{x1 - x0}\" height=\"{y1 - y0}\" fill=\"#060b18\"/>");
+        foreach (var span in g.Twilight)
+        {
+            if (span.Level == TwilightLevel.Night) continue;
+            double a = Xv(g, span.From), b = Xv(g, span.To);
+            sb.Append(Inv, $"<rect x=\"{a:0.##}\" y=\"{y0}\" width=\"{Math.Max(0.3, b - a):0.##}\" height=\"{y1 - y0}\" fill=\"{TwilightColour(span.Level)}\"/>");
+        }
+        // Altitude grid.
+        double stepAlt = _yMax - _yMin > 60 ? 20 : 10;
+        for (double a = Math.Ceiling(_yMin / stepAlt) * stepAlt; a <= _yMax + 1e-9; a += stepAlt)
+        {
+            string y = Y(a);
+            sb.Append(Inv, $"<line x1=\"{x0}\" x2=\"{x1}\" y1=\"{y}\" y2=\"{y}\" stroke=\"{(a == 0 ? "#8fa6c6" : "#22314d")}\" stroke-width=\"{(a == 0 ? 1 : 0.6)}\"{(a == 0 ? " stroke-dasharray=\"4 3\"" : "")}/>");
+            Text(sb, x0 - 3, Yv(a) + 3, "#8fa6c6", 9, a.ToString("0;−0", Inv) + "°", "end");
+        }
+        // Hour ticks on the observer's clock.
+        var ticks = AltitudeGraph.HourTicks(g.From, g.To, Clock, 8);
+        bool days = g.To - g.From > 1.5;
+        foreach (var t in ticks)
+        {
+            double x = Xv(g, t.Time);
+            sb.Append(Inv, $"<line x1=\"{x:0.##}\" x2=\"{x:0.##}\" y1=\"{y0}\" y2=\"{y1 + 3}\" stroke=\"#22314d\" stroke-width=\"0.6\"/>");
+            string label = days && t.Local.Hour == 0 ? $"{t.Local.Day} {TimeText.MonthName(t.Local.Month)}" : t.Local.Hour.ToString("00", Inv);
+            Text(sb, x, y1 + 13, "#8fa6c6", 9, label, "middle");
+        }
+        // Skyline at the object's azimuth (with its ± as a band), then the object.
+        if (g.HasSkyline)
+        {
+            if (g.Samples.Any(s => s.SkylineErrDeg is > 0))
+            {
+                sb.Append("<path fill=\"rgba(200,137,74,0.25)\" stroke=\"none\" d=\"");
+                bool first = true;
+                foreach (var s in g.Samples) { sb.Append(Inv, $"{(first ? 'M' : 'L')}{Xv(g, s.Point.Time):0.##},{Yv(s.SkylineDeg + (s.SkylineErrDeg ?? 0)):0.##}"); first = false; }
+                for (int i = g.Samples.Count - 1; i >= 0; i--) { var s = g.Samples[i]; sb.Append(Inv, $"L{Xv(g, s.Point.Time):0.##},{Yv(s.SkylineDeg - (s.SkylineErrDeg ?? 0)):0.##}"); }
+                sb.Append("Z\"/>");
+            }
+            Path(sb, g, g.Samples.Select(s => s.SkylineDeg).ToList(), null, "#c8894a", 1.4, null);
+        }
+        if (_overlay != null) Path(sb, g, _overlay, null, "#7fc4ff", 1.2, null);
+        // The object: bright where it clears the skyline (or the level horizon), dim and dashed where hidden.
+        var alts = g.Samples.Select(s => s.Point.AltitudeDeg).ToList();
+        Path(sb, g, alts, i => g.Samples[i].ClearanceDeg < 0, "#7d6b3e", 1.2, "3 2");
+        Path(sb, g, alts, i => g.Samples[i].ClearanceDeg >= 0, "#ffe08a", 2, null);
+        // Moments.
+        foreach (var e in g.Events)
+        {
+            double x = Xv(g, e.Time);
+            switch (e.Kind)
+            {
+                case GraphEventKind.Rise or GraphEventKind.Set:
+                    sb.Append(Inv, $"<circle cx=\"{x:0.##}\" cy=\"{Y(0)}\" r=\"3\" fill=\"#060b18\" stroke=\"#ffe08a\" stroke-width=\"1.3\"/>");
+                    break;
+                case GraphEventKind.Transit or GraphEventKind.LowerTransit:
+                    double y = Yv(e.Point.AltitudeDeg);
+                    sb.Append(Inv, $"<path d=\"M{x:0.##},{y - 4:0.##}L{x + 3.5:0.##},{y:0.##}L{x:0.##},{y + 4:0.##}L{x - 3.5:0.##},{y:0.##}Z\" fill=\"#ffe08a\"/>");
+                    break;
+                default:
+                    sb.Append(Inv, $"<circle cx=\"{x:0.##}\" cy=\"{Y(e.SkylineDeg ?? 0)}\" r=\"3.2\" fill=\"{(e.Kind == GraphEventKind.ClearsSkyline ? "#ffb35c" : "#b06a2a")}\" stroke=\"#060b18\" stroke-width=\"0.8\"/>");
+                    break;
+            }
+        }
+        sb.Append(Inv, $"<rect x=\"{x0}\" y=\"{y0}\" width=\"{x1 - x0}\" height=\"{y1 - y0}\" fill=\"none\" stroke=\"#22314d\"/>");
+        return new MarkupString(sb.ToString());
+    }
+
+    private void Path(StringBuilder sb, AltitudeGraphResult g, IReadOnlyList<double> values, Func<int, bool>? include, string colour, double width, string? dash)
+    {
+        sb.Append(Inv, $"<path fill=\"none\" stroke=\"{colour}\" stroke-width=\"{width}\" stroke-linejoin=\"round\"{(dash != null ? $" stroke-dasharray=\"{dash}\"" : "")} d=\"");
+        bool pen = false;
+        for (int i = 0; i < values.Count && i < g.Samples.Count; i++)
+        {
+            // A segment is drawn when either end is included, so the two styles meet.
+            bool on = include == null || include(i) || (i > 0 && include(i - 1));
+            if (!on) { pen = false; continue; }
+            sb.Append(Inv, $"{(pen ? 'L' : 'M')}{Xv(g, g.Samples[i].Point.Time):0.##},{Yv(values[i]):0.##}");
+            pen = true;
+        }
+        sb.Append("\"/>");
+    }
+
+    // Razor reserves <text>: SVG text goes in as markup (encoded).
+    private static void Text(StringBuilder sb, double x, double y, string fill, double size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{x:0.#}\" y=\"{y:0.#}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    // ---------- text ----------
+
+    private string LocalText(SkyTime t)
+    {
+        var c = Clock;
+        var (date, time, _) = EphemerisTable.DateTimeText(t, c.Offset(t).Hours, c.Calendar);
+        var d = c.Local(t);
+        return (_to - _from > 1.2 || _table != null && _table.To - _table.From > 1.2 ? $"{d.Day} {TimeText.MonthName(d.Month)} " : "") + time;
+    }
+
+    private string UtText(SkyTime t)
+    {
+        var (_, time, _) = EphemerisTable.DateTimeText(t, 0, Clock.Calendar);
+        return time + " UT";
+    }
+
+    private string WindowTitle(AltitudeGraphResult g)
+    {
+        var c = Clock;
+        var a = c.Local(g.From);
+        string w = _window switch
+        {
+            GraphWindow.Night => "night of",
+            GraphWindow.Day => "day of",
+            GraphWindow.NoonToNoon => "noon to noon from",
+            _ => "from",
+        };
+        return $"{w} {TimeText.DateLine(a)} · {c.Offset(g.From).Label}";
+    }
+
+    private string WindowSpanText()
+    {
+        if (_to.Ut == 0 && _from.Ut == 0) return "";
+        double h = (_to - _from) * 24;
+        return h >= 48 ? $" ({(h / 24).ToString("0.#", Inv)} days)" : $" ({h.ToString("0.#", Inv)} h)";
+    }
+
+    private static string Deg(double v, string f) => v.ToString(f + ";−" + f, Inv) + "°";
+
+    private static string SigmaText(double s) =>
+        s >= 3600 ? $"{(s / 3600).ToString("0.0", Inv)} h" : s >= 60 ? $"{(s / 60).ToString("0", Inv)} min" : $"{s.ToString("0", Inv)} s";
+
+    private static string RaText(double h)
+    {
+        int total = (int)Math.Round(h * 3600) % 86400;
+        return $"{total / 3600:00}h{total / 60 % 60:00}m{total % 60:00}s";
+    }
+
+    private static MarkupString SkylineText(AltitudeGraphResult g, GraphSample s)
+    {
+        string sk = g.HasSkyline ? $"skyline {Deg(s.SkylineDeg, "0.00")}{(s.SkylineErrDeg is { } e ? " ± " + e.ToString("0.0#", Inv) + "°" : "")}" : "level horizon";
+        double c = s.ClearanceDeg;
+        string limb = g.Target.HasDisc && g.HasSkyline ? EphemerisTable.LimbText(g.Limb) + " " : "";
+        string state = s.SkylineErrDeg is { } err && Math.Abs(c) <= err ? $"{limb}within the skyline's ±"
+            : c >= 0 ? $"{limb}clears it by {c.ToString("0.00", Inv)}°" : $"{limb}hidden by {(-c).ToString("0.00", Inv)}°";
+        string sun = $"Sun {Deg(s.SunGeometricDeg, "0.0")}";
+        return new MarkupString(System.Net.WebUtility.HtmlEncode($"{sk}: {state} · {sun}"));
+    }
+
+    private static string Icon(GraphEventKind k) => k switch
+    {
+        GraphEventKind.Rise => "↑",
+        GraphEventKind.Set => "↓",
+        GraphEventKind.Transit => "◆",
+        GraphEventKind.LowerTransit => "◇",
+        GraphEventKind.ClearsSkyline => "⤒",
+        _ => "⤓",
+    };
+
+    private static string MomentTitle(GraphEventKind k) => k switch
+    {
+        GraphEventKind.Rise => "Rises (level horizon)",
+        GraphEventKind.Set => "Sets (level horizon)",
+        GraphEventKind.Transit => "Transit (culminates)",
+        GraphEventKind.LowerTransit => "Lower transit",
+        GraphEventKind.ClearsSkyline => "Clears the skyline",
+        _ => "Goes behind the skyline",
+    };
+
+    private string MomentDetail(AltitudeGraphResult g, GraphEvent e)
+    {
+        var parts = new List<string>();
+        parts.Add(UtText(e.Time));
+        if (e.Kind is GraphEventKind.Transit or GraphEventKind.LowerTransit) parts.Add($"alt {Deg(e.Point.AltitudeDeg, "0.00")}");
+        parts.Add($"az {Deg(e.Point.AzimuthDeg, "0.00")}");
+        if ((e.Kind is GraphEventKind.ClearsSkyline or GraphEventKind.BehindSkyline) && e.SkylineDeg is { } sk)
+            parts.Add($"skyline {Deg(sk, "0.00")}" + (e.SkylineSpreadMinutes is { } m ? (double.IsFinite(m) ? $", ± {m.ToString("0.0", Inv)} min from its ±" : ", grazing") : ""));
+        if (Math.Abs(e.DeltaTShiftSeconds) >= 1) parts.Add($"ΔT +1σ: {(e.DeltaTShiftSeconds >= 0 ? "+" : "−")}{SigmaText(Math.Abs(e.DeltaTShiftSeconds))}");
+        return string.Join(" · ", parts);
+    }
+
+    private static string ChartLabel(AltitudeGraphResult g) =>
+        $"Altitude of {g.Target.Name} against time; " + string.Join("; ", g.Events.Select(e => $"{EphemerisTable.MomentName(e.Kind)} at azimuth {e.Point.AzimuthDeg.ToString("0", Inv)}°"));
+
+    // ---------- table ----------
+
+    private EphemerisSite Site() => new(SiteName, Astronomy.Where, Clock, Astronomy.Horizon);
+
+    private async Task<EphemerisTable?> MakeTable()
+    {
+        if (_target is not { } target) return null;
+        var (from, to, _) = CurrentWindow();
+        var site = Site();
+        double step = _step;
+        var limb = _limb;
+        _tableBusy = true; _tableErr = false; _tableMsg = null;
+        try
+        {
+            var t = await Task.Run(() => EphemerisTable.Build(target, site, from, to, step, limb));
+            _table = t;
+            return t;
+        }
+        catch (Exception ex) { _tableErr = true; _tableMsg = "Could not compute: " + ex.Message; AppLog.Error("Tools.Ephemeris", ex); return null; }
+        finally { _tableBusy = false; }
+    }
+
+    private async Task BuildTable() => await MakeTable();
+
+    private async Task ExportCsv()
+    {
+        var t = _table ?? await MakeTable();
+        if (t == null) return;
+        try
+        {
+            // The graph's moments go into the header when the graph covers the same window.
+            var moments = _result is { } g && g.From == t.From && g.To == t.To ? g.Events : null;
+            string? version = null;
+            try { version = AppInfo.Current.VersionString; } catch (Exception) { }
+            string csv = t.ToCsv(moments, version);
+            _saved = await FileTransfer.ExportAsync($"Ephemeris of {t.Target.Name} at {t.Site.Name}", new[] { FileTransfer.Text("ephemeris", "csv", csv) });
+            _tableErr = false;
+            _tableMsg = OperatingSystem.IsWindows()
+                ? $"Saved {t.Rows.Count:N0} rows: {FileTransfer.Where(_saved)}."
+                : $"Exported {t.Rows.Count:N0} rows for {t.Target.Name}.";
+        }
+        catch (Exception ex) { _tableErr = true; _tableMsg = "Could not export: " + ex.Message; AppLog.Error("Tools.EphemerisCsv", ex); }
+    }
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}
