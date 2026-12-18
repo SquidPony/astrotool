@@ -25,7 +25,9 @@ public sealed record SceneFrame(long T, double Rate, double[] M0, double[] M1, d
     double Lat, double Lon, double SunAlt, List<SceneBody> Bodies, List<ScenePath> Paths, ScenePath? Track,
     List<ScenePath>? Archaeo = null, double[]? Horizon = null, double[]? EclipticPole = null, double[]? Extinction = null,
     string[]? Same = null, double[]? Precession = null, double EpochYear = 2000, bool TrueOfDate = false,
-    List<SceneUserLine>? MyLines = null);
+    List<SceneUserLine>? MyLines = null, double[]? HorizonErr = null);
+// HorizonErr: the skyline's altitude ± at each whole degree of azimuth (HorizonProfile.SampledUncertainty, −1 = not
+// stated), null when the profile states none; sent with the horizon, for the optional ± band.
 // Precession: the matrix (row-major) from J2000 to the equator and equinox of date, for the RA/Dec grid of date;
 // EpochYear: that date as a Julian epoch. TrueOfDate: the matrix includes nutation (true equator and equinox, the frame
 // the stars are drawn in); false = mean equator and equinox (precession only), which is what older builds sent.

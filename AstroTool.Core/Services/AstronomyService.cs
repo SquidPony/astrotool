@@ -222,7 +222,7 @@ public class AstronomyService
     private List<SceneUserLine>? _mine;
     // Kept between frames so an unchanged part is the same object, which lets the page skip re-sending it.
     private HorizonProfile? _sampledFrom;
-    private double[]? _sampled;
+    private double[]? _sampled, _sampledErr;
     private (GeoLocation Where, long Day)? _extinctionKey;
     private double[]? _extinction;
 
@@ -293,15 +293,17 @@ public class AstronomyService
             }
         }
         long t = now.UnixMilliseconds;
-        double[]? sampled, extinction;
+        double[]? sampled, sampledErr, extinction;
         lock (_gate)
         {
             if (!ReferenceEquals(_sampledFrom, _horizon) || (_horizon != null && _sampled == null))
             {
                 _sampledFrom = _horizon;
                 _sampled = _horizon?.Sampled();
+                _sampledErr = _horizon?.SampledUncertainty();
             }
             sampled = _sampled;
+            sampledErr = _sampledErr;
             // Extinction depends on the site and (through the Sun's right ascension) the season: once a day is enough.
             long day = (long)Math.Floor(now.UnixMilliseconds / 86_400_000.0);
             if (_extinction == null || _extinctionKey is not { } ek || ek.Where != where || ek.Day != day)
@@ -312,7 +314,7 @@ public class AstronomyService
             extinction = _extinction;
         }
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true, MyLines: mine);
+            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true, MyLines: mine, HorizonErr: sampledErr);
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

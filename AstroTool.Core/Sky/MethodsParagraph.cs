@@ -44,6 +44,9 @@ public static class MethodsParagraph
         s.Add(horizons.Count == 1
             ? $"Horizon profile loaded in the app at the site: {horizons[0].Key}."
             : "Horizon profile loaded in the app at the site: " + string.Join("; ", horizons.Select(h => $"{h.Key} ({Count(h.Count(), "sightline")})")) + ".");
+        int fromProfile = list.Count(m => m.Note.Contains(HorizonSources.FromProfileNote, StringComparison.Ordinal));
+        if (fromProfile > 0)
+            s.Add($"For {(fromProfile == n ? (n == 1 ? "the sightline" : $"all {n} sightlines") : Count(fromProfile, "sightline"))} the apparent altitude was read from that profile at the sightline's azimuth, with the altitude ± of the source in force there.");
 
         // ---- uncertainties
         string az = Range(list.Select(m => m.AzimuthErrDeg)), alt = Range(list.Select(m => m.AltitudeErrDeg));

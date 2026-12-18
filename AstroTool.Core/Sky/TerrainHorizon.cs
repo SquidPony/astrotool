@@ -49,6 +49,14 @@ public sealed record TerrainHorizonOptions
     /// <summary>Distance of the first sample (m); null = two near-field pixels (the DEM says little about closer ground).</summary>
     public double? MinDistanceM { get; init; }
 
+    /// <summary>
+    /// Vertical error of the elevation model (m), for each skyline altitude's ± = atan(error ÷ distance of the point
+    /// that forms the skyline). 16 m is SRTM's mission specification (absolute height error at 90 %; Farr et al. 2007,
+    /// Rev. Geophys. 45, RG2004), which sets most of the AWS mosaic outside Europe and the USA; EU-DEM and LiDAR areas are
+    /// better, the coarse GMTED far tiles worse. The DEM is bare ground: trees and buildings are not in this ±.
+    /// </summary>
+    public double DemVerticalErrorM { get; init; } = 16;
+
     /// <summary>Explicit (from, to, zoom) bands instead of the automatic choice (tests, special cases).</summary>
     public IReadOnlyList<TerrainBand>? Bands { get; init; }
 }
@@ -57,7 +65,13 @@ public sealed record TerrainHorizonOptions
 public sealed record TerrainBand(double FromM, double ToM, int Zoom);
 
 /// <summary>The skyline point found on one ray.</summary>
-public sealed record TerrainSkylinePoint(double Az, double Alt, double DistanceM, double Lat, double Lon, double ElevationM);
+public sealed record TerrainSkylinePoint(double Az, double Alt, double DistanceM, double Lat, double Lon, double ElevationM)
+{
+    /// <summary>Altitude ± (degrees) from a DEM vertical error (m) at this point's distance: atan(error ÷ distance).
+    /// Null when no terrain was found on the ray (sea or missing tiles).</summary>
+    public double? AltErr(double demErrorM) =>
+        double.IsFinite(DistanceM) && DistanceM > 0 ? Math.Atan(demErrorM / DistanceM) * 180 / Math.PI : null;
+}
 
 public sealed record TerrainHorizonProgress(string Stage, int Done, int Total);
 
@@ -86,7 +100,7 @@ public sealed class TerrainHorizonResult
     public string SourceText(DateTime? computedUtc = null)
     {
         var c = CultureInfo.InvariantCulture;
-        return string.Create(c, $"terrain model: AWS Terrain Tiles (Terrarium mosaic of SRTM, EU-DEM, GMTED and others by region), traced to {Options.MaxDistanceM / 1000:0} km, refraction k = {Options.RefractionK}, eye {Options.EyeHeightM:0.0} m, no trees or buildings")
+        return string.Create(c, $"terrain model: AWS Terrain Tiles (Terrarium mosaic of SRTM, EU-DEM, GMTED and others by region), traced to {Options.MaxDistanceM / 1000:0} km, refraction k = {Options.RefractionK}, eye {Options.EyeHeightM:0.0} m, no trees or buildings, altitude ± = atan({Options.DemVerticalErrorM:0.#} m DEM error ÷ skyline distance)")
             + (computedUtc is { } t ? ", computed " + t.ToUniversalTime().ToString("yyyy-MM-dd", c) : "");
     }
 
@@ -100,9 +114,10 @@ public sealed class TerrainHorizonResult
         if (GroundShiftM != 0)
             sb.AppendLine(string.Create(c, $"# DEM near the site shifted by {GroundShiftM:+0.0;-0.0} m to the given ground, fading to 0 at {Options.GroundBlendM / 1000:0.#} km (skyline_elev_m includes it)"));
         sb.AppendLine("# Model data: no trees, buildings or other near-field features. Altitudes are apparent (terrestrial refraction included).");
-        sb.AppendLine("azimuth_deg,altitude_deg,distance_m,skyline_lat,skyline_lon,skyline_elev_m");
+        sb.AppendLine(string.Create(c, $"# altitude_err_deg = atan({Options.DemVerticalErrorM:0.#} m DEM vertical error / distance_m); empty where no terrain was found"));
+        sb.AppendLine("azimuth_deg,altitude_deg,distance_m,skyline_lat,skyline_lon,skyline_elev_m,altitude_err_deg");
         foreach (var p in Points)
-            sb.AppendLine(string.Create(c, $"{p.Az:0.###},{p.Alt:0.###},{p.DistanceM:0},{p.Lat:F5},{p.Lon:F5},{p.ElevationM:F1}"));
+            sb.AppendLine(string.Create(c, $"{p.Az:0.###},{p.Alt:0.###},{p.DistanceM:0},{p.Lat:F5},{p.Lon:F5},{p.ElevationM:F1},{p.AltErr(Options.DemVerticalErrorM)?.ToString("0.####", c) ?? ""}"));
         return sb.ToString();
     }
 }
@@ -355,7 +370,13 @@ public static class TerrainHorizon
 
         return new TerrainHorizonResult
         {
-            Profile = new HorizonProfile(points.Select(p => (p.Az, Math.Round(p.Alt, 3)))),
+            // One terrain source with each point's ± from the DEM error at its distance (label set when it is saved).
+            Profile = HorizonProfile.FromLayers(new[]
+            {
+                HorizonLayer.Create(HorizonSourceKind.Terrain, null,
+                    points.Select(p => new HorizonPoint(p.Az, Math.Round(p.Alt, 3), p.AltErr(o.DemVerticalErrorM) is { } e ? Math.Round(e, 4) : null)),
+                    demErrorM: o.DemVerticalErrorM),
+            }),
             Points = points,
             Latitude = latDeg,
             Longitude = lonDeg,

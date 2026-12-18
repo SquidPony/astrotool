@@ -273,7 +273,7 @@ public static class SavedSites
             w.WriteStartElement("kml", KmlNamespace);
             w.WriteStartElement("Document");
             w.WriteElementString("name", title);
-            w.WriteElementString("description", $"Exported by AstroTool: {list.Count} site{(list.Count == 1 ? "" : "s")}. Heights are metres above sea level; a saved horizon is in ExtendedData \"horizonProfile\" (azimuth, apparent altitude in degrees).");
+            w.WriteElementString("description", $"Exported by AstroTool: {list.Count} site{(list.Count == 1 ? "" : "s")}. Heights are metres above sea level; a saved horizon is in ExtendedData \"horizonProfile\" (azimuth, apparent altitude in degrees; lines starting with # list its sources by azimuth range).");
             foreach (var s in list)
             {
                 w.WriteStartElement("Placemark");
@@ -447,7 +447,7 @@ public static class SavedSites
         {
             var p = HorizonProfile.Parse(text);
             var src = get(LegacyHorizonSourceKey(site.Latitude, site.Longitude));
-            return site with { Horizon = p.ToText(), HorizonSource = string.IsNullOrWhiteSpace(src) ? null : src };
+            return site with { Horizon = p.ToStorageText(), HorizonSource = string.IsNullOrWhiteSpace(src) ? null : src };
         }
         catch (ArgumentException) { return null; }
     }
