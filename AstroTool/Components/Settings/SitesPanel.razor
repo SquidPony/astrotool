@@ -126,8 +126,8 @@
     private static string HorizonText(SavedSite s)
     {
         if (s.Horizon == null) return "level horizon";
-        int n = s.Horizon.Count(c => c == '\n') + 1;
-        string src = s.HorizonSource is { } h ? (h.StartsWith("terrain model") ? "terrain model" : h.StartsWith("typed") ? "typed" : h.Split(new[] { ',', '(' })[0].Trim()) : "source not recorded";
+        int n = s.Horizon.Split('\n').Count(l => l.Length > 0 && l[0] != '#'); // # lines: the sources of a mixed profile
+        string src = s.HorizonSource is { } h ? (h.StartsWith("mixed sources") ? "mixed sources" : h.StartsWith("terrain model") ? "terrain model" : h.StartsWith("typed") ? "typed" : h.Split(new[] { ',', '(' })[0].Trim()) : "source not recorded";
         return $"horizon {n} points ({src})";
     }
 

@@ -77,12 +77,17 @@ public sealed class TerrainService
 
     public void Cancel() => _cts?.Cancel();
 
-    /// <summary>Save the computed horizon as the current site's profile.</summary>
-    public void Save()
+    /// <summary>Save the computed horizon as the current site's profile. Measured sources already on the site's profile
+    /// stay on top of the new terrain skyline; returns how many were kept.</summary>
+    public int Save()
     {
         if (Result == null) throw new InvalidOperationException("Nothing computed yet.");
         if (!ResultIsForCurrentSite) throw new InvalidOperationException("The computed horizon is for another place; compute it again here.");
-        _places.SetHorizon(Result.Profile, Result.SourceText(DateTime.UtcNow));
+        var terrain = Result.Profile.WithSource(Result.SourceText(DateTime.UtcNow));
+        int kept = 0;
+        var profile = _astro.Horizon is { } current ? current.WithBase(terrain, out kept) : terrain;
+        _places.SetHorizon(profile);
+        return kept;
     }
 
     /// <summary>Size of the tile cache (files, bytes).</summary>

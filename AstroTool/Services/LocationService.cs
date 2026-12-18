@@ -118,7 +118,7 @@ public class LocationService
             return null;
         }
         var site = SavedSite.FromLocation(loc, notes);
-        if (horizon != null) site = site with { Horizon = horizon.ToText(), HorizonSource = horizon.Source ?? SightlineMethods.TypedHorizon };
+        if (horizon != null) site = site with { Horizon = horizon.ToStorageText(), HorizonSource = horizon.Source ?? SightlineMethods.TypedHorizon };
         var stored = store.FindSame(site) ?? store.Add(site, makeCurrent: false);
         if (makeCurrent) UseSite(stored.Id);
         else Changed?.Invoke();
@@ -249,14 +249,14 @@ public class LocationService
         {
             source ??= profile.Source ?? SightlineMethods.TypedHorizon;
             profile = profile.WithSource(source);
-            Preferences.Default.Set(HorizonKey, profile.ToText());
+            Preferences.Default.Set(HorizonKey, profile.ToStorageText()); // several sources: kept in # lines before the points
             Preferences.Default.Set(HorizonSourceKey, source);
         }
         if (ShowingCurrentSite(out var site))
         {
             try
             {
-                Store!.Update(site.Id, s => s with { Horizon = profile?.ToText(), HorizonSource = profile?.Source });
+                Store!.Update(site.Id, s => s with { Horizon = profile?.ToStorageText(), HorizonSource = profile?.Source });
                 Changed?.Invoke();
             }
             catch (Exception ex) { AppLog.Error("LocationService.SetHorizon", ex); }

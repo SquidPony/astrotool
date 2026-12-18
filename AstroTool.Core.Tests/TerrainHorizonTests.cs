@@ -215,6 +215,34 @@ public class TerrainHorizonTests
         Assert.Equal(1.0, r.Profile.AltitudeAt(0) / north.Alt, 3);
     }
 
+    /// <summary>
+    /// Each skyline point's altitude ± in the computed profile is atan(DEM vertical error ÷ distance of the point that
+    /// forms it): the plateau edge 10 km north with a 16 m error gives atan(16/10000).
+    /// </summary>
+    [Fact]
+    public async Task ProfileCarriesTheDemErrorOverDistance()
+    {
+        const double lat0 = 45, lon0 = 7, edgeKm = 10, height = 500;
+        double m = 6378137 * (1 - 0.00669437999014) / Math.Pow(1 - 0.00669437999014 * 0.5, 1.5);
+        double edgeLat = lat0 + edgeKm * 1000 / m / Deg;
+        var src = new SyntheticSource((lat, _) => lat >= edgeLat ? height : 0);
+        var o = new TerrainHorizonOptions { AzimuthStepDeg = 10, MaxDistanceM = 20_000, Bands = [new TerrainBand(0, 20_000, 12)], DemVerticalErrorM = 16 };
+        var r = await TerrainHorizon.ComputeAsync(lat0, lon0, o, src);
+        var north = r.Points.Single(p => p.Az == 0);
+        var layer = Assert.Single(r.Profile.Layers);
+        Assert.Equal(HorizonSourceKind.Terrain, layer.Kind);
+        Assert.Equal(16, layer.DemErrorM);
+        Assert.Equal(Math.Round(Math.Atan(16 / north.DistanceM) / Deg, 4), r.Profile.UncertaintyAt(0)!.Value, 9);
+        Assert.InRange(r.Profile.UncertaintyAt(0)!.Value, Math.Atan(16 / 10_040.0) / Deg, Math.Atan(16 / 9_960.0) / Deg);
+        // The CSV carries the same ± as its last column.
+        Assert.Contains("altitude_err_deg", r.ToCsv());
+        // Saved with its source text, it is stored with the ± and comes back with it.
+        var saved = r.Profile.WithSource(r.SourceText());
+        var back = HorizonProfile.Parse(saved.ToStorageText());
+        Assert.Equal(saved.UncertaintyAt(0), back.UncertaintyAt(0));
+        Assert.StartsWith("terrain model:", back.Source);
+    }
+
     /// <summary>Ground below sea level is sea (ETOPO1 bathymetry is not a skyline), unless the site is itself lower.</summary>
     [Fact]
     public async Task SeaFloorIsNotTerrain()

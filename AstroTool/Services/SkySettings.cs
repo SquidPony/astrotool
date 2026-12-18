@@ -32,6 +32,7 @@ public sealed class SkyOptions
     public double Reach { get; set; }         // magnitudes binoculars or a telescope add, drawn as rings
     public double InkAlpha { get; set; } = 1;     // opacity of names, lines and markers
     public double TerrainAlpha { get; set; } = 1; // opacity of the skyline
+    public bool HorizonBand { get; set; }     // the skyline's altitude ± as a faint band (where its source states one); off by default
     public bool Perf { get; set; }            // Settings › Record performance (testing): timings to the system log
     public bool Targets { get; set; }         // Settings › Telescope targets list: Search shows the showpieces list (opt-in)
     public bool Moonlight { get; set; } = true; // the Moon, when up, brightens the sky and hides faint stars and the Milky Way

@@ -96,6 +96,51 @@ panel north selector and `Components/Sky/InstrumentReductionCard.razor` ("Reduce
 - **Sun azimuth check.** Against an independent Meeus computation (ch. 25 low-accuracy Sun, checked on Example 25.a;
   eqs. 12.4 and 13.5): 0.002–0.008° apart at Stonehenge in 1992 and 2026, inside that Sun's 0.01°.
 
+## 2026-12-18 Mixed-source horizons with per-source ± (feature gaps item 12)
+Core: `AstroTool.Core/Sky/HorizonSources.cs` (HorizonLayer, storage, description), `HorizonProfile` (FromLayers,
+UncertaintyAt, At, Spans, WithLayer/WithoutLayer/WithBase), `TerrainHorizon` (per-point ±). UI: Settings › Horizon
+sources (`Components/Settings/HorizonSourcesPanel.razor`), Sightline › Horizon altitude here, Layers › Skyline ± band.
+Tests `HorizonSourcesTests`, `TerrainHorizonTests.ProfileCarriesTheDemErrorOverDistance`.
+- **Model.** A profile is a list of sources (layers), base first. The base covers the whole circle (interpolated across
+  north, as a single profile always was); each later source overrides everything below inside its azimuth arc, and
+  the later one wins where arcs overlap. A source's arc is given, or is the circle less the largest gap between its
+  points; points evenly spread all round (largest gap ≤ 3 × the next) count as all round.
+- **Blend.** Outside an overriding arc, over 1° (stored per profile), its edge altitude fades linearly into the source
+  below. Outside, not inside: measured points stay authoritative over their whole span. The ± in a blend zone is the
+  larger of the two. 1° is a judgement (short enough to keep the terrain where nobody measured, long enough to avoid
+  a cliff at the join); not from a paper.
+- **± lookup.** Between two points of a source, the larger of their ± (a point without its own takes the source's).
+  Conservative, and avoids pretending the ± varies smoothly. Null = not stated, never shown as 0.
+- **DEM ±.** atan(DEM vertical error ÷ distance of the skyline-forming point), computed per ray in TerrainHorizon (the
+  distance is there). Default 16 m: SRTM's mission specification, 90 % absolute height error (Farr et al. 2007,
+  Rev. Geophys. 45, RG2004); editable in the terrain panel. It treats the error at the skyline point as independent of
+  the site's own height error; nearby errors are correlated, so it errs large close in, which is where Zotti et al.
+  (2021) say methods disagree most. Sea horizons (ground clamped to sea level) still get the DEM ± — conservative; a
+  later refinement could drop it there. Trees and buildings are not in the ± and the source text says so.
+- **Storage, back-compatible.** `ToStorageText` writes the sources as `#` comment lines (`#AstroTool horizon sources 1`,
+  `#layer …`, `#p az,alt[,±]`) followed by the merged `az,alt` lines. Every older reader (Parse skipped `#` lines
+  already, KML/JSON site files, builds before today) gets the merged skyline; a profile with one source and no ± is
+  still stored as plain text, byte for byte as before. Old data loads as one source of the kind its source text
+  implies ("terrain model…" → terrain, "typed…" → typed, else imported, none → unknown). If the `#` lines do not
+  parse, the plain lines are used. Stored separately (SavedSite.Horizon, the per-position preference) as before, so no
+  new storage field and no migration.
+- **Source text.** One source: its label, as before. Several: "mixed sources: <label> (<±>) at <ranges>; …", which
+  is what Sightline method capture already records as the horizon source, so the methods paragraph states the sources
+  per azimuth range with no change to SightlineMethod. A sightline whose altitude and ± were taken from the profile
+  gets a note (`HorizonSources.FromProfileNote`) and the paragraph adds one sentence saying so.
+- **New base keeps measured sources.** Saving a computed terrain skyline or importing a horizon file replaces the
+  base and keeps measured sources on top (`WithBase`): recomputing the terrain must not throw a survey away. Pasting a
+  whole profile in the text box still replaces everything (its text is the merged skyline); pressing "Use this
+  profile" on the unchanged box no longer flattens the sources into one typed source.
+- **Sightline.** "Horizon altitude here" now also sets the ± from the source in force (rounded up to 0.001°) and keeps
+  both following the azimuth until the altitude or ± is typed over. The readout under the buttons shows the skyline
+  altitude, ± and source at the current azimuth.
+- **Sky view band.** Off by default (Layers › Skyline ± band): a near terrain skyline gives a wide band (16 m at 200 m
+  is ±4.6°), honest but alarming before the owner has seen it. One faint quad per degree from the 1° ground table;
+  quads with a corner well behind the viewer are skipped.
+- **Not done.** skyscapeR export still writes az,alt only (createHor's alt.unc may take a vector; not checked);
+  photo-panorama sources; per-source vegetation toggle ("today's trees" vs bare earth).
+
 ## 2026-12-17 My lines, bearings to places, "Which days?" (feature gaps 11 and 5)
 Layers › My lines (`Components/Sky/MyLinesPanel.razor`, `AstroTool.Core/Sky/SkyLines.cs`, drawn by `drawMyLines` in
 `sky.js`), bearings (`AstroTool.Core/Sky/Geodesy.cs`), Sightline › Which days? (`AstroTool.Core/Sky/WhichDays.cs`).
