@@ -86,7 +86,7 @@
     @if (Places.IsGuest)
     {
         <p class="note-dim">Visiting @(Astronomy.Location.Name ?? "another place"): the latitude above starts at your own site's
-            (@OwnName, @Places.OwnSite.Latitude.ToString("F2", Inv)°), and the skyline option below is your own site's.</p>
+            (@OwnName, @Places.OwnSite.Latitude.ToString("F2", Inv)°). The skyline options below use your saved sites.</p>
     }
     @foreach (var p in _pasteProblems.Take(8)) { <div class="note">@p</div> }
     }
@@ -130,13 +130,18 @@
         <label class="field-label" title="Random-number seed: the same seed and inputs give the same result">Seed <input class="astro-input" style="flex:0 0 5.2em;width:5.2em" type="number" min="0" step="1" @bind="_seed" /></label>
         <select class="astro-input" style="flex:1 1 12em" @bind="_nullHorizon" @bind:after="Recompute" aria-label="Horizon for random azimuths">
             <option value="own">Random azimuths: each structure's own altitude all round</option>
-            @if (Places.OwnHorizon != null)
+            @if (Places.Sites.Any(s => s.Horizon != null) || _nullHorizon.StartsWith("skyline"))
             {
-                <option value="skyline">Random azimuths: @(Places.IsGuest ? $"your site's skyline ({OwnName}; structures there)" : "this site's skyline (structures here)")</option>
+                <option value="skyline">Random azimuths: the skyline of the saved site each was measured at (else its own altitude)</option>
+                <option value="skyline-level">Random azimuths: the skyline of the saved site each was measured at (else level, 0°)</option>
             }
             <option value="level">Random azimuths: level horizon, 0° apparent</option>
         </select>
     </div>
+    @if (_nullHorizon.StartsWith("skyline") && NullSummary() is { } ns)
+    {
+        <div class="note-dim" title="A sightline is taken as measured at a saved site when its recorded position is within @Curvigram.SiteMatchM.ToString("0", Inv) m of the site's (the nearest one). Each row's horizon is in the table (hover over its name) and in the copied table's last column.">@ns</div>
+    }
     <div class="row">
         <button class="btn-astro primary" @onclick="Run" disabled="@(_busy || _inputs.Count < 2)">@(_busy ? $"Testing… {_progress * 100:F0} %" : "Run the test")</button>
         @if (_busy) { <button class="btn-astro" @onclick="Cancel">Cancel</button> }
@@ -176,7 +181,7 @@
                 <tr><th>Structure</th><th>δ</th><th>± σ</th><th>Nearest target</th><th>its δ</th><th>off (σ)</th></tr>
                 @foreach (var r in _rows.Take(200))
                 {
-                    <tr><td>@r.Input.Name</td><td>@Dec(r.Reduced.DeclinationDeg)</td><td>@r.Reduced.SigmaDeg.ToString("F2", Inv)</td>
+                    <tr><td title="@(r.Input.NullHorizonNote is { } hn ? "Random azimuths: " + hn : null)">@r.Input.Name</td><td>@Dec(r.Reduced.DeclinationDeg)</td><td>@r.Reduced.SigmaDeg.ToString("F2", Inv)</td>
                         <td>@(r.Nearest?.Name ?? "")</td><td>@(r.Nearest is { } t ? Dec(t.DeclinationDeg) : "")</td>
                         <td>@(double.IsFinite(r.DistanceSigma) ? r.DistanceSigma.ToString("+0.0;−0.0", Inv) : "")</td></tr>
                 }
@@ -273,22 +278,49 @@
 
     private void SetYear(int year) { _year = year; Recompute(); }
 
-    private static HorizonProfile Level0 { get; } = new(new[] { (0.0, 0.0), (180.0, 0.0) });
-
     /// <summary>
-    /// The horizon the test uses for a structure at (lat, lon), by the chosen option; null = its own altitude. The
-    /// skyline is the observer's own site's (also while a guest place is shown), for structures within 0.01° of it.
+    /// The horizon the test uses for a structure at (lat, lon), by the chosen option (null = its own altitude), and what
+    /// it was. With a skyline option, each sightline takes the skyline of the saved site it was measured at (the nearest
+    /// within 15 m: review 2026-12-18 item 11), else the stated fallback; pasted rows have no position, so they take the
+    /// fallback.
     /// </summary>
-    private HorizonProfile? NullSkyline(double? lat, double? lon)
+    private NullHorizonChoice NullSkyline(double? lat, double? lon) => _nullHorizon switch
     {
-        var own = Places.OwnSite;
-        return _nullHorizon switch
+        "level" => new(Curvigram.LevelHorizon, "level horizon at 0°"),
+        "skyline" or "skyline-level" => Curvigram.SiteSkyline(Places.Sites, lat, lon,
+            _nullHorizon == "skyline-level" ? NullFallback.Level : NullFallback.OwnAltitude, CachedProfile),
+        _ => new(null, "its own altitude all round"),
+    };
+
+    // A finished test is kept while its inputs are unchanged, which compares the skylines by object: so each saved
+    // skyline is parsed once and the same object handed out until its text changes.
+    private readonly Dictionary<string, HorizonProfile?> _profiles = new();
+
+    private HorizonProfile? CachedProfile(SavedSite s)
+    {
+        string key = s.Id + "\n" + s.HorizonSource + "\n" + s.Horizon;
+        if (!_profiles.TryGetValue(key, out var hp))
         {
-            "level" => Level0,
-            "skyline" when Places.OwnHorizon is { } h && (lat is null ||
-                (Math.Abs(lat.Value - own.Latitude) < 0.01 && Math.Abs(lon!.Value - own.Longitude) < 0.01)) => h,
-            _ => null,
-        };
+            if (_profiles.Count > 200) _profiles.Clear();
+            _profiles[key] = hp = s.Profile();
+        }
+        return hp;
+    }
+
+    private OrientationInput WithNull(OrientationInput o, double? lat, double? lon)
+    {
+        var c = NullSkyline(lat, lon);
+        return o with { Skyline = c.Skyline, NullHorizonNote = c.Note };
+    }
+
+    /// <summary>How many structures' random azimuths use which horizon, for the line under the option.</summary>
+    private string? NullSummary()
+    {
+        if (_inputs.Count == 0) return null;
+        var groups = _inputs.GroupBy(o => o.NullHorizonNote ?? "").OrderByDescending(g => g.Count()).ToList();
+        return "Random azimuths: " + string.Join("; ", groups.Take(6).Select(g => $"{g.Count()} on {Short(g.Key)}"))
+            + (groups.Count > 6 ? $"; {groups.Count - 6} other horizons" : "") + ".";
+        static string Short(string note) => note.StartsWith("skyline of ") ? note["skyline of ".Length..] : note;
     }
 
     private string OwnName => Places.OwnSite.Name ?? "your site";
@@ -311,7 +343,7 @@
             if (_setView is { } sv)
             {
                 // A survey set: all of its included sightlines, nothing chosen by hand, no pasted rows.
-                inputs = Curvigram.FromSurveySet(sv, SavedName, m => NullSkyline(m.LatitudeDeg, m.LongitudeDeg));
+                inputs = sv.Included.Select(m => WithNull(Curvigram.FromMeasurement(m, SavedName(m)), m.LatitudeDeg, m.LongitudeDeg)).ToList();
                 _included = inputs.Count;
                 _excludedReduced = sv.Excluded.Select(m => Curvigram.Reduce(Curvigram.FromMeasurement(m, ""))).ToList();
             }
@@ -321,10 +353,10 @@
                 foreach (var m in Log.Items)
                 {
                     if (_excluded.Contains(m)) continue;
-                    inputs.Add(Curvigram.FromMeasurement(m, SavedName(m), NullSkyline(m.LatitudeDeg, m.LongitudeDeg)));
+                    inputs.Add(WithNull(Curvigram.FromMeasurement(m, SavedName(m)), m.LatitudeDeg, m.LongitudeDeg));
                 }
                 _included = inputs.Count;
-                foreach (var p in _pasted) inputs.Add(p with { Skyline = NullSkyline(null, null) });
+                foreach (var p in _pasted) inputs.Add(WithNull(p, null, null));
             }
             _inputs = inputs;
             _inputKey = _source + "#" + InputKey(inputs);
@@ -443,6 +475,7 @@
             foreach (var m in sv.Excluded) settings.Add($"Excluded: {SavedName(m)}, dec {Dec(m.DeclinationDeg)}: {m.Survey!.Excluded!.Reason}");
         }
         if (_test != null && _testCaption != null) settings.Add(_testCaption);
+        if (NullSummary() is { } ns) settings.Add(ns + " (last column: each row's)");
         string text = Curvigram.TableText(_rows, _test, settings);
         try
         {
