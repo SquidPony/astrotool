@@ -2,6 +2,67 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 Tier 1 tests, remaining lines: what they found
+The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
+- **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement
+  (rspa20160404supp2.zip, Table-S14.txt; copy outside the repo): Babylon, ΔT −536 18,150 s, −363 15,250 s,
+  −352 14,500 s, −189 12,200 s, −98 12,800 s (SMH's value per record; the records' magnitudes are not given). The three
+  checked in round 8 fall inside this tool's ranges for magnitude 0.50 at moonrise, 0.75 and 0.80 at moonset ± 0.05:
+  17,907–18,242, 14,278–14,680 and 11,823–12,401 s. A setting statement also matches a second ΔT 7,000 s lower
+  (the Moon setting on the other side of greatest eclipse at the same magnitude); expected, not a bug.
+  Test: `EclipseRecordTests.Lunar_magnitude_at_rising_or_setting_holds_SMH_table_S14`.
+- **Binary motions changed only their own rows (round 5).** stars.csv at ba541a1 against a750380 (the commit that
+  applied binary_motions.csv), compared cell by cell by Hipparcos number: same 41,095 rows in the same order, exactly
+  the 135 rows listed in binary_motions.csv differ, and only in pmra, pmdec, parallax and radial velocity. One-off
+  check (script outside the repo); the current values are held by `StarMotionTests` (binary_motions.csv rows).
+- **Round-5 grid culling drew the same grid.** Round 5's Node bench (`gridbench.js`, session scratchpad; it records
+  every grid segment that reaches a 411 × 755 screen) on sky.js before and after 854310f, with that commit's wwwroot
+  and stars.csv: 48,580 on-screen segments in 72 views, byte-identical lists. (Round 15's later rewrite had its own
+  144-view check: "Grid frame cost" above.)
+- **Castor and Porrima's new motions moved no pinned test.** No test pins a published place or passage of α Gem or
+  γ Vir at an ancient date (Gray 2009's tables 3.1a/3.2a, used by `Star_places_against_Sachs_and_Hunger`, list only
+  the Cancer and Scorpius Normal Stars). The tests that use them without pins (the Moon's monthly passages by all 32
+  Normal Stars, Goal-Year passages and phenomena) pass with the centre-of-mass motions; nothing needed re-pinning.
+- **tycho2.bin against the Tycho-2 rows it was built from** (the 2026-12-10 VizieR downloads, re-read by TYC name;
+  every one of the file's 314,246 names has its row). 67,140 of the file's stars carry a Hipparcos number; 14 of those
+  numbers are in stars.csv, and all 14 are the wide companions the build keeps on purpose (`star_fallbacks.
+  wide_components`; "Missing bright stars restored" below: "keeps 14 wide companions"), so the check's "no star has a
+  Hipparcos number in stars.csv" holds with that stated exception. One-off check; `FaintStarsTests.Nothing_is_drawn_
+  twice_between_stars_csv_and_tycho2_bin` already holds the positional side. 159 TYC names occur in both the main
+  catalogue and supplement 1 (the supplement's Hipparcos-flag rows, V far too faint); the file has the main row's star.
+- **1,000 random faint stars unpacked** (fixture `Fixtures/tycho2/sample-1000.tsv`, test `FaintStarsTests.Unpacked_
+  stars_match_their_Tycho_2_rows`): positions within 0.12″ (limit 0.2″), V within 0.005 and B−V within 0.010 of the
+  ReadMe-note-7 relations, 4 colours clamped. **Check corrected, not the code:** proper motion is stored as
+  sign · c² · 0.25 mas/yr, so between c = 4 and c = 16 (4 to 64 mas/yr) half a step is 1.06 to 4.06 mas/yr, up to
+  21 %, more than the check's "6 % or 1 mas/yr" (386 of 1,996 sampled components exceed it, none exceeds half a
+  step). The test asserts the half-step there. At 4 mas/yr the error is 20″ after 5,000 years, below what matters
+  for V 8–10 stars; the 2-byte packing stays.
+- **sky.js refraction = the engine's.** The check was filed under Tier 2 but needs no app: the test cuts
+  `bennettInverse`, `BENNETT_JOIN` and `refraction` out of sky.js as written, runs them in Node, and compares with
+  `RefractionAngle(Normal)` every 0.005° from −10° to 90°: worst difference 1e-14′ (limit 0.01′). The test checks
+  nothing (and says so) on a machine without `node`. Test: `ArchaeoAuditTests.Sky_js_refraction_equals_the_engine_
+  from_minus_10_to_90`.
+- **Raw-engine Pluto = the previous build's stock Pluto, bit for bit.** AstroTool.Core of 59ed037's parent (the build
+  before the Pluto series) and of today, each in a small console probe with `RawEngineOnThisThread` set: identical
+  doubles (position and state vector) at J2000, 1000 CE (Jan 1, Jul 2), 1001 BCE and 2027, in either call order.
+  The old build's *default* Pluto differs from that by 1e-5 AU at 1000 CE and 2e-3 AU (12″) at 1001 BCE: its crawl was
+  driven by the corrected giant planets, which the raw switch turns off; so "stock" here means the raw engine.
+  Test: `PlutoDeepTimeTests.Raw_engine_Pluto_is_the_previous_builds_stock_Pluto_bit_for_bit` (the old build's doubles).
+- **Pluto speed:** `Deep_time_calls_are_fast` with ASTROTOOL_BENCH=1 in Release: 12.1, 11.9, 11.2 µs per call (limit
+  15), with the PC at 100 % CPU from other sessions, so an idle PC can only do better.
+- **Not settled: the Vondrák frame-cost check** (one frame at 3000 BCE within 10 % of the build before 6db5afb).
+  Probes of cbb007a (before), 5963e45 (after) and today, interleaved, best of 10 rounds each, PC at 100 % CPU: Bodies
+  0.52–0.82 / 0.57–1.02 / 0.68–1.05 ms, a fresh BuildFrame 4.7–7.0 / 4.6–10.5 / 6.8–10.8 ms. The spread between runs
+  of one build (up to 50 %) is far wider than the 10 % to be judged, so the line stays for an idle PC.
+- **CentralWindows with the Sun up at both ends and down between: a real case.** Not at mid-latitudes (round 14
+  scanned 7 sites) but near a pole at an equinox: the total eclipse of 2015 Mar 20 ended at the North Pole with the Sun
+  on the horizon. From 89.3° N 153° W every ΔT of the ± 2 h search keeps the site in the umbra, and the Earth's turn
+  carries it round a 78 km circle on which the Sun's centre is at −0.28° (refracted) near nominal ΔT and −0.20° at
+  ± 2 h, against −0.215° for the upper limb on a flat horizon. CentralWindows gives two stretches, −7,200 (open) to
+  −6,563 s ("sunrise") and +6,268 ("sunset") to +7,200 s (open) from nominal, the Sun up inside each and down in the
+  gap; the same with the horizon given as a record. No change needed. Test: `HistoricalEclipsesTests.A_window_with_
+  the_Sun_up_at_both_ends_and_down_between_gives_two_stretches`.
+
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
 per-entry values: docs/research/famous-deep-looks.md, "Roman Space Telescope first images".
@@ -403,8 +464,8 @@ S4/S12/S13 ranges within 1 s). Expectations changed, each because the logged che
   range there. Test: every such range lies inside the rose-eclipsed range, > 50σ from nominal.
 - **Intersect, equal low ends:** an open high end survives when it is the surviving end (0–80 open above from
   (0–100) ∩ (0–80 open above)); the check's own wording, the first draft of the test had it wrong.
-- **Not tested:** SMH table S14's ΔT per record (lunar magnitude at rising/setting) is not in this file, and SMH's
-  spline value is not it; a CentralWindows case with the Sun up at both ends and down between (no real case in a scan).
+- **Tested later (2026-12-17):** a CentralWindows case with the Sun up at both ends and down between, near the North
+  Pole (2015 Mar 20; entry "Tier 1 tests, remaining lines").
 - **Bug fixed:** the eclipse summary printed "Sun -0° up" when the Sun's refracted centre was a few tenths below 0°
   with the upper limb up (d0b6da6).
 

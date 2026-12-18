@@ -183,6 +183,86 @@ public class FaintStarsTests
         Assert.Equal((star.RaDeg, star.DecDeg), star.PositionAt(0));
     }
 
+    /// <summary>
+    /// 1,000 random stars of the file against their own Tycho-2 rows (Fixtures/tycho2/sample-1000.tsv: VizieR I/259, the
+    /// rows build_tycho.py read). Position within 0.2″ of the J2000 mean position RAmdeg/DEmdeg (stars with none, pflag X:
+    /// the observed RA/Dec(ICRS); supplement-1 stars: their 1991.25 place carried to J2000 by their proper motion, the
+    /// build's rule). V within 0.005 of VT − 0.090 (BT − VT) and B−V within 0.01 of 0.850 (BT − VT) (ReadMe note 7), except
+    /// colours outside the file's −0.50 … 2.02, which sit on that edge; no BT (or a supplement Hp magnitude): V = VT, no
+    /// colour. Proper motion within 6 % or 1 mas/yr where the quantisation allows that (see the comment below).
+    /// </summary>
+    [Fact]
+    public void Unpacked_stars_match_their_Tycho_2_rows()
+    {
+        var f = Tycho2File.Instance;
+        var lines = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tycho2", "sample-1000.tsv"))
+            .Where(l => !l.StartsWith('#')).ToList();
+        var h = lines[0].Split('\t').Select((c, i) => (c, i)).ToDictionary(x => x.c, x => x.i);
+        int n = 0, clamped = 0, noColour = 0;
+        double worstPos = 0, worstV = 0, worstBv = 0;
+        foreach (var line in lines.Skip(1))
+        {
+            var c = line.Split('\t');
+            string S(string col) => c[h[col]];
+            double? D(string col) => S(col) is { Length: > 0 } s ? double.Parse(s, CultureInfo.InvariantCulture) : null;
+            int t1 = int.Parse(S("TYC1"), CultureInfo.InvariantCulture), t2 = int.Parse(S("TYC2"), CultureInfo.InvariantCulture),
+                t3 = int.Parse(S("TYC3"), CultureInfo.InvariantCulture);
+            string name = $"TYC {t1}-{t2}-{t3}";
+            int k = f.Find(t1, t2, t3);
+            Assert.True(k >= 0, name + " not in the file");
+            var r = f.Star(k).Record;
+            bool suppl = S("src") == "suppl", noMean = !suppl && (S("pflag") == "X" || D("RAmdeg") == null);
+
+            double ra, dec, pmRa = D("pmRA") ?? 0, pmDec = D("pmDE") ?? 0;
+            if (suppl)
+            {
+                const double years = 2000 - 1991.25;
+                dec = D("DE(ICRS)")!.Value + pmDec * years / 3.6e6;
+                ra = D("RA(ICRS)")!.Value + pmRa * years / 3.6e6 / Math.Cos(dec * Math.PI / 180);
+            }
+            else if (noMean) { ra = D("RA(ICRS)")!.Value; dec = D("DE(ICRS)")!.Value; pmRa = pmDec = 0; }
+            else { ra = D("RAmdeg")!.Value; dec = D("DEmdeg")!.Value; }
+            double sep = StarGeometry.SepArcsec(r[0], r[1], ra, dec);
+            worstPos = Math.Max(worstPos, sep);
+            Assert.True(sep <= 0.2, $"{name}: {sep:F3}\" from the catalogue");
+
+            double vt = D("VTmag")!.Value;
+            double? bt = D("BTmag");
+            if (bt == null || suppl && S("mflag") == "H")
+            {
+                Assert.Equal(vt, r[2], 0.005 + 1e-9);
+                Assert.Equal(99, r[3]);
+                noColour++;
+            }
+            else
+            {
+                double v = vt - 0.090 * (bt.Value - vt), bv = 0.850 * (bt.Value - vt);
+                worstV = Math.Max(worstV, Math.Abs(r[2] - v));
+                Assert.True(Math.Abs(r[2] - v) <= 0.005 + 1e-9, $"{name}: V {r[2]} against {v:F4}");
+                if (bv < -0.50 || bv > 2.02) { Assert.Equal(Math.Clamp(bv, -0.50, 2.02), r[3], 0.01 + 1e-9); clamped++; }
+                else
+                {
+                    worstBv = Math.Max(worstBv, Math.Abs(r[3] - bv));
+                    Assert.True(Math.Abs(r[3] - bv) <= 0.01 + 1e-9, $"{name}: B−V {r[3]} against {bv:F4}");
+                }
+            }
+
+            // Proper motion is stored as sign · c² · 0.25 mas/yr (c = 0 … 127), so a value is off by at most half a step,
+            // 0.25 (|c| + 0.25) mas/yr: under 1 mas/yr up to c = 3 and under 6 % from c = 17 (72 mas/yr) on. Between them
+            // a step is wider than either figure of the check (up to 21 %, 1.06 to 4.06 mas/yr), so the half-step is
+            // what is asserted there.
+            foreach (var (got, want) in new[] { (r[4], pmRa), (r[5], pmDec) })
+            {
+                double code = Math.Sqrt(Math.Abs(want) / 0.25), halfStep = 0.25 * (Math.Round(code) + 0.25) + 1e-9;
+                Assert.True(Math.Abs(got - want) <= Math.Max(Math.Max(0.06 * Math.Abs(want), 1), halfStep),
+                    $"{name}: proper motion {got} against {want}");
+            }
+            n++;
+        }
+        _out.WriteLine($"{n} stars; worst position {worstPos:F3}\", V {worstV:F4}, B−V {worstBv:F4}; {clamped} colours clamped, {noColour} without colour");
+        Assert.Equal(1000, n);
+    }
+
     [Theory]
     [InlineData("tyc:1-13-1", 1, 13, 1)]
     [InlineData("TYC 1-13-1", 1, 13, 1)]

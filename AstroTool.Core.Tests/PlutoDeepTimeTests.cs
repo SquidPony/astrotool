@@ -188,6 +188,29 @@ public class PlutoDeepTimeTests
         Assert.InRange(apart, 0.4, 1.0);
     }
 
+    /// <summary>
+    /// The raw engine's Pluto is the stock engine's bit for bit: the values below were printed ("R" format) by the build
+    /// before the Pluto series (commit 59ed037's parent) with RawEngineOnThisThread set, and the current build gave
+    /// the same doubles at all five instants on 2026-12-17 (DECISIONS 2026-12-17 "Tier 1 tests, remaining lines").
+    /// J2000 is a node of the stock state table; 1000 CE and 1000 BCE are reached by its integrator.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0, -9.875369580774, -27.978926224737, -5.753711824704)]                                          // J2000
+    [InlineData(-365237.0, -19.088391798218023, -22.66065072221088, -1.3134633813055248)]                           // 1000 CE Jan 1
+    [InlineData(-365054.5, -18.62809283081263, -23.033455958746526, -1.5678931284304563)]                          // 1000 CE Jul 2
+    [InlineData(-1096000.5, -30.623532439415836, 1.4955115984770024, 9.675641419834966)]                           // 1001 BCE
+    [InlineData(10000.25, 20.579589757529448, -25.590211903720693, -14.186049144749349)]                           // 2027
+    public void Raw_engine_Pluto_is_the_previous_builds_stock_Pluto_bit_for_bit(double tt, double x, double y, double z)
+    {
+        Astronomy.RawEngineOnThisThread = true;
+        try
+        {
+            var v = Astronomy.HelioVector(Body.Pluto, AstroTime.FromTerrestrialTime(tt));
+            Assert.Equal((x, y, z), (v.x, v.y, v.z));
+        }
+        finally { Astronomy.RawEngineOnThisThread = false; }
+    }
+
     [Fact]
     public void Two_threads_in_the_crawl_beyond_the_series_get_the_single_threaded_answer()
     {

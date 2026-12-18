@@ -227,6 +227,51 @@ public class HistoricalEclipsesTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// A central window with the Sun up at both ends and down between (round-14 review doubt): the total eclipse of
+    /// 20 Mar 2015, whose path ended at the North Pole with the Sun on the horizon (equinox), seen from 89.3° N 153° W.
+    /// So near the pole every ΔT in the ± 2 h search keeps the site in the umbra, while the Earth's turn carries it round
+    /// a 78 km circle on which the Sun's refracted centre at mid-eclipse is at −0.28° near nominal ΔT (local midnight) and
+    /// −0.20° at ± 2 h, against −0.215° for the upper limb on a flat horizon: up at both ends of the range, down in the
+    /// middle (a margin of a few hundredths of a degree: a change of refraction or ephemeris can move the gap's ends).
+    /// CentralWindows must give two stretches, each ended by the horizon on its inner side, with the Sun up inside each
+    /// and down in the gap.
+    /// </summary>
+    [Fact]
+    public void A_window_with_the_Sun_up_at_both_ends_and_down_between_gives_two_stretches()
+    {
+        var site = new GeoLocation(89.3, -153);
+        var e = Near<HistoricalSolarEclipse>(site, 2015, 3, 20);
+        Assert.Equal(EclipseKind.Total, e.GlobalKind);
+        Assert.Equal(7200, e.SearchHalfRangeSeconds);
+        Assert.Equal(2, e.CentralWindows.Count);
+        var (a, b) = (e.CentralWindows[0], e.CentralWindows[1]);
+        Assert.True(a.OpenLow && a.HorizonLow == null && a.HorizonHigh == "sunrise" && !a.OpenHigh);
+        Assert.True(b.OpenHigh && b.HorizonHigh == null && b.HorizonLow == "sunset" && !b.OpenLow);
+        Assert.All(e.CentralWindows, w => Assert.Equal(SiteSolarType.Total, w.Type));
+        // The ends of the gap, ΔT from nominal (this tool's values, 2026-12-17).
+        Assert.Equal(-6563, a.ToSeconds - e.DeltaTSeconds, 5.0);
+        Assert.Equal(6268, b.FromSeconds - e.DeltaTSeconds, 5.0);
+
+        using var model = DeltaT.Use(DeltaTModel.StephensonMorrisonHohenkerk);
+        SolarCircumstances At(double dt) => HistoricalEclipses.SolarAt(site, e.Greatest, dt - e.DeltaTSeconds)!;
+        foreach (var inside in new[] { (a.FromSeconds + a.ToSeconds) / 2, (b.FromSeconds + b.ToSeconds) / 2 })
+        {
+            var c = At(inside);
+            Assert.Equal(SiteSolarType.Total, c.Type);
+            Assert.True(c.Max!.Up);
+            Assert.Equal(SiteSolarType.Total, c.Seen);
+        }
+        var gap = At((a.ToSeconds + b.FromSeconds) / 2);
+        Assert.Equal(SiteSolarType.Total, gap.Type);   // still in the umbra, but the Sun is down
+        Assert.False(gap.Max!.Up);
+        // A flat horizon given as a record (apparent altitude 0) gives the same two pieces.
+        var rs = HistoricalEclipses.Constrain(e, new EclipseRecord(RecordKind.Central, site) { HorizonAltDeg = 0 });
+        Assert.Equal(2, rs.Count);
+        Assert.Equal(a.ToSeconds, rs[0].ToSeconds, 1.0);
+        Assert.Equal(b.FromSeconds, rs[1].FromSeconds, 1.0);
+    }
+
+    /// <summary>
     /// Rome, annular eclipse of 6 Oct 350 BCE: the path is crossed at sunrise, and the Sun is up for only the first
     /// part of the ΔT range (the stretch is off-centre: the unclipped range, seen with a horizon 20° down, is
     /// 19,550–21,994 s, and the Sun is down at its middle). Round 14 fixed CentralWindows to keep such a stretch.

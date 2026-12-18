@@ -235,6 +235,34 @@ public class EclipseRecordTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// Lunar magnitude at moonrise or moonset (SMH 2016 table S14, "Untimed lunar eclipses: estimates of degree of
+    /// obscuration at rising or setting", supplement rspa20160404supp2.zip, Table-S14.txt: Babylon, ΔT −536 18,150 s,
+    /// −352 14,500 s, −189 12,200 s). S14 gives SMH's ΔT only, not the records' magnitudes; at those ΔT the tool's
+    /// umbral magnitude is 0.50 at moonrise, 0.75 at moonset and 0.80 at moonset. So a statement of that magnitude
+    /// ± 0.05 (flat horizon, upper limb) must return a range that holds SMH's ΔT. Its ends are this tool's (the
+    /// round-8 harness numbers), pinned to 5 s. A setting statement can also match a second, far ΔT (−352: 7,634–7,740 s;
+    /// −189: 6,810–7,388 s), where the Moon sets on the other side of greatest eclipse with the same magnitude.
+    /// </summary>
+    [Theory]
+    [InlineData(-536, 4, 23, RecordKind.MagnitudeAtRise, 0.50, 18150, 17907, 18242)]
+    [InlineData(-352, 11, 22, RecordKind.MagnitudeAtSet, 0.75, 14500, 14278, 14680)]
+    [InlineData(-189, 2, 28, RecordKind.MagnitudeAtSet, 0.80, 12200, 11823, 12401)]
+    public void Lunar_magnitude_at_rising_or_setting_holds_SMH_table_S14(int y, int m, int d, RecordKind kind, double mag,
+        double smh, double from, double to)
+    {
+        var e = Near<HistoricalLunarEclipse>(Babylon, y, m, d);
+        var rs = Constrain(e, new EclipseRecord(kind, Babylon, mag, 0.05));
+        output.WriteLine($"{y} {kind} {mag}: {Text(rs)} (SMH {smh})");
+        var r = Assert.Single(rs, x => x.FromSeconds <= smh && x.ToSeconds >= smh);
+        Assert.False(r.OpenLow || r.OpenHigh);
+        Assert.All(rs, x => Assert.True(x == r || Math.Abs((x.FromSeconds + x.ToSeconds) / 2 - smh) > 4000));
+        Assert.Equal(from, r.FromSeconds, 5.0);
+        Assert.Equal(to, r.ToSeconds, 5.0);
+        var other = kind == RecordKind.MagnitudeAtRise ? RecordKind.MagnitudeAtSet : RecordKind.MagnitudeAtRise;
+        Assert.DoesNotContain(Constrain(e, new EclipseRecord(other, Babylon, mag, 0.05)), x => x.FromSeconds <= smh && x.ToSeconds >= smh);
+    }
+
+    /// <summary>
     /// A penumbral eclipse has no umbral contacts, so rising eclipsed is counted from P1 to P4: 27 Aug 2003 BCE at
     /// Babylon (searched ± 5.2 h, so the whole span fits). The range is P4 − P1 shortened by the Moon's own eastward
     /// motion: moonrise comes round every 360° / (15.041° − 0.549°) of rotation, so the width is (P4 − P1) × 14.49 / 15.04.

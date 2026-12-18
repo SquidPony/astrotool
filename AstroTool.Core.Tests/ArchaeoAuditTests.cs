@@ -74,6 +74,49 @@ public class ArchaeoAuditTests
         Assert.Equal(Saemundsson(-1), AE.RefractionAngle(Refraction.JplHor, -2), 12);
     }
 
+    /// <summary>
+    /// The sky view's refraction (wwwroot/js/sky.js <c>refraction</c>, with its <c>bennettInverse</c> and
+    /// <c>BENNETT_JOIN</c>, run as written in Node) equals the engine's RefractionAngle(Normal) to 0.01′ from −10° to
+    /// 90°, so lines and bodies over a low skyline are drawn where the Sightline panel puts them. Needs <c>node</c> on
+    /// the PATH; without it the test says so and checks nothing.
+    /// </summary>
+    [Fact]
+    public void Sky_js_refraction_equals_the_engine_from_minus_10_to_90()
+    {
+        string sky = null!;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+            if (File.Exists(sky = Path.Combine(d.FullName, "AstroTool", "wwwroot", "js", "sky.js"))) break;
+        string src = File.ReadAllText(sky);
+        int a = src.IndexOf("function bennettInverse(", StringComparison.Ordinal), b = src.IndexOf("function refract(", StringComparison.Ordinal);
+        Assert.True(a > 0 && b > a, "refraction functions not found in sky.js");
+        string script = "const DEG = Math.PI / 180;\n" + src[a..b]
+            + "\nconst out = []; for (let i = -2000; i <= 18000; i++) out.push(refraction(i / 200)); console.log(JSON.stringify(out));\n";
+        string file = Path.Combine(Path.GetTempPath(), $"astrotool-refraction-{Environment.ProcessId}.js");
+        File.WriteAllText(file, script);
+        string json;
+        try
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("node", $"\"{file}\"") { RedirectStandardOutput = true, UseShellExecute = false };
+            System.Diagnostics.Process p;
+            try { p = System.Diagnostics.Process.Start(psi)!; }
+            catch (System.ComponentModel.Win32Exception) { _out.WriteLine("node not found: nothing checked"); return; }
+            json = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            Assert.Equal(0, p.ExitCode);
+        }
+        finally { File.Delete(file); }
+        var js = System.Text.Json.JsonSerializer.Deserialize<double[]>(json)!;
+        Assert.Equal(20001, js.Length);
+        double worst = 0;
+        for (int i = 0; i < js.Length; i++)
+        {
+            double h = (i - 2000) / 200.0, diff = Math.Abs(js[i] - AE.RefractionAngle(Refraction.Normal, h)) * 60;
+            worst = Math.Max(worst, diff);
+            Assert.True(diff <= 0.01, $"at {h}°: sky.js {js[i] * 60:F4}′, engine {AE.RefractionAngle(Refraction.Normal, h) * 60:F4}′");
+        }
+        _out.WriteLine($"worst difference {worst:E2}′ over {js.Length} altitudes");
+    }
+
     [Theory]
     [InlineData("Stonehenge", 49.69, 49.25, 50.12, 40.97)]
     [InlineData("Callanish", 39.56, 38.88, 40.24, 26.20)]
