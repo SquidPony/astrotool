@@ -4,8 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace AstroTool.Core.Sky;
 
-/// <summary>One recorded sightline at a site. <c>Method</c> (how it was measured) and <c>Survey</c> (its survey set, if
-/// any) are left out of the saved JSON when not recorded, so a log without them is saved exactly as before 2026-12-17.</summary>
+/// <summary>One recorded sightline at a site. <c>Method</c> (how it was measured), <c>Survey</c> (its survey set, if
+/// any) and <c>Photos</c> (pictures kept in the app's own photo folder, <see cref="SightlinePhotos"/>) are left out of the
+/// saved JSON when not recorded, so a log without them is saved exactly as before 2026-12-17.</summary>
 public sealed record Measurement(
     double Ut, double LatitudeDeg, double LongitudeDeg, double HeightM, string Site,
     double AzimuthDeg, double ApparentAltitudeDeg, double AzimuthErrDeg, double AltitudeErrDeg,
@@ -13,7 +14,8 @@ public sealed record Measurement(
     string Source, string Note = "",
     double PressureHPa = Archaeo.StandardPressureHPa, double TemperatureC = Archaeo.StandardTemperatureC,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SightlineMethod? Method = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurveyMembership? Survey = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SurveyMembership? Survey = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SightlinePhoto>? Photos = null);
 
 /// <summary>Measurement helpers: reduction, compass calibration against the Sun, CSV export.</summary>
 public static class Measurements

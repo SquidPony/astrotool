@@ -10,6 +10,7 @@ namespace AstroTool.Core.Tests;
 /// always counted; old field logs load unchanged; the curvigram, the methods paragraph and the exports report the set
 /// honestly. The store tests run on the app's real MeasurementStore over the in-memory Preferences stand-in.
 /// </summary>
+[Collection(FieldLogStoreCollection.Name)]
 public class SurveySetTests
 {
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);

@@ -26,21 +26,27 @@ public static class SurveySetExport
 
     /// <summary>Every member, in log order: the field log's CSV then <see cref="CsvColumns"/> ("yes"/"no" in
     /// <c>included</c>; the reason and time only for excluded ones).</summary>
-    public static string ToCsv(SurveySetView v)
+    public static string ToCsv(SurveySetView v) => ToCsv(v, photoColumns: false);
+
+    /// <summary>As <see cref="ToCsv(SurveySetView)"/>; with <paramref name="photoColumns"/>, the photo columns of a
+    /// bundle (<see cref="SightlinePhotos.CsvColumns"/>) after all the others.</summary>
+    public static string ToCsv(SurveySetView v, bool photoColumns)
     {
         var set = v.Set;
         string rules = SurveySets.RulesText(set.Current);
         string written = set.Rules.Count > 0 ? Iso(set.Rules[^1].WrittenUtc) : "";
         string versions = set.Rules.Count.ToString(Inv);
         string closed = set.ClosedUtc is { } c ? Iso(c) : "";
-        return Measurements.ToCsv(v.Members, CsvColumns, m =>
+        var columns = photoColumns ? CsvColumns.Concat(SightlinePhotos.CsvColumns).ToArray() : CsvColumns;
+        return Measurements.ToCsv(v.Members, columns, m =>
         {
             var s = m.Survey!;
-            return new[]
+            var cells = new[]
             {
                 set.Name, rules, written, versions, closed, Iso(s.JoinedUtc),
                 s.Excluded is null ? "yes" : "no", s.Excluded?.Reason ?? "", s.Excluded is { } e ? Iso(e.Utc) : "",
             };
+            return photoColumns ? cells.Concat(SightlinePhotos.CsvCells(m)) : cells;
         });
     }
 
