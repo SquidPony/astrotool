@@ -82,7 +82,7 @@ public sealed class TerrainService
     {
         if (Result == null) throw new InvalidOperationException("Nothing computed yet.");
         if (!ResultIsForCurrentSite) throw new InvalidOperationException("The computed horizon is for another place; compute it again here.");
-        _places.SetHorizon(Result.Profile);
+        _places.SetHorizon(Result.Profile, Result.SourceText(DateTime.UtcNow));
     }
 
     /// <summary>Size of the tile cache (files, bytes).</summary>

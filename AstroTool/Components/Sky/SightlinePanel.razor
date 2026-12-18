@@ -22,6 +22,14 @@
         <label>± altitude<input class="astro-input" type="number" step="0.1" min="0" @bind="AltErr" @bind:after="Compute" /></label>
         <label title="Air pressure at the site (not reduced to sea level). Blank: 1010 hPa, the refraction formula's standard. Refraction scales with it.">Pressure (hPa)<input class="astro-input" type="number" step="5" min="300" max="1100" placeholder="1010" @bind="Pressure" @bind:after="Compute" /></label>
         <label title="Air temperature. Blank: 10 °C, the refraction formula's standard. Colder air refracts more.">Temperature (°C)<input class="astro-input" type="number" step="1" min="-60" max="60" placeholder="10" @bind="Temperature" @bind:after="Compute" /></label>
+        <label title="How this azimuth was measured; saved with the sightline for the methods paragraph (Tools › Field log). Remembered for the next one.">Measured with
+            <select class="astro-input" @bind="Kind" @bind:after="Remember">
+                <option value="@SightlineMethods.Instrument">@SightlineMethods.Label(SightlineMethods.Instrument)</option>
+                <option value="@SightlineMethods.Map">@SightlineMethods.Label(SightlineMethods.Map)</option>
+                <option value="@SightlineMethods.Other">@SightlineMethods.Label(SightlineMethods.Other)</option>
+            </select></label>
+        <label title="The compass, theodolite or total station; for a map or imagery its source and date. Remembered for the next one.">Instrument, or map and date
+            <input class="astro-input" @bind="Instrument" @bind:after="Remember" placeholder="not recorded" /></label>
     </div>
     <div class="row">
         <button class="btn-astro" @onclick="UseView">Use view centre</button>
@@ -85,11 +93,23 @@
     private SightlineResult? _result;
     private string? _saved;
 
+    // How typed readings are measured, remembered between sightlines (she often takes many with one instrument).
+    private string Kind = Preferences.Default.Get("sightline.methodKind", SightlineMethods.Instrument);
+    private string? Instrument = Preferences.Default.Get<string?>("sightline.instrument", null);
+
+    private void Remember()
+    {
+        Preferences.Default.Set("sightline.methodKind", Kind);
+        if (string.IsNullOrWhiteSpace(Instrument)) Preferences.Default.Remove("sightline.instrument");
+        else Preferences.Default.Set("sightline.instrument", Instrument.Trim());
+    }
+
     private void Save()
     {
         string note = Pressure is null && Temperature is null ? ""
             : $"refraction for {(Pressure ?? Archaeo.StandardPressureHPa):F0} hPa, {(Temperature ?? Archaeo.StandardTemperatureC):F0} C";
-        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), "manual", note, Pressure, Temperature);
+        var method = AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy);
+        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Az, Alt, Math.Abs(AzErr), Math.Abs(AltErr), "manual", note, Pressure, Temperature, method);
         Log.Add(m);
         _saved = $"Saved: az {Az:F2}°, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log; Tools has the field log and a curvigram of them all).";
     }

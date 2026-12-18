@@ -1,0 +1,176 @@
+@using System.Globalization
+@using AstroTool.Core.Sky
+@using AstroTool.Core.Services
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.MeasurementStore Log
+
+@* The field log's sightlines inside the Tools page's Field log card: tap one to edit its note, ± and (for typed ones)
+   how it was measured; tick some and write a methods paragraph for a paper. Core: Measurements, SightlineMethod,
+   MethodsParagraph. *@
+@foreach (var m in Log.Items.AsEnumerable().Reverse().Take(30))
+{
+    var mm = m;
+    <div class="ev">
+        <input type="checkbox" style="width:20px;height:20px;flex:none" title="Select for the methods paragraph" aria-label="Select this sightline"
+               checked="@_selected.Contains(mm)" @onchange="e => Toggle(mm, e.Value is true)" />
+        <div class="ev-main" role="button" tabindex="0" style="cursor:pointer" title="Edit the note and how it was measured" @onclick="() => Open(mm)">
+            <div class="ev-title">δ @Dec(m.DeclinationDeg) <small>(@Dec(m.DeclinationMinDeg) to @Dec(m.DeclinationMaxDeg))</small></div>
+            <div class="ev-detail">az @m.AzimuthDeg.ToString("F2")° ± @m.AzimuthErrDeg.ToString("0.0##") · alt @m.ApparentAltitudeDeg.ToString("F2")° ± @m.AltitudeErrDeg.ToString("0.0##") · @m.Site · @When(new SkyTime(m.Ut)) · @SightlineMethods.Label(m.Method?.Kind)@(m.Method?.Instrument is { } i ? " (" + i + ")" : "")</div>
+            @if (!string.IsNullOrWhiteSpace(m.Note)) { <div class="ev-detail">✎ @m.Note</div> }
+        </div>
+        <button class="ev-go" title="Delete" @onclick="() => Delete(mm)">✕</button>
+    </div>
+    @if (ReferenceEquals(_editing, mm))
+    {
+        <div class="manual" style="padding:8px 2px 12px">
+            <div class="note-dim">Recorded: @SightlineMethods.Summary(m.Method). Source note: @m.Source</div>
+            <label style="display:block">Note
+                <textarea class="astro-input" style="width:100%" rows="3" @bind="_note" aria-label="Note"></textarea></label>
+            <div class="grid2">
+                <label title="Changing these works out the declination range again from the same reading">± azimuth (°)<input class="astro-input" type="number" step="0.1" min="0" max="180" @bind="_azErr" /></label>
+                <label>± altitude (°)<input class="astro-input" type="number" step="0.1" min="0" max="90" @bind="_altErr" /></label>
+            </div>
+            @if (_phone)
+            {
+                <div class="note-dim">Read from the phone's sensors: the method details were filled in when it was recorded and are kept as they are.</div>
+            }
+            else
+            {
+                <div class="grid2">
+                    <label>Measured with
+                        <select class="astro-input" @bind="_kind">
+                            <option value="">Not recorded</option>
+                            <option value="@SightlineMethods.Instrument">@SightlineMethods.Label(SightlineMethods.Instrument)</option>
+                            <option value="@SightlineMethods.Map">@SightlineMethods.Label(SightlineMethods.Map)</option>
+                            <option value="@SightlineMethods.Other">@SightlineMethods.Label(SightlineMethods.Other)</option>
+                        </select></label>
+                    <label>Instrument, or map and date<input class="astro-input" @bind="_instrument" placeholder="not recorded" /></label>
+                    <label title="The declination you applied to turn magnetic readings to true (east positive). Blank: not recorded.">Magnetic declination applied (°)<input class="astro-input" type="number" step="0.1" @bind="_declination" placeholder="not recorded" /></label>
+                    <label title="Where the declination came from, e.g. NOAA WMM2025 calculator, 2026-06-01">Declination source<input class="astro-input" @bind="_magModel" placeholder="not recorded" /></label>
+                    <label title="e.g. Sun shot 14:02 UT, backsight to a trig point">Correction or check<input class="astro-input" @bind="_correction" placeholder="not recorded" /></label>
+                    <label>Position from<input class="astro-input" @bind="_position" placeholder="not recorded" /></label>
+                    <label>Position accuracy (m)<input class="astro-input" type="number" step="1" min="0" @bind="_gpsAcc" placeholder="not recorded" /></label>
+                    <label>Datum<input class="astro-input" @bind="_datum" placeholder="not recorded" /></label>
+                    <label>Horizon source<input class="astro-input" @bind="_horizon" placeholder="not recorded" /></label>
+                </div>
+            }
+            <div class="row">
+                <button class="btn-astro primary" @onclick="SaveEdit">Save</button>
+                <button class="btn-astro" @onclick="() => _editing = null">Cancel</button>
+            </div>
+            @if (_editError != null) { <div class="note err">@_editError</div> }
+        </div>
+    }
+}
+@if (Log.Items.Count > 30) { <div class="note-dim">The 30 newest are listed; the methods paragraph with nothing ticked covers all @Log.Items.Count.</div> }
+@if (Log.Items.Count > 0)
+{
+    <div class="row">
+        <button class="btn-astro" @onclick="WriteParagraph" title="A methods paragraph for a paper, from what the ticked sightlines recorded (all of them if none is ticked)">Methods paragraph (@(_selected.Count == 0 ? "all" : _selected.Count + " ticked"))</button>
+        @if (_selected.Count > 0) { <button class="btn-astro" @onclick="() => _selected.Clear()">Untick all</button> }
+    </div>
+}
+@if (_paragraph != null)
+{
+    <textarea class="astro-input" style="width:100%;font-size:14px" rows="10" readonly aria-label="Methods paragraph">@_paragraph</textarea>
+    <div class="row">
+        <button class="btn-astro" @onclick="CopyParagraph">Copy</button>
+        <button class="btn-astro" @onclick="() => _paragraph = null">Close</button>
+    </div>
+    <p class="note-dim">Written only from what each sightline recorded; anything the log does not hold is said to be "not recorded". Check it before use.</p>
+    @if (_copyMessage != null) { <div class="note">@_copyMessage</div> }
+}
+
+@code {
+    /// <summary>Called after a change, so the page around redraws (the card title's count).</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private readonly HashSet<Measurement> _selected = new(ReferenceEqualityComparer.Instance);
+    private Measurement? _editing;
+    private bool _phone;
+    private string _note = "", _kind = "";
+    private string? _instrument, _magModel, _correction, _position, _datum, _horizon, _editError, _paragraph, _copyMessage;
+    private double _azErr, _altErr;
+    private double? _declination, _gpsAcc;
+
+    private void Toggle(Measurement m, bool on) { if (on) _selected.Add(m); else _selected.Remove(m); }
+
+    private async Task Delete(Measurement m)
+    {
+        Log.Remove(m);
+        _selected.Remove(m);
+        if (ReferenceEquals(_editing, m)) _editing = null;
+        await Changed.InvokeAsync();
+    }
+
+    private void Open(Measurement m)
+    {
+        if (ReferenceEquals(_editing, m)) { _editing = null; return; }
+        _editing = m; _editError = null;
+        _note = m.Note ?? "";
+        _azErr = m.AzimuthErrDeg; _altErr = m.AltitudeErrDeg;
+        var t = m.Method;
+        _phone = SightlineMethods.IsPhone(t?.Kind);
+        _kind = t?.Kind ?? "";
+        if (_kind.Length > 0 && !SightlineMethods.Kinds.Contains(_kind)) _kind = SightlineMethods.Other;
+        _instrument = t?.Instrument; _magModel = t?.MagneticModel; _declination = t?.MagneticDeclinationDeg;
+        _correction = t?.CorrectionSource; _position = t?.PositionSource; _gpsAcc = t?.GpsAccuracyM; _datum = t?.Datum; _horizon = t?.HorizonSource;
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editing is not { } original) return;
+        if (!double.IsFinite(_azErr) || !double.IsFinite(_altErr) || _azErr < 0 || _altErr < 0 || _azErr > 180 || _altErr > 90)
+        { _editError = "The ± values must be 0–180° (azimuth) and 0–90° (altitude)."; return; }
+        var edited = original with { Note = _note.Trim() };
+        if (edited.AzimuthErrDeg != _azErr || edited.AltitudeErrDeg != _altErr) edited = Measurements.WithErrors(edited, _azErr, _altErr);
+        if (!_phone)
+        {
+            var b = SightlineMethods.Blank;
+            bool any = _kind.Length > 0 || new[] { _instrument, _magModel, _correction, _position, _datum, _horizon }.Any(x => b(x) != null)
+                       || _declination != null || _gpsAcc != null;
+            // A kind from a newer version (shown as Other) is kept unless another one is picked.
+            string? unknownKind = original.Method?.Kind is { } k && !SightlineMethods.Kinds.Contains(k) ? k : null;
+            string kind = _kind.Length == 0 ? SightlineMethods.Other : _kind == SightlineMethods.Other && unknownKind != null ? unknownKind : _kind;
+            // Keep what the app filled in (version); nothing typed and no kind picked leaves the method not recorded.
+            edited = edited with
+            {
+                Method = !any ? null : (original.Method ?? new SightlineMethod()) with
+                {
+                    Kind = kind,
+                    Instrument = b(_instrument), MagneticModel = b(_magModel), MagneticDeclinationDeg = _declination,
+                    CorrectionSource = b(_correction), PositionSource = b(_position), GpsAccuracyM = _gpsAcc, Datum = b(_datum),
+                    HorizonSource = b(_horizon),
+                },
+            };
+            if (edited.Method is { } em && SightlineMethods.Check(em) is { } why) { _editError = why; return; }
+        }
+        if (!Log.Replace(original, edited)) { _editError = "That sightline is no longer in the log."; return; }
+        if (_selected.Remove(original)) _selected.Add(edited);
+        _editing = null;
+        await Changed.InvokeAsync();
+    }
+
+    private void WriteParagraph()
+    {
+        var list = _selected.Count == 0 ? Log.Items.ToList() : Log.Items.Where(_selected.Contains).ToList();
+        _copyMessage = null;
+        _paragraph = MethodsParagraph.Write(list, AstroTool.Services.SightlineMethodCapture.AppVersion(), Astronomy.DeltaTModel);
+    }
+
+    private async Task CopyParagraph()
+    {
+        if (_paragraph == null) return;
+        try { await Clipboard.Default.SetTextAsync(_paragraph); _copyMessage = "Copied to the clipboard."; }
+        catch (Exception ex) { _copyMessage = "Could not copy: " + ex.Message; AppLog.Error("FieldLog.CopyParagraph", ex); }
+    }
+
+    private string When(SkyTime t)
+    {
+        var clock = Astronomy.Clock;
+        var d = clock.Local(t);
+        return $"{TimeText.DateLine(d)} {TimeText.Clock(d)} {clock.Offset(t).Label}";
+    }
+
+    private static string Dec(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("F2", CultureInfo.InvariantCulture) + "°";
+}

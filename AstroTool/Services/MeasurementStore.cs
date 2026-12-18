@@ -15,6 +15,17 @@ public sealed class MeasurementStore
 
     public void Add(Measurement m) { _items.Add(m); Save(); }
     public void Remove(Measurement m) { _items.Remove(m); Save(); }
+
+    /// <summary>Put <paramref name="edited"/> in the place of <paramref name="original"/> (the same instance from
+    /// <see cref="Items"/>), keeping the log's order. False, and nothing saved, when the original is no longer there.</summary>
+    public bool Replace(Measurement original, Measurement edited)
+    {
+        int i = _items.FindIndex(x => ReferenceEquals(x, original));
+        if (i < 0) return false;
+        _items[i] = edited;
+        Save();
+        return true;
+    }
     public void Clear() { _items.Clear(); Save(); }
 
     /// <summary>
