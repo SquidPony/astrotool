@@ -1444,3 +1444,5 @@ AVM metadata; web/ has the pages read).
   review fixes (.claude/worktrees/w23-fixes), W25 ΔT uncertainty as areas (.claude/worktrees/w25-areas).
 - Merged W23 second-review fixes (32ca758). 1505 tests; Windows + Android compile. Running: W25 ΔT areas,
   W26 Android Auto Backup rules (device-bound calibration in its own prefs file, excluded) (.claude/worktrees/w26-abr).
+- Merged W25 ΔT uncertainty as areas. 1515 tests pass. Running: W26 Android backup rules, W27 deposit bundle
+  (.claude/worktrees/w27-bundle).
