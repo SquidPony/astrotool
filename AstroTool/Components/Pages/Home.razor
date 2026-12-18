@@ -29,8 +29,9 @@
             @if (_ar && _quality != null)
             {
                 @* How far to trust the heading (DECISIONS.md 2026-12-17): tap for the reasons, the field check and the corrections. *@
-                <button class="compass-q q-@(_quality.Level.ToString().ToLowerInvariant()) @(FieldWarn ? "q-field" : "")"
-                        title="How far to trust the compass now: tap for details" @onclick="() => Toggle(Panel.Compass)">@_quality.Label@(FieldWarn ? " ⚠" : "")</button>
+                @* In gyro mode the label is "gyro ±N°, M min since Arcturus" and the field check no longer matters to it. *@
+                <button class="compass-q q-@(_quality.Level.ToString().ToLowerInvariant()) @(FieldWarn && !Sensors.UsingGyro ? "q-field" : "")"
+                        title="How far to trust the heading now (compass or gyro): tap for details and the heading source" @onclick="() => Toggle(Panel.Compass)">@_quality.Label@(FieldWarn && !Sensors.UsingGyro ? " ⚠" : "")</button>
             }
             @if (!(_ar && _flat))
             {
@@ -90,7 +91,7 @@
             @if (_ar && !_flat)
             {
                 <button class="fab" title="Record this sightline in the field log" @onclick="RecordSightline">●</button>
-                <button class="fab" title="Calibrate the compass on what is in the crosshair: the Sun, the Moon, a planet or a bright star" @onclick="CalibrateOnObject">☉</button>
+                <button class="fab" title="@(Sensors.GyroWanted ? "Anchor the gyro heading on what is in the crosshair: the Sun, the Moon, a planet or a bright star" : "Calibrate the compass on what is in the crosshair: the Sun, the Moon, a planet or a bright star")" @onclick="CalibrateOnObject">☉</button>
             }
         }
         <button class="fab" title="Hide the buttons: only the sky (⛶ in the corner brings them back)" aria-label="Hide the buttons" @onclick="HideControls">⛶</button>
@@ -267,8 +268,36 @@
     {
         var q = Sensors.Quality;
         <div class="panel compass-panel">
-            <div class="panel-head"><span>Compass: @q.Label.Replace("compass ", "")</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
-            <div class="note-dim" style="margin-top:0">An estimate of the heading's one-sigma error, recorded with each sightline. Tilt sensors are good; the magnetic compass is the weak part.</div>
+            <div class="panel-head"><span>Heading: @q.Label</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            <div class="note-dim" style="margin-top:0">An estimate of the heading's one-sigma error, recorded with each sightline. Tilt sensors are good; the heading is the weak part.</div>
+            @if (Sensors.GyroSupported)
+            {
+                @* Gyro heading (DECISIONS.md 2026-12-17): only where the phone has a game rotation vector (never on Windows). *@
+                @if (Sensors.CompassAvailable)
+                {
+                    <div class="seg" role="radiogroup" aria-label="Heading from" style="margin:4px 0">
+                        @foreach (var (id, name, what) in HeadingSources)
+                        {
+                            <button class="seg-btn @(Sensors.HeadingSource == id ? "on" : "")" role="radio" aria-checked="@(Sensors.HeadingSource == id ? "true" : "false")" title="@what" @onclick="() => SetHeadingSource(id)">@name</button>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="note-dim">This phone has no compass: the heading comes from the gyroscope and needs an anchor.</div>
+                }
+                @if (Sensors.GyroWanted)
+                {
+                    <div class="row" style="flex-wrap:wrap;gap:6px;margin:4px 0">
+                        <button class="chip" title="Put the Sun, the Moon, a planet or a bright star in the crosshair first" @onclick="() => { _panel = Panel.None; CalibrateOnObject(); }">☉ Anchor on the object in the crosshair</button>
+                        <button class="chip" title="Aim at a landmark whose true azimuth you know (a survey or map bearing)" @onclick="StartBearing">Anchor on a known bearing…</button>
+                        @if (Sensors.HandOver is { } h && !Sensors.UsingGyro)
+                        {
+                            <button class="chip" title="Carry on from the compass as it was at @Local(h.UnixMs), before any disturbance (±@h.SigmaDeg.ToString("0.0")°)" @onclick="HandOver">From the compass of @Local(h.UnixMs) (±@h.SigmaDeg.ToString("0.0")°)</button>
+                        }
+                    </div>
+                }
+            }
             <ul class="compass-notes">
                 @foreach (var n in q.Notes) { <li>@n</li> }
             </ul>
@@ -286,6 +315,11 @@
                 var o = _sight.Offsets;
                 <div class="live-note">
                     @if (o.Refusal != null) { @o.Refusal }
+                    else if (_sight.Gyro)
+                    {
+                        <span>Anchor the gyro heading on <b>@t.Name</b>? @(_sight.AltitudeOnly ? "North is not known yet: check the name." : $"heading {Signed(o.HeadingDeg)},") tilt @(o.TiltUsed ? Signed(o.TiltDeg) : "kept (too low to judge)")
+                            (this sight ±@o.SigmaDeg.ToString("0.0")°; @t.Name at az @t.AzimuthDeg.ToString("F1")°, alt @t.AltitudeDeg.ToString("F1")°)</span>
+                    }
                     else
                     {
                         <span>Calibrate on <b>@t.Name</b>? heading @Signed(o.HeadingDeg), tilt @(o.TiltUsed ? Signed(o.TiltDeg) : "kept (too low to judge)")
@@ -293,7 +327,7 @@
                     }
                 </div>
                 <div class="seg">
-                    @if (o.Refusal == null) { <button class="seg-btn on" @onclick="ApplySight">Calibrate</button> }
+                    @if (o.Refusal == null) { <button class="seg-btn on" @onclick="ApplySight">@(_sight.Gyro ? "Anchor" : "Calibrate")</button> }
                     @for (int i = 0; i < _sight.Targets.Count; i++)
                     {
                         if (i == _sight.Index) continue;
@@ -301,6 +335,40 @@
                         <button class="seg-btn" title="Not @t.Name: use this one" @onclick="() => PickSight(k)">@_sight.Targets[k].Name?</button>
                     }
                     <button class="seg-btn" @onclick="() => _sight = null">Cancel</button>
+                </div>
+            }
+            else if (_bearing != null)
+            {
+                @* Gyro anchor on a surveyed landmark: aim, Mark (the reading is frozen), then type its true azimuth. *@
+                <div class="live-note">
+                    @if (_bearing.Marked == null)
+                    {
+                        <span>Put the landmark in the crosshair and tap <b>Mark</b>.</span>
+                    }
+                    else
+                    {
+                        <span>Marked. Its <b>true</b> azimuth (from true north, not grid or magnetic):</span>
+                        <input class="astro-input" style="width:7em" inputmode="decimal" placeholder="123.4" aria-label="True azimuth of the landmark, degrees" @bind="_bearing.Text" />
+                        <span>± <input class="astro-input" style="width:4em" inputmode="decimal" aria-label="Uncertainty of that azimuth, degrees" @bind="_bearing.SigmaText" />°</span>
+                        @if (_bearing.Error != null) { <div class="compass-warn">@_bearing.Error</div> }
+                    }
+                </div>
+                <div class="seg">
+                    @if (_bearing.Marked == null) { <button class="seg-btn on" @onclick="MarkBearing">Mark</button> }
+                    else { <button class="seg-btn on" @onclick="ApplyBearing">Anchor</button><button class="seg-btn" @onclick="() => { _bearing.Marked = null; _bearing.Error = null; }">Aim again</button> }
+                    <button class="seg-btn" @onclick="() => _bearing = null">Cancel</button>
+                </div>
+            }
+            else if (_gyroOffer)
+            {
+                @* Auto (DECISIONS.md 2026-12-17): the field check warns, so offer the gyro; nothing changes until the user picks. *@
+                var h = Sensors.HandOver;
+                <div class="live-note">The magnetic field here is disturbed. Switch to the gyro heading? It ignores the field but drifts, so it needs an anchor@(h != null ? $": the compass as it was at {Local(h.UnixMs)} (±{h.SigmaDeg:0.0}°), an object in the crosshair or a known bearing." : ": an object in the crosshair or a known bearing.")</div>
+                <div class="seg">
+                    @if (h != null) { <button class="seg-btn on" @onclick="() => AcceptGyro(GyroStart.HandOver)">Gyro from @Local(h.UnixMs)</button> }
+                    <button class="seg-btn @(h == null ? "on" : "")" @onclick="() => AcceptGyro(GyroStart.Object)">Gyro, ☉ anchor</button>
+                    <button class="seg-btn" @onclick="() => AcceptGyro(GyroStart.Bearing)">Gyro, bearing</button>
+                    <button class="seg-btn" @onclick="() => { _gyroOffer = false; _gyroOfferDeclined = true; }">Not now</button>
                 </div>
             }
             else if (_matching)
@@ -898,6 +966,8 @@
             _modeMenu = false;
             _sight = null;
             _quality = null;
+            _bearing = null;
+            _gyroOffer = _gyroOfferDeclined = false;
         }
     }
 
@@ -1029,6 +1099,25 @@
             _toast = $"That is too far from the sensors' reading (compass {heading:+0;−0}°, tilt {tilt:+0;−0}°, roll {roll:+0;−0}°). Nothing changed: try again, matching the same part of the skyline.";
             return;
         }
+        if (Sensors.UsingGyro && Sensors.GyroAnchor is { } ga)
+        {
+            // Gyro heading: a terrain skyline re-anchors the gyro (±1.0°, as for the compass); the compass correction is left alone.
+            double shift = Wrap180(_frozen.Az - Sensors.Azimuth);
+            if (Math.Abs(shift) > 60 || Math.Abs(tilt) > 15 || Math.Abs(roll) > 20)
+            {
+                _toast = $"That is too far from the sensors' reading (heading {shift:+0;−0}°, tilt {tilt:+0;−0}°, roll {roll:+0;−0}°). Nothing changed: try again, matching the same part of the skyline.";
+                return;
+            }
+            Sensors.SetCorrections(Sensors.HeadingCorrection, tilt, roll);
+            if (!flatHorizon)
+                Sensors.SetGyroAnchor(new GyroAnchor(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), GyroHeading.HorizonMatch, "the skyline",
+                    GyroHeading.Normalize360(ga.OffsetDeg + shift), 1.0));
+            _qualityAt = 0;
+            _toast = flatHorizon
+                ? $"Tilt corrected by {tilt:+0.0;−0.0}° and roll by {roll:+0.0;−0.0}° (saved). A level horizon cannot set the heading: re-anchor the gyro with ☉ or a known bearing."
+                : $"Gyro re-anchored on the skyline ({Signed(shift)}), tilt {tilt:+0.0;−0.0}°, roll {roll:+0.0;−0.0}°.";
+            return;
+        }
         double was = Sensors.HeadingCorrection;
         Sensors.SetCorrections(heading, tilt, roll);
         if (!flatHorizon) Sensors.NoteCalibration("horizon match", "the skyline", 1.0);
@@ -1041,18 +1130,29 @@
 
     private void RecordSightline()
     {
+        if (Sensors.GyroDrives && !Sensors.UsingGyro)
+        {
+            _toast = "North is not set yet: anchor the gyro heading first (☉ on an object in the crosshair, or a known bearing).";
+            return;
+        }
         // How it was measured goes with it. The azimuth error is the live heading estimate (calibration, sensor accuracy,
-        // field check: DECISIONS.md 2026-12-17 compass trust); the altitude error follows the method.
+        // field check: DECISIONS.md 2026-12-17 compass trust; or the gyro's anchor and drift); the altitude error follows the method.
         var method = AstroTool.Services.SightlineMethodCapture.Phone(Sensors, Astronomy);
         var (_, altErr) = SightlineMethods.Errors(method, 1.0, 0.5);
+        string source = Sensors.UsingGyro && Sensors.GyroAnchor is { } ga
+            ? $"phone gyro heading (anchored on {ga.Target}, {HeadingQualityModel.Ago(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - ga.UnixMs)} before)"
+            : $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)";
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
-            Sensors.HeadingSigmaDeg, altErr, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)", method: method);
+            Sensors.HeadingSigmaDeg, altErr, source, method: method);
         Log.Add(m);
         _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
     }
 
     // ---------- compass trust (DECISIONS.md 2026-12-17): calibrate on any object, live heading quality ----------
-    private sealed record Sight(IReadOnlyList<CalibrationTarget> Targets, int Index, double RawAz, double RawAlt, SightOffsets Offsets);
+    /// <summary>A sight waiting for confirmation. Gyro: RawAz is the game frame's azimuth, frozen at the tap with its time;
+    /// AltitudeOnly when north was not known and the objects were found by altitude alone.</summary>
+    private sealed record Sight(IReadOnlyList<CalibrationTarget> Targets, int Index, double RawAz, double RawAlt, SightOffsets Offsets,
+        bool Gyro = false, bool AltitudeOnly = false, long AtMs = 0, double? HeadingNow = null);
     private Sight? _sight;            // a calibration waiting for the user to confirm the object's name
     private HeadingQuality? _quality; // refreshed about once a second while the live sky runs
     private string _qualityKey = "";
@@ -1069,6 +1169,8 @@
     private void CalibrateOnObject()
     {
         _modeMenu = false;
+        _bearing = null;
+        if (Sensors.GyroWanted) { AnchorOnObject(); return; }
         // The real sky now, whatever time the view shows; the raw readings are frozen at the tap.
         var c = SkyCalibration.Candidates(SkyTime.Now, Astronomy.Where, Sensors.Azimuth, Sensors.Altitude);
         if (c.Count == 0)
@@ -1081,10 +1183,36 @@
         PickSight(0);
     }
 
+    /// <summary>
+    /// ☉ with the gyro heading: anchor it on the object in the crosshair. Objects are looked for around the heading shown
+    /// (the anchored gyro, or the compass before the first anchor); with no heading at all, or nothing found there, by
+    /// altitude alone, and the user confirms the name.
+    /// </summary>
+    private void AnchorOnObject()
+    {
+        bool known = Sensors.UsingGyro || !Sensors.GyroDrives; // anchored gyro, or the compass still drives the view
+        var c = known ? SkyCalibration.Candidates(SkyTime.Now, Astronomy.Where, Sensors.Azimuth, Sensors.Altitude) : Array.Empty<CalibrationTarget>();
+        bool byAltitude = c.Count == 0;
+        if (byAltitude) c = SkyCalibration.CandidatesAtAltitude(SkyTime.Now, Astronomy.Where, Sensors.Altitude);
+        if (c.Count == 0)
+        {
+            _sight = null;
+            _toast = "Nothing to anchor on at this height: put the Sun (on the camera picture, never by eye), the Moon, a planet or a star of magnitude 2 or brighter in the middle, then tap ☉. Or use a known bearing (tap the heading chip).";
+            return;
+        }
+        _sight = new Sight(c, 0, Sensors.GameAzimuth, Sensors.RawAltitude, default!, Gyro: true, AltitudeOnly: byAltitude,
+            AtMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), HeadingNow: byAltitude ? null : Sensors.Azimuth);
+        PickSight(0);
+    }
+
     private void PickSight(int i)
     {
         if (_sight == null) return;
-        var o = SkyCalibration.Offsets(_sight.Targets[i], _sight.RawAz, _sight.RawAlt, Sensors.AltitudeCorrection, PointingSigma);
+        var t = _sight.Targets[i];
+        // Gyro: the frame's own azimuth is arbitrary, so the 30° sanity check is against the heading shown (re-anchor), or
+        // skipped when north is not known; altitude, tilt and sigma are as for the compass.
+        double rawAz = !_sight.Gyro ? _sight.RawAz : _sight.HeadingNow ?? t.AzimuthDeg;
+        var o = SkyCalibration.Offsets(t, rawAz, _sight.RawAlt, Sensors.AltitudeCorrection, PointingSigma);
         _sight = _sight with { Index = i, Offsets = o };
     }
 
@@ -1095,6 +1223,21 @@
         var o = s.Offsets;
         double was = Sensors.HeadingCorrection;
         string method = t.Kind switch { SkyObjectKind.Sun => "Sun sight", SkyObjectKind.Moon => "Moon sight", SkyObjectKind.Star => "star sight", _ => "planet sight" };
+        if (s.Gyro)
+        {
+            // The anchor sets the gyro's north only; the tilt correction is the same sensor either way, so it is kept as for
+            // the compass. The compass correction and its calibration record are left alone.
+            var before = Sensors.GyroAnchor;
+            var driftBefore = Sensors.MeasuredDrift;
+            Sensors.AnchorOn(s.AtMs, method, t.Name, t.AzimuthDeg, s.RawAz, o.SigmaDeg);
+            if (o.TiltUsed) Sensors.SetCorrections(Sensors.HeadingCorrection, o.TiltDeg, Sensors.RollCorrection, $"{method} on {t.Name}");
+            _sight = null;
+            _qualityAt = 0;
+            _toast = $"Gyro heading anchored on {t.Name}" + (before != null && s.HeadingNow is { } h ? $" (moved {Signed(Wrap180(t.AzimuthDeg - h))})" : "") +
+                     (o.TiltUsed ? $", tilt {Signed(o.TiltDeg)}" : "") + $". This sight ±{o.SigmaDeg:0.0}°; the heading's ± now grows with time: re-anchor every few minutes." +
+                     (Sensors.MeasuredDrift is { } d && !ReferenceEquals(d, driftBefore) ? $" Drift since the last anchor: {Signed(d.ChangeDeg)} in {d.Minutes:0} min." : "");
+            return;
+        }
         // The origin goes to the field log's methods; one starting "Sun sight" marks sightlines as Sun-calibrated.
         Sensors.SetCorrections(o.HeadingDeg, o.TiltDeg, Sensors.RollCorrection, $"{method} on {t.Name}");
         Sensors.NoteCalibration(method, t.Name, o.SigmaDeg);
@@ -1102,6 +1245,101 @@
         _qualityAt = 0;
         _toast = $"Compass corrected on {t.Name} by {Signed(o.HeadingDeg)} (was {Signed(was)})" +
                  (o.TiltUsed ? $", tilt {Signed(o.TiltDeg)}" : "") + $" (saved). This sight is good to about ±{o.SigmaDeg:0.0}°.";
+    }
+
+    // ---------- gyro heading (DECISIONS.md 2026-12-17): source switch, anchors, the Auto offer ----------
+    private static readonly (string Id, string Name, string What)[] HeadingSources =
+    {
+        ("compass", "Compass", "the magnetic compass (with the declination and any Sun or star calibration)"),
+        ("gyro", "Gyro", "the gyroscope, anchored on an object, a known bearing or the compass; ignores the magnetic field but drifts"),
+        ("auto", "Auto", "the compass; offers the gyro when the magnetic field check warns"),
+    };
+
+    private enum GyroStart { HandOver, Object, Bearing }
+
+    /// <summary>A typed-bearing anchor in progress: aim, Mark (game azimuth and altitude frozen), type the true azimuth.</summary>
+    private sealed class BearingEntry
+    {
+        public (long Ms, double GameAz, double RawAlt)? Marked { get; set; }
+        public string Text { get; set; } = "";
+        public string SigmaText { get; set; } = GyroHeading.TypedBearingSigmaDeg.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        public string? Error { get; set; }
+    }
+
+    private BearingEntry? _bearing;
+    private bool _gyroOffer, _gyroOfferDeclined; // Auto: the offer is showing / was turned down until the field recovers
+
+    private static string Local(long unixMs) => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).ToLocalTime().ToString("HH:mm:ss");
+
+    private void SetHeadingSource(string id)
+    {
+        Sensors.HeadingSource = id;
+        _gyroOffer = false;
+        _qualityAt = 0;
+        RefreshQuality();
+    }
+
+    private void StartBearing()
+    {
+        _panel = Panel.None;
+        _sight = null;
+        _bearing = new BearingEntry();
+    }
+
+    private void MarkBearing()
+    {
+        if (_bearing == null) return;
+        _bearing.Marked = (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Sensors.GameAzimuth, Sensors.RawAltitude);
+        _bearing.Error = null;
+    }
+
+    private void ApplyBearing()
+    {
+        if (_bearing?.Marked is not { } mk) return;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (GyroHeading.ParseBearing(_bearing.Text) is not { } az) { _bearing.Error = "Type the azimuth in degrees, 0 to 360 (123.4 or 123° 24′)."; return; }
+        if (!double.TryParse((_bearing.SigmaText ?? "").Replace(',', '.').Trim(), System.Globalization.NumberStyles.Float, inv, out var bs) || !double.IsFinite(bs) || bs < 0 || bs > 30)
+        { _bearing.Error = "The ± must be 0 to 30°."; return; }
+        double sigma = GyroHeading.BearingAnchorSigmaDeg(bs, PointingSigma, mk.RawAlt);
+        var driftBefore = Sensors.MeasuredDrift;
+        Sensors.AnchorOn(mk.Ms, GyroHeading.KnownBearing, $"a landmark at {az.ToString("0.0#", inv)}°", az, mk.GameAz, sigma);
+        _bearing = null;
+        _qualityAt = 0;
+        _toast = $"Gyro heading anchored on the landmark at {az.ToString("0.0#", inv)}° (±{sigma:0.0}° with the aim). The ± grows with time: re-anchor every few minutes." +
+                 (Sensors.MeasuredDrift is { } d && !ReferenceEquals(d, driftBefore) ? $" Drift since the last anchor: {Signed(d.ChangeDeg)} in {d.Minutes:0} min." : "");
+    }
+
+    private void HandOver()
+    {
+        _panel = Panel.None;
+        if (!Sensors.HandOverToGyro()) { _toast = "No recent compass reading from before a disturbance to carry on from: anchor on an object or a known bearing."; return; }
+        var a = Sensors.GyroAnchor!;
+        _qualityAt = 0;
+        _toast = $"Gyro heading carries on from the compass of {Local(a.UnixMs)} (±{a.SigmaDeg:0.0}°). It drifts from here: re-anchor on an object or a known bearing when you can.";
+    }
+
+    private void AcceptGyro(GyroStart how)
+    {
+        _gyroOffer = false;
+        Sensors.AutoGyro = true;
+        _qualityAt = 0;
+        switch (how)
+        {
+            case GyroStart.HandOver: HandOver(); break;
+            case GyroStart.Object: CalibrateOnObject(); break;
+            default: StartBearing(); break;
+        }
+    }
+
+    /// <summary>Auto: offer the gyro while the field check warns (once per disturbance; Not now waits until it recovers).</summary>
+    private bool UpdateGyroOffer(FieldLevel? level)
+    {
+        bool want = Sensors.HeadingSource == "auto" && Sensors.GyroSupported && Sensors.CompassAvailable && !Sensors.AutoGyro
+                    && level == FieldLevel.Warning && !_gyroOfferDeclined && !_flat;
+        if (level is FieldLevel.Ok) _gyroOfferDeclined = false;
+        if (want == _gyroOffer) return false;
+        _gyroOffer = want && _sight == null && _bearing == null && !_matching;
+        return true;
     }
 
     /// <summary>About once a second: the heading quality label, and one message when the magnetic field turns anomalous.</summary>
@@ -1116,7 +1354,8 @@
         string key = q.Label + q.Level + level;
         if (key != _qualityKey) { _qualityKey = key; changed = true; }
         _quality = q;
-        if (level == FieldLevel.Warning && _fieldLevel != FieldLevel.Warning && now - _fieldToastAt > 120_000 && Sensors.Field?.Message is { } m)
+        if (UpdateGyroOffer(level)) changed = true;
+        if (level == FieldLevel.Warning && _fieldLevel != FieldLevel.Warning && now - _fieldToastAt > 120_000 && !Sensors.UsingGyro && Sensors.Field?.Message is { } m)
         {
             _fieldToastAt = now;
             _toast = m;
