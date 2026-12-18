@@ -43,10 +43,15 @@ public sealed class BackupTests : IDisposable
         /// <summary>The device the backups in these tests are made on, unless a test says otherwise.</summary>
         public string DeviceId { get; set; } = TestDevice;
 
+        /// <summary>The device-bound settings' own file (DeviceBoundSettings), when a test keeps them apart as the app
+        /// does; null: everything in <see cref="Prefs"/>.</summary>
+        public Dictionary<string, PrefValue>? Own;
+        private Dictionary<string, PrefValue> FileOf(string key) => Own != null && DeviceBoundSettings.IsDeviceBound(key) ? Own : Prefs;
+
         public PrefValue? Get(string key, PrefKind kind) =>
-            Prefs.TryGetValue(key, out var v) ? v.Kind == kind ? v : throw new InvalidCastException(key) : null;
-        public void Set(PrefValue value) { Tick(); Prefs[value.Key] = value; }
-        public void Remove(string key) { Tick(); Prefs.Remove(key); }
+            FileOf(key).TryGetValue(key, out var v) ? v.Kind == kind ? v : throw new InvalidCastException(key) : null;
+        public void Set(PrefValue value) { Tick(); FileOf(value.Key)[value.Key] = value; }
+        public void Remove(string key) { Tick(); FileOf(key).Remove(key); }
         public IReadOnlyCollection<string> DynamicKeys() => Prefs.Keys.Where(BackupKeys.IsDynamic).ToList();
         public SiteBook ReadSites() => new() { Format = Book.Format, CurrentId = Book.CurrentId, Sites = Book.Sites.ToList() };
         public void WriteSites(SiteBook book) { Tick(); Book = new SiteBook { Format = book.Format, CurrentId = book.CurrentId, Sites = book.Sites.ToList() }; }
@@ -719,6 +724,42 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(1.0375, again.Prefs["camera.scale"].AsDouble());
         Assert.Equal(0, r2.Plan.DeviceBoundLeftOut);
         Assert.Null(r2.Plan.DeviceBoundWhy);
+    }
+
+    [Fact]
+    public void CalibrationInItsOwnFile_IsBackedUp_AndRestoredIntoThatFileOnlyOnTheSameDevice()
+    {
+        // The app keeps calibration in its own file, which Android's backup leaves out (DECISIONS.md 2026-12-18
+        // "Device-bound settings stay on the device"); the app's own backup still holds it.
+        var old = FullStore("old");
+        old.Own = new(StringComparer.Ordinal);
+        Assert.Equal(2, DeviceBoundSettings.Migrate(new DictPrefFile(old.Prefs), new DictPrefFile(old.Own))); // as on the first start of this version
+        Assert.DoesNotContain(old.Prefs.Keys, DeviceBoundSettings.IsDeviceBound);
+        string zip = Backup(old);
+
+        var same = NewStore("same");
+        same.Own = new(StringComparer.Ordinal);
+        using (var c = Open(zip))
+        {
+            var r = BackupRestore.Commit(c, same, RestoreMode.Replace, Now, Safety(same, new List<string>()));
+            Assert.Equal(0, r.Plan.DeviceBoundLeftOut);
+        }
+        Assert.Equal(-2.125, same.Own["sensor.headingCorrection"].AsDouble());
+        Assert.Equal(1.0375, same.Own["camera.scale"].AsDouble());
+        Assert.DoesNotContain(same.Prefs.Keys, DeviceBoundSettings.IsDeviceBound);
+        Assert.Equal(30, same.Prefs["sightline.utmZone"].AsInt());
+
+        var other = NewStore("other");
+        other.DeviceId = "a-0123456789abcdef0123";
+        other.Own = new(StringComparer.Ordinal) { ["camera.scale"] = PrefValue.Of("camera.scale", 0.98) };
+        using (var c = Open(zip))
+        {
+            var r = BackupRestore.Commit(c, other, RestoreMode.Replace, Now, Safety(other, new List<string>()));
+            Assert.Equal(2, r.Plan.DeviceBoundLeftOut);
+        }
+        Assert.Equal(0.98, Assert.Single(other.Own).Value.AsDouble());       // its own, untouched
+        Assert.DoesNotContain(other.Prefs.Keys, DeviceBoundSettings.IsDeviceBound);
+        Assert.Equal(30, other.Prefs["sightline.utmZone"].AsInt());
     }
 
     [Fact]
