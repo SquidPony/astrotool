@@ -80,6 +80,16 @@ public sealed class TerrainHorizonResult
     /// <summary>Rays whose highest point lies in the last 2 % of the traced distance: a longer distance may raise them.</summary>
     public required int RaysAtLimit { get; init; }
 
+    /// <summary>The profile's source for the field log's methods (<see cref="HorizonProfile.Source"/>): the elevation
+    /// model and the settings that matter, e.g. "terrain model: AWS Terrain Tiles (Terrarium mosaic of SRTM, EU-DEM,
+    /// GMTED and others by region), traced to 100 km, refraction k = 0.13, eye 1.6 m, no trees or buildings".</summary>
+    public string SourceText(DateTime? computedUtc = null)
+    {
+        var c = CultureInfo.InvariantCulture;
+        return string.Create(c, $"terrain model: AWS Terrain Tiles (Terrarium mosaic of SRTM, EU-DEM, GMTED and others by region), traced to {Options.MaxDistanceM / 1000:0} km, refraction k = {Options.RefractionK}, eye {Options.EyeHeightM:0.0} m, no trees or buildings")
+            + (computedUtc is { } t ? ", computed " + t.ToUniversalTime().ToString("yyyy-MM-dd", c) : "");
+    }
+
     /// <summary>CSV: comment header with the model settings, then azimuth, altitude, distance, skyline lat/lon/elevation.</summary>
     public string ToCsv()
     {

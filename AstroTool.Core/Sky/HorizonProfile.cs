@@ -10,6 +10,17 @@ public sealed class HorizonProfile
 {
     public IReadOnlyList<(double Az, double Alt)> Points { get; }
 
+    /// <summary>Where the profile came from ("terrain model: …", "typed or pasted profile"); null when not recorded.
+    /// Kept beside the profile, not in <see cref="ToText"/>.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>The same points with another <see cref="Source"/>.</summary>
+    public HorizonProfile WithSource(string? source) => new(Points) { Source = source };
+
+    /// <summary>Text of a profile computed from the terrain model (<see cref="TerrainHorizonResult"/>'s CSV header).</summary>
+    public static bool LooksComputedFromTerrain(string text) =>
+        text.Contains("Horizon computed from a digital elevation model", StringComparison.OrdinalIgnoreCase);
+
     public HorizonProfile(IEnumerable<(double Az, double Alt)> points)
     {
         Points = points.Select(p => (((p.Az % 360) + 360) % 360, p.Alt))
