@@ -1428,3 +1428,7 @@ AVM metadata; web/ has the pages read).
 - Merged W17 star names across cultures. 1365 tests pass. Review of tonight's merges: docs/research/review-2026-12-18.md
   (9 findings; worst: HorizonProfile.WithBase could drop a measured survey). Running: W14 Windows checks, W18 review
   fixes (.claude/worktrees/w18-fixes), W19 export-everything backup (.claude/worktrees/w19-backup).
+- Merged W14 Windows checks (9 fixes, 45 checks passed; owner data restored from snapshot 20261218-012056).
+  Windows builds now report version.txt (Directory.Build.props). 1367 tests; a flaky failure shows about one run in
+  three and passes on rerun (DeepLookImage timing or the shared-Preferences store tests) — find it next.
+  Not checkable on the hidden QA desktop: file/photo pickers (COMException 0x80070578); need -Visible or the phone.
