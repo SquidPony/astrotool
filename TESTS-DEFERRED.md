@@ -161,7 +161,6 @@ Test file: new ZenithGnomonTests.cs
 ---
 
 ### Review-doubt fixes (Opus round 14)
-- Core: CentralWindows on an eclipse whose window has the Sun up at both ends and down between: not tested (the off-centre case is: HistoricalEclipsesTests.A_window_clipped_by_sunrise_keeps_its_Sun_up_stretch). No real case turned up in a scan of 7 sites (Rome to Iceland, 400 BCE to 1200 CE, both horizon sides); it needs a polar-summer geometry found or built.
 
 ## Tier 2: needs the app on Windows
 

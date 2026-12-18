@@ -54,6 +54,14 @@ The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
   Probes of cbb007a (before), 5963e45 (after) and today, interleaved, best of 10 rounds each, PC at 100 % CPU: Bodies
   0.52–0.82 / 0.57–1.02 / 0.68–1.05 ms, a fresh BuildFrame 4.7–7.0 / 4.6–10.5 / 6.8–10.8 ms. The spread between runs
   of one build (up to 50 %) is far wider than the 10 % to be judged, so the line stays for an idle PC.
+- **CentralWindows with the Sun up at both ends and down between: a real case.** Not at mid-latitudes (round 14
+  scanned 7 sites) but near a pole at an equinox: the total eclipse of 2015 Mar 20 ended at the North Pole with the Sun
+  on the horizon. From 89.3° N 153° W every ΔT of the ± 2 h search keeps the site in the umbra, and the Earth's turn
+  carries it round a 78 km circle on which the Sun's centre is at −0.28° (refracted) near nominal ΔT and −0.20° at
+  ± 2 h, against −0.215° for the upper limb on a flat horizon. CentralWindows gives two stretches, −7,200 (open) to
+  −6,563 s ("sunrise") and +6,268 ("sunset") to +7,200 s (open) from nominal, the Sun up inside each and down in the
+  gap; the same with the horizon given as a record. No change needed. Test: `HistoricalEclipsesTests.A_window_with_
+  the_Sun_up_at_both_ends_and_down_between_gives_two_stretches`.
 
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
@@ -456,7 +464,8 @@ S4/S12/S13 ranges within 1 s). Expectations changed, each because the logged che
   range there. Test: every such range lies inside the rose-eclipsed range, > 50σ from nominal.
 - **Intersect, equal low ends:** an open high end survives when it is the surviving end (0–80 open above from
   (0–100) ∩ (0–80 open above)); the check's own wording, the first draft of the test had it wrong.
-- **Not tested:** a CentralWindows case with the Sun up at both ends and down between (no real case in a scan).
+- **Tested later (2026-12-17):** a CentralWindows case with the Sun up at both ends and down between, near the North
+  Pole (2015 Mar 20; entry "Tier 1 tests, remaining lines").
 - **Bug fixed:** the eclipse summary printed "Sun -0° up" when the Sun's refracted centre was a few tenths below 0°
   with the upper limb up (d0b6da6).
 
