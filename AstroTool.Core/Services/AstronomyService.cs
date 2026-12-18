@@ -213,18 +213,22 @@ public class AstronomyService
     public HorizonProfile? Horizon
     {
         get { lock (_gate) return _horizon; }
-        set { lock (_gate) { _horizon = value; _archaeo = null; _archaeoKey = null; } Changed?.Invoke(); }
+        set { lock (_gate) { _horizon = value; _archaeo = null; _archaeoKey = null; _mine = null; _mineKey = null; } Changed?.Invoke(); }
     }
 
     private (double Year, GeoLocation Where)? _archaeoKey;
     private List<ScenePath>? _archaeo;
+    private (GeoLocation Where, string Sig)? _mineKey;
+    private List<SceneUserLine>? _mine;
     // Kept between frames so an unchanged part is the same object, which lets the page skip re-sending it.
     private HorizonProfile? _sampledFrom;
     private double[]? _sampled;
     private (GeoLocation Where, long Day)? _extinctionKey;
     private double[]? _extinction;
 
-    public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1, bool archaeo = false)
+    /// <summary>One render update. <paramref name="myLines"/>: the user's own lines to draw (null = that layer is off).</summary>
+    public SceneFrame BuildFrame(string? trackId = null, double updateSeconds = 1, bool archaeo = false,
+        IReadOnlyList<SkyLine>? myLines = null)
     {
         SkyTime now; double rate; GeoLocation where; ObserverLocation loc;
         lock (_gate) { now = NowLocked(); rate = _live ? 1 : _rate; where = Where; loc = _location; }
@@ -272,6 +276,22 @@ public class AstronomyService
                 lines = _archaeo;
             }
         }
+        List<SceneUserLine>? mine = null;
+        if (myLines != null)
+        {
+            // A declination circle in the horizon frame depends only on the latitude (it is fixed on the equator of
+            // date; the stars precess past it), so the lines are rebuilt only when the place, skyline or list changes.
+            string sig = SkyLines.Signature(myLines);
+            lock (_gate)
+            {
+                if (_mine == null || _mineKey is not { } mk || mk.Where != where || mk.Sig != sig)
+                {
+                    _mine = SkyLines.Build(myLines, where, _horizon);
+                    _mineKey = (where, sig);
+                }
+                mine = _mine;
+            }
+        }
         long t = now.UnixMilliseconds;
         double[]? sampled, extinction;
         lock (_gate)
@@ -292,7 +312,7 @@ public class AstronomyService
             extinction = _extinction;
         }
         return new SceneFrame(t, rate, m0, m1, dt1 * (rate < 0 ? -1 : 1), loc.Latitude, loc.Longitude, sunHor, bodies, paths, track, lines,
-            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true);
+            sampled, SkyScene.EclipticPole(now), extinction, null, SkyScene.TrueOfDate(now), SkyScene.EpochYear(now), TrueOfDate: true, MyLines: mine);
     }
 
     private static double SunAltitude(SkyTime utc, GeoLocation where)

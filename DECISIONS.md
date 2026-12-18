@@ -2,6 +2,42 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 My lines, bearings to places, "Which days?" (feature gaps 11 and 5)
+Layers › My lines (`Components/Sky/MyLinesPanel.razor`, `AstroTool.Core/Sky/SkyLines.cs`, drawn by `drawMyLines` in
+`sky.js`), bearings (`AstroTool.Core/Sky/Geodesy.cs`), Sightline › Which days? (`AstroTool.Core/Sky/WhichDays.cs`).
+Tests `SkyLinesTests`, `GeodesyTests`, `WhichDaysTests`.
+- **Kept in the sky options** (`SkyOptions.UserLines`, `MyLines`), like the instruments, so they save with the layers and
+  older saves load with none. No limit on the number (Stellarium's ArchaeoLines has two of each kind).
+- **Drawn from the frame, like the archaeo lines.** C# builds each line as (azimuth, airless altitude) points; the
+  renderer refracts. A declination circle in the horizon frame depends only on latitude, so it is fixed on the equator
+  of date and the stars precess past it; no parallax (it is a star's declination). Altitude lines are typed as
+  apparent altitude (what a clinometer reads) and drawn at the true altitude below it. Cache key: place, skyline and
+  the lines' contents (`SkyLines.Signature`); the frame's `Same` list carries `myLines`.
+- **Look:** six colours clear of the gold/silver archaeo lines, the cyan crosshair and the pink track; declination
+  solid, azimuth dashed, altitude dotted, bearing dash-dot; square markers (archaeo ones are rings). Labels queue at
+  priority 1.5 (after archaeo, before bright stars) with the archaeo lines' "above the point, on a leader" placement, so
+  the two sets share space rather than overprint. Declination lines are labelled where they meet the skyline with that
+  azimuth (or at upper culmination if they never cross it), azimuth lines 4° above the skyline, altitude circles at N,
+  E, S and W.
+- **Bearings: Vincenty's inverse on WGS84** (Survey Review 1975), not Karney's algorithm: about 60 lines instead of a
+  port of GeographicLib, and sub-millimetre for the distances that matter here. Its known failure (nearly antipodal
+  points) returns null and the panel says "no bearing" rather than drawing a wrong line. Checked against Karney 2013
+  (J. Geodesy 87, 43–55) Tables 2 and 3 and GeodSolve's JFK–Changi example. The bearing is geodetic; the panel notes
+  that a gravity-levelled theodolite differs by the Laplace correction (arcseconds, up to ~0.01° in mountains).
+  Shown to 0.01°, distance in km. Typed coordinates only (there is no saved-sites list yet; item 4 will add one).
+- **Which days?** For the Sun-limb declination the panel already computes (chosen limb; default centre, as the target
+  matching uses), it finds every instant in the chosen year when the Sun's apparent geocentric declination (true
+  equator of date) equals it, by daily samples with the solstices put in exactly and bisection, then picks the
+  almanac sunrise or sunset (azimuth < 180° = rising) nearest in declination, and gives its date on the observer's
+  clock and calendar, the Sun's δ and λ☉ there. The ± range is the sightline's horizon-point range shifted by the limb
+  offset; it is reported as the first and last sunrise inside it, and flagged when it takes in the solstice (both
+  dates then share one range). The year follows the sky's shown year.
+- **Moon reach on the mean model:** monthly extremes ε + i·cos Ω with i = 5.145° and the ±0.15° wobble; reached every
+  month if |δ| ≤ ε − i, else within ±acos((|δ| − ε)/i)/19.3413 years of each major standstill, else only with the
+  wobble (≤ ε + i + 0.15°), else never. The next major standstill after the shown date comes from
+  `TimeJumps.Standstill` (engine search, not the mean model). Uses the Moon-centre (parallax-corrected) declination
+  for the same limb.
+
 ## 2026-12-17 Event-stepping time controls (feature gaps 5 and 13)
 The Time panel gains ◀ [step] ▶, ◀ [event] ▶, an "in year X" line and the Sun's longitude λ☉ beside the date
 (`AstroTool.Core/Sky/TimeJumps.cs`, `TimeSheet.razor`; tests `TimeJumpsTests`).

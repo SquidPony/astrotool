@@ -327,6 +327,12 @@ Sky-view checks assume the default site unless a line names another.
 - Tools › Calendars, Maya "Other value…" correlation: type 584280; the line names it "custom" and the dates move by three days.
 - Tools › Calendars, the "Lunar crescent" link scrolls to the crescent card.
 
+### My lines, bearings, Which days? (subagent, 2026-12-17; looked at in the Windows app at 393×851 and 851×393, CDP)
+- My lines panel in the Windows window at 360 px wide: rows, the add/edit form (two columns) and the colour swatches fit without sideways scrolling.
+- With a skyline profile loaded (Settings or Tools terrain horizon): declination labels give the azimuth where the line meets the skyline, and azimuth/bearing labels sit about 4° above it.
+- Which days? at a polar site (e.g. 75° N) in summer: "no sunrise" shown on the dates of the midnight Sun instead of a wrong time.
+- Which days? with the clock on a zone (not LMT) across a DST change: the dates and times follow the zone.
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.
@@ -335,6 +341,10 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 
 ### Calendars card (2026-12-17)
 - Phone (portrait, about 390 px wide): the Calendars card's entry row wraps without clipping (Long Count: five boxes and the era select), and the chips and Compute button are at least 40 px tall.
+
+### My lines, bearings, Which days? (subagent, 2026-12-17)
+- Phone portrait (360–411 px) and landscape: My lines panel usable one-handed; typing a negative longitude works with the phone's numeric keyboard (some Android keyboards hide the minus sign on type=number).
+- Which days? on the phone: the search (and the standstill search behind it) finishes in a few seconds and does not freeze the sky.
 
 ### Milky Way layer (subagent, 2026-12-09; offline renders of the map and of sky.js's painter looked right)
 - Start-up: first picture of the sky is not delayed; `data/milkyway.bin` is fetched once, after it (Android and Windows). [2026-12-11 phone: first full sky 0.70 s after page load, firstFrame 0.89–0.96 s after process start; the fetch order needs devtools, which the release WebView does not allow]

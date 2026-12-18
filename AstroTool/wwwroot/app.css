@@ -521,9 +521,27 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .step-row > .btn-astro { min-width: 44px; padding-left: 0; padding-right: 0; }
 .year-row > .astro-input { flex: 0 1 5.5em; }
 .sun-lon { margin-top: 4px; }
-/* Landscape phone: the Time panel keeps to the left, so the sky it steps through stays in view beside it. */
+/* Layers › My lines: one row per line (swatch, name and value, shown, delete), the add/edit form under them. */
+.myline-head-btns { display: flex; gap: 6px; }
+.myline-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #14223a; min-height: var(--tap); }
+.myline-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgba(2,6,14,0.6); }
+.myline-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: none;
+    color: var(--ink); text-align: left; padding: 4px 0; cursor: pointer; font-size: 14px; }
+.myline-name b { font-weight: 600; overflow-wrap: anywhere; }
+.myline-name small { color: var(--ink-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.myline-shown { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.myline-form { margin-top: 6px; padding: 2px 0 4px; border-bottom: 1px solid #14223a; }
+.myline-colours { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.myline-colour { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px rgba(2,6,14,0.7); }
+.myline-colour.on { border-color: #fff; }
+/* Sightline › Which days? */
+.which-days { margin-top: 10px; border-top: 1px solid #14223a; padding-top: 6px; }
+.which-days .row > .astro-input { flex: 0 1 6em; }
+
+/* Landscape phone: the Time panel and My lines keep to the left, so the sky stays in view beside them. */
 @media (orientation: landscape) and (max-height: 540px) {
-    .panel.time-panel { right: auto; width: min(440px, calc(100% - 110px)); }
+    .panel.time-panel, .panel.mylines-panel { right: auto; width: min(440px, calc(100% - 110px)); }
 }
 .note-dim { font-size: 13px; color: var(--ink-dim); margin-top: 6px; line-height: 1.45; }
 .note-dim b { color: var(--ink-2); }
