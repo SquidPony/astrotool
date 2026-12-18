@@ -2,6 +2,51 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-18 North type on typed azimuths; Sun-sight instrument reduction (feature gaps 8 and 7)
+Code: `AstroTool.Core/Sky/TransverseMercator.cs`, `Igrf.cs`, `NorthReference.cs`, `InstrumentReduction.cs`; Sightline
+panel north selector and `Components/Sky/InstrumentReductionCard.razor` ("Reduce instrument readings…"). Tests
+`TransverseMercatorTests`, `NorthReferenceTests`, `InstrumentReductionTests`.
+- **North types.** True, magnetic, UTM grid, OS National Grid, Irish Grid, Irish Transverse Mercator. A converted
+  sightline keeps the value as read, the type, the correction, its ± and its source in `SightlineMethod.North`; the
+  measurement's own azimuth is the true one, so everything downstream (declination, curvigram, exports) is unchanged.
+  The ± grows by the conversion's, added in quadrature (independent errors).
+- **Grid convergence** from the Transverse Mercator projection itself (Krüger n-series to n⁶, Karney 2011), not the
+  Δλ·sin φ approximation: exact for every purpose, so its ± is 0. Checked to 2 mm and 1e-8° against the OS guide's
+  worked example and Geoscience Australia's GeodePy test point. No datum shift (OSGB36 or TM75 against WGS84 moves a
+  place up to about 120 m; the convergence changes by about 1e-5°). No arc-to-chord correction (under 1″ below about
+  10 km). The UTM zone comes from the site (Norway and Svalbard exceptions included) unless typed; the app warns when
+  the site is more than 4° from the zone's meridian or outside the British or Irish grids' area.
+- **Magnetic.** Two sources: the declination the survey states (typed, with its ±, default ±0.5°), or IGRF at the site
+  for the reading date. IGRF ±: 0.5° from 1945 (NOAA's "generally within 30 minutes"), 1.0° before 1945 as a working
+  figure (the early models are not definitive). Refused: dates outside the model (1900–2030 for IGRF-14) and NOAA's
+  blackout zone (H < 2000 nT); warned: the caution zone (2000–6000 nT). `MagneticDeclinationDeg`/`MagneticModel`
+  stay for the phone's WMM; a typed magnetic azimuth's declination lives in `North` only, so the methods paragraph
+  does not say it twice.
+- **IGRF-14 coefficient file not fetched (held for the owner).** Bundling it is a file download, which needs the
+  owner's yes, and the worker had no way to ask. Everything else is in place: reader and synthesis (`Igrf.cs`, checked
+  against closed-form fields), `scripts/fetch-igrf14.ps1` (checks the header and the 195 coefficient rows, prints the
+  SHA-256), a conditional embedded resource in AstroTool.Core.csproj, and `AstroTool.Core/Data/IGRF-SOURCE.md`
+  (source, licence, accuracy). Until then the app says the build has no IGRF coefficients and asks for the declination
+  stated for the survey. Owner question: fetch igrf14coeffs.txt (about 50 KB of text from NOAA NCEI)? Default: not
+  fetched.
+- **Instrument mode.** Circle readings increase clockwise; orientation = the Sun's computed true azimuth (topocentric,
+  the app's ephemeris) + limb offset − reading, circular mean over the sights. Limb offset asin(sin s / cos h); left and
+  right as seen by eye facing the Sun. Orientation ± = max(scatter/√n, √Σσᵢ²/n), σᵢ² = pointing² + (azimuth rate ×
+  time ±)²; a target's ± adds its own pointing ±. Defaults: pointing ±0.01°, time ±1 s, altitude ±0.02°. Readings in
+  decimal degrees, d m s or gon; times on any clock with its offset from UT, the date on that clock; "Now" fills the
+  phone clock. The vertical check (computed minus read Sun altitude) is shown, never applied. A target without a
+  vertical reading takes its altitude from the loaded horizon profile (±0.2°), otherwise it is not saved. Sights above
+  30° get a levelling warning. The set-up is kept in preferences (`instrument.session`) so an interrupted session
+  survives a restart.
+- **Saved record.** `SightlineMethod.Reduction` (method, number of sights, orientation, its ±, scatter, the target's
+  circle reading, the sights as text). JSON and CSV changes are additive (11 CSV columns at the end; GeoJSON carries
+  them in the embedded measurement record, no new flat properties; FieldData untouched).
+- **Methods paragraph.** New sentences for north conversions (value, model, ±; grids: arc-to-chord not applied) and
+  for Sun-sight reductions (set-ups, sights, scatter, orientation ±). An instrument sightline with a north record or a
+  reduction is no longer described as "entered by hand as true azimuths".
+- **Sun azimuth check.** Against an independent Meeus computation (ch. 25 low-accuracy Sun, checked on Example 25.a;
+  eqs. 12.4 and 13.5): 0.002–0.008° apart at Stonehenge in 1992 and 2026, inside that Sun's 0.01°.
+
 ## 2026-12-17 My lines, bearings to places, "Which days?" (feature gaps 11 and 5)
 Layers › My lines (`Components/Sky/MyLinesPanel.razor`, `AstroTool.Core/Sky/SkyLines.cs`, drawn by `drawMyLines` in
 `sky.js`), bearings (`AstroTool.Core/Sky/Geodesy.cs`), Sightline › Which days? (`AstroTool.Core/Sky/WhichDays.cs`).
