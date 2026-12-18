@@ -25,6 +25,15 @@
             else
             {
             <span class="dir">@ObjectDescriber.Compass(_view.Az)</span>
+            }
+            @if (_ar && _quality != null)
+            {
+                @* How far to trust the heading (DECISIONS.md 2026-12-17): tap for the reasons, the field check and the corrections. *@
+                <button class="compass-q q-@(_quality.Level.ToString().ToLowerInvariant()) @(FieldWarn ? "q-field" : "")"
+                        title="How far to trust the compass now: tap for details" @onclick="() => Toggle(Panel.Compass)">@_quality.Label@(FieldWarn ? " ⚠" : "")</button>
+            }
+            @if (!(_ar && _flat))
+            {
             @if (O.Crosshair)
             {
                 <span>az @_view.Az.ToString("F2")° · alt @_view.Alt.ToString("F2")° · δ @CenterDec · @FovText</span>
@@ -81,7 +90,7 @@
             @if (_ar && !_flat)
             {
                 <button class="fab" title="Record this sightline in the field log" @onclick="RecordSightline">●</button>
-                <button class="fab" title="Calibrate the compass: put the Sun in the crosshair, then tap" @onclick="CalibrateOnSun">☉</button>
+                <button class="fab" title="Calibrate the compass on what is in the crosshair: the Sun, the Moon, a planet or a bright star" @onclick="CalibrateOnObject">☉</button>
             }
         }
         <button class="fab" title="Hide the buttons: only the sky (⛶ in the corner brings them back)" aria-label="Hide the buttons" @onclick="HideControls">⛶</button>
@@ -248,11 +257,47 @@
     {
         <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
     }
+    else if (_panel == Panel.Compass)
+    {
+        var q = Sensors.Quality;
+        <div class="panel compass-panel">
+            <div class="panel-head"><span>Compass: @q.Label.Replace("compass ", "")</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            <div class="note-dim" style="margin-top:0">An estimate of the heading's one-sigma error, recorded with each sightline. Tilt sensors are good; the magnetic compass is the weak part.</div>
+            <ul class="compass-notes">
+                @foreach (var n in q.Notes) { <li>@n</li> }
+            </ul>
+            <CompassDetails />
+            <div class="note-dim">To calibrate: put the Sun (on the camera picture, never by eye), the Moon, a planet or a bright star in the crosshair and tap ☉.</div>
+        </div>
+    }
 
     @if (_ar)
     {
         <div class="live-bar">
-            @if (_matching)
+            @if (_sight != null)
+            {
+                var t = _sight.Targets[_sight.Index];
+                var o = _sight.Offsets;
+                <div class="live-note">
+                    @if (o.Refusal != null) { @o.Refusal }
+                    else
+                    {
+                        <span>Calibrate on <b>@t.Name</b>? heading @Signed(o.HeadingDeg), tilt @(o.TiltUsed ? Signed(o.TiltDeg) : "kept (too low to judge)")
+                            (this sight ±@o.SigmaDeg.ToString("0.0")°; @t.Name at az @t.AzimuthDeg.ToString("F1")°, alt @t.AltitudeDeg.ToString("F1")°)</span>
+                    }
+                </div>
+                <div class="seg">
+                    @if (o.Refusal == null) { <button class="seg-btn on" @onclick="ApplySight">Calibrate</button> }
+                    @for (int i = 0; i < _sight.Targets.Count; i++)
+                    {
+                        if (i == _sight.Index) continue;
+                        int k = i;
+                        <button class="seg-btn" title="Not @t.Name: use this one" @onclick="() => PickSight(k)">@_sight.Targets[k].Name?</button>
+                    }
+                    <button class="seg-btn" @onclick="() => _sight = null">Cancel</button>
+                </div>
+            }
+            else if (_matching)
             {
                 <div class="live-note">Move the phone until the real skyline sits on the yellow outline, then tap <b>Lined up</b>.</div>
                 <div class="seg">
@@ -310,7 +355,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, Compass }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -843,6 +888,8 @@
             _chart = Chart.None;
             _matching = false;
             _modeMenu = false;
+            _sight = null;
+            _quality = null;
         }
     }
 
@@ -890,6 +937,7 @@
                     await JS.InvokeVoidAsync("AstroTool.sky.setTableMode", chart != Chart.None, chart == Chart.Table);
                     StateHasChanged();
                 }
+                if (RefreshQuality()) StateHasChanged();
                 if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
                 else if (!_matching) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
             }
@@ -975,8 +1023,9 @@
         }
         double was = Sensors.HeadingCorrection;
         Sensors.SetCorrections(heading, tilt, roll);
+        if (!flatHorizon) Sensors.NoteCalibration("horizon match", "the skyline", 1.0);
         _toast = flatHorizon
-            ? $"Tilt corrected by {tilt:+0.0;−0.0}° and roll by {roll:+0.0;−0.0}° (saved). A level horizon cannot correct the compass: use ☉ on the Sun, or a terrain skyline."
+            ? $"Tilt corrected by {tilt:+0.0;−0.0}° and roll by {roll:+0.0;−0.0}° (saved). A level horizon cannot correct the compass: use ☉ on the Sun, the Moon or a star, or a terrain skyline."
             : $"Lined up (saved): compass {heading:+0.0;−0.0}° (was {was:+0.0;−0.0}°), tilt {tilt:+0.0;−0.0}°, roll {roll:+0.0;−0.0}°.";
     }
 
@@ -984,21 +1033,85 @@
 
     private void RecordSightline()
     {
-        // Phone compasses are good to about 1° at best; record that uncertainty with the reading.
+        // The azimuth error is the live heading estimate (calibration, sensor accuracy, field check): DECISIONS.md 2026-12-17.
         var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
-            1.0, 0.5, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)");
+            Sensors.HeadingSigmaDeg, 0.5, $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)");
         Log.Add(m);
         _toast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
     }
 
-    private void CalibrateOnSun()
+    // ---------- compass trust (DECISIONS.md 2026-12-17): calibrate on any object, live heading quality ----------
+    private sealed record Sight(IReadOnlyList<CalibrationTarget> Targets, int Index, double RawAz, double RawAlt, SightOffsets Offsets);
+    private Sight? _sight;            // a calibration waiting for the user to confirm the object's name
+    private HeadingQuality? _quality; // refreshed about once a second while the live sky runs
+    private string _qualityKey = "";
+    private long _qualityAt, _fieldToastAt;
+    private FieldLevel? _fieldLevel;
+    private bool FieldWarn => Sensors.Field?.Level is FieldLevel.Caution or FieldLevel.Warning;
+
+    /// <summary>How well the crosshair can be put on an object: Sunpass's typical 0.5° with the camera picture; a window
+    /// sight past the phone's edge is assumed twice as loose.</summary>
+    private double PointingSigma => _camera ? 0.5 : 1.0;
+
+    private static string Signed(double d) => (d < 0 ? "−" : "+") + Math.Abs(d).ToString("0.0") + "°";
+
+    private void CalibrateOnObject()
     {
-        var sun = Astronomy.Describe("sun");
-        if (sun == null || sun.AltitudeDeg < -0.5) { _toast = "The Sun is below the horizon: calibrate in daylight."; return; }
-        double correction = Measurements.SunSightCorrection(Astronomy.Now, Astronomy.Where, Sensors.UncorrectedAzimuth);
-        if (Math.Abs(correction) > 30) { _toast = $"That reading is {correction:F0}° from the Sun: centre the Sun in the crosshair and try again."; return; }
-        Sensors.SetHeadingCorrection(correction);
-        _toast = $"Compass corrected by {correction:+0.0;−0.0}° (saved). Sun at az {sun.AzimuthDeg:F1}°.";
+        _modeMenu = false;
+        // The real sky now, whatever time the view shows; the raw readings are frozen at the tap.
+        var c = SkyCalibration.Candidates(SkyTime.Now, Astronomy.Where, Sensors.Azimuth, Sensors.Altitude);
+        if (c.Count == 0)
+        {
+            _sight = null;
+            _toast = "Nothing to calibrate on near the crosshair: put the Sun (on the camera picture, never by eye), the Moon, a planet or a star of magnitude 2 or brighter in the middle, then tap ☉.";
+            return;
+        }
+        _sight = new Sight(c, 0, Sensors.UncorrectedAzimuth, Sensors.RawAltitude, default!);
+        PickSight(0);
+    }
+
+    private void PickSight(int i)
+    {
+        if (_sight == null) return;
+        var o = SkyCalibration.Offsets(_sight.Targets[i], _sight.RawAz, _sight.RawAlt, Sensors.AltitudeCorrection, PointingSigma);
+        _sight = _sight with { Index = i, Offsets = o };
+    }
+
+    private void ApplySight()
+    {
+        if (_sight is not { Offsets.Refusal: null } s) return;
+        var t = s.Targets[s.Index];
+        var o = s.Offsets;
+        double was = Sensors.HeadingCorrection;
+        Sensors.SetCorrections(o.HeadingDeg, o.TiltDeg, Sensors.RollCorrection);
+        string method = t.Kind switch { SkyObjectKind.Sun => "Sun sight", SkyObjectKind.Moon => "Moon sight", SkyObjectKind.Star => "star sight", _ => "planet sight" };
+        Sensors.NoteCalibration(method, t.Name, o.SigmaDeg);
+        _sight = null;
+        _qualityAt = 0;
+        _toast = $"Compass corrected on {t.Name} by {Signed(o.HeadingDeg)} (was {Signed(was)})" +
+                 (o.TiltUsed ? $", tilt {Signed(o.TiltDeg)}" : "") + $" (saved). This sight is good to about ±{o.SigmaDeg:0.0}°.";
+    }
+
+    /// <summary>About once a second: the heading quality label, and one message when the magnetic field turns anomalous.</summary>
+    private bool RefreshQuality()
+    {
+        long now = Environment.TickCount64;
+        if (now - _qualityAt < 1000) return false;
+        _qualityAt = now;
+        var q = Sensors.Quality;
+        var level = Sensors.Field?.Level;
+        bool changed = false;
+        string key = q.Label + q.Level + level;
+        if (key != _qualityKey) { _qualityKey = key; changed = true; }
+        _quality = q;
+        if (level == FieldLevel.Warning && _fieldLevel != FieldLevel.Warning && now - _fieldToastAt > 120_000 && Sensors.Field?.Message is { } m)
+        {
+            _fieldToastAt = now;
+            _toast = m;
+            changed = true;
+        }
+        _fieldLevel = level;
+        return changed;
     }
 
     public async ValueTask DisposeAsync()
