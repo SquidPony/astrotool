@@ -214,7 +214,8 @@ public static class EventEngine
         }
     }
 
-    private static double Azimuth(Body body, Observer obs, AstroTime t)
+    /// <summary>The body's apparent azimuth (standard refraction) at <paramref name="t"/>, as the event details give it.</summary>
+    internal static double Azimuth(Body body, Observer obs, AstroTime t)
     {
         var eq = AE.Equator(body, t, obs, EquatorEpoch.OfDate, Aberration.Corrected);
         return AE.Horizon(t, obs, eq.ra, eq.dec, Refraction.Normal).azimuth;

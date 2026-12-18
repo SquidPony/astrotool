@@ -72,6 +72,19 @@ public sealed class SiteStore
         return store;
     }
 
+    /// <summary>
+    /// The current site as saved in <paramref name="directory"/>, read without changing anything (no migration, no file
+    /// moved aside): for readers outside the app's screens, such as the home-screen widget. The backup copy is read when
+    /// the file does not read. Null when neither reads or the list has no current site.
+    /// </summary>
+    public static SavedSite? ReadCurrent(string directory)
+    {
+        string path = Path.Combine(directory, FileName);
+        foreach (var p in new[] { path, path + ".bak" })
+            if (File.Exists(p) && TryRead(p, out _) is { } book) return book.Current;
+        return null;
+    }
+
     private static SiteBook? TryRead(string path, out string? error)
     {
         error = null;
