@@ -71,10 +71,10 @@
                 @if (_selectedName != null)
                 {
                     <optgroup label="@_selectedName">
-                        <option value="rise">Rising of @_selectedName</option>
+                        <option value="rise">@_selectedName: rising</option>
                         @if (_selectedStar != null)
                         {
-                            <option value="heliacal">Heliacal rising of @_selectedName</option>
+                            <option value="heliacal">@_selectedName: heliacal rising</option>
                         }
                     </optgroup>
                 }
@@ -254,8 +254,8 @@
 
     private Task GoTo() { Astronomy.StopRange(); Astronomy.SetSimulatedTime(ToSky(_when)); return OnClose.InvokeAsync(); }
     private Task Now() { Astronomy.StopRange(); Astronomy.GoLive(); return OnClose.InvokeAsync(); }
-    /// <summary>Move the sky to <paramref name="t"/> and keep the panel open, so the next press steps on from there.</summary>
-    private void MoveTo(SkyTime t) { Astronomy.StopRange(); Astronomy.SetSimulatedTime(t); Load(); }
+    /// <summary>Move the sky to <paramref name="t"/>, paused there, and keep the panel open so the next press steps on from there.</summary>
+    private void MoveTo(SkyTime t) { Astronomy.StopRange(); Astronomy.SetRate(0); Astronomy.SetSimulatedTime(t); Load(); }
 
     private async Task Busy(Func<Task> work)
     {

@@ -392,6 +392,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 
 ---
 
+### Event-stepping time controls (subagent, 2026-12-17; TimeJumpsTests pass; Windows looked at 360, 411 portrait and 780×360 landscape)
+
+- On the phone, portrait and landscape: the Time panel's ◀ [step] ▶ and ◀ [event] ▶ rows and the "in year" line fit without wrapping; the long object options ("Sirius: heliacal rising") do not widen the panel; landscape keeps the panel at the left (≤ 440 px) with the sky visible to its right.
+- On the phone: a heliacal-rising jump (about 2 s) and a standstill jump (about 0.3 s) show "Searching…" and leave the sky responsive; pressing ▶ again while searching does nothing.
+- Sidereal-day steps 20 times in a row keep a chosen star on the same spot of the screen (the fields drop the seconds; steps use the exact instant until the fields are edited).
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

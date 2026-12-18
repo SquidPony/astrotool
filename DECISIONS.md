@@ -2,6 +2,39 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 Event-stepping time controls (feature gaps 5 and 13)
+The Time panel gains ◀ [step] ▶, ◀ [event] ▶, an "in year X" line and the Sun's longitude λ☉ beside the date
+(`AstroTool.Core/Sky/TimeJumps.cs`, `TimeSheet.razor`; tests `TimeJumpsTests`).
+- **Exact for the era by searching, not by adding periods.** "Lunar month: same phase" searches the Moon's elongation;
+  "Tropical year: same λ☉" searches the Sun's apparent longitude (so it is the year of that point of the orbit, not a
+  mean year); solstices, equinoxes and cross-quarters are the Sun at 0°/90°/180°/270° and 45°/135°/225°/315° of
+  apparent longitude. Only two steps are fixed: the day (24 h of UT) and the sidereal day, 1/1.00273781191135448 UT
+  days (the IERS Earth Rotation Angle rate, Conventions 2010 eq. 5.15). UT is Earth rotation, so that period holds at
+  any epoch (the Earth's slowing is in ΔT); it is the stellar day, 8 ms longer than the equinox sidereal day, since the
+  point is "the stars stand where they stood". The mean synodic month is offered as a fixed 29.530588861 d (Meeus
+  eq. 49.1) and named "mean".
+- **Cross-quarters by longitude, not by time.** The menu's cross-quarters are λ☉ 45° etc.; the halfway-in-time days
+  stay in the sightline tools (`Archaeo.TimeMidpoints`). Their labels say "λ☉" via the group label.
+- **Standstills from the lunar-extremes engine.** The node's longitude is read from the engine at its next ascending
+  node; its mean regression (19.3413°/yr) only places a two-year window around the passage of the equinox; the jump
+  goes to the largest (major) or smallest (minor) northern monthly extreme in it and the note gives the southern one,
+  with moonrise azimuths on a level horizon. Matches `LunarExtremesTests` (7 March 2025, +28.72°).
+- **Risings are on a level horizon** with standard refraction (the almanac convention, as `EventEngine`), not the
+  terrain horizon; the note says so. Heliacal stepping uses `Heliacal.Find` (classical arcus visionis, default for the
+  magnitude). Find samples one moment a day from its start, so its answer could move by a day with the start; every
+  heliacal jump re-finds its answer from a start half a day before a rising about two weeks earlier, so stepping
+  forward then back returns to the same day.
+- **"In year X"** follows the date fields: historical year plus CE/BCE, on the panel's calendar and the observer's
+  clock. It gives the event inside that calendar year; in deep time that can be far from the month the name suggests
+  (the December solstice of 9000 BCE falls on 24 February, Julian). A 365-day year can hold none: the nearer is shown
+  and the note says so.
+- **λ☉ always shown in the Time panel**, not in the time bar (no room in portrait); for the fields' date, so it
+  updates while typing. The ±1 day / ±1 year chips gave way to the step row (the old "year" was a fixed 365.2422 d).
+- **Steps and jumps pause the clock and keep the panel open**, so ▶ can be pressed again. They start from the exact
+  instant, not the minute shown in the fields, until the fields are edited.
+- UiActions: `timeStep` {step, dir}, `timeJump` {target: TimeTarget name, "Rising", "HeliacalRising" or "Lon:45";
+  dir; id}, `seasonOfYear` {year (astronomical), lon}.
+
 ## 2026-12-17 Tier 1 tests, remaining lines: what they found
 The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
 - **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement

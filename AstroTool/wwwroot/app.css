@@ -521,6 +521,10 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
 .step-row > .btn-astro { min-width: 44px; padding-left: 0; padding-right: 0; }
 .year-row > .astro-input { flex: 0 1 5.5em; }
 .sun-lon { margin-top: 4px; }
+/* Landscape phone: the Time panel keeps to the left, so the sky it steps through stays in view beside it. */
+@media (orientation: landscape) and (max-height: 540px) {
+    .panel.time-panel { right: auto; width: min(440px, calc(100% - 110px)); }
+}
 .note-dim { font-size: 13px; color: var(--ink-dim); margin-top: 6px; line-height: 1.45; }
 .note-dim b { color: var(--ink-2); }
 .card-title + .note-dim { margin-top: 0; }
