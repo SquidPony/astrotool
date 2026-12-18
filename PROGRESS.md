@@ -1423,3 +1423,5 @@ AVM metadata; web/ has the pages read).
 - Merged W11 photos (d216a5e), W12 night basics (b7094d8), W13 .ics export. Version 1.24.0 (8c46453); APK 1.24.0 built
   at 8c46453 (before W13). 1325 tests pass. Running: W14 Windows Tier 2 checks (.claude/worktrees/w14-qa, restores the
   owner's data from its first snapshot), W15 parapegma builder (.claude/worktrees/w15-parapegma).
+- Merged W15 parapegma (3598ba8) and W16 where-visible. 1353 tests pass. Running: W14 Windows checks, W17 star names
+  across cultures (.claude/worktrees/w17-names; licence-checked data only).
