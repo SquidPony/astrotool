@@ -480,8 +480,17 @@
         if (!MW.lit) return;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
+        const a0 = ctx.globalAlpha;
+        if (DOC_ROOT.classList.contains('night')) ctx.globalAlpha = a0 * MW_NIGHT;
         ctx.drawImage(MW.cv, 0, 0, tw, th, 0, 0, S.w, S.h);
+        ctx.globalAlpha = a0;
     }
+    // Night red (app.css: grayscale, sepia, hue-rotate(-50deg), saturate(6), brightness(0.75) over the whole app)
+    // turns a dark grey of luminance L into a red of about 2.27 L (up to L ~ 84, where the red channel tops out at
+    // ~191), so the dark sky and the faint Milky Way are lifted while bright stars are capped: the Milky Way looked
+    // brighter in night red than in colour (QA 2026-12-18). Under night red it is laid on at 1/2.27 of its strength,
+    // so its red is no brighter than its grey was in colour. Stars and the sky's own gradient are unchanged.
+    const MW_NIGHT = 1 / 2.27, DOC_ROOT = document.documentElement;
 
     // ---------- moonlight ----------
     // Krisciunas and Schaefer 1991 (PASP 103, 1033), as in AstroTool.Core's SchaeferVisibility: the Moon's V magnitude
@@ -950,13 +959,15 @@
     }
     // mode: 0 = beside the mark (right, left, above, below); 1 = centred on the point; 2 = above the point only
     // (alignment lines: when there is no room next to the mark, further up on a short leader line, and slid
-    // sideways to stay on a narrow screen, rather than dropped).
+    // sideways to stay on a narrow screen, rather than dropped); 3 = beside the mark, else beside the line itself
+    // further along it (L.dx, L.dy: the line's screen direction at the mark), so the name never strays from its line.
     function queueLabel(pri, text, x, y, r, color, font, size, mode, force) {
         let L = labelPool[labelQ.length];
         if (!L) { L = {}; labelPool.push(L); }
         L.pri = pri; L.text = text; L.x = x; L.y = y; L.r = r; L.color = color; L.font = font; L.size = size;
-        L.mode = mode || 0; L.force = !!force;
+        L.mode = mode || 0; L.force = !!force; L.dx = 0; L.dy = -1;
         labelQ.push(L);
+        return L;
     }
     const byPri = (a, b) => a.pri - b.pri;
     const LEADER_UP = [30, 46, 62, 80, 100];
@@ -986,6 +997,15 @@
                     cand[n * 2] = x + 10; cand[n * 2 + 1] = ly; n++;
                     cand[n * 2] = x - w - 10; cand[n * 2 + 1] = ly; n++;
                     cand[n * 2] = mid; cand[n * 2 + 1] = ly; n++;
+                }
+            } else if (L.mode === 3) {
+                cand[0] = x + 6; cand[1] = y - 7; cand[2] = x - w - 6; cand[3] = y - 7;
+                cand[4] = x + 6; cand[5] = y + h + 5; cand[6] = x - w - 6; cand[7] = y + h + 5; n = 4;
+                const across = Math.abs(L.dy) < 0.5; // a line lying across the screen: above or below it, else beside
+                for (let u = 0; u < LEADER_UP.length; u++) {
+                    const qx = x + L.dx * LEADER_UP[u], qy = y + L.dy * LEADER_UP[u];
+                    if (across) { cand[n * 2] = qx - w / 2; cand[n * 2 + 1] = qy - 7; n++; cand[n * 2] = qx - w / 2; cand[n * 2 + 1] = qy + h + 5; n++; }
+                    else { cand[n * 2] = qx + 8; cand[n * 2 + 1] = qy + h * 0.35; n++; cand[n * 2] = qx - w - 8; cand[n * 2 + 1] = qy + h * 0.35; n++; }
                 }
             } else {
                 cand[0] = x + r + 4; cand[1] = y + h * 0.35; cand[2] = x - r - 4 - w; cand[3] = y + h * 0.35;
@@ -2083,7 +2103,20 @@
                 const x = P.x, y = P.y;
                 ctx.fillStyle = 'rgba(8,10,16,0.75)'; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
                 ctx.beginPath(); ctx.rect(x - 3, y - 3, 6, 6); ctx.fill(); ctx.stroke(); // square: not an archaeo ring
-                if (S.opts.labels && S.view.fov < 170) queueLabel(PRI.mine, t.label, x, y, 4, color, font, 11, 2);
+                if (!S.opts.labels || S.view.fov >= 170) continue;
+                // Anchored to the line (QA 2026-12-18: on a leader a bearing's name could sit ~100 px off it): the
+                // line's direction on screen at the mark, pointing up the screen, for mode 3's places along it.
+                const L = queueLabel(PRI.mine, t.label, x, y, 4, color, font, 11, 3);
+                const nb = pts[t.i + 1] || pts[t.i - 1];
+                if (nb && projHor(nb[0], nb[1], nb[2])) {
+                    let dx = P.x - x, dy = P.y - y;
+                    const len = Math.hypot(dx, dy);
+                    if (len > 0.01) {
+                        if (!pts[t.i + 1]) { dx = -dx; dy = -dy; }
+                        if (dy > 0) { dx = -dx; dy = -dy; }
+                        L.dx = dx / len; L.dy = dy / len;
+                    }
+                }
             }
         }
     }

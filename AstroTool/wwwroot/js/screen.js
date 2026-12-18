@@ -27,7 +27,10 @@ window.AstroTool = window.AstroTool || {};
     });
     window.AstroTool.screen = {
         update(night, insets) {
-            root.classList.toggle('night', !!night);
+            if (root.classList.contains('night') !== !!night) {
+                root.classList.toggle('night', !!night);
+                window.AstroTool.sky?.redraw?.(); // the Milky Way is laid on more faintly under night red (sky.js)
+            }
             try { localStorage.setItem('astro.night', night ? '1' : '0'); } catch (e) { } // for the next start's first paint
             setInsets(insets);
         },
