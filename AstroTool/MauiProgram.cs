@@ -28,6 +28,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<AlertService>();
 		builder.Services.AddSingleton<MeasurementStore>();
 		builder.Services.AddSingleton<SightlinePhotoService>();
+		builder.Services.AddSingleton<BackupService>();
 		builder.Services.AddSingleton<TerrainService>();
 		builder.Services.AddSingleton<SurveyService>();
 		builder.Services.AddSingleton<DeepLookService>();

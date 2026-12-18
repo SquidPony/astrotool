@@ -1,0 +1,236 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AstroTool.Core.Sky;
+
+namespace AstroTool.Core.Services;
+
+/// <summary>A photo taken out of a backup into the staging folder, its size and SHA-256 checked.</summary>
+public sealed record StagedPhoto(string File, string Path, long Bytes, string Sha256);
+
+/// <summary>
+/// A backup read and checked: every member the manifest names was there with its size and SHA-256, the data read as
+/// the app's own types, and the photos copied into a staging folder (deleted again by <see cref="Dispose"/>).
+/// </summary>
+public sealed class BackupContent : IDisposable
+{
+    public BackupManifest Manifest { get; init; } = new();
+    public string? MeasurementsJson { get; init; }
+    public string? SurveySetsJson { get; init; }
+    public string? OrphansJson { get; init; }
+    public List<Measurement> Measurements { get; init; } = new();
+    public SurveyBook SurveyBook { get; init; } = new();
+    public List<OrphanPhoto> Orphans { get; init; } = new();
+    public SiteBook Sites { get; init; } = new();
+    /// <summary>Settings this version of the app knows, with values that read as their kinds.</summary>
+    public IReadOnlyList<PrefValue> Settings { get; init; } = Array.Empty<PrefValue>();
+    /// <summary>Settings in the backup that are left out: unknown keys (from another version) or values that do not read.</summary>
+    public IReadOnlyList<string> SkippedSettings { get; init; } = Array.Empty<string>();
+    public IReadOnlyDictionary<string, StagedPhoto> Photos { get; init; } = new Dictionary<string, StagedPhoto>();
+    /// <summary>Files in the ZIP the manifest does not name: never read.</summary>
+    public IReadOnlyList<string> Extras { get; init; } = Array.Empty<string>();
+    public string StagingFolder { get; init; } = "";
+
+    public void Dispose()
+    {
+        foreach (var p in Photos.Values)
+            try { if (File.Exists(p.Path)) File.Delete(p.Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try { if (Directory.Exists(StagingFolder) && !Directory.EnumerateFileSystemEntries(StagingFolder).Any()) Directory.Delete(StagingFolder); }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+}
+
+/// <summary>
+/// Reads a backup written by <see cref="BackupWriter"/>. Refuses (with <see cref="BackupException"/>, nothing kept) a
+/// file that is not a ZIP, has no manifest or one of another format or a newer version, names a member that is not
+/// there, is there twice, has another size or SHA-256, has a path the format does not use, or whose data does not
+/// read. Files the manifest does not name are listed and never read.
+/// </summary>
+public static class BackupReader
+{
+    public const long MaxManifestBytes = 16L * 1024 * 1024, MaxDataBytes = 64L * 1024 * 1024, MaxPhotoBytes = 64L * 1024 * 1024;
+
+    private static readonly string[] DataPaths =
+    {
+        BackupWriter.MeasurementsPath, BackupWriter.SurveySetsPath, BackupWriter.OrphansPath, BackupWriter.SitesPath,
+        BackupWriter.SettingsPath, BackupWriter.CsvPath, BackupWriter.GeoJsonPath, BackupWriter.ReadmePath,
+    };
+
+    /// <summary>Check every member's size and SHA-256 (nothing is extracted). Returns the manifest.</summary>
+    public static BackupManifest Verify(string zipPath)
+    {
+        using var zip = OpenZip(zipPath);
+        var manifest = ReadManifest(zip, out var entries);
+        foreach (var m in manifest.Members) Read(entries, m, Stream.Null);
+        return manifest;
+    }
+
+    /// <summary>Read and check a backup; photos are copied into a new folder under <paramref name="stagingRoot"/>.</summary>
+    public static BackupContent Open(string zipPath, string stagingRoot)
+    {
+        if (string.IsNullOrWhiteSpace(stagingRoot) || !Path.IsPathRooted(stagingRoot)) throw new ArgumentException("The staging folder must be a full path", nameof(stagingRoot));
+        using var zip = OpenZip(zipPath);
+        var manifest = ReadManifest(zip, out var entries);
+
+        string staging = Path.Combine(stagingRoot, "restore-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        var photos = new Dictionary<string, StagedPhoto>(StringComparer.Ordinal);
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var m in manifest.Members)
+            {
+                if (m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal))
+                {
+                    string name = m.Path[BackupWriter.PhotoDir.Length..];
+                    string path = Path.Combine(staging, name);
+                    using (var f = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None)) Read(entries, m, f);
+                    photos[name] = new StagedPhoto(name, path, m.Bytes, m.Sha256);
+                }
+                else
+                {
+                    var ms = new MemoryStream();
+                    Read(entries, m, ms);
+                    try { texts[m.Path] = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(ms.ToArray()); }
+                    catch (DecoderFallbackException) { throw new BackupException($"{m.Path} in the backup is not text."); }
+                }
+            }
+
+            if (!texts.ContainsKey(BackupWriter.SitesPath) || !texts.ContainsKey(BackupWriter.SettingsPath))
+                throw new BackupException("The backup is incomplete: it has no saved sites or no settings file.");
+
+            texts.TryGetValue(BackupWriter.MeasurementsPath, out var log);
+            texts.TryGetValue(BackupWriter.SurveySetsPath, out var sets);
+            texts.TryGetValue(BackupWriter.OrphansPath, out var orphans);
+            var measurements = Parse<List<Measurement>>(log, new(), "field log");
+            var book = Parse(sets, new SurveyBook(), "survey sets");
+            var orphanList = Parse<List<OrphanPhoto>>(orphans, new(), "list of photos kept from deleted sightlines");
+            if (measurements.Any(m => m == null) || book.Sets == null || book.Sets.Any(x => x == null) || orphanList.Any(o => o?.Photo == null))
+                throw new BackupException("The field log in the backup is damaged (an empty entry).");
+            var sites = Parse(texts[BackupWriter.SitesPath], new SiteBook(), "saved sites");
+            sites.Sites ??= new();
+            if (sites.Sites.Any(s => s == null || string.IsNullOrWhiteSpace(s.Id)))
+                throw new BackupException("The saved sites in the backup do not read (a site without an id).");
+            var settingsFile = Parse<BackupWriter.SettingsFile>(texts[BackupWriter.SettingsPath], null!, "settings");
+            if (settingsFile?.Settings == null) throw new BackupException("The settings in the backup do not read.");
+
+            var good = new List<PrefValue>();
+            var skipped = new List<string>();
+            foreach (var p in settingsFile.Settings)
+            {
+                if (p?.Key == null) { skipped.Add("(unnamed)"); continue; }
+                bool known = BackupKeys.KindOf(p.Key) is { } kind && kind == p.Kind && !BackupKeys.FieldLog.Contains(p.Key);
+                if (known && p.Value != null && p.IsValid && good.All(g => g.Key != p.Key)) good.Add(p);
+                else skipped.Add(p.Key);
+            }
+
+            return new BackupContent
+            {
+                Manifest = manifest,
+                MeasurementsJson = log, SurveySetsJson = sets, OrphansJson = orphans,
+                Measurements = measurements, SurveyBook = book, Orphans = orphanList, Sites = sites,
+                Settings = good, SkippedSettings = skipped,
+                Photos = photos,
+                Extras = entries.Keys.Where(k => k != BackupWriter.ManifestPath && manifest.Members.All(m => m.Path != k)).OrderBy(k => k, StringComparer.Ordinal).ToList(),
+                StagingFolder = staging,
+            };
+        }
+        catch
+        {
+            new BackupContent { Photos = photos, StagingFolder = staging }.Dispose();
+            foreach (var f in Directory.Exists(staging) ? Directory.EnumerateFiles(staging).ToList() : new List<string>())
+                try { File.Delete(f); } catch (IOException) { }
+            try { if (Directory.Exists(staging)) Directory.Delete(staging); } catch (IOException) { }
+            throw;
+        }
+    }
+
+    private static ZipArchive OpenZip(string zipPath)
+    {
+        try { return ZipFile.OpenRead(zipPath); }
+        catch (InvalidDataException ex) { throw new BackupException("That file is not an AstroTool backup (not a ZIP file, or a damaged one).", ex); }
+        catch (IOException ex) { throw new BackupException("The backup file could not be read: " + ex.Message, ex); }
+    }
+
+    private static BackupManifest ReadManifest(ZipArchive zip, out Dictionary<string, ZipArchiveEntry> entries)
+    {
+        entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var e in zip.Entries)
+                if (!entries.TryAdd(e.FullName, e)) throw new BackupException($"The backup holds {e.FullName} twice: it is not one this app wrote.");
+        }
+        catch (InvalidDataException ex) { throw new BackupException("The backup file is damaged (its list of contents does not read).", ex); }
+
+        if (!entries.TryGetValue(BackupWriter.ManifestPath, out var me))
+            throw new BackupException("That file is not an AstroTool backup: it has no manifest.json.");
+        BackupManifest? manifest;
+        try
+        {
+            using var s = me.Open();
+            var ms = new MemoryStream();
+            CopyLimited(s, ms, MaxManifestBytes, BackupWriter.ManifestPath);
+            manifest = JsonSerializer.Deserialize<BackupManifest>(ms.ToArray(), BackupSnapshot.Json);
+        }
+        catch (JsonException ex) { throw new BackupException("The backup's manifest.json does not read: the file is damaged.", ex); }
+        catch (InvalidDataException ex) { throw new BackupException("The backup's manifest.json is damaged.", ex); }
+        if (manifest == null || manifest.Format != BackupManifest.FormatName)
+            throw new BackupException("That file is not an AstroTool backup (its manifest is of another kind).");
+        if (manifest.FormatVersion > BackupManifest.CurrentVersion || manifest.FormatVersion < 1)
+            throw new BackupException($"The backup was written by a newer AstroTool (format {manifest.FormatVersion}): update the app, then restore it.");
+        manifest = manifest with { Members = manifest.Members ?? Array.Empty<BackupMember>() };
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var m in manifest.Members)
+        {
+            if (m?.Path == null || m.Sha256 == null || m.Bytes < 0) throw new BackupException("The backup's manifest is damaged (a member without a name, size or hash).");
+            bool photo = m.Path.StartsWith(BackupWriter.PhotoDir, StringComparison.Ordinal) && SightlinePhotos.IsOwnFileName(m.Path[BackupWriter.PhotoDir.Length..]);
+            if (!photo && !DataPaths.Contains(m.Path)) throw new BackupException($"The backup names {m.Path}, which is not a file this app writes: not restored.");
+            if (!seen.Add(m.Path)) throw new BackupException($"The backup's manifest names {m.Path} twice.");
+            if (m.Bytes > (photo ? MaxPhotoBytes : MaxDataBytes)) throw new BackupException($"{m.Path} in the backup is too large to be one this app wrote.");
+            if (!entries.ContainsKey(m.Path)) throw new BackupException($"The backup is incomplete: {m.Path} is missing.");
+        }
+        return manifest;
+    }
+
+    /// <summary>Copy a member into <paramref name="to"/>, checking its size and SHA-256 against the manifest.</summary>
+    private static void Read(Dictionary<string, ZipArchiveEntry> entries, BackupMember m, Stream to)
+    {
+        var e = entries[m.Path];
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        long n;
+        try
+        {
+            using var s = e.Open();
+            n = CopyLimited(s, to, m.Bytes, m.Path, hash);
+        }
+        catch (InvalidDataException ex) { throw new BackupException($"{m.Path} in the backup is damaged.", ex); }
+        if (n != m.Bytes) throw new BackupException($"{m.Path} in the backup has the wrong size: the file is damaged or was changed.");
+        if (!string.Equals(Convert.ToHexStringLower(hash.GetHashAndReset()), m.Sha256, StringComparison.OrdinalIgnoreCase))
+            throw new BackupException($"{m.Path} in the backup does not match its checksum: the file is damaged or was changed.");
+    }
+
+    private static long CopyLimited(Stream from, Stream to, long limit, string name, IncrementalHash? hash = null)
+    {
+        var buf = new byte[81920];
+        long total = 0;
+        int k;
+        while ((k = from.Read(buf, 0, buf.Length)) > 0)
+        {
+            total += k;
+            if (total > limit) throw new BackupException($"{name} in the backup is larger than stated: the file is damaged or was changed.");
+            hash?.AppendData(buf, 0, k);
+            to.Write(buf, 0, k);
+        }
+        return total;
+    }
+
+    private static T Parse<T>(string? json, T empty, string what) where T : class
+    {
+        if (json == null) return empty;
+        try { return JsonSerializer.Deserialize<T>(json, BackupSnapshot.Json) ?? throw new BackupException($"The {what} in the backup are empty or damaged."); }
+        catch (JsonException ex) { throw new BackupException($"The {what} in the backup do not read: {ex.Message}", ex); }
+        catch (NotSupportedException ex) { throw new BackupException($"The {what} in the backup do not read: {ex.Message}", ex); }
+    }
+}

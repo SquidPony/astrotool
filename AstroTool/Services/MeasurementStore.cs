@@ -24,6 +24,18 @@ public sealed class MeasurementStore
         _orphans = SkySettings.Load<List<OrphanPhoto>>(OrphansKey) ?? new();
     }
 
+    /// <summary>Read the log, its survey sets and the kept-photo list again from storage, as a new store would (after a
+    /// restore from backup wrote them: BackupService). Nothing is saved.</summary>
+    public void Reload()
+    {
+        var fresh = new MeasurementStore();
+        _items.Clear();
+        _items.AddRange(fresh._items);
+        _book = fresh._book;
+        _orphans = fresh._orphans;
+        Changed?.Invoke();
+    }
+
     /// <summary>Wall clock for survey-set times (a test can set it).</summary>
     public Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.UtcNow;
 
