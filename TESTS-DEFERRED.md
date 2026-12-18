@@ -385,6 +385,14 @@ Sky-view checks assume the default site unless a line names another.
 - The bundle's GeoJSON imports back through Field log › Import as "0 new ones" (already in the log). [needs app]
 - The Photos box and the viewer at 360 and 411 px wide and in landscape: thumbnails scroll sideways, the viewer's buttons stay on screen. [needs app]
 
+### Calendar export (.ics) (subagent, 2026-12-18; IcsCalendarTests and SiteEventCalendarTests pass; Windows build compiles; app not run)
+- Events page › Export events to calendar (.ics): defaults (this place, today → +12 months, seasons, cross-quarters, phases, eclipses, lunar extremes near standstills) → Export .ics; on Windows the message names astrotool-export-site-events.ics in the cache folder and Show in folder selects it; the note about no standstill season (next: minor 2034) shows. [needs app]
+- Open the file in Outlook / the Windows Calendar and in Google Calendar (import): the June solstice sunrise shows at the right local time with "az …°" in the title, the description lines are intact (commas, ° and ± readable), the location and map pin are at the site. Import it a second time: no duplicates (events updated). Delete the export file after. [needs app]
+- A saved site with a terrain skyline: the solstice sunrise description says "Skyline altitude … from terrain model …" and, for a mixed profile with ±, "(so the time ± … s, the azimuth ± …°)"; the same site with no horizon says "Level horizon". [needs app]
+- From in the past, To more than 10 years ahead, and a visit date "2027-6-1" each give their refusal note and export nothing; Cancel during a 10-year export with five heliacal stars stops it with "Cancelled". [needs app]
+- The card at 360 px wide: selects, date inputs, chips and the twilight row wrap without overflow. [needs app]
+- Android: the share sheet offers the calendar app for text/calendar; Google Calendar or Samsung Calendar imports the events with the reminder chosen. [needs phone]
+
 ## Tier 3: needs the phone
 
 Performance, sensors, Android-only behaviour. Follow the phone notes in the header and tell the other session first.

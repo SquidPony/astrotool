@@ -2913,3 +2913,41 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
 - **Method:** the release WebView cannot be debugged, so phone checks drive the app with `adb input` and time cards
   from polled screenshots (scripts kept out of the repo; resolution about ±0.5 s). Checks that need the phone moved,
   upright, offline or the owner's clipboard are marked [needs owner] in TESTS-DEFERRED.
+
+## 2026-12-18: Export events to calendar (.ics)
+- **Where.** A collapsible card on the Events page, under Alerts: the events belong with the Events list, and the
+  card shares the alert card's look. Core: `AstroTool.Core/Sky/SiteEventCalendar.cs` (what and when),
+  `AstroTool.Core/Services/IcsCalendar.cs` (RFC 5545 text). The file is `astrotool-export-site-events.ics`
+  (`text/calendar`) in the app cache, through the share sheet on Android and named in place on Windows.
+- **Range.** From today to 10 years ahead, checked against the real clock (not the sky's simulated time): this is for
+  real visits. Past starts, BCE dates and longer ranges are refused with a note pointing to the Time panel and the
+  Tools cards. Default: today to 12 months ahead.
+- **Rise and set.** First and last gleam of the upper limb (topocentric, the Sun's and the Moon's real semi-diameters),
+  refraction by `Archaeo.RefractionForTrue` (1010 hPa, 10 °C), against the skyline's apparent altitude at the body's
+  azimuth, 0° with no skyline. One method for level and profiled horizons; on a level horizon it agrees with the
+  engine's almanac search within 30 s and with USNO to the minute (Callanish, 21 June 2027: 03:21 and 21:36 UT).
+  Found by 4-minute sampling and bisection to 0.5 s; a ridge crossed within 4 minutes can be missed. On a jagged
+  skyline the first rising and the last setting of the local day are taken. Where the skyline states a ±, the event is
+  found again with the skyline moved by ± that much and half the spread is given in time and azimuth.
+- **Season days.** The local calendar day (site's zone) holding the Sun's apparent longitude 0°/90°/180°/270°, and
+  45°/135°/225°/315° for the cross-quarters (halfway in longitude, as the Time panel jumps; said in the text).
+- **Lunar extremes.** Moonrise and moonset nearest each monthly extreme (`LunarExtremes.Find`). "Near standstills" =
+  within ± 1.5 years of a major (Ω = 0°) or minor (Ω = 180°) standstill by the mean node (Meeus 1998 eq. 47.7): the
+  extremes are then within about 0.64° of the standstill's. The engine's true-node standstill (TimeJumps) lies within a
+  few months of the mean-node epoch (tested). From 2026-12 the next season is the minor standstill of mid-2034 (late 2032 to
+  late 2035), so the default exports no lunar extremes for the next year and says so; "every month" is the choice now.
+- **Eclipses.** Lunar and local solar eclipses from Astronomy Engine, kept when the body's upper limb is above the
+  skyline at some 2-minute sample of the umbral (lunar) or partial (solar) phase; DTSTART–DTEND span the whole eclipse
+  (penumbral for lunar), the description lists every contact with local time, altitude and "below the skyline".
+- **Heliacal risings.** `TimeJumps.HeliacalRising` (classical arcus visionis, default for the star's magnitude, level
+  horizon) repeated year by year; 17 suggested bright stars, none ticked by default (the slowest choice).
+- **Twilight and visit dates.** Twilight (civil, nautical, astronomical: Sun's centre 6°/12°/18° down, geometric, level)
+  on the season days and on typed visit dates; a visit date also gets sunrise, sunset, moonrise and moonset. A visit date
+  that is a season day is not doubled.
+- **UIDs.** `{event}-{local date yyyymmdd}-{site}@astrotool`; site = the saved site's id, or the coordinates to 4
+  decimals for an unsaved place (`n58p1975-w6p7449`). The same site, event and day give the same UID on every export,
+  so a calendar updates instead of copying. SEQUENCE = whole minutes since 2026-01-01 UTC at export, so a re-export
+  outranks the earlier copy in calendars that compare sequences.
+- **Times.** DTSTART/DTEND in UTC ("Z"); the engine's UT is within 0.9 s of UTC, said in each description with ΔT and
+  its σ and model. TRANSP:TRANSPARENT (sky events do not block the day). An instant has no DTEND. Optional display
+  alarm (at the time, 15 min, 1 h, 1 day before); default none.

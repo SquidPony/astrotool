@@ -1,0 +1,8 @@
+.ics-label { margin-top: 12px; }
+.ics-toggles { margin-top: 8px; }
+.ics-twilight { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 18px; }
+.ics-preview { margin-top: 8px; border-top: 1px solid #14223a; padding-top: 6px; }
+.ics-when { display: inline-block; min-width: 11.5em; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) {
+    .ics-toggles { grid-template-columns: 1fr; }
+}
