@@ -105,7 +105,6 @@ Test file: new HistoricalEclipsesTests.cs (fixtures from DECISIONS; ΔT shift ch
 
 - [Historical eclipse tool] Card: an eclipse with maximum below the horizon shows the row "Largest phase seen" (Core part tested: 585 BCE at 40° N 50° E). [Tier 2]
 - [Historical eclipse tool] Card: lunar eclipse in progress at moonrise (Babylon −189-08-23): the altitude cells of the contacts before moonrise are in brackets (Core part tested). [Tier 2]
-- [Eclipse record statements] Lunar magnitude at rising/setting: at SMH's ΔT the umbral magnitude is −536 Apr 23 0.50 at moonrise, −352 Nov 22 0.75 at moonset, −189 Feb 28 0.80 at moonset (± 0.05); a statement whose allowance spans that value returns a range containing SMH's ΔT. NOT TESTED: the S14 ΔT values (SMH's, per record) are not in DECISIONS; SMH's spline value is not it (ranges for 0.50, 0.75, 0.80 ± 0.05 are 17,907–18,242, 14,278–14,680, 11,823–12,401 s; spline 17,478, 14,783, 12,632). Needs table S14.
 
 ### Instrument
 Test file: new InstrumentTests.cs

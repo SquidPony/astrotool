@@ -2,6 +2,16 @@
 
 Newest first. Why a decision was made and when, so later sessions don't re-litigate it.
 
+## 2026-12-17 Tier 1 tests, remaining lines: what they found
+The last automatable lines of TESTS-DEFERRED Tier 1, run or turned into tests.
+- **SMH table S14 (lunar magnitude at moonrise/moonset).** The table is in SMH 2016's supplement
+  (rspa20160404supp2.zip, Table-S14.txt; copy outside the repo): Babylon, ΔT −536 18,150 s, −363 15,250 s,
+  −352 14,500 s, −189 12,200 s, −98 12,800 s (SMH's value per record; the records' magnitudes are not given). The three
+  checked in round 8 fall inside this tool's ranges for magnitude 0.50 at moonrise, 0.75 and 0.80 at moonset ± 0.05:
+  17,907–18,242, 14,278–14,680 and 11,823–12,401 s. A setting statement also matches a second ΔT 7,000 s lower
+  (the Moon setting on the other side of greatest eclipse at the same magnitude); expected, not a bug.
+  Test: `EclipseRecordTests.Lunar_magnitude_at_rising_or_setting_holds_SMH_table_S14`.
+
 ## 2026-12-16 Famous deep looks: Roman's first images added
 Owner request: add the Nancy Grace Roman Space Telescope's first images (released 7 December 2026). Sources and
 per-entry values: docs/research/famous-deep-looks.md, "Roman Space Telescope first images".
@@ -403,8 +413,7 @@ S4/S12/S13 ranges within 1 s). Expectations changed, each because the logged che
   range there. Test: every such range lies inside the rose-eclipsed range, > 50σ from nominal.
 - **Intersect, equal low ends:** an open high end survives when it is the surviving end (0–80 open above from
   (0–100) ∩ (0–80 open above)); the check's own wording, the first draft of the test had it wrong.
-- **Not tested:** SMH table S14's ΔT per record (lunar magnitude at rising/setting) is not in this file, and SMH's
-  spline value is not it; a CentralWindows case with the Sun up at both ends and down between (no real case in a scan).
+- **Not tested:** a CentralWindows case with the Sun up at both ends and down between (no real case in a scan).
 - **Bug fixed:** the eclipse summary printed "Sun -0° up" when the Sun's refracted centre was a few tenths below 0°
   with the upper limb up (d0b6da6).
 
