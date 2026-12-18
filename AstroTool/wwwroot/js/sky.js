@@ -33,6 +33,8 @@
             fov: false, fovW: 0, fovH: 0, fovRot: 0, fovName: '', fovOnSelected: false,
             // Famous deep looks (optional, off by default): where the famous deep pictures were taken (setDeepLooks).
             deepLooks: false,
+            // ΔT uncertainty (Layers): draw frame.smear, the Moon's, Sun's and planets' places for ΔT ± σ before 1000 CE.
+            deltaTArcs: true,
         },
         cat: null, cons: null, frame: null, recvReal: 0,
         dotnet: null, selected: null,
@@ -1176,6 +1178,7 @@
         if (f && S.opts.track && f.track) drawTrack(ctx, f.track);
         lap('lines');
         ctx.globalAlpha = 1;
+        if (f && f.smear && S.opts.deltaTArcs) drawSmear(ctx, f);
         if (f) drawBodies(ctx, f, sky, match);
         lap('bodies');
         if (S.camMode) { ctx.globalAlpha = terrain; drawSkylineOutline(ctx); }
@@ -2144,6 +2147,45 @@
             ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 2 * Math.PI); ctx.fill();
             if (S.opts.labels && !hidden(h[0], h[1], h[2])) queueLabel(PRI.track, t.label, x, y, 2, 'rgba(255,176,218,0.9)', font, 10, 0);
         }
+    }
+
+    // Layers › ΔT uncertainty: each body's places from ΔT − σ to ΔT + σ (frame.smear: J2000 unit vectors through the
+    // drawn disc, DeltaTSpread in Core), as a faint band as wide as the disc, drawn behind it, with a dot at each end.
+    // The ends are labelled "ΔT −1σ" and "ΔT +1σ" (the altitude graph's and details sheet's words) when the band is
+    // long enough on screen.
+    function drawSmear(ctx, f) {
+        const ppd = pxPerDeg(), font = '10px ' + FONT;
+        for (const s of f.smear) {
+            const b = f.bodies.find(x => x.id === s.id);
+            const hs = [];
+            for (let i = 0; i + 2 < s.pts.length; i += 3) hs.push(refract(toHor([s.pts[i], s.pts[i + 1], s.pts[i + 2]])));
+            if (hs.length < 2) continue;
+            const a = project(hs[0]), z = project(hs[hs.length - 1]);
+            if (!a || !z || (!onScreen(a, 80) && !onScreen(z, 80))) continue;
+            const len = Math.hypot(z[0] - a[0], z[1] - a[1]);
+            if (len < 2) continue;
+            const isMoon = s.id === 'moon', isSun = s.id === 'sun';
+            const rgb = isMoon ? '226,226,214' : isSun ? '255,226,150' : hexRgb(b ? b.color : '#ffffff');
+            ctx.save();
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.strokeStyle = `rgba(${rgb},${isMoon || isSun ? 0.2 : 0.28})`;
+            ctx.lineWidth = Math.max(isMoon || isSun ? 5 : 3, s.diamDeg * ppd);
+            strokeHorLine(ctx, hs, false);
+            ctx.strokeStyle = `rgba(${rgb},0.45)`; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+            strokeHorLine(ctx, hs, false); ctx.setLineDash([]);
+            ctx.fillStyle = `rgba(${rgb},0.75)`;
+            for (const p of [a, z]) { ctx.beginPath(); ctx.arc(p[0], p[1], 2, 0, 2 * Math.PI); ctx.fill(); }
+            ctx.restore();
+            if (S.opts.labels && (isMoon || isSun) && len > 40) {
+                const h0 = hs[0], h1 = hs[hs.length - 1];
+                if (!hidden(h0[0], h0[1], h0[2])) queueLabel(PRI.track, 'ΔT −1σ', a[0], a[1], 3, `rgba(${rgb},0.8)`, font, 10, 0);
+                if (!hidden(h1[0], h1[1], h1[2])) queueLabel(PRI.track, 'ΔT +1σ', z[0], z[1], 3, `rgba(${rgb},0.8)`, font, 10, 0);
+            }
+        }
+    }
+    function hexRgb(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`;
     }
 
     // Disc centred on the current origin: lit part towards +x, terminator an ellipse.

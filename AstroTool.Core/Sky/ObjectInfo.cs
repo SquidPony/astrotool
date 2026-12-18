@@ -42,6 +42,7 @@ public static class ObjectDescriber
         var sections = new List<InfoSection> { PositionSection(p.AltitudeDeg, p.AltitudeAirlessDeg, p.AzimuthDeg,
             p.RightAscensionHours, p.DeclinationDeg, p.RaJ2000Hours, p.DecJ2000Deg, p.Constellation, utc, where) };
         sections.Add(VisibilitySection(b.Body, utc, obs, zone, b.Body == Body.Sun));
+        if (DeltaTSection(b, utc, where, zone) is { } spread) sections.Add(spread);
 
         var phys = new List<InfoRow>();
         if (b.Body == Body.Moon)
@@ -101,6 +102,50 @@ public static class ObjectDescriber
         sections.Add(new InfoSection(b.Body == Body.Sun ? "The Sun" : "Physical", phys));
         return new ObjectInfo(b.Id, b.Name, subtitle, KindName(b.Kind), SkyScene.Colors.GetValueOrDefault(b.Id, "#fff"),
             p.AltitudeDeg, p.AzimuthDeg, p.RaJ2000Hours * 15, p.DecJ2000Deg, sections);
+    }
+
+    /// <summary>
+    /// Before <see cref="DeltaTSpread.ShownBeforeYear"/>: how far the body's place and its next rise and set move with
+    /// ΔT ± 1σ (<see cref="DeltaTSpread"/>; the sky view draws the same spread as a faint arc). Null for later dates.
+    /// </summary>
+    private static InfoSection? DeltaTSection(SkyEngine.SolarSystemBody b, SkyTime utc, GeoLocation where, ObserverClock zone)
+    {
+        if (!DeltaTSpread.IsDeepTime(utc)) return null;
+        double sigma = DeltaTSpread.Sigma(utc);
+        if (!(sigma >= 1)) return null;
+        var spread = DeltaTSpread.Of(b.Body, b.Id, utc, where, sigma, samples: 3);
+        var rows = new List<InfoRow>
+        {
+            new("ΔT", $"{HistoricalEclipses.Secs(DeltaT.Seconds(utc.Ut))} s ± {DateReliability.Span(sigma)} (1σ, {DeltaT.ShortName(DeltaT.Current)})"),
+        };
+        rows.Add(new("Place at this clock time", PlaceText(b, spread, utc, where)));
+        foreach (var (dir, label) in new[] { (Direction.Rise, "Rises"), (Direction.Set, "Sets") })
+        {
+            var e = DeltaTSpread.RiseSet(b.Body, utc, where, dir, sigma);
+            if (e == null) continue;
+            string text = DeltaTSpread.EventShiftText(e);
+            if (text.Length == 0) continue;
+            var az = new[] { e.MinusAzimuthDeg, e.PlusAzimuthDeg, e.NominalAzimuthDeg }.OfType<double>().ToList();
+            double lo = az.Min(), hi = az.Max();
+            string azText = hi - lo >= 0.05 ? $" · azimuth {lo.ToString("0.0", Inv)}°–{hi.ToString("0.0", Inv)}°" : "";
+            rows.Add(new($"{label} {TimeText.When(e.Nominal, utc, zone)}", text + azText));
+        }
+        rows.Add(new("Why", "At a given clock time the Earth has turned the same whatever ΔT is, so the stars and the horizon stay " +
+            "put; ΔT moves the Moon, Sun and planets along their paths. The sky view draws the spread as a faint arc " +
+            "(Layers › ΔT uncertainty)."));
+        return new InfoSection("ΔT uncertainty", rows);
+    }
+
+    private static string PlaceText(SkyEngine.SolarSystemBody b, BodySpread s, SkyTime utc, GeoLocation where)
+    {
+        string text = $"{DeltaTSpread.AngleText(s.SpreadArcmin)} along its path from ΔT −1σ to +1σ " +
+            $"(−1σ: {DeltaTSpread.AngleText(s.MinusArcmin)}, +1σ: {DeltaTSpread.AngleText(s.PlusArcmin)} from the drawn place)";
+        if (b.Body is Body.Moon or Body.Sun)
+        {
+            double diamArcmin = SkyEngine.Place(b, utc, where).AngularDiameterArcsec / 60;
+            if (diamArcmin > 0) text += $"; {(s.SpreadArcmin / diamArcmin).ToString(s.SpreadArcmin / diamArcmin < 10 ? "0.0" : "0", Inv)} disc widths";
+        }
+        return text;
     }
 
     private static ObjectInfo DescribeGalilean(string id, SkyTime utc, GeoLocation where, ObserverClock zone)

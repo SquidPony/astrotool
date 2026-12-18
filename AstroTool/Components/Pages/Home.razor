@@ -146,6 +146,7 @@
                 <label title="When the Moon is up its light brightens the sky and hides the faint stars and the Milky Way: more near the Moon and near full Moon (Krisciunas and Schaefer's model)"><input type="checkbox" checked="@O.Moonlight" @onchange="e => Set(() => O.Moonlight = (bool)e.Value!)" /> Moonlight</label>
                 <label><input type="checkbox" checked="@O.Ground" @onchange="e => Set(() => O.Ground = (bool)e.Value!)" /> Ground</label>
                 <label title="A faint band along the skyline showing its altitude ± where the profile's source states one (Settings › Horizon sources): wide where a terrain skyline is close, narrow where it was measured. Drawn with the ground."><input type="checkbox" checked="@O.HorizonBand" @onchange="e => Set(() => O.HorizonBand = (bool)e.Value!)" /> Skyline ± band</label>
+                <label title="Before 1000 CE: a faint arc behind the Moon (and the Sun and planets, where it is long enough to see) from its place with ΔT one σ smaller to its place with ΔT one σ larger. At a given clock time the stars and the horizon do not depend on ΔT; the Moon and planets do. The details sheet gives the spread in arcminutes and how far rising and setting move."><input type="checkbox" checked="@O.DeltaTArcs" @onchange="e => Set(() => O.DeltaTArcs = (bool)e.Value!)" /> ΔT uncertainty (before 1000 CE)</label>
                 <label><input type="checkbox" checked="@O.Refraction" @onchange="e => Set(() => O.Refraction = (bool)e.Value!)" /> Atmospheric refraction</label>
             </div>
             <div class="row">
@@ -652,7 +653,7 @@
         if (!double.IsNaN(_catalogEpoch) && Math.Abs(Astronomy.Now.YearsSinceJ2000 - _catalogEpoch) > 5) await SendCatalog();
         double rate = Math.Abs(Astronomy.Rate);
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo, O.MyLines ? O.UserLines : null);
+        var frame = Astronomy.BuildFrame(O.Track ? TrackableId(_selected) : null, rate <= 60 ? 1 : 0.1, O.Archaeo, O.MyLines ? O.UserLines : null, O.DeltaTArcs);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         // Leave out the slow-changing parts the renderer already holds (BuildFrame returns the same objects while
         // they are unchanged); the renderer keeps its copies of the parts named in Same.
