@@ -1,0 +1,65 @@
+@using AstroTool.Core.Sky
+
+@* A compact list of names in other cultures (AstroTool.Core/Sky/StarNames.cs): culture · name · meaning · certainty tag;
+   a tap opens the row's source, licence, evidence class and notes. Used by the object sheet and Tools › Star names. *@
+<ul class="sn-list">
+    @foreach (var (n, i) in Names.Select((n, i) => (n, i)))
+    {
+        bool open = _open.Contains(i);
+        <li class="sn-item @(open ? "open" : null)">
+            <button class="sn-line" @onclick="() => Toggle(i)" aria-expanded="@(open ? "true" : "false")">
+                <span class="sn-culture">@n.Culture</span>
+                <span class="sn-name">
+                    @if (ShowStar && n.CatalogStars.FirstOrDefault() is { } first)
+                    {
+                        <span class="sn-star">@(n.IsGroup ? $"{first.DisplayName} +{n.Hips.Length - 1}" : first.DisplayName):</span>
+                    }
+                    <b>@n.Name</b>@if (n.Native.Length > 0 && n.Native != n.Name) { <span class="sn-native"> @n.Native</span> }
+                    @if (n.Meaning.Length > 0) { <span class="sn-meaning"> · “@n.Meaning”</span> }
+                    @if (n.IsGroup) { <span class="sn-group"> · group of @n.Hips.Length</span> }
+                </span>
+                <span class="sn-tag @TagClass(n)" title="@n.Certainty">@n.CertaintyTag</span>
+            </button>
+            @if (open)
+            {
+                <div class="sn-detail">
+                    @if (n.RefersTo.Length > 0) { <div><span class="k">Refers to</span> @n.RefersTo</div> }
+                    @if (n.IsGroup) { <div><span class="k">Stars</span> @string.Join(", ", n.CatalogStars.Select(s => s.DisplayName))</div> }
+                    <div><span class="k">Certainty</span> @n.Certainty</div>
+                    <div><span class="k">Evidence</span> @n.Evidence</div>
+                    @if (n.Region.Length > 0 || n.Period.Length > 0)
+                    {
+                        <div><span class="k">Where, when</span> @string.Join(" · ", new[] { n.Region, n.Period }.Where(x => x.Length > 0))</div>
+                    }
+                    @if (n.Note.Length > 0) { <div><span class="k">Note</span> @n.Note</div> }
+                    <div><span class="k">Source</span> @n.Source</div>
+                    <div><span class="k">Licence</span> @n.Licence</div>
+                </div>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StarCultureName> Names { get; set; } = Array.Empty<StarCultureName>();
+    /// <summary>Show which star each name belongs to (the Tools card's "all stars" view).</summary>
+    [Parameter] public bool ShowStar { get; set; }
+
+    private readonly HashSet<int> _open = new();
+    private IReadOnlyList<StarCultureName>? _shown;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_shown, Names)) { _open.Clear(); _shown = Names; }
+    }
+
+    private void Toggle(int i) { if (!_open.Remove(i)) _open.Add(i); }
+
+    private static string TagClass(StarCultureName n) => n.CertaintyTag switch
+    {
+        "firm" => "firm",
+        "probable" => "probable",
+        "uncertain" or "reconstruction" => "uncertain",
+        _ => "given",
+    };
+}

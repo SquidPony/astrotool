@@ -92,6 +92,17 @@
                     }
                 </div>
             }
+            @if (_cultureNames is { Count: > 0 } cultureNames)
+            {
+                @* Names in other cultures (AstroTool.Core/Sky/StarNames.cs): folded, as a bright star can have twenty. *@
+                <div class="sheet-section">
+                    <details>
+                        <summary class="sheet-section-title" style="cursor:pointer">Names in other cultures (@cultureNames.Count)</summary>
+                        <StarNamesList Names="cultureNames" />
+                        <p class="note-dim">@StarNames.PartialNote Tap a name for its source and licence; Tools › Star names across cultures lists them all.</p>
+                    </details>
+                </div>
+            }
         </div>
     </div>
 }
@@ -101,6 +112,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnCenter { get; set; }
     private bool _expanded;
+    private IReadOnlyList<StarCultureName>? _cultureNames;
 
     // Survey photo: only for stars and deep-sky objects, only on tap; one image held at a time (dropped on a new object).
     private string? _photoFor;
@@ -115,6 +127,7 @@
         if (id == _photoFor) return;
         ResetPhoto();
         _photoFor = id;
+        _cultureNames = Info?.Kind == "Star" ? StarNames.ForId(id) : null;
         _look = Info?.Kind == ObjectDescriber.LookKind ? FamousDeepLooks.Find(id) : null;
         _lookCached = _look != null && Looks.Source.IsCached(_look.ImageUrl);
         // Famous deep looks: the DSS photo of the same patch, for contrast ("what an ordinary telescope sees there").
