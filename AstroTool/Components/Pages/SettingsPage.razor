@@ -113,6 +113,13 @@
             </select>
         </div>
         @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+        @if (Places.PendingGps is { } gpsAsk)
+        {
+            <div class="row">
+                <button class="btn-astro" @onclick="() => ResolveGps(true)">Use @gpsAsk.Near.Name</button>
+                <button class="btn-astro" @onclick="() => ResolveGps(false)">Add a new site here</button>
+            </div>
+        }
 
         <details class="manual">
             <summary>Enter coordinates</summary>
@@ -279,6 +286,14 @@
         _error = !ok;
         _message = ok ? Places.GpsNote ?? "Using your GPS position and this device's time zone." : Places.ErrorMessage;
         if (ok) _ = Task.Run(Alerts.Reschedule);
+        OnInitialized();
+    }
+
+    private void ResolveGps(bool useSaved)
+    {
+        _message = Places.ResolveGps(useSaved);
+        _error = false;
+        _ = Task.Run(Alerts.Reschedule);
         OnInitialized();
     }
 

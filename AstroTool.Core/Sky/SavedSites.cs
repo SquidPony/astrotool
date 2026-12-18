@@ -76,6 +76,10 @@ public sealed record SiteMerge(IReadOnlyList<SavedSite> ToAdd, IReadOnlyList<Sav
 /// <summary>What a site file held: sites that passed the checks, and why others did not.</summary>
 public sealed record SiteImport(IReadOnlyList<SavedSite> Sites, IReadOnlyList<string> Problems);
 
+/// <summary>A GPS fix against the saved sites (<see cref="SavedSites.MatchGps"/>): <see cref="At"/> when standing at one
+/// (use it), else <see cref="Near"/> when one is close enough to ask "use it, or add a new site here?", else neither.</summary>
+public sealed record GpsSiteMatch(SavedSite? At, SavedSite? Near, double DistanceM);
+
 /// <summary>
 /// Saved-site files: KML Placemarks (Google Earth, GIS) and CSV (name, latitude, longitude, height, time zone, notes),
 /// both ways, and the duplicate rule for imports. Pure functions: nothing is saved here (Services/SiteStore does that).
@@ -88,6 +92,29 @@ public static class SavedSites
     /// <summary>Two sites are the same when their names match (ignoring case and outer spaces) and they lie within this
     /// distance of each other (metres): a file exported here and read back, or the same file imported twice.</summary>
     public const double SamePlaceM = 15;
+
+    /// <summary>A GPS fix within this distance of a saved site (metres), or within the fix's stated accuracy when that is
+    /// smaller, is taken as standing at it (review 2026-12-18 #5: stones a few tens of metres apart keep their own
+    /// positions).</summary>
+    public const double GpsAtSiteM = 15;
+
+    /// <summary>A saved site within this distance (or the fix's stated accuracy, when larger) but not at it is offered:
+    /// "use it, or add a new site here".</summary>
+    public const double GpsNearSiteM = 150;
+
+    /// <summary>The nearest saved site to a GPS fix, and whether the fix is at it (switch to it), near it (ask) or neither
+    /// (add a new site). <paramref name="accuracyM"/>: the fix's stated horizontal accuracy, if any.</summary>
+    public static GpsSiteMatch MatchGps(IEnumerable<SavedSite> sites, double lat, double lon, double? accuracyM)
+    {
+        var nearest = sites.Select(s => (Site: s, D: DistanceM(s.Latitude, s.Longitude, lat, lon))).OrderBy(x => x.D).FirstOrDefault();
+        if (nearest.Site is null) return new GpsSiteMatch(null, null, double.NaN);
+        double acc = accuracyM is { } a && double.IsFinite(a) && a > 0 ? a : double.NaN;
+        double at = double.IsNaN(acc) ? GpsAtSiteM : Math.Min(GpsAtSiteM, acc);
+        double near = double.IsNaN(acc) ? GpsNearSiteM : Math.Max(GpsNearSiteM, acc);
+        if (nearest.D <= at) return new GpsSiteMatch(nearest.Site, null, nearest.D);
+        if (nearest.D <= near) return new GpsSiteMatch(null, nearest.Site, nearest.D);
+        return new GpsSiteMatch(null, null, nearest.D);
+    }
 
     /// <summary>The CSV columns, in order.</summary>
     public static readonly string[] CsvColumns = { "name", "latitude_deg", "longitude_deg", "height_m", "time_zone", "notes" };

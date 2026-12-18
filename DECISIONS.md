@@ -3042,3 +3042,10 @@ console harness outside the repo (session scratchpad `lc/work/harness`); papers 
   call, so a compass sight below 3° (which hands the current tilt back) took the credit for a horizon-match tilt. Now the
   origin changes only when the tilt or roll value changes, or both become zero (`SkyCalibration.TiltOriginChanges`),
   as the gyro branch of `ApplySight` already did by calling it only when `TiltUsed`.
+- **#5 GPS takes a saved site only when standing at it.** The old rule switched to any saved site within
+  max(30 m, the fix's accuracy), so an outlier stone 20 m from the main one could never get its own position, and a
+  network fix (±hundreds of metres) took whatever site was near. Now (`SavedSites.MatchGps`): within 15 m, or the fix's
+  accuracy when that is smaller, switch to the site as before; within 150 m (or the accuracy when larger) but not at it,
+  Settings › Observer asks "Use <site>" / "Add a new site here" (`LocationService.PendingGps`, `ResolveGps`); further off,
+  add a new site. The question is dropped when another site is chosen. The first-run GPS on a phone (no sites yet) never
+  asks. The 15 m figure matches `SavedSites.SamePlaceM`.

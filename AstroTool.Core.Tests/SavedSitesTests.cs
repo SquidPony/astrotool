@@ -38,6 +38,37 @@ public sealed class SavedSitesTests : IDisposable
 
     private static Func<string, string?> Get(Dictionary<string, string> d) => k => d.TryGetValue(k, out var v) ? v : null;
 
+    // Review 2026-12-18 #5: a GPS fix 20 m from a saved stone is not that stone; only a fix within 15 m (or its accuracy,
+    // if smaller) switches silently, and a site a little further off is offered rather than taken.
+    [Fact]
+    public void Gps_switches_only_to_a_site_it_is_at_and_asks_about_one_nearby()
+    {
+        var a = new SavedSite { Id = "a", Name = "Stone A", Latitude = 51.178900, Longitude = -1.826200 };
+        var b = new SavedSite { Id = "b", Name = "Far stone", Latitude = 51.200000, Longitude = -1.826200 };
+        var sites = new[] { a, b };
+        double north20m = 20 / 111_195.0, north10m = 10 / 111_195.0;
+
+        var m = SavedSites.MatchGps(sites, a.Latitude + north10m, a.Longitude, 5);
+        Assert.Null(m.At); // within 15 m, but the fix says ±5 m: ask
+        Assert.Same(a, m.Near);
+        Assert.Same(a, SavedSites.MatchGps(sites, a.Latitude + north10m, a.Longitude, 30).At); // 10 m, fix ±30 m: at it (15 m rule)
+        Assert.Same(a, SavedSites.MatchGps(sites, a.Latitude + north10m, a.Longitude, null).At);
+
+        m = SavedSites.MatchGps(sites, a.Latitude + north20m, a.Longitude, 4);
+        Assert.Null(m.At);
+        Assert.Same(a, m.Near);
+        Assert.Equal(20, m.DistanceM, 0.1);
+        // A network fix (±500 m) never switches silently to a site 20 m away, as the old max(30 m, accuracy) did.
+        m = SavedSites.MatchGps(sites, a.Latitude + north20m, a.Longitude, 500);
+        Assert.Null(m.At);
+        Assert.Same(a, m.Near);
+        // Far from everything: a new site, no question.
+        m = SavedSites.MatchGps(sites, a.Latitude - 0.01, a.Longitude, 4);
+        Assert.Null(m.At);
+        Assert.Null(m.Near);
+        Assert.Null(SavedSites.MatchGps(Array.Empty<SavedSite>(), 0, 0, 4).Near);
+    }
+
     [Fact]
     public void Legacy_keys_are_the_ones_LocationService_wrote()
     {

@@ -94,6 +94,7 @@ public class LocationService
         }
         _home = _guest = null;
         _homeHorizon = null;
+        PendingGps = null; // another site chosen: a GPS question still open is answered
         var loc = site.ToLocation();
         _astro.Location = loc;
         SkySettings.Store(Key, loc);
@@ -293,12 +294,31 @@ public class LocationService
         }
     }
 
+    /// <summary>A GPS fix near a saved site but not at it, waiting for "use that site" or "add a new site here".</summary>
+    public sealed record GpsChoice(SavedSite Near, double DistanceM, ObserverLocation Fix);
+
+    /// <summary>Set when the last GPS fix was near a saved site but not at it (<see cref="ResolveGps"/> answers it); null
+    /// otherwise.</summary>
+    public GpsChoice? PendingGps { get; private set; }
+
+    /// <summary>Answer <see cref="PendingGps"/>: switch to the saved site, or add the fix as a new site and use it. Returns
+    /// what was done, for the message; null when nothing was pending.</summary>
+    public string? ResolveGps(bool useSaved)
+    {
+        if (PendingGps is not { } p) return null;
+        PendingGps = null;
+        if (useSaved && UseSite(p.Near.Id)) return $"Using your saved site \"{p.Near.Name}\" ({p.DistanceM:F0} m from the fix).";
+        Set(p.Fix);
+        return "Added your GPS position as a new site; rename it in the list below.";
+    }
+
     /// <summary>Ask for a GPS fix and use it (with the device's time zone). Returns false with <see cref="ErrorMessage"/> set on failure.</summary>
     public async Task<bool> UseGpsAsync()
     {
         IsLoading = true;
         ErrorMessage = null;
         GpsNote = null;
+        PendingGps = null;
         try
         {
             var status = await MainThread.InvokeOnMainThreadAsync(async () =>
@@ -319,18 +339,7 @@ public class LocationService
             if (height is { } hE && fix.AltitudeReferenceSystem == AltitudeReferenceSystem.Ellipsoid)
                 height = await SeaLevelHeightAsync(fix.Latitude, fix.Longitude, hE);
 #endif
-            // Standing at a saved site (within the fix's stated accuracy, at least 30 m): switch to it, keeping its name,
-            // height and horizon, rather than adding a near copy each time.
-            double near = Math.Max(30, fix.Accuracy ?? 0);
-            var close = Sites.Select(s => (Site: s, D: SavedSites.DistanceM(s.Latitude, s.Longitude, fix.Latitude, fix.Longitude)))
-                .Where(x => x.D <= near).OrderBy(x => x.D).FirstOrDefault();
-            if (close.Site is { } at)
-            {
-                UseSite(at.Id);
-                GpsNote = $"You are {close.D:F0} m from your saved site \"{at.Name}\"; using it.";
-                return true;
-            }
-            Set(new ObserverLocation
+            var here = new ObserverLocation
             {
                 Latitude = fix.Latitude,
                 Longitude = fix.Longitude,
@@ -338,7 +347,25 @@ public class LocationService
                 Name = $"GPS {fix.Latitude:F4}°, {fix.Longitude:F4}°" + (fix.Accuracy is { } a ? $" (±{a:F0} m)" : ""),
                 TimeZoneId = TimeZoneInfo.Local.Id,
                 HorizontalAccuracyM = fix.Accuracy,
-            });
+            };
+            // Standing at a saved site (within 15 m, or the fix's accuracy if smaller): switch to it, keeping its name,
+            // height and horizon, rather than adding a near copy each time. A site a little further off (an outlier stone
+            // tens of metres from the main one) is not taken silently: ask (review 2026-12-18 #5).
+            var match = SavedSites.MatchGps(Sites, fix.Latitude, fix.Longitude, fix.Accuracy);
+            if (match.At is { } at)
+            {
+                UseSite(at.Id);
+                GpsNote = $"You are {match.DistanceM:F0} m from your saved site \"{at.Name}\"; using it.";
+                return true;
+            }
+            if (match.Near is { } near)
+            {
+                PendingGps = new GpsChoice(near, match.DistanceM, here);
+                GpsNote = $"Your saved site \"{near.Name}\" is {match.DistanceM:F0} m away" +
+                          (fix.Accuracy is { } acc ? $" (this fix ±{acc:F0} m)" : "") + ". Use it, or add a new site here?";
+                return true;
+            }
+            Set(here);
             GpsNote = "Added your GPS position as a new site; rename it in the list below.";
             return true;
         }
