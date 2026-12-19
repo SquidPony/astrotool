@@ -3,7 +3,7 @@ using AE = CosineKitty.Astronomy;
 
 namespace AstroTool.Core.Sky;
 
-public enum SkyEventCategory { Sun, Twilight, Moon, MoonPhase, Planet, Eclipse, Season }
+public enum SkyEventCategory { Sun, Twilight, Moon, MoonPhase, Planet, Eclipse, Season, Meteors }
 
 public enum SkyEventKind
 {
@@ -14,17 +14,20 @@ public enum SkyEventKind
     Opposition, Conjunction, GreatestElongationEast, GreatestElongationWest,
     LunarEclipse, SolarEclipse,
     MarchEquinox, JuneSolstice, SeptemberEquinox, DecemberSolstice,
+    MeteorShowerPeak,
 }
 
-/// <summary>One dated sky event. <see cref="BodyId"/> matches <see cref="SkyEngine.Bodies"/> ids.</summary>
-public sealed record SkyEvent(SkyTime Time, SkyEventKind Kind, SkyEventCategory Category, string BodyId, string Title, string? Detail = null)
+/// <summary>One dated sky event. <see cref="BodyId"/> matches <see cref="SkyEngine.Bodies"/> ids (empty for meteor showers).
+/// <see cref="SeeAt"/>, when set, is the moment worth looking at if it is not the event itself (a shower's pre-dawn sky).</summary>
+public sealed record SkyEvent(SkyTime Time, SkyEventKind Kind, SkyEventCategory Category, string BodyId, string Title, string? Detail = null,
+    SkyTime? SeeAt = null)
 {
     /// <summary>Stable key for alert preferences, e.g. "sun.rise", "moon.culmination", "phase.full".</summary>
     public string AlertKey => Category switch
     {
         SkyEventCategory.MoonPhase => "phase." + Kind.ToString().ToLowerInvariant(),
         SkyEventCategory.Twilight => "twilight." + Kind.ToString().ToLowerInvariant(),
-        SkyEventCategory.Eclipse or SkyEventCategory.Season => Category.ToString().ToLowerInvariant() + "." + Kind.ToString().ToLowerInvariant(),
+        SkyEventCategory.Eclipse or SkyEventCategory.Season or SkyEventCategory.Meteors => Category.ToString().ToLowerInvariant() + "." + Kind.ToString().ToLowerInvariant(),
         _ => BodyId + "." + Kind.ToString().ToLowerInvariant(),
     };
 }
@@ -50,6 +53,7 @@ public static class EventEngine
         LunarApsides(events, start, endUtc);
         Eclipses(events, obs, start, endUtc);
         Seasons(events, startTime, endUtc);
+        foreach (var p in MeteorShowers.Peaks(startTime, endUtc, where)) events.Add(MeteorShowers.ToEvent(p));
 
         if (includePlanets)
         {
