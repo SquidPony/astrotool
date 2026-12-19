@@ -659,6 +659,11 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone or Windows: open a link with `layers=constellations,labels`, turn on the live sky (or change any layer), restart the app: your own layers are back, refraction included. The Share panel and Layers show "Some layers are as in a shared view…"; Keep these layers makes them yours across a restart; My layers puts yours back at once. A link made with refraction off says yours is kept. [Tier 2]
 - Phone: leave the widget overnight: after midnight (within about 10 minutes, screen on) it shows the new day's rows; the header reads "as of <weekday> HH:MM". [Tier 3]
 
+### Where visible with extinction (W32, 2026-12-18; WhereVisibleTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Where visible with extinction")
+- Tools › Where visible, Canopus, 2000 BCE, at a sea-level site: under Boundaries a "Seen by the naked eye" heading and the line "Rises south of 36.0° N; seen by the naked eye south of 34.5° N (needs ≥ 1.3° altitude at k = 0.31; 35.3° N at k 0.24, 33.4° N at k 0.42)." (k depends on the site's height and latitude); "Assumptions" opens to the model, k source, observer and the ÷/× 1.33 rule. The k box is shown for any object with a magnitude, not only with "by magnitude" ticked; typing 0.2 moves the seen edge north and the line says "k as entered". [Tier 2]
+- Pick a faint star handed over from the sky view (Tycho-2, V about 8): the line says it is too faint for the naked eye from anywhere and by how many magnitudes at the zenith; no NaN. Pick M31: the Assumptions add the point-of-light caveat. A deep-sky object with no magnitude shows "No magnitude listed…". [Tier 2]
+- On a narrow phone the new lines wrap under the Boundaries column without widening the card. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

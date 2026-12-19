@@ -229,4 +229,108 @@ public class WhereVisibleTests
         var m31 = WhereVisible.Compute(VisibilityTarget.Resolve("M31")!, -1999);
         Assert.Equal(4, m31.Bands.Count);
     }
+
+    [Fact]
+    public void Canopus_in_2000_BCE_is_seen_only_south_of_where_it_rises()
+    {
+        var r = WhereVisible.Compute(Hip(30438), -1999);
+        var s = WhereVisible.Seen(r)!;
+        _out.WriteLine(WhereVisible.SeenText(s));
+        _out.WriteLine($"δ {r.DeclinationDeg:F3}°, needs {s.Nominal.AltitudeDeg:F2}° (k {s.Limit.ZenithExtinction:F3}), clearer {s.Clearer.AltitudeDeg:F2}°, hazier {s.Hazier.AltitudeDeg:F2}°");
+        // A southern star: no southern edge to either band; the northern edges are where it stops rising / being seen.
+        Assert.Null(s.Rises.SouthDeg);
+        Assert.Null(s.Nominal.SouthDeg);
+        Assert.Equal(r.Boundaries().Last().LatDeg, s.Rises.NorthDeg!.Value, 1e-9); // the card's "never rises" boundary
+        Assert.True(s.Nominal.NorthDeg < s.Rises.NorthDeg);
+        // Bright (V −0.7): needs only a degree or two, so the seen edge is a degree or two south of the rising edge.
+        Assert.InRange(s.Nominal.AltitudeDeg!.Value, 0.2, 3);
+        Assert.InRange(s.Rises.NorthDeg!.Value - s.Nominal.NorthDeg!.Value, 0.3, 3.5);
+        // At the edge it culminates at exactly the needed altitude.
+        Assert.Equal(s.Nominal.AltitudeDeg!.Value, r.UpperCulminationDeg(s.Nominal.NorthDeg!.Value), 0.001);
+        // A clearer night moves the edge north, a hazier one south; the spread is in the sentence.
+        Assert.True(s.Clearer.NorthDeg > s.Nominal.NorthDeg);
+        Assert.True(s.Hazier.NorthDeg < s.Nominal.NorthDeg);
+        string text = WhereVisible.SeenText(s);
+        Assert.Contains("Rises south of", text);
+        Assert.Contains("seen by the naked eye south of", text);
+        Assert.Contains("needs ≥", text);
+        Assert.Contains($"at k {s.Clearer.ZenithExtinction.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}", text);
+        Assert.DoesNotContain("NaN", text);
+        Assert.False(s.Extended);
+    }
+
+    [Fact]
+    public void A_bright_star_near_the_pole_has_no_limit_on_its_own_side()
+    {
+        var r = WhereVisible.Compute(Hip(11767), 2000); // Polaris, V 2.0, δ +89.3°
+        var s = WhereVisible.Seen(r)!;
+        _out.WriteLine(WhereVisible.SeenText(s));
+        Assert.Null(s.Rises.NorthDeg);
+        Assert.Null(s.Nominal.NorthDeg);
+        Assert.Null(s.Hazier.NorthDeg);
+        // It is lost south of a few degrees north of the equator, a little north of where it stops rising (just south of it).
+        Assert.InRange(s.Rises.SouthDeg!.Value, -1.5, 0);
+        Assert.InRange(s.Nominal.SouthDeg!.Value, s.Rises.SouthDeg.Value + 0.3, 8);
+        Assert.StartsWith("Rises north of", WhereVisible.SeenText(s));
+    }
+
+    [Fact]
+    public void A_faint_star_is_seen_only_where_it_climbs_high_and_a_fainter_one_nowhere()
+    {
+        // Synthetic stars. V 6 on the equator needs a high culmination, so the band closes in from both sides; V 8 at
+        // Canopus's place is never seen.
+        var c = Hip(30438);
+        var eq = new VisibilityTarget("hip:0", "test", 90, 0, VMag: 6, BV: 0.5);
+        var r6 = WhereVisible.Compute(eq, 2000);
+        var s6 = WhereVisible.Seen(r6)!;
+        _out.WriteLine(WhereVisible.SeenText(s6));
+        Assert.Null(s6.Rises.SouthDeg);
+        Assert.InRange(s6.Nominal.AltitudeDeg!.Value, 10, 60);
+        Assert.NotNull(s6.Nominal.SouthDeg);
+        Assert.NotNull(s6.Nominal.NorthDeg);
+        Assert.True(s6.Nominal.NorthDeg - s6.Nominal.SouthDeg < 180 - 2 * 10);
+        Assert.Contains("between", WhereVisible.SeenText(s6));
+
+        var r8 = WhereVisible.Compute(c with { Id = "hip:0", VMag = 8, BV = 0.5 }, 2000);
+        var s8 = WhereVisible.Seen(r8)!;
+        string text = WhereVisible.SeenText(s8);
+        _out.WriteLine(text);
+        Assert.True(s8.Nominal.Nowhere);
+        Assert.Null(s8.Nominal.NorthDeg);
+        Assert.True(s8.ZenithMarginMag < 0 && double.IsFinite(s8.ZenithMarginMag));
+        Assert.Contains("too faint for the naked eye from anywhere", text);
+        Assert.DoesNotContain("NaN", text);
+        // No magnitude: no answer rather than a guess; a deep-sky object is flagged as treated as a point.
+        Assert.Null(WhereVisible.Seen(WhereVisible.Compute(c with { VMag = null }, 2000)));
+        Assert.True(WhereVisible.Seen(WhereVisible.Compute(VisibilityTarget.Resolve("M31")!, 2000))!.Extended);
+    }
+
+    [Fact]
+    public void Needed_altitude_grows_as_the_star_fades_and_as_extinction_rises()
+    {
+        var o = new WhereVisibleOptions();
+        double prev = -1;
+        foreach (double v in new[] { -1.0, 0, 1, 2, 3, 4, 5, 6 })
+        {
+            var l = WhereVisible.ExtinctionLimited(v, 0.5, o);
+            _out.WriteLine($"V {v}: {l.AltitudeDeg:F2}°");
+            Assert.NotNull(l.AltitudeDeg);
+            Assert.True(l.AltitudeDeg >= prev, $"V {v}");
+            if (v >= 1) Assert.True(l.AltitudeDeg > prev, $"V {v}");
+            prev = l.AltitudeDeg!.Value;
+        }
+        prev = -1;
+        foreach (double k in new[] { 0.12, 0.2, 0.3, 0.45, 0.7 })
+        {
+            var l = WhereVisible.ExtinctionLimited(2.5, 0.5, o with { ExtinctionV = k });
+            _out.WriteLine($"k {k}: {l.AltitudeDeg:F2}°");
+            Assert.True(l.AltitudeDeg > prev, $"k {k}");
+            prev = l.AltitudeDeg!.Value;
+        }
+        // And the seen edge follows: a fainter star at the same place is lost further south.
+        var c = Hip(30438);
+        double? Edge(double v) => WhereVisible.Seen(WhereVisible.Compute(c with { Id = "hip:0", VMag = v }, -1999))!.Nominal.NorthDeg;
+        Assert.True(Edge(1) < Edge(-0.7));
+        Assert.True(Edge(3) < Edge(1));
+    }
 }

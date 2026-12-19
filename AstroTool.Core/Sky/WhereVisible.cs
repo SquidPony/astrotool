@@ -91,6 +91,31 @@ public sealed record WhereVisibleOptions
 /// <param name="ExtinctionAtAltitude">Extinction (mag) at that altitude.</param>
 public sealed record ExtinctionLimit(double? AltitudeDeg, double ZenithExtinction, bool Derived, double ExtinctionAtAltitude);
 
+/// <summary>A band of latitude where the object culminates at or above an apparent altitude.</summary>
+/// <param name="ZenithExtinction">The k (V mag per air mass) the altitude was found for.</param>
+/// <param name="AltitudeDeg">Apparent altitude needed at culmination; null when not even the zenith is enough.</param>
+/// <param name="SouthDeg">Southern edge; null when the band reaches the south pole.</param>
+/// <param name="NorthDeg">Northern edge; null when the band reaches the north pole.</param>
+public sealed record SeenBand(double ZenithExtinction, double? AltitudeDeg, double? SouthDeg, double? NorthDeg)
+{
+    /// <summary>Seen from no latitude at all.</summary>
+    public bool Nowhere => AltitudeDeg is null;
+}
+
+/// <summary>
+/// Where the object rises (geometry and refraction) and where it could be seen with the naked eye (also extinction, the
+/// dark night sky and the eye), from <see cref="WhereVisible.Seen"/>.
+/// </summary>
+/// <param name="Limit">The extinction-limited altitude at the options' k.</param>
+/// <param name="Rises">Band where it culminates at or above the rising altitude.</param>
+/// <param name="Nominal">Band where it is seen, at k.</param>
+/// <param name="Clearer">The same at k ÷ <see cref="WhereVisible.SeenKFactor"/>.</param>
+/// <param name="Hazier">The same at k × <see cref="WhereVisible.SeenKFactor"/>.</param>
+/// <param name="ZenithMarginMag">Magnitudes to spare at the zenith at k (negative: too faint anywhere).</param>
+/// <param name="Extended">Not a star: the model treats it as a point of light, which flatters a galaxy or nebula.</param>
+public sealed record SeenLimits(ExtinctionLimit Limit, SeenBand Rises, SeenBand Nominal, SeenBand Clearer, SeenBand Hazier,
+    double ZenithMarginMag, bool Extended);
+
 /// <summary>When the "never rises" (or "rises well") boundary passes a latitude: the object appears or disappears there.</summary>
 /// <param name="Year">Julian epoch of the crossing (fractional year; astronomical numbering, 0 = 1 BCE).</param>
 /// <param name="Appears">True when the object becomes visible (culminates above the altitude) from then on.</param>
@@ -272,11 +297,7 @@ public static class WhereVisible
     public static ExtinctionLimit ExtinctionLimited(double vMag, double bMinusV, WhereVisibleOptions o)
     {
         var k = ExtinctionFor(o);
-        double Margin(double h)
-        {
-            var sky = SchaeferVisibility.Sky(k, h, -30, 150);
-            return SchaeferVisibility.Threshold(vMag, bMinusV, SchaeferVisibility.ExtinctionMag(k, h), sky.Total, o.Eye).Margin;
-        }
+        double Margin(double h) => DarkSkyMargin(k, vMag, bMinusV, h, o.Eye);
         bool derived = o.ExtinctionV is not > 0;
         if (Margin(0) >= 0) return new ExtinctionLimit(0, k.Total, derived, SchaeferVisibility.ExtinctionMag(k, 0));
         double prev = 0;
@@ -293,6 +314,118 @@ public static class WhereVisible
         }
         return new ExtinctionLimit(null, k.Total, derived, SchaeferVisibility.ExtinctionMag(k, 90));
     }
+
+    /// <summary>Magnitudes to spare (positive) or short (negative) for a point source at apparent altitude h in a dark
+    /// moonless sky (Sun 30° down, 150° away).</summary>
+    private static double DarkSkyMargin(ExtinctionParts k, double vMag, double bMinusV, double h, VisibilityConditions eye)
+    {
+        var sky = SchaeferVisibility.Sky(k, h, -30, 150);
+        return SchaeferVisibility.Threshold(vMag, bMinusV, SchaeferVisibility.ExtinctionMag(k, h), sky.Total, eye).Margin;
+    }
+
+    /// <summary>Factor on the zenith extinction for the clearer and hazier nights of <see cref="Seen"/>.</summary>
+    public const double SeenKFactor = 4.0 / 3.0;
+
+    /// <summary>
+    /// The latitudes where a declination culminates at or above an apparent altitude: |φ − δ| ≤ 90° − h (geometric h).
+    /// Null on a side where the band reaches the pole. Null altitude: no band (both null, <see cref="SeenBand.Nowhere"/>).
+    /// </summary>
+    public static SeenBand BandAbove(double decDeg, double? apparentAltDeg, double k)
+    {
+        if (apparentAltDeg is not { } h) return new SeenBand(k, null, null, null);
+        double half = 90 - Geometric(h);
+        double s = decDeg - half, n = decDeg + half;
+        return new SeenBand(k, h, s > -90 ? s : null, n < 90 ? n : null);
+    }
+
+    /// <summary>
+    /// "From which latitudes could it actually be seen?": the band where the object culminates high enough for its
+    /// extincted magnitude to beat the naked-eye threshold in a dark moonless sky (<see cref="ExtinctionLimited"/>, the
+    /// Schaefer model of the heliacal tools, with the options' k, site and eye), beside the geometric band where it rises
+    /// at all. The needed altitude is never taken below the rising altitude (a raised skyline hides it first). The same
+    /// question for a night with k ÷ and × <see cref="SeenKFactor"/> gives a rough spread. Null when the object has no
+    /// magnitude.
+    /// </summary>
+    public static SeenLimits? Seen(WhereVisibleResult r, WhereVisibleOptions? options = null)
+    {
+        if (r.Target.VMag is not { } v || !double.IsFinite(v)) return null;
+        var o = options ?? new WhereVisibleOptions();
+        double bv = r.Target.BV ?? 0.5;
+        var lim = ExtinctionLimited(v, bv, o);
+        double k = lim.ZenithExtinction;
+        double? Need(ExtinctionLimit l) => l.AltitudeDeg is { } a ? Math.Max(a, r.RiseAltitudeDeg) : null;
+        var clear = ExtinctionLimited(v, bv, o with { ExtinctionV = k / SeenKFactor });
+        var hazy = ExtinctionLimited(v, bv, o with { ExtinctionV = k * SeenKFactor });
+        var parts = ExtinctionFor(o);
+        double zenithMargin = DarkSkyMargin(parts, v, bv, 90, o.Eye);
+        bool star = r.Target.Id.StartsWith("hip:", StringComparison.Ordinal) || r.Target.Id.StartsWith("tyc:", StringComparison.Ordinal);
+        return new SeenLimits(lim, BandAbove(r.DeclinationDeg, r.RiseAltitudeDeg, k),
+            BandAbove(r.DeclinationDeg, Need(lim), k), BandAbove(r.DeclinationDeg, Need(clear), k / SeenKFactor),
+            BandAbove(r.DeclinationDeg, Need(hazy), k * SeenKFactor), zenithMargin, !star);
+    }
+
+    /// <summary>Plain sentence for a band: "south of 37.9° N", "north of 2.1° S", "between …", "from every latitude".</summary>
+    public static string BandText(SeenBand b)
+    {
+        if (b.Nowhere) return "from nowhere";
+        return (b.SouthDeg, b.NorthDeg) switch
+        {
+            (null, null) => "from every latitude",
+            (null, { } n) => $"south of {LatText(n)}",
+            ({ } s, null) => $"north of {LatText(s)}",
+            ({ } s, { } n) => $"between {LatText(s)} and {LatText(n)}",
+        };
+    }
+
+    /// <summary>The seen limit in one sentence, with the needed altitude, k and the spread for a clearer or hazier night.</summary>
+    public static string SeenText(SeenLimits s)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string rises = $"Rises {BandText(s.Rises)}";
+        if (s.Nominal.Nowhere)
+            return $"{rises}, but too faint for the naked eye from anywhere: even at the zenith it falls "
+                + $"{(-s.ZenithMarginMag).ToString("0.0", inv)} mag short of the dark-sky limit (k = {s.Limit.ZenithExtinction.ToString("0.00", inv)}).";
+        string need = $"needs ≥ {s.Nominal.AltitudeDeg!.Value.ToString("0.0", inv)}° altitude at k = {s.Limit.ZenithExtinction.ToString("0.00", inv)}";
+        string spread = SpreadText(s, inv);
+        return $"{rises}; seen by the naked eye {BandText(s.Nominal)} ({need}{spread}).";
+    }
+
+    /// <summary>The model and inputs behind <see cref="SeenText"/>, in one or two sentences.</summary>
+    public static string SeenAssumptions(SeenLimits s, WhereVisibleOptions o)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var e = o.Eye;
+        string k = s.Limit.Derived
+            ? $"k derived for {o.SiteHeightM.ToString("0", inv)} m at this site's latitude, year-round mean, {e.RelativeHumidityPct.ToString("0", inv)} % humidity"
+            : "k as entered";
+        string text = $"Seen = culminates where its extincted magnitude beats the naked-eye threshold in a dark moonless sky (Sun 30° down): "
+            + $"Schaefer's extinction and threshold (1993), {k}; observer {e.ObserverAgeYears.ToString("0", inv)} years, "
+            + $"acuity {e.Snellen.ToString("0.##", inv)}, {(e.Binocular ? "both eyes" : "one eye")}. Clearer and hazier night: k ÷ and × "
+            + $"{SeenKFactor.ToString("0.00", inv)}. Level horizon, standard refraction.";
+        if (s.Extended) text += " Treated as a point of light: a galaxy or nebula of this total magnitude is harder to see, so its real band is narrower.";
+        return text;
+    }
+
+    private static string SpreadText(SeenLimits s, IFormatProvider inv)
+    {
+        string kc = s.Clearer.ZenithExtinction.ToString("0.00", inv), kh = s.Hazier.ZenithExtinction.ToString("0.00", inv);
+        var n = s.Nominal;
+        bool oneEdge = (n.SouthDeg == null) != (n.NorthDeg == null);
+        if (oneEdge && !s.Hazier.Nowhere)
+        {
+            // Only the edge away from the star's own pole exists, and it is the one that moves with k.
+            bool north = n.NorthDeg != null;
+            double? c = north ? s.Clearer.NorthDeg : s.Clearer.SouthDeg, h = north ? s.Hazier.NorthDeg : s.Hazier.SouthDeg;
+            if (c is { } cv && h is { } hv)
+                return $"; {LatText(cv)} at k {kc}, {LatText(hv)} at k {kh}";
+        }
+        static bool Same(SeenBand a, SeenBand b) => a.Nowhere == b.Nowhere && a.SouthDeg == b.SouthDeg && a.NorthDeg == b.NorthDeg;
+        if (Same(s.Clearer, n) && Same(s.Hazier, n)) return "";
+        return $"; k {kc}: {BandText(s.Clearer)}; k {kh}: {(s.Hazier.Nowhere ? "not seen anywhere" : BandText(s.Hazier))}";
+    }
+
+    private static string LatText(double lat) =>
+        $"{Math.Abs(lat).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}° {(lat >= 0 ? "N" : "S")}";
 
     /// <summary>
     /// The epochs in [<paramref name="fromYear"/>, <paramref name="toYear"/>] at which the object's upper culmination at
