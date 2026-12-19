@@ -621,6 +621,7 @@ html.night, html.night body { background: #000; }
     .live-bar .seg-btn, .live-bar .seg-btn.act { padding: 0 9px; font-size: 13px; }
     .live-bar .seg-btn.act { white-space: nowrap; }
     .live-bar:has(.live-note) { flex-wrap: wrap; }
+    .live-bar:has(.trace-btn) { flex-wrap: wrap; } /* Match horizon and Trace skyline do not fit one portrait row */
 }
 .live-note { flex-basis: 100%; background: rgba(8,14,30,0.88); border: 1px solid #ffd650; border-radius: 10px; padding: 8px 10px;
     font-size: calc(14px * var(--ts)); color: #fff3c4; }

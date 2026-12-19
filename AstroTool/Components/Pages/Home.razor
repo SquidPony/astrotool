@@ -398,6 +398,45 @@
                     <button class="seg-btn" @onclick="() => { _gyroOffer = false; _gyroOfferDeclined = true; }">Not now</button>
                 </div>
             }
+            else if (_trace != null)
+            {
+                @* Skyline trace (W35, Home.Trace.cs): sweep the crosshair along the skyline, then review before saving. *@
+                @if (_traceReview is { } tr)
+                {
+                    <div class="live-note">
+                        <div>@TraceGraph(tr)</div>
+                        <div style="font-size:0.9em">@TraceReviewText(tr)</div>
+                    </div>
+                    <div class="seg">
+                        <button class="seg-btn on" title="Save the traced skyline in this place's horizon profile" @onclick="SaveTrace">Save</button>
+                        <button class="seg-btn" title="Go back to tracing (paused)" @onclick="() => _traceReview = null">Keep tracing</button>
+                        <button class="seg-btn" @onclick="EndTrace">Discard</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="live-note">
+                        @if (_traceConfirmCancel) { <span>Discard the @TracedDeg.ToString("0.#")° traced? Nothing has been saved.</span> }
+                        else if (_tracePaused) { <span>Trace paused (@TracedDeg.ToString("0.#")° traced). Resume to go on, or Finish to review it.</span> }
+                        else { <span>Tracing: keep the crosshair on the skyline and pan. @TracedDeg.ToString("0.#")° traced.</span> }
+                    </div>
+                    <div class="seg">
+                        @if (_traceConfirmCancel)
+                        {
+                            <button class="seg-btn on" @onclick="EndTrace">Discard</button>
+                            <button class="seg-btn" @onclick="() => _traceConfirmCancel = false">Keep it</button>
+                        }
+                        else
+                        {
+                            @if (_tracePaused) { if (_camera) { <button class="seg-btn" @onclick="ResumeTrace">Resume</button> } }
+                            else { <button class="seg-btn" @onclick="PauseTrace">Pause</button> }
+                            <button class="seg-btn" title="Take back the last 5° traced" @onclick="UndoTrace">Undo 5°</button>
+                            <button class="seg-btn on" title="Review the traced skyline before saving it" @onclick="FinishTrace">Finish</button>
+                            <button class="seg-btn" @onclick="CancelTrace">Cancel</button>
+                        }
+                    </div>
+                }
+            }
             else if (_matching)
             {
                 <div class="live-note">Move the phone until the real skyline sits on the yellow outline, then tap <b>Lined up</b>.</div>
@@ -421,6 +460,7 @@
                 @if (_camera)
                 {
                     <button class="seg-btn act" title="Freeze the outline, line the real skyline up with it, and correct the compass and tilt" @onclick="StartMatch">Match horizon</button>
+                    <button class="seg-btn act trace-btn" title="Trace the skyline: keep the crosshair on it and pan; review the traced line before it is saved in this place's horizon profile" @onclick="StartTrace">Trace skyline</button>
                 }
             }
         </div>
@@ -726,7 +766,7 @@
         if (id != null) { await Select(id, center: false); return; }
         if (_selected != null) { await ClearSelection(); return; }
         if (_panel != Panel.None || _modeMenu) { _panel = Panel.None; _modeMenu = false; StateHasChanged(); return; }
-        if (!ScreenSettings.TapSkyHides || _sight != null || _bearing != null || _gyroOffer || _matching) return;
+        if (!ScreenSettings.TapSkyHides || _sight != null || _bearing != null || _gyroOffer || _matching || _trace != null) return;
         if (_clean) _clean = false; else HideControls();
         StateHasChanged();
     });
@@ -1081,6 +1121,11 @@
             Sensors.OnOrientationChanged -= OnAttitude;
             Sensors.Stop();
             KeepAwake(false);
+            if (_trace != null)
+            {
+                if (_trace.Count > 0) _toast = "Skyline trace discarded (the live sky was closed); nothing was saved.";
+                await EndTrace();
+            }
             if (_camera) await StopCamera();
             _chart = Chart.None;
             _matching = false;
@@ -1140,6 +1185,7 @@
                 if (RefreshQuality()) StateHasChanged();
                 if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
                 else if (!_matching) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+                if (_trace != null) await FeedTrace();
                 if (_guide != null && !_matching) _guideCue?.Feed(Sensors.Azimuth, Sensors.Altitude, aimable: !_flat); // frozen while matching: keep the last state
             }
             catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
@@ -1181,6 +1227,12 @@
     {
         _camera = false;
         _matching = false;
+        // A trace in progress is kept for review (it is only saved with Save); an empty one is dropped.
+        if (_trace != null && _traceReview == null)
+        {
+            if (_trace.Count == 0) await EndTrace();
+            else { FinishTrace(); if (_traceReview == null) await EndTrace(); }
+        }
         try
         {
             await JS.InvokeVoidAsync("AstroTool.sky.setCameraMode", false);
@@ -1480,7 +1532,7 @@
                     && level == FieldLevel.Warning && !_gyroOfferDeclined && !_flat;
         if (level is FieldLevel.Ok) _gyroOfferDeclined = false;
         if (want == _gyroOffer) return false;
-        _gyroOffer = want && _sight == null && _bearing == null && !_matching;
+        _gyroOffer = want && _sight == null && _bearing == null && !_matching && _trace == null;
         return true;
     }
 
