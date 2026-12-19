@@ -1,11 +1,17 @@
 ﻿using Android.App;
 using Android.Content.PM;
 using Android.OS;
+using AstroTool.Core.Sky;
 using AstroTool.Services;
 
 namespace AstroTool;
 
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+// LaunchMode SingleTask: a view link tapped in another app (astrotool://sky?…) comes to this activity's OnNewIntent
+// instead of starting a second copy of the app inside that app's task.
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTask, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+[IntentFilter(new[] { Android.Content.Intent.ActionView },
+    Categories = new[] { Android.Content.Intent.CategoryDefault, Android.Content.Intent.CategoryBrowsable },
+    DataScheme = ViewLink.Scheme, DataHost = "sky")]
 public class MainActivity : MauiAppCompatActivity
 {
     // Screen orientation lock and full screen (Settings › Screen): applied at start and again whenever Android may
@@ -17,6 +23,8 @@ public class MainActivity : MauiAppCompatActivity
         ScreenSettings.Apply(this);
         ScreenDimmer.Apply(this);
         FromWidget(Intent);
+        // Not when Android starts the app again from Recents with the intent it was first opened by: that link was used.
+        if (savedInstanceState == null && (Intent?.Flags & Android.Content.ActivityFlags.LaunchedFromHistory) == 0) FromLink(Intent);
     }
 
     // Opened from the home-screen widget: show the sky view (the app may be on another page).
@@ -24,6 +32,17 @@ public class MainActivity : MauiAppCompatActivity
     {
         base.OnNewIntent(intent);
         FromWidget(intent);
+        FromLink(intent);
+    }
+
+    // A view link (Share this view): the sky view opens it as a visit, with the way back; nothing is saved.
+    private static void FromLink(Android.Content.Intent? intent)
+    {
+        if (intent?.Action != Android.Content.Intent.ActionView || intent.DataString is not { } link
+            || !link.StartsWith(ViewLink.Scheme + ":", StringComparison.OrdinalIgnoreCase)) return;
+        intent.SetAction(null); // handled once
+        ViewLinkInbox.Put(link);
+        LaunchRequest.Open("sky");
     }
 
     private static void FromWidget(Android.Content.Intent? intent)

@@ -1,0 +1,102 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@inject AstronomyService Astronomy
+@inject LocationService Places
+@inject IJSRuntime JS
+
+@* Layers › Share this view: the picture with its caption burned in and in the PNG's text chunks, the figure-legend
+   text, the view link, and opening a pasted link (DECISIONS.md 2026-12-18 "Share this view"). *@
+<div class="panel layers-panel">
+    <div class="panel-head">
+        <span>Share this view</span>
+        <span>
+            <button class="sheet-btn" title="Back to Layers" @onclick="() => OnBack.InvokeAsync()">‹</button>
+            <button class="sheet-btn" title="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+        </span>
+    </div>
+    <div class="note-dim">For a figure: the place, date and time (local and UT), direction, field, ΔT ± σ, refraction, horizon source and app version go with the picture, as text below it and inside the PNG file. The link opens this view again in AstroTool.</div>
+    <button class="chip" disabled="@_busy" @onclick="SharePicture">Share picture (PNG with caption) ›</button>
+    <button class="chip" @onclick="CopyDetails">Copy view details (legend text and link)</button>
+    <button class="chip" @onclick="CopyLink">Copy view link</button>
+    @if (_path != null && OperatingSystem.IsWindows())
+    {
+        <button class="chip" @onclick="() => FileTransfer.ShowInFolder(new[] { _path })">Show the picture in its folder ›</button>
+    }
+    <div class="row">
+        <input class="astro-input" placeholder="Paste a view link (astrotool://sky?…)" @bind="_paste" @bind:event="oninput" aria-label="View link to open" />
+        <button class="btn-astro" disabled="@string.IsNullOrWhiteSpace(_paste)" @onclick="() => OpenLink(_paste)">Open</button>
+    </div>
+    @if (_msg != null)
+    {
+        <div class="note-dim" role="status">@_msg</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SkyOptions O { get; set; } = default!;
+    [Parameter] public double Az { get; set; }
+    [Parameter] public double Alt { get; set; }
+    [Parameter] public double Fov { get; set; }
+    /// <summary>A link to open as the panel opens (one that arrived from outside), or null.</summary>
+    [Parameter] public string? Incoming { get; set; }
+    /// <summary>The incoming link has been opened (the page forgets it, so reopening the panel does not open it again).</summary>
+    [Parameter] public EventCallback IncomingDone { get; set; }
+    /// <summary>Turn the view to (az, alt, fov) and redraw with the options as they now are (not saved).</summary>
+    [Parameter] public Func<double, double, double, Task>? ShowView { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string _paste = "";
+    private string? _msg, _path, _opened;
+    private bool _busy;
+
+    private (double, double, double) View => (Az, Alt, Fov);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Incoming != null && !ReferenceEquals(Incoming, _opened))
+        {
+            _opened = Incoming;
+            await OpenLink(Incoming);
+            await IncomingDone.InvokeAsync();
+        }
+    }
+
+    private async Task SharePicture()
+    {
+        _busy = true; _msg = "Making the picture…";
+        try
+        {
+            var c = ViewShare.Caption(Astronomy, O, View);
+            var lines = ViewCaption.Lines(c).Append("View link: " + c.Link).ToArray();
+            var bytes = await JS.InvokeAsync<byte[]?>("AstroTool.sky.snapshot", lines);
+            if (bytes == null || bytes.Length == 0) { _msg = "The sky view could not be captured."; return; }
+            _path = await ViewShare.SharePicture(bytes, c);
+            _msg = OperatingSystem.IsWindows() ? "Saved as " + FileTransfer.Where(new[] { _path }) + "." : "Picture ready to share.";
+        }
+        catch (Exception ex) { AppLog.Error("ShareView.Picture", ex); _msg = "Could not make the picture: " + ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private Task CopyDetails() => Copy(ViewCaption.Text(ViewShare.Caption(Astronomy, O, View)), "View details copied: paste them under the figure.");
+
+    private Task CopyLink() => Copy(ViewLink.Build(ViewShare.Current(Astronomy, O, View)), "View link copied.");
+
+    private async Task Copy(string text, string done)
+    {
+        try { await Clipboard.Default.SetTextAsync(text); _msg = done; }
+        catch (Exception ex) { AppLog.Error("ShareView.Copy", ex); _msg = "Could not use the clipboard: " + ex.Message; }
+    }
+
+    private async Task OpenLink(string text)
+    {
+        try
+        {
+            var r = ViewShare.Open(text, Astronomy, Places, O, View);
+            _msg = r.Message;
+            if (r.View is { } v && ShowView != null) await ShowView(v.Az!.Value, v.Alt!.Value, v.Fov!.Value);
+            if (r.View != null) _paste = "";
+        }
+        catch (Exception ex) { AppLog.Error("ShareView.Open", ex); _msg = "Could not open the link: " + ex.Message; }
+    }
+}
