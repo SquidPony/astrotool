@@ -114,7 +114,67 @@ public sealed class SkySettings
 
     public void Save()
     {
-        if (_guard.Save(Options) is { } error) AppLog.Info("Sky options: " + error);
+        if (_guard.Save(ToSave()) is { } error) AppLog.Info("Sky options: " + error);
+    }
+
+    // ---------- a shared view's layers, for that view only (review 3 #2) ----------
+    // A view link shows its layers and grid in the options on screen, but every save writes her own values for them
+    // instead, until she changes one (then that one is hers) or chooses to keep them. The next start shows her own.
+
+    private Dictionary<string, (object? Own, object? Shown)>? _shown;
+
+    /// <summary>True while some layers on screen are a view link's and not hers.</summary>
+    public bool ShowingLinkLayers => _shown is { Count: > 0 };
+
+    /// <summary>Show these option values (names as in <see cref="AstroTool.Core.Sky.ViewLink.ShownOptions"/>) on screen
+    /// without making them hers. A second link over the first still keeps her values from before the first.</summary>
+    public void ShowLayers(IReadOnlyDictionary<string, object?> values)
+    {
+        _shown ??= new(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in values)
+        {
+            if (Property(name) is not { } p || (value != null && !p.PropertyType.IsInstanceOfType(value))) continue;
+            var current = p.GetValue(Options);
+            var own = _shown.TryGetValue(p.Name, out var was) && Equals(was.Shown, current) ? was.Own : current;
+            p.SetValue(Options, value);
+            if (Equals(own, value)) _shown.Remove(p.Name);
+            else _shown[p.Name] = (own, value);
+        }
+    }
+
+    /// <summary>Make the link's layers on screen hers, and save them.</summary>
+    public void KeepLinkLayers()
+    {
+        _shown = null;
+        Save();
+    }
+
+    /// <summary>Put her own layers back on screen (those she has not changed since the link). Nothing is saved.</summary>
+    public void RestoreOwnLayers()
+    {
+        if (_shown is { } shown)
+            foreach (var (name, (own, linkValue)) in shown)
+                if (Property(name) is { } p && Equals(p.GetValue(Options), linkValue)) p.SetValue(Options, own);
+        _shown = null;
+    }
+
+    /// <summary>The options to write: as on screen, with her own value for each layer a link shows and she has not
+    /// changed since. One she has changed is hers from now on.</summary>
+    private SkyOptions ToSave()
+    {
+        if (_shown is not { Count: > 0 } shown) return Options;
+        foreach (var name in shown.Keys.ToList())
+            if (Property(name) is not { } p || !Equals(p.GetValue(Options), shown[name].Shown)) shown.Remove(name);
+        if (shown.Count == 0) return Options;
+        var copy = JsonSerializer.Deserialize<SkyOptions>(JsonSerializer.Serialize(Options, Json), Json)!;
+        foreach (var (name, (own, _)) in shown) Property(name)!.SetValue(copy, own);
+        return copy;
+    }
+
+    private static System.Reflection.PropertyInfo? Property(string name)
+    {
+        var p = typeof(SkyOptions).GetProperty(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.IgnoreCase);
+        return p is { CanWrite: true } && (p.PropertyType == typeof(bool) || p.PropertyType == typeof(string)) ? p : null;
     }
 
     /// <summary>Read the options again from storage (after a restore wrote them: BackupService), through a fresh guard.
@@ -129,6 +189,7 @@ public sealed class SkySettings
         foreach (var p in typeof(SkyOptions).GetProperties().Where(p => p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0))
             p.SetValue(Options, p.GetValue(fresh));
         _guard = guard;
+        _shown = null; // the restored options are hers
     }
 
     private const string DeltaTKey = "deltat.model.v1";

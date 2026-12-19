@@ -31,7 +31,8 @@ public static class ViewLinkInbox
 /// <summary>
 /// "Share this view" (sky view › Layers): the link, caption and picture of the view on screen, and opening a link
 /// again. A link's place is shown as a guest place with the way back (as the eclipse tool does): it never changes the
-/// saved sites. Its layers are shown but not saved; its ΔT model is named, not switched to (that is a setting).
+/// saved sites. Its layers are shown but not saved (<see cref="SkySettings.ShowLayers"/>; refraction stays hers); its ΔT
+/// model is named, not switched to (that is a setting).
 /// </summary>
 public static class ViewShare
 {
@@ -79,10 +80,12 @@ public static class ViewShare
 
     /// <summary>
     /// Show the view a link describes: its place as a guest place (unless it is the place on screen), its time (paused),
-    /// its layers (not saved). Nothing changes when the link is refused. The caller turns the view and redraws.
+    /// its layers (shown, not saved: <see cref="SkySettings.ShowLayers"/>). Nothing changes when the link is refused.
+    /// The caller turns the view and redraws.
     /// </summary>
-    public static Opened Open(string text, AstronomyService astro, LocationService places, SkyOptions o, (double Az, double Alt, double Fov) view)
+    public static Opened Open(string text, AstronomyService astro, LocationService places, SkySettings settings, (double Az, double Alt, double Fov) view)
     {
+        var o = settings.Options;
         var r = ViewLink.Parse(text);
         if (!r.Ok) return new(null, "Not opened: " + r.Error);
         var v = r.View!.WithDefaults(Current(astro, o, view));
@@ -106,13 +109,15 @@ public static class ViewShare
             astro.SetSimulatedTime(t);
             astro.SetRate(0);
         }
-        if (r.View.Layers != null)
+        var shown = ViewLink.ShownOptions(r.View);
+        if (shown.Count > 0)
         {
-            foreach (var n in ViewLink.LayerNames)
-                if (Layer(o, n) is { } p) p.SetValue(o, r.View.Layers.Contains(n));
-            msgs.Add("Layers as in the link (not saved: your own come back at the next start unless you change one).");
+            settings.ShowLayers(shown);
+            if (settings.ShowingLinkLayers)
+                msgs.Add("Layers as in the link, for this view only: your own are kept (Keep these layers makes them yours).");
         }
-        if (r.View.Grid != null) o.Grid = r.View.Grid;
+        if (r.View.Layers != null && r.View.Layers.Contains(ViewLink.KeptLayer, StringComparer.OrdinalIgnoreCase) != o.Refraction)
+            msgs.Add($"The link was made with refraction {(o.Refraction ? "off" : "on")}; yours is kept {(o.Refraction ? "on" : "off")} (Layers).");
         if (r.View.DeltaT is { } m && m != astro.DeltaTModel)
             msgs.Add($"The link was made with ΔT {DeltaT.ShortName(m)}; you use {DeltaT.ShortName(astro.DeltaTModel)} (Settings › Time), so the Moon and planets may sit slightly differently.");
         msgs.AddRange(r.Notes);

@@ -123,6 +123,10 @@
     {
         <div class="panel layers-panel">
             <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            @if (Settings.ShowingLinkLayers)
+            {
+                <LinkLayersNote Redraw="ApplyOptionsUnsaved" />
+            }
             <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
             <button class="chip" title="A picture of this view with its place, time, direction, ΔT, refraction and horizon written in, the same as text for a figure legend, and a link that opens it again" @onclick="() => _panel = Panel.Share">Share this view (picture, details, link) ›</button>
             <button class="chip" title="Your own declination, azimuth and altitude lines, and bearings to other places" @onclick="() => _panel = Panel.MyLines">My lines: declinations, azimuths, bearings <small>@O.UserLines.Count</small> ›</button>
@@ -181,7 +185,7 @@
     }
     else if (_panel == Panel.Share)
     {
-        <ShareViewPanel O="O" Az="_view.Az" Alt="_view.Alt" Fov="_view.Fov" Incoming="_incomingLink" IncomingDone="() => _incomingLink = null" ShowView="ShowSharedView" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
+        <ShareViewPanel O="O" Az="_view.Az" Alt="_view.Alt" Fov="_view.Fov" Incoming="_incomingLink" IncomingDone="() => _incomingLink = null" ShowView="ShowSharedView" Redraw="ApplyOptionsUnsaved" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
     }
     else if (_panel == Panel.MyLines)
     {

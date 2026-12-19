@@ -85,6 +85,25 @@ public static class ViewLink
 
     public static readonly IReadOnlyList<string> Grids = new[] { "none", "altaz", "eq", "eqdate" };
 
+    /// <summary>Never taken from a link: refraction changes every apparent altitude the sky view gives, so it stays
+    /// her own setting (review 3 #2). A link that differs only says so.</summary>
+    public const string KeptLayer = "refraction";
+
+    /// <summary>
+    /// What a link shows in the sky options, by option name: each layer of <see cref="LayerNames"/> on or off (when the
+    /// link lists layers) except <see cref="KeptLayer"/>, and "grid" (when it names one). Empty when it names neither.
+    /// These are for the view only: the app keeps her own options to save (SkySettings.ShowLayers).
+    /// </summary>
+    public static IReadOnlyDictionary<string, object?> ShownOptions(ViewLinkData v)
+    {
+        var shown = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        if (v.Layers != null)
+            foreach (var n in LayerNames)
+                if (n != KeptLayer) shown[n] = v.Layers.Contains(n, StringComparer.OrdinalIgnoreCase);
+        if (v.Grid != null) shown["grid"] = v.Grid;
+        return shown;
+    }
+
     /// <summary>Short code of a ΔT model in links: "smh" (Stephenson, Morrison &amp; Hohenkerk) or "em" (Espenak &amp; Meeus).</summary>
     public static string DeltaTCode(DeltaTModel m) => m == DeltaTModel.EspenakMeeus ? "em" : "smh";
 

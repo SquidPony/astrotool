@@ -2,6 +2,7 @@
 @using AstroTool.Services
 @inject AstronomyService Astronomy
 @inject LocationService Places
+@inject SkySettings Settings
 @inject IJSRuntime JS
 
 @* Layers › Share this view: the picture with its caption burned in and in the PNG's text chunks, the figure-legend
@@ -30,6 +31,10 @@
     {
         <div class="note-dim" role="status">@_msg</div>
     }
+    @if (Settings.ShowingLinkLayers)
+    {
+        <LinkLayersNote Redraw="Redraw" />
+    }
 </div>
 
 @code {
@@ -43,6 +48,8 @@
     [Parameter] public EventCallback IncomingDone { get; set; }
     /// <summary>Turn the view to (az, alt, fov) and redraw with the options as they now are (not saved).</summary>
     [Parameter] public Func<double, double, double, Task>? ShowView { get; set; }
+    /// <summary>Redraw with the options as they now are (not saved).</summary>
+    [Parameter] public Func<Task>? Redraw { get; set; }
     [Parameter] public EventCallback OnBack { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
@@ -92,7 +99,7 @@
     {
         try
         {
-            var r = ViewShare.Open(text, Astronomy, Places, O, View);
+            var r = ViewShare.Open(text, Astronomy, Places, Settings, View);
             _msg = r.Message;
             if (r.View is { } v && ShowView != null) await ShowView(v.Az!.Value, v.Alt!.Value, v.Fov!.Value);
             if (r.View != null) _paste = "";

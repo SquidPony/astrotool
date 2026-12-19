@@ -1,0 +1,26 @@
+@using AstroTool.Services
+@inject SkySettings Settings
+
+@* Layers from a view link are on screen for that view only (review 3 #2): keep them, or go back to her own. *@
+<div class="note-dim" role="status">
+    Some layers are as in a shared view, not yours. Yours are kept and come back at the next start.
+    <button class="btn-astro" title="Save the layers on screen as yours" @onclick="Keep">Keep these layers</button>
+    <button class="btn-astro" title="Show your own layers again" @onclick="Mine">My layers</button>
+</div>
+
+@code {
+    /// <summary>Redraw the sky (and the page around this note) with the options as they now are.</summary>
+    [Parameter] public Func<Task>? Redraw { get; set; }
+
+    private async Task Keep()
+    {
+        Settings.KeepLinkLayers();
+        if (Redraw != null) await Redraw();
+    }
+
+    private async Task Mine()
+    {
+        Settings.RestoreOwnLayers();
+        if (Redraw != null) await Redraw();
+    }
+}
