@@ -48,6 +48,7 @@
         // direction from the centre); `camMode` = camera picture behind a transparent sky drawn at the lens's scale.
         mirror: false, chart: false, tableFov: 0, camMode: false, camFovLong: 0, camScale: 1, video: null, stream: null,
         matching: false,
+        trace: null,        // skyline trace (W35): runs of horizontal vectors
     };
 
     // ---------- math ----------
@@ -1225,7 +1226,7 @@
         if (f && f.smear && S.opts.deltaTArcs) drawSmear(ctx, f);
         if (f) drawBodies(ctx, f, sky, match);
         lap('bodies');
-        if (S.camMode) { ctx.globalAlpha = terrain; drawSkylineOutline(ctx); }
+        if (S.camMode) { ctx.globalAlpha = terrain; drawSkylineOutline(ctx); if (S.trace) drawTrace(ctx); }
         else if (S.opts.ground) drawGround(ctx, sky, terrain);
         lap('ground');
         ctx.globalAlpha = ink;
@@ -2491,6 +2492,19 @@
         ctx.lineCap = 'butt';
     }
 
+    // Skyline trace (W35): the stretches traced so far, sky blue over a dark under-stroke so it reads against the
+    // yellow outline and the picture. Each stretch is drawn on its own: gaps are not joined.
+    function drawTrace(ctx) {
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const run of S.trace) {
+            ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 5.5;
+            strokeHorLine(ctx, run, false);
+            ctx.strokeStyle = 'rgba(86,180,233,1)'; ctx.lineWidth = 3;
+            strokeHorLine(ctx, run, false);
+        }
+        ctx.lineCap = 'butt';
+    }
+
     // Azimuth scale along the astronomical horizon: ticks into the ground, spacing chosen from the zoom
     // (down to 0.1 deg), cardinal points named, degrees from north through east.
     const MINOR_STEPS = [0.1, 0.5, 1, 5, 15], LABEL_STEPS = [0.5, 1, 5, 15, 45]; // every step divides 45
@@ -2885,6 +2899,11 @@
         },
         // While matching the skyline the outline is frozen on screen (C# stops sending the attitude) and drawn bolder.
         setMatching(on) { S.matching = !!on; S.dirty = true; },
+        // Skyline trace: runs = [[az, alt, az, alt, …], …] (true azimuth, apparent altitude, degrees), or null to clear.
+        setTrace(runs) {
+            S.trace = runs && runs.length ? runs.map(r => { const v = []; for (let i = 0; i + 1 < r.length; i += 2) v.push(horVec(r[i], r[i + 1])); return v; }) : null;
+            S.dirty = true;
+        },
         getCameraScale() { return S.camScale; },
         // Open the back camera into a <video>. On phones with several back cameras, prefer the Camera2 id whose
         // field of view was measured. Returns { ok, error, label, width, height }.
