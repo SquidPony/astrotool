@@ -3743,7 +3743,7 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   me here" so the sky and the box are not covered; the box names the target.
 - **Voice** says "On target. Azimuth 123.4, altitude 2.1": the target's position, not the phone's reading (the phone is
   only within the tolerance and the compass error). Tolerance and Voice are remembered (Preferences `guide.toleranceDeg`,
-  `guide.voice`).
+  `guide.voice`, both in the backup like the other sightline-panel memory).
 - **Platforms.** The buzz only on Android and only when `Vibration.Default.IsSupported`; Windows skips it (any error is
   logged, never shown). Android manifest: `VIBRATE` added (it was missing) and a `TTS_SERVICE` intent query, which
   Android 11+ needs for `TextToSpeech`.
