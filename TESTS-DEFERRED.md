@@ -646,6 +646,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - On the phone: Colour-blind-safe colours on, sky view with Layers › Archaeo lines, paths, ecliptic, equator and a selected body's track: solar lines orange, standstills sky blue, Sun's path yellow, ecliptic purple, track vermillion, skyline blue-grey; with night vision on, everything is red as before; off again, the usual colours. [Tier 3]
 - On the phone, live sky held still against a wall: Steady keeps the names still where Normal jitters; Quick follows faster; a slow turn under Steady still follows (lag under about 0.3°). [Tier 3]
 
+### Meteor showers (W30, 2026-12-18; MeteorShowersTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Meteor showers")
+- Events page, 30 days from 1 December 2026 at a northern site: a "Meteors" chip (on by default) and "Geminids peak" on 14 December and "Ursids peak" on 22 December with ☄, the detail line reading "ZHR 150 · 35 km/s · (3200) Phaethon · λ☉ 262.2° · active about 4 Dec–20 Dec. Before the nearest dawn: radiant …° up, Moon …% lit, up/down."; the line wraps cleanly on a narrow phone. The chip hides them. [Tier 2]
+- Press "Sky ›" on a shower: the sky opens at the pre-dawn moment (Sun 18° down), paused, with nothing selected, and the radiant's constellation (Gemini for the Geminids) is where the altitude in the detail says. [Tier 2]
+- Set the time to 500 BCE (or 2300 CE) and open Events: no shower lines, and the note "Meteor showers are listed only for 1800–2200 CE…" above the list; with the Meteors chip off the note is hidden. [Tier 2]
+- Settings › Data and accuracy: the Meteor showers paragraph is there and reads correctly. [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

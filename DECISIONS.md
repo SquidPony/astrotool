@@ -3616,3 +3616,45 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   exactly. The dead band is applied separately to the view direction and the screen's up vector, so the display can
   lag a slow turn by up to 0.3° until it adds up. The setting is cached in a static field (the sensor callbacks run
   many times a second) and read again after a restore.
+
+## 2026-12-18 Meteor showers (W30)
+
+- **Source**: IMO *2026 Meteor Shower Calendar* (J. Rendtel, ed., IMO INFO(3-25)), Table 5 for λ☉ of the maximum,
+  activity period, radiant, V∞, r and ZHR; Table 6 (radiant every five days) for the daily drift, taken as the
+  difference of the two entries either side of the peak over the days between them. The Calendar states no licence;
+  only its numbers are used, as facts, none of its prose. In the PDF's text layer the r/ZHR column is out of line with
+  the rows; the pairs were matched by order and checked against the per-shower paragraphs (PER 2.2/100, GEM 2.6/150,
+  LEO 2.5/15, ORI 2.5/20, LYR 2.1/18, DRA 2.6/5 all agree). Parent bodies as the Calendar names them, otherwise
+  Jenniskens 2006; SDA (96P/Machholz complex) and CAP (169P/NEAT) are marked "(proposed)".
+- **Which showers**: the seven majors asked for plus Southern δ Aquariids, α Capricornids, Draconids, Southern and
+  Northern Taurids and Ursids (all on the working list with a well-defined maximum). Left out: the Antihelion Source
+  (no single peak), the variable or very weak minors, and the daytime radio showers.
+- **Peaks** are the instant the Sun's geocentric longitude on the mean ecliptic and equinox of J2000.0 (Astronomy
+  Engine `GeoVector` with aberration, rotated by `Rotation_EQJ_ECL`) equals the table's λ☉, found by Newton steps;
+  never fixed calendar dates. The IMO's own 2026 UT times for LYR, PER, LEO and GEM are matched to within an hour (test).
+  Because the frame is fixed, the calendar date drifts with precession: Perseids about 10 August in 1800, 15 August in
+  2200. Activity periods are stored as days before/after the maximum (from the 2026 dates) and shown as "active about".
+- **Window: 1800–2200 CE** (calendar years, UT). Streams evolve: nodes move by planetary perturbation, new filaments
+  appear and old ones disperse, and some of these showers did not exist or peaked elsewhere millennia ago. Two
+  centuries either side of the Calendar keeps the shift of the nodes small against the accuracy of the table (λ☉ given
+  to 0.01°–1°) without claiming more. Outside it no event is made and the Events page says "Meteor showers are listed
+  only for 1800–2200 CE. Streams change over centuries, so they are not modelled for this date." Nothing is
+  extrapolated.
+- **Circumstances**: the morning chosen is the start of astronomical dawn (Sun's centre 18° below the horizon,
+  geometric, as the twilight events use) nearest the peak, as that is when a radiant is highest for most showers and
+  the night is still dark. There the event gives the radiant's apparent altitude (J2000 radiant moved by the daily
+  drift, then to the horizon with precession, nutation and standard refraction) and the Moon's lit fraction and whether
+  it is up. Where the Sun does not reach −18° the figures are for its lowest point ("No full darkness", or "Sun up all
+  night" above −0.833°); where it stays below −18° all day (polar night) they are for the peak itself. The radiant
+  altitude is not turned into an expected hourly rate (ZHR × sin h and the limiting-magnitude correction): that needs
+  the observer's sky and would look more exact than the ZHR is.
+- **Events system**: the app's live events are `EventEngine`/`SkyEvent`, not the old `AstronomicalEvent` model (no code
+  uses it; its `MeteorShower` value was left as it is). Added category `Meteors` (chip "Meteors", icon ☄) and kind
+  `MeteorShowerPeak`, appended to the enums so stored values do not move; `AlertKey` "meteors.meteorshowerpeak". The
+  event's time is the peak; `SkyEvent.SeeAt` (new, optional) is the pre-dawn moment, and the Events page's "Sky ›"
+  goes there with nothing selected. No alert choice was added: an alert at the peak instant (often daytime) is not
+  useful, and a pre-dawn alert is a separate decision.
+- **No "Meteor radiants" sky layer**: the layers are drawn in sky.js from per-layer data sent by the page; adding one is
+  not trivial, so it was skipped as the brief allowed.
+- Line endings: the brief said CRLF, but this repository's files are LF in the index and the working copy
+  (`git ls-files --eol`: i/lf w/lf), so the new files are LF to match.
