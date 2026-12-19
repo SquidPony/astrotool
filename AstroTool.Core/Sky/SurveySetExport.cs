@@ -59,9 +59,12 @@ public static class SurveySetExport
     /// The field log's GeoJSON of every member, with <c>astrotool.surveySet</c> (name, every version of the rules with
     /// when it was written, created, closed, counts, exclusions by reason, the set's events) and on each sightline
     /// <c>surveySet</c>, <c>included</c>, <c>exclusionReason</c>, <c>excludedUtc</c>, <c>joinedUtc</c> after its other
-    /// properties. Imports back as ordinary sightlines (the saved record is unchanged).
+    /// properties. Imports back as ordinary sightlines (the saved record is unchanged). <c>astrotool.surveySet</c> also
+    /// carries <c>orientationStatistics</c> (<see cref="OrientationStats"/>: <paramref name="stats"/>, or the
+    /// directional statistics of the included sightlines when null).
     /// </summary>
-    public static string ToGeoJson(SurveySetView v, FieldSite? site, double lineLengthM, DateTimeOffset? exportedUtc = null)
+    public static string ToGeoJson(SurveySetView v, FieldSite? site, double lineLengthM, DateTimeOffset? exportedUtc = null,
+        OrientationReport? stats = null)
     {
         var set = v.Set;
         var root = JsonNode.Parse(FieldData.ToGeoJson(site, v.Members, lineLengthM, exportedUtc))!.AsObject();
@@ -93,6 +96,7 @@ public static class SurveySetExport
             ["exclusions"] = reasons,
             ["summary"] = SurveySets.CountLine(v),
             ["events"] = events,
+            ["orientationStatistics"] = StatsJson(stats ?? OrientationStats.ForSurveySet(v), v),
         };
 
         // Sightline features are written in member order after the optional site feature.
@@ -109,5 +113,40 @@ public static class SurveySetExport
             p["joinedUtc"] = Iso(s.JoinedUtc);
         }
         return root.ToJsonString(Out);
+    }
+
+    private static JsonObject StatsJson(OrientationReport r, SurveySetView v)
+    {
+        var c = r.Azimuth;
+        static double? R(double? x, int digits) => x is { } d && double.IsFinite(d) ? Math.Round(d, digits) : null;
+        var o = new JsonObject
+        {
+            ["n"] = c.N,
+            ["data"] = c.Axial ? "axial" : "directional",
+            ["meanDeg"] = R(c.MeanDeg, 4),
+            ["rBar"] = R(c.RBar, 6),
+            ["circularSdDeg"] = R(c.CircularSdDeg, 4),
+            ["circularSeDeg"] = R(c.StandardErrorDeg, 4),
+            ["ci95LowDeg"] = R(c.CiLowDeg, 4),
+            ["ci95HighDeg"] = R(c.CiHighDeg, 4),
+            ["rayleighZ"] = R(c.RayleighZ, 6),
+            ["rayleighP"] = R(c.RayleighP, 8),
+            ["raoUDeg"] = R(c.Rao?.UDeg, 4),
+            ["raoP"] = c.Rao is { } rao ? OrientationStats.RaoPText(rao) : null,
+            ["raoTableN"] = c.Rao?.TableN,
+            ["kuiperV"] = R(c.KuiperV, 6),
+            ["kuiperP"] = R(c.KuiperP, 8),
+        };
+        if (r.Declination is { } d)
+            o["declination"] = new JsonObject
+            {
+                ["n"] = d.N, ["meanDeg"] = R(d.Mean, 4), ["sdDeg"] = R(d.Sd, 4),
+                ["ci95LowDeg"] = d.N > 1 ? R(d.CiLow, 4) : null, ["ci95HighDeg"] = d.N > 1 ? R(d.CiHigh, 4) : null,
+                ["weightedMeanDeg"] = R(d.WeightedMean, 4), ["weightedSeDeg"] = R(d.WeightedSe, 4), ["mswd"] = R(d.Mswd, 4),
+                ["medianDeg"] = R(d.Median, 4), ["minDeg"] = R(d.Min, 4), ["maxDeg"] = R(d.Max, 4),
+            };
+        o["summary"] = r.Summary;
+        o["selection"] = OrientationStats.SelectionNote(v);
+        return o;
     }
 }

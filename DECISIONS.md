@@ -3862,3 +3862,52 @@ graph): the standard archaeoastronomy figure for the current site and a chosen y
   sunrise_local_time, rise_dec_deg, rise_dec_at, rise_az_deg, sunset_jd_ut, sunset_local_time, set_dec_deg, set_dec_at,
   set_az_deg` (blank azimuth: no rise or set; `*_dec_at` = sunrise/sunset or noon).
 - Computes in about a second a year on Windows (730 rise/set searches); off the UI thread, cancelled on a new request.
+
+## 2026-12-18 Orientation statistics (W37)
+
+Standard reportable statistics for a survey set's included sightlines (`AstroTool.Core/Sky/OrientationStats.cs`; panel
+under Field log › Survey sets › "Orientation statistics"). Excluded sightlines are not in them, as in the curvigram.
+- **Azimuths, circular** (true azimuth as saved): mean direction atan2(ΣsinΘ, ΣcosΘ), mean resultant length R̄, circular
+  standard deviation √(−2 ln R̄) (Mardia and Jupp 2000, Directional Statistics, §2.3). No mean direction when R̄ < 1e−9.
+- **95 % interval of the mean**: Fisher (1993, Statistical Analysis of Circular Data, ch. 4) large-sample interval
+  θ̄ ± arcsin(1.96 σ̂), σ̂ = √[(1 − ρ̂₂)/(2nR̄²)], ρ̂₂ = (1/n)Σcos 2(θᵢ − θ̄). Fisher advises it for n ≥ 25; below that it is
+  shown and labelled "approximate" (a bootstrap interval, Fisher's small-sample advice, is not implemented: judgement call,
+  to keep the result deterministic and the scope tight). Undefined (whole circle) when 1.96 σ̂ ≥ 1.
+- **Rayleigh test**: z = nR̄²; p ≈ exp[√(1 + 4n + 4(n² − R²)) − (1 + 2n)], R = nR̄ (Zar 1999, Biostatistical Analysis 4th
+  ed. p. 617, after Greenwood and Durand 1955), the small-sample corrected approximation. Chosen over the exp(−z) series
+  with 1/n and 1/n² terms (as in R's circular::rayleigh.test) because that series goes negative for tightly clustered
+  small samples (e.g. ten identical azimuths), where it would print p = 0. Needs n ≥ 3.
+- **Rao's spacing test**: U = ½ Σ|Tᵢ − 360°/n| including the wrap-around spacing. p is bracketed from the critical values
+  of Russell and Levitin (1995, Communications in Statistics – Simulation and Computation 24(4): 879–888, Table II), as
+  carried in pycircstat; α = 0.001, 0.01, 0.05, 0.10, reported "p < α" or "p > 0.10". Between tabulated n the next
+  smaller tabulated n is used (its critical values are larger: conservative; pycircstat uses the next larger), above
+  1000 the n = 1000 row. Needs n ≥ 4 (the table's start).
+- **Kuiper's V** (included; Watson's U² not): V = D⁺ + D⁻ against the uniform, p from Stephens's (1970, JRSS B 32:
+  115–122) modified V* = V(√n + 0.155 + 0.24/√n) and the asymptotic tail Q(λ) = 2Σ(4j²λ² − 1)e^(−2j²λ²) (Kuiper 1960;
+  Numerical Recipes 3rd ed. §14.3.4); the tail reproduces Stephens's percentage points 1.620/1.747/2.001 at 10/5/1 %.
+  Shown from n ≥ 8, our conservative choice for an asymptotic p.
+- **Axial option** (structures without a known front): angles doubled; R̄ and all three tests are of the doubled angles;
+  the mean axis (0–180°, written "a°/a+180°"), circular SD, standard error and interval are halved back (Fisher 1993,
+  Mardia and Jupp 2000 on axial data). Labelled "(axial)" in the summary, panel, CSV and GeoJSON. The declination
+  statistics stay of the measured direction only (the opposite end's declination is not computed).
+- **Declinations, linear**: mean, sample SD, Student's t 95 % interval (t from the regularized incomplete beta, Numerical
+  Recipes), the 1/σ² weighted mean and its standard error and the MSWD (reduced χ² about it), median, range. σ is each
+  sightline's ± carried through the reduction by `Curvigram.Reduce` (floored at 0.05° as the curvigram's).
+- **Figures** (plain SVG in the curvigram's colours): rose diagram, north up, clockwise, 5/10/15° bins from 0°,
+  equal-area by default (radius ∝ √count, Fisher 1993 §2.2; off: radius ∝ count, stated under the figure), mean spoke of
+  length R̄ and the 95 % arc; axial draws each structure at both ends. Declination histogram (1/2/5° bins) with the
+  epoch's solstices, equinox, mid-points and the four lunar standstill limits from `Curvigram.AtEpoch`/`Curvigram.Lines`
+  (centre of the disc, Moon as seen with the mean parallax, at the set's median latitude and horizon altitude). The epoch
+  is the panel's own year field (the set has no epoch), defaulting to this year like the curvigram's.
+- **Selection guard**: the set has no explicit "all structures measured" flag; `OrientationStats.SelectionNote` states
+  what it does record: rules written before or after the first sightline (or none written), amendments, the count line
+  with exclusion reasons, open or closed; shown above the statistics with the caution that a test means little on a
+  hand-picked set, and written into the CSV and GeoJSON.
+- **Reporting and exports**: `SummaryLine` gives the results sentence. The survey-set CSV's columns are unchanged (its
+  existing tests pin the column order, and one summary per row is awkward); instead the statistics go (a) as
+  `astrotool.surveySet.orientationStatistics` in the GeoJSON (all exports and bundles), (b) as closing methods-and-results
+  sentences of the set's methods paragraph (button and deposit bundle's methods.txt; `MethodsParagraph.Write` gains an
+  optional argument, so other callers are unchanged), and (c) "Copy statistics (CSV)": statistic,value,note rows. Both
+  follow the panel's axial choice.
+- Tests: Zar's worked example (45, 55, 81, 96, 110, 117, 132, 154°: ā = 99°, r = 0.82522, z = 5.448, Rao U = 206° by
+  hand) plus edge cases (n = 0/1/2, identical, evenly spaced, wrap at north, axial, t quantiles, Kuiper tail).

@@ -703,6 +703,16 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Windows: "Share CSV" saves sun-azimuth-year.csv: the "# " header (site, calendar, ΔT, conventions, markers, Moon bands, each line with its dates), the column row, one row per day; "Show in folder" opens it. [Tier 2]
 - Phone: both panels fit the narrow width, the tap columns are wide enough to hit, the line labels do not overflow, and a year takes about 2–3 s to compute without blocking the UI ("Computing…"). [Tier 3]
 
+### Orientation statistics (W37, 2026-12-18; OrientationStatsTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Orientation statistics (W37)")
+- Windows: Tools › Field log › Survey sets, a set with 5+ included sightlines: "Orientation statistics (n included)" opens to the Selection line (rules before/after the first sightline, counts, open/closed), the caution, the summary line ("n = …, mean az …° (95% CI …), R̄ = …; Rayleigh z = …, p …; Rao U = …°, p …"), the rows with hover titles, and the summary can be selected. [Tier 2]
+- Windows: exclude a sightline with a reason: n drops by one in the statistics and the Selection line names the reason; include it again: back. [Tier 2]
+- Windows: tick "Axial data": the summary says "(axial), mean axis a°/a+180°", the rose draws each structure at both ends with two mean spokes; untick: back. [Tier 2]
+- Windows: rose diagram: north up, N/E/S/W and 30° labels outside the ring, petals in orange with hover counts, rings labelled with counts, the white mean spoke of length R̄ and the white 95 % arc just outside; 5/10/15° bins change the petals; "Equal-area petals" off makes small petals visibly smaller. [Tier 2]
+- Windows: declination histogram: bars in 1/2/5° bins, Sun (yellow) and Moon (blue) lines labelled and hoverable; epoch 2500 BCE moves the solstice lines outwards (ε ≈ 24.0°) compared with 2026 (23.44°). [Tier 2]
+- Windows: "Copy summary" and "Copy statistics (CSV)" put the line and the statistic,value,note table on the clipboard (pastes into a spreadsheet as three columns); "Methods paragraph" now ends with "Azimuths were summarised as … Results: n = …"; the GeoJSON export has astrotool.surveySet.orientationStatistics. [Tier 2]
+- Windows: a set with 0, 1, 2 included sightlines: "No included sightlines yet", or the summary with "too few for the tests" and no interval; no errors. [Tier 2]
+- Phone: the rose (max 360 px) fits the width, the histogram scrolls sideways in its frame like the curvigram, and the hover titles show on a long press. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
