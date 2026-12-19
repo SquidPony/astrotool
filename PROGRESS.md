@@ -1458,3 +1458,6 @@ AVM metadata; web/ has the pages read).
   Running: W31 fixes (.claude/worktrees/w31-review3), W30 meteor showers.
 - Merged W30 meteor showers (a2329f5). 1607 tests. Running: W31 review3 fixes, W32 where-visible with extinction
   (.claude/worktrees/w32-extinction).
+- Merged W31 review3 fixes (version 1.27.0, APK built 40.6 MB) and W32 where visible by eye (0633ec0). 1615 tests.
+  Release hold lifted on code grounds; release still waits on the phone checks (phone unreachable). Running: W33
+  on-target buzz (.claude/worktrees/w33-ontarget).
