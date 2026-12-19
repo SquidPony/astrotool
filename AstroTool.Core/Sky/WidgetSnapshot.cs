@@ -246,7 +246,7 @@ public readonly record struct WidgetSpan(string Text, bool Next = false);
 public sealed record WidgetText
 {
     public required string Site { get; init; }
-    /// <summary>"as of 14:05".</summary>
+    /// <summary>"as of Fri 14:05".</summary>
     public required string AsOf { get; init; }
     /// <summary>"Sunrise 08:57 · Sunset 15:35".</summary>
     public required IReadOnlyList<WidgetSpan> Sun { get; init; }
@@ -341,7 +341,7 @@ public sealed record WidgetText
         return new WidgetText
         {
             Site = s.Site.Name,
-            AsOf = "as of " + Hm(s.AsOf),
+            AsOf = "as of " + TimeText.Weekday(clock.Local(s.AsOf)) + " " + Hm(s.AsOf), // the weekday shows a late refresh
             Sun = sun,
             Horizon = s.OverSkyline ? "over the skyline" : "level horizon",
             HorizonShort = s.OverSkyline ? "skyline" : "level",

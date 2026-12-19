@@ -227,7 +227,7 @@ public sealed class WidgetSnapshotTests(ITestOutputHelper output) : IDisposable
         Assert.StartsWith("Civil ", WidgetText.Plain(t.Twilight));
         Assert.EndsWith("Astro none–none", WidgetText.Plain(t.Twilight));
         Assert.Equal("Callanish", t.Site);
-        Assert.Equal("as of 10:00", t.AsOf);
+        Assert.Equal("as of Mon 10:00", t.AsOf); // 21 June 2027 is a Monday
         // Exactly one span marks the next time, and it is that time.
         var marked = t.Sun.Concat(t.Twilight).Concat(t.Moon).Where(x => x.Next).ToList();
         Assert.Single(marked);

@@ -123,6 +123,10 @@
     {
         <div class="panel layers-panel">
             <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
+            @if (Settings.ShowingLinkLayers)
+            {
+                <LinkLayersNote Redraw="ApplyOptionsUnsaved" />
+            }
             <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
             <button class="chip" title="A picture of this view with its place, time, direction, ΔT, refraction and horizon written in, the same as text for a figure legend, and a link that opens it again" @onclick="() => _panel = Panel.Share">Share this view (picture, details, link) ›</button>
             <button class="chip" title="Your own declination, azimuth and altitude lines, and bearings to other places" @onclick="() => _panel = Panel.MyLines">My lines: declinations, azimuths, bearings <small>@O.UserLines.Count</small> ›</button>
@@ -181,7 +185,7 @@
     }
     else if (_panel == Panel.Share)
     {
-        <ShareViewPanel O="O" Az="_view.Az" Alt="_view.Alt" Fov="_view.Fov" Incoming="_incomingLink" IncomingDone="() => _incomingLink = null" ShowView="ShowSharedView" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
+        <ShareViewPanel O="O" Az="_view.Az" Alt="_view.Alt" Fov="_view.Fov" Incoming="_incomingLink" IncomingDone="() => _incomingLink = null" ShowView="ShowSharedView" Redraw="ApplyOptionsUnsaved" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
     }
     else if (_panel == Panel.MyLines)
     {
@@ -437,7 +441,8 @@
     @if (_toast != null)
     {
         <div class="toast" @onclick="() => _toast = null">@_toast@if (_photoFor != null && ReferenceEquals(_toast, _photoToast))
-            {<button class="btn-astro" style="margin-left:8px" title="Take a photo for this sightline (kept in the field log)" @onclick:stopPropagation="true" @onclick="AddRecordedPhoto">📷 Add photo</button>}</div>
+            {<button class="btn-astro" style="margin-left:8px" title="Take a photo for this sightline (kept in the field log)" @onclick:stopPropagation="true" @onclick="AddRecordedPhoto">📷 Add photo</button>}@if (ReferenceEquals(_toast, _liveToast))
+            {<button class="btn-astro" style="margin-left:8px" title="Follow the real clock again" @onclick:stopPropagation="true" @onclick="ResumeLive">Live time</button>}</div>
     }
 
     @if (_clean)
@@ -505,6 +510,7 @@
             Current = this;
             _ready = true;
             ViewLinkInbox.Arrived += OnViewLink; // a view link tapped in another app (Android), now or later
+            Places.ReturnedHome += OnReturnedHome;
             OnViewLink();
             // The deep-sky list and the fainter stars: once the first frame is on screen, or straight away when an
             // object is to be selected now, since it may be one of them.
@@ -936,6 +942,23 @@
         await ApplyOptionsUnsaved();
     }
 
+    // Back from a visit (a view link, the eclipse tool, "Show in sky") with the clock still at the visit's time: offer
+    // the real clock again (review 3 #1). Not forced: she may want to stay at that time at her own site.
+    private string? _liveToast;
+    private void OnReturnedHome() => InvokeAsync(() =>
+    {
+        if (Astronomy.IsLive) return;
+        _toast = _liveToast = $"Back at {Astronomy.Location.Name ?? "your site"}. The clock still shows {TimeText.When(Astronomy.Now, SkyTime.Now, Astronomy.Clock)}{(Astronomy.Rate == 0 ? ", paused" : "")}.";
+        StateHasChanged();
+    });
+
+    private void ResumeLive()
+    {
+        Astronomy.StopRange();
+        Astronomy.GoLive();
+        _toast = _liveToast = null;
+    }
+
     public Task SetView(double az, double alt, double fov, int ms = 600) =>
         JS.InvokeVoidAsync("AstroTool.sky.setView", new { az, alt, fov }, ms).AsTask();
 
@@ -1008,7 +1031,7 @@
         if (_ar)
         {
             if (!O.Crosshair) { O.Crosshair = true; await ApplyOptions(); }
-            var l = Astronomy.Location;
+            var l = Places.OwnSite; // the phone is where she stands: her own site's magnetic declination, not a visited place's
             Sensors.OnOrientationChanged += OnAttitude;
             Sensors.Start(l.Latitude, l.Longitude, l.AltitudeMeters);
             KeepAwake(true); // field use: the screen must not sleep while the phone is held up or lies on a table
@@ -1142,6 +1165,7 @@
     // in the picture sits on it, then the difference between the frozen and the new reading is the sensors' error.
     private async Task StartMatch()
     {
+        if (Places.PhoneReadingRefusal("No horizon match") is { } no) { _toast = no; return; }
         _frozen = (Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
         _matching = true;
         await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", _frozen.Az, _frozen.Alt, _frozen.Roll);
@@ -1153,6 +1177,7 @@
         _matching = false;
         await JS.InvokeVoidAsync("AstroTool.sky.setMatching", false);
         if (!apply) return;
+        if (Places.PhoneReadingRefusal("Nothing changed") is { } no) { _toast = no; return; }
         double heading = Wrap180(_frozen.Az - Sensors.UncorrectedAzimuth);
         double tilt = _frozen.Alt - Sensors.RawAltitude;
         double roll = Wrap180(_frozen.Roll - Sensors.RawRoll);
@@ -1195,6 +1220,7 @@
 
     private void RecordSightline()
     {
+        if (Places.PhoneReadingRefusal("Not recorded") is { } no) { _toast = no; return; }
         if (Sensors.GyroDrives && !Sensors.UsingGyro)
         {
             _toast = "North is not set yet: anchor the gyro heading first (☉ on an object in the crosshair, or a known bearing).";
@@ -1208,10 +1234,12 @@
         string source = Sensors.UsingGyro && Sensors.GyroAnchor is { } ga
             ? $"phone gyro heading (anchored on {ga.Target}, {HeadingQualityModel.Ago(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - ga.UnixMs)} before)"
             : $"phone sensor (declination {Sensors.MagneticDeclination:F1}°, correction {Sensors.HeadingCorrection:+0.0;−0.0}°)";
-        var m = Measurements.Reduce(Astronomy.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
+        // The real time of the reading, whatever time the view shows (review 3 #1).
+        var m = Measurements.Reduce(SkyTime.Now, Astronomy.Where, Astronomy.Location.Name ?? "", Sensors.Azimuth, Sensors.Altitude,
             Sensors.HeadingSigmaDeg, altErr, source, method: method);
         Log.Add(m);
-        _toast = _photoToast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)";
+        _toast = _photoToast = $"Recorded az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}° → δ {m.DeclinationDeg:+0.0;−0.0}° ({Log.Items.Count} in the log)"
+            + (Astronomy.IsLive ? "" : ", at the time now (not the view's time)");
         _photoFor = Log.Items[^1];
     }
 
@@ -1247,6 +1275,7 @@
     {
         _modeMenu = false;
         _bearing = null;
+        if (Places.PhoneReadingRefusal("No sight taken") is { } no) { _sight = null; _toast = no; return; }
         if (Sensors.GyroWanted) { AnchorOnObject(); return; }
         // The real sky now, whatever time the view shows; the raw readings are frozen at the tap.
         var c = SkyCalibration.Candidates(SkyTime.Now, Astronomy.Where, Sensors.Azimuth, Sensors.Altitude);
@@ -1296,6 +1325,7 @@
     private void ApplySight()
     {
         if (_sight is not { Offsets.Refusal: null } s) return;
+        if (Places.PhoneReadingRefusal("Nothing changed") is { } no) { _sight = null; _toast = no; return; }
         var t = s.Targets[s.Index];
         var o = s.Offsets;
         double was = Sensors.HeadingCorrection;
@@ -1448,6 +1478,7 @@
         Astronomy.Changed -= OnClockChanged;
         PerfLog.Stopping -= OnAppStopping;
         ViewLinkInbox.Arrived -= OnViewLink;
+        Places.ReturnedHome -= OnReturnedHome;
         if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); KeepAwake(false); }
         if (Current == this) Current = null;
         try { await JS.InvokeVoidAsync("AstroTool.sky.dispose"); } catch (JSDisconnectedException) { }

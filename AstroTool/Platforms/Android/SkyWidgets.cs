@@ -18,7 +18,7 @@ namespace AstroTool.Platforms.Android;
 /// 2 × 1): today at the observer's current saved site, computed on the phone with no network by Core's
 /// <see cref="WidgetSnapshots"/> (the same engines as the app) on a background thread with a time limit. When anything
 /// fails the widget says "Open AstroTool" rather than show numbers it is not sure of.
-/// Updates: one inexact, non-waking alarm (<see cref="AlarmType.Rtc"/>) just after the next listed event or local
+/// Updates: one non-waking alarm (<see cref="AlarmType.Rtc"/>, 10-minute window) just after the next listed event or local
 /// midnight, whichever is first (<see cref="WidgetSnapshot.NextRefresh"/>); the refresh button; the app when the site
 /// or night vision changes (<see cref="RequestUpdate"/>); a reboot or app update (BootReceiver); a change of the phone's
 /// time or zone.
@@ -30,6 +30,7 @@ public static class SkyWidgets
     public const string OpenSkyExtra = "astrotool.openSky";
 
     private const int AlarmRequest = 7100, OpenRequest = 7101, RefreshRequest = 7102;
+    private const long AlarmWindowMs = 10 * 60_000;
     private static readonly TimeSpan ComputeLimit = TimeSpan.FromSeconds(8);
     /// <summary>After a failure, try again this much later (the user can also tap refresh).</summary>
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(1);
@@ -184,9 +185,11 @@ public static class SkyWidgets
     private static void ScheduleAlarm(Context ctx, long atUnixMs)
     {
         var am = (AlarmManager)ctx.GetSystemService(Context.AlarmService)!;
-        // Inexact and not waking the phone: the widget only matters when the screen is on, and an alarm due while the
-        // phone sleeps is delivered when it wakes. No exact-alarm permission needed.
-        am.Set(AlarmType.Rtc, Math.Max(atUnixMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000), AlarmIntent(ctx));
+        // Not waking the phone: the widget only matters when the screen is on, and an alarm due while the phone sleeps
+        // is delivered when it wakes. A 10-minute window, not Set, which Android may deliver an hour or more late (the
+        // widget would show yesterday's rows as today's). SetWindow needs no exact-alarm permission.
+        long at = Math.Max(atUnixMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 60_000);
+        am.SetWindow(AlarmType.Rtc, at, AlarmWindowMs, AlarmIntent(ctx));
     }
 
     internal static void CancelAlarm(Context ctx)
@@ -298,8 +301,9 @@ public static class SkyWidgets
         var open = new Intent(ctx, typeof(MainActivity));
         open.SetAction(Intent.ActionMain);
         open.AddCategory(Intent.CategoryLauncher);
-        // Bring the running app forward on its one activity (onNewIntent), or start it.
-        open.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+        // Bring the running app forward (onNewIntent when the sky activity is on top), or start it. Not ClearTop: that
+        // would close the camera or a file picker running above it, losing a photo.
+        open.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         open.PutExtra(OpenSkyExtra, true);
         v.SetOnClickPendingIntent(Resource.Id.widget_root,
             PendingIntent.GetActivity(ctx, OpenRequest, open, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable));

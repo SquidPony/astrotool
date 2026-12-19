@@ -215,7 +215,21 @@ public class LocationService
         _astro.Location = home;
         _astro.Horizon = horizon;
         Changed?.Invoke();
+        ReturnedHome?.Invoke();
     }
+
+    /// <summary>Raised after <see cref="ReturnHome"/> (the sky view offers the live clock again when it is not live).</summary>
+    public event Action? ReturnedHome;
+
+    /// <summary>
+    /// Why a reading from the phone's sensors (a sightline, a sight on the Sun or a star, a horizon match) cannot be
+    /// taken now, or null. The phone measures where she stands, so not while another place is shown (a view link, the
+    /// eclipse tool, "Show in sky"): it would be saved, or the compass corrected, for that place (review 3 #1). Its time
+    /// is always the real time now (<see cref="SkyTime.Now"/>), whatever the clock shows.
+    /// </summary>
+    public string? PhoneReadingRefusal(string what) => IsGuest
+        ? $"{what}: you are viewing {_astro.Location.Name ?? "another place"}, not your own site, and the phone measures where you stand. Go back to {Home?.Name ?? "your site"} first (↩ at the top)."
+        : null;
 
     // ---------- horizon profiles: each saved site keeps its own; other places by position (to ~100 m) ----------
 

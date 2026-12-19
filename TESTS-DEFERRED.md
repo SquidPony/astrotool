@@ -652,6 +652,13 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Set the time to 500 BCE (or 2300 CE) and open Events: no shower lines, and the note "Meteor showers are listed only for 1800–2200 CE…" above the list; with the Meteors chip off the note is hidden. [Tier 2]
 - Settings › Data and accuracy: the Meteor showers paragraph is there and reads correctly. [Tier 2]
 
+### Third review fixes (W31, 2026-12-18; all Core tests pass incl. LinkLayersTests; Windows and Android builds compile; the app was not run: it would use the owner's real data; DECISIONS.md "Third review fixes")
+- Phone: in the sightline panel start a camera capture for a sightline photo (or "📷 Add photo" after ●), press Home, then tap the AstroTool icon: the camera is still open and the photo arrives in the field log. Again, coming back by tapping the widget. Again with the restore and field-data import file pickers. [Tier 3]
+- Phone: tap an `astrotool://sky?…` link in another app with AstroTool closed, then with it open (on Tools, and with the camera open above it): AstroTool comes forward with the Share panel saying "Opened the shared view…"; one AstroTool in Recents and no blank entry; the camera case shows what happens to the capture (expected: not closed). Back, then reopen from Recents: the link is not applied again. [Tier 3]
+- Phone: open a link to another place, enter the live sky, tap ●, ☉ and Match horizon: each says it is refused while viewing another place; tap ↩ at the top: "Back at … The clock still shows …, paused." with Live time, which puts the clock back on live. Then ● records with today's date (Tools › Field log). [Tier 3]
+- Phone or Windows: open a link with `layers=constellations,labels`, turn on the live sky (or change any layer), restart the app: your own layers are back, refraction included. The Share panel and Layers show "Some layers are as in a shared view…"; Keep these layers makes them yours across a restart; My layers puts yours back at once. A link made with refraction off says yours is kept. [Tier 2]
+- Phone: leave the widget overnight: after midnight (within about 10 minutes, screen on) it shows the new day's rows; the header reads "as of <weekday> HH:MM". [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
