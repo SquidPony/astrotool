@@ -1456,3 +1456,5 @@ AVM metadata; web/ has the pages read).
 - Third review (d9e1d9d, docs/research/review3-2026-12-18.md): 4 findings, 2 High from W28 (a view link's paused time and
   visited place feed later phone sightlines/Sun sights; link layers get saved over hers). DO NOT RELEASE until fixed.
   Running: W31 fixes (.claude/worktrees/w31-review3), W30 meteor showers.
+- Merged W30 meteor showers (a2329f5). 1607 tests. Running: W31 review3 fixes, W32 where-visible with extinction
+  (.claude/worktrees/w32-extinction).
