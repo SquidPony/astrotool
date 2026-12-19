@@ -2922,6 +2922,44 @@
             };
         },
         redraw() { S.dirty = true; },
+        // Share this view: the canvas as it is now as PNG bytes (a Uint8Array, a byte[] in .NET), with a caption strip
+        // below it holding `lines` (wrapped to the width; a long link breaks after its & signs). The camera picture
+        // behind the canvas is not in it (only what the canvas draws).
+        async snapshot(lines) {
+            if (!S.canvas) return null;
+            draw();
+            const w = S.canvas.width, h = S.canvas.height;
+            const px = Math.max(12, Math.round(w / 95)), lh = Math.round(px * 1.35), pad = Math.round(px * 0.8);
+            const out = document.createElement('canvas');
+            const c = out.getContext('2d');
+            c.font = px + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+            const maxW = w - 2 * pad, rows = [];
+            for (const line of (lines || [])) {
+                const words = String(line).split(/(?<=[ &])/);
+                let row = '';
+                for (let word of words) {
+                    while (c.measureText(word).width > maxW && word.length > 1) {
+                        // A single run wider than the strip (a link with no &): cut it.
+                        let n = word.length;
+                        while (n > 1 && c.measureText(word.slice(0, n)).width > maxW) n--;
+                        if (row) { rows.push(row.trimEnd()); row = ''; }
+                        rows.push(word.slice(0, n)); word = word.slice(n);
+                    }
+                    if (row && c.measureText(row + word).width > maxW) { rows.push(row.trimEnd()); row = ''; }
+                    row += word;
+                }
+                if (row) rows.push(row.trimEnd());
+            }
+            const strip = rows.length ? rows.length * lh + 2 * pad : 0;
+            out.width = w; out.height = h + strip;
+            c.fillStyle = '#05070d'; c.fillRect(0, 0, w, h + strip);
+            c.drawImage(S.canvas, 0, 0);
+            c.font = px + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+            c.fillStyle = '#e8e6dc'; c.textBaseline = 'top';
+            rows.forEach((r, i) => c.fillText(r, pad, h + pad + i * lh));
+            const blob = await new Promise(res => out.toBlob(res, 'image/png'));
+            return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+        },
         // What the moonlight model is doing (QA): Moon's altitude and phase angle, zenith extinction, and the
         // magnitudes of limit lost at the zenith, 90 degrees from the Moon at 45 degrees up, and 20 degrees from it.
         moonlightState() {

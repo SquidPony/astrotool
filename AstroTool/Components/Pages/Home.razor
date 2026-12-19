@@ -124,6 +124,7 @@
         <div class="panel layers-panel">
             <div class="panel-head"><span>Layers</span><button class="sheet-btn" @onclick="() => _panel = Panel.None">✕</button></div>
             <button class="chip" title="Hide the stars your sky hides, show what binoculars add, fade the names and lines" @onclick="() => _panel = Panel.Seeing">Match my sky · fade names and lines ›</button>
+            <button class="chip" title="A picture of this view with its place, time, direction, ΔT, refraction and horizon written in, the same as text for a figure legend, and a link that opens it again" @onclick="() => _panel = Panel.Share">Share this view (picture, details, link) ›</button>
             <button class="chip" title="Your own declination, azimuth and altitude lines, and bearings to other places" @onclick="() => _panel = Panel.MyLines">My lines: declinations, azimuths, bearings <small>@O.UserLines.Count</small> ›</button>
             <div class="toggles">
                 <label><input type="checkbox" checked="@O.Constellations" @onchange="e => Set(() => O.Constellations = (bool)e.Value!)" /> Constellation lines</label>
@@ -177,6 +178,10 @@
             }
             <a class="chip" href="settings#instruments">Instruments (Settings) ›</a>
         </div>
+    }
+    else if (_panel == Panel.Share)
+    {
+        <ShareViewPanel O="O" Az="_view.Az" Alt="_view.Alt" Fov="_view.Fov" Incoming="_incomingLink" IncomingDone="() => _incomingLink = null" ShowView="ShowSharedView" OnBack="() => _panel = Panel.Layers" OnClose="() => _panel = Panel.None" />
     }
     else if (_panel == Panel.MyLines)
     {
@@ -453,7 +458,7 @@
 </div>
 
 @code {
-    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, Compass, MyLines, Night }
+    private enum Panel { None, Search, Layers, Time, Sightline, Seeing, Targets, Compass, MyLines, Night, Share }
     private Panel _panel;
     private DotNetObjectReference<Home>? _ref;
     private CancellationTokenSource _cts = new();
@@ -499,6 +504,8 @@
             PerfLog.Stopping += OnAppStopping;
             Current = this;
             _ready = true;
+            ViewLinkInbox.Arrived += OnViewLink; // a view link tapped in another app (Android), now or later
+            OnViewLink();
             // The deep-sky list and the fainter stars: once the first frame is on screen, or straight away when an
             // object is to be selected now, since it may be one of them.
             if (!string.IsNullOrEmpty(SelectParam)) { await SendCatalogRest(); await Select(SelectParam, center: true); }
@@ -908,6 +915,25 @@
         await JS.InvokeVoidAsync("AstroTool.sky.setOptions", O);
         await PushFrame();
         StateHasChanged();
+    }
+
+    // Share this view: a link that came from outside opens the Share panel, which shows what it did.
+    private string? _incomingLink;
+    private void OnViewLink() => InvokeAsync(() =>
+    {
+        if (ViewLinkInbox.Take() is not { } link) return;
+        _incomingLink = link;
+        _panel = Panel.Share;
+        StateHasChanged();
+    });
+
+    /// <summary>A view link was opened: leave the live sky (it would turn the view), turn to the link's direction and
+    /// draw its layers (not saved).</summary>
+    private async Task ShowSharedView(double az, double alt, double fov)
+    {
+        if (_ar) await ToggleAr();
+        await SetView(az, alt, fov, 0);
+        await ApplyOptionsUnsaved();
     }
 
     public Task SetView(double az, double alt, double fov, int ms = 600) =>
@@ -1421,6 +1447,7 @@
         _cts.Cancel();
         Astronomy.Changed -= OnClockChanged;
         PerfLog.Stopping -= OnAppStopping;
+        ViewLinkInbox.Arrived -= OnViewLink;
         if (_ar) { Sensors.OnOrientationChanged -= OnAttitude; Sensors.Stop(); KeepAwake(false); }
         if (Current == this) Current = null;
         try { await JS.InvokeVoidAsync("AstroTool.sky.dispose"); } catch (JSDisconnectedException) { }
