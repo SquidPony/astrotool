@@ -37,14 +37,14 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 ## 2026-12-18 afternoon (after the usage-limit reset; owner: "a more measured pace") -- 1-2 workers at a time
 - Merged since morning: W21 geometry, W22 widget, W23 fixes, W24 altitude graph, W25 dT areas, W26 device-bound
   backup rules, W27 deposit bundle. 1.26.0 at 165c5b2, 1537 tests, APK built (not on the phone: unreachable).
-- Running: W28 share a view as image/link (.claude/worktrees/w28-share).
+- Merged: W28 share a view, W29 comfort settings. Running: third review (W22-W28), W30 meteor showers.
 
 ### Next (in order)
 1. [W29] Comfort settings: text size (whole app), colour-blind-safe line colours, adjustable live-sky steadiness
    (smoothing + dead band). (Sun-shot reduction already exists: InstrumentReduction.cs, W9.)
 2. Third review of W22-W27 (resume agent a2f0dc714b4eea330) once W28 lands.
 5. Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
-6. Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
+6. (running, W30) Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
 7. Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
 8. Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
 9. First visibility with extinction for any star/latitude (extend the heliacal Schaefer code).

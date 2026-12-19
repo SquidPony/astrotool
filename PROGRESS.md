@@ -1450,3 +1450,6 @@ AVM metadata; web/ has the pages read).
   APK built. Weekly usage limit hit mid-round; after the reset the owner asked for a more measured pace (1-2 workers).
   Running: W28 share a view (.claude/worktrees/w28-share, resumed), W29 comfort settings: text size, colour-blind
   lines, steadiness (.claude/worktrees/w29-comfort). Queue: .planning/next-queue.md (afternoon section).
+- Merged W28 share a view (2c34a3c; MainActivity now SingleTask for astrotool:// links: check widget/share/photo/picker
+  return on the phone) and W29 comfort settings (c1bb5b3). 1592 tests; Windows + Android compile.
+  Running: third review of W22-W28 (writes docs/research/review3-2026-12-18.md), W30 meteor showers (.claude/worktrees/w30-meteors).
