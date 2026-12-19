@@ -3549,3 +3549,40 @@ phone's correction and be labelled Sun-calibrated. Android's backup stays on (it
   backups) can also carry the file. Settings › Live sky › Reset corrections clears them. Owner question below.
 - **Owner question (default applied):** photos stay out of Google's cloud backup so the field log keeps backing up;
   say if you would rather include them and accept that the whole app backup stops once they pass 25 MB.
+
+## 2026-12-18 Share this view (W28; Stellarium issue #4888 asks for screenshot metadata)
+
+- **Where.** Sky view › Layers › "Share this view (picture, details, link) ›" opens one small panel
+  (`Components/Sky/ShareViewPanel.razor`): Share picture, Copy view details, Copy view link, and a field to paste a link
+  and open it (the way in on Windows, and on a phone when a mail app does not make the link tappable). Logic in Core:
+  `ViewLink`, `ViewCaption`, `PngText` (ShareViewTests).
+- **Picture.** The sky canvas as drawn (device pixels) with a dark strip below holding the caption lines and the link,
+  drawn by sky.js `snapshot`; the camera image behind the canvas is not in it. The same facts go into PNG text chunks
+  after IHDR: the standard keywords Title, Description (the legend text), Software, then `AstroTool.*` fields with plain
+  invariant values (ISO UT with its calendar, JD UT, local time and zone label, az/alt/fov, ΔT model, value and σ, refraction,
+  horizon, link). Latin-1 values go in tEXt (what most readers show); values Latin-1 cannot hold (Δ, −, Greek place names)
+  go in uncompressed iTXt (UTF-8). Written by `astrotool-export-sky-view.png` (new export kind png, image/png).
+- **Caption.** Place, coordinates (5 decimals, N/S E/W), height; local date and time with the zone label (LMT for
+  historical dates), UT, JD; BCE years as the historical year with the astronomical year beside it; the calendar of the
+  date and the convention (Julian before 15 Oct 1582 for Auto); az, alt, field width; ΔT and its σ (the cautious σ,
+  as the details sheet shows) with the model; refraction (Saemundsson 1986 standard atmosphere, Bennett inverse below −1°,
+  or none); horizon source (or level, or "source not stated"); app version.
+- **Link.** `astrotool://sky?v=1&lat&lon&h&name&t&tcal&az&alt&fov&layers&grid&dt`. Time as ISO UT with an astronomical year
+  in the calendar of that date and `tcal` naming it (so a reader never has to guess Julian or Gregorian); `t=JD…` is read too.
+  `layers` lists the layers that are on (every other listed layer off). Reading is strict: out-of-range values, non-numbers
+  (NaN, hex, a decimal comma), a field twice, lat without lon, a day that does not exist refuse the whole link with the
+  reason, and nothing changes. Unknown fields, layer names, grids and ΔT codes are left out with a note. What the link
+  leaves out is kept from the view on screen; a place without a height is at 0 m.
+- **Opening a link never changes her saved sites**: a place other than the one on screen is a guest visit (the eclipse
+  tool's way, "↩ my site" at the top). The link carries no time zone, so the visit keeps local mean time; UT is exact.
+  Time is set and paused. Layers are drawn but not saved (her own come back at the next start unless she changes one).
+  The ΔT model is not switched (it is a setting that moves alerts too): the panel says when the link was made with the
+  other model. The live sky is turned off so the view stays where the link points.
+- **Android.** An `IntentFilter` attribute on MainActivity (VIEW, DEFAULT + BROWSABLE, scheme astrotool, host sky); no
+  edit to AndroidManifest.xml. MainActivity is now `LaunchMode.SingleTask` so a link tapped in another app reaches the
+  running app's OnNewIntent instead of starting a second copy inside that app's task. A start from Recents
+  (LaunchedFromHistory) or a recreated activity does not apply the link again. The link goes through `ViewLinkInbox` and
+  `LaunchRequest.Open("sky")`, as the widget does; the sky view opens the Share panel, which shows what it did.
+- **Not done (kept tight):** no time-zone field in the link, no reading of a shared PNG back into a view (the PNG holds
+  the link, so pasting the Description works), no https form of the link (web pages and some chat apps do not make
+  custom schemes tappable).

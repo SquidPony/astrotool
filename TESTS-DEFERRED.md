@@ -629,6 +629,17 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Android build compiles with the deposit bundle (FieldLogTransfer, SurveySetsPanel, SightlinePhotoService.ExportDepositAsync). [Tier 3]
 - On the phone: Field log › Deposit bundle › Export opens the share sheet with `astrotool-export-field-data-deposit.zip`; with 30 or more photos it takes no more than a few seconds and the UI stays responsive; save it to Drive and unzip on a PC: `sha256sum -c checksums.sha256` all OK, the photos byte-identical to the app's copies. [Tier 3]
 
+### Share this view (W28, 2026-12-18; ShareViewTests pass; Windows and Android builds compile; the app was not run: it would use the owner's real data; DECISIONS.md "Share this view")
+- Sky view › Layers › "Share this view ›": the panel opens with Share picture, Copy view details, Copy view link and the paste field; ‹ goes back to Layers, ✕ closes. [Tier 2]
+- Windows: Share picture saves `astrotool-export-sky-view.png` in the app cache and says where; "Show the picture in its folder" opens Explorer on it. The picture is the sky as on screen with a dark strip below holding five caption lines and the view link (wrapped after & signs), legible at 100 % zoom; nothing is cut off at the right edge. [Tier 2]
+- Open that PNG in a tool that lists text chunks (exiftool, `pngcheck -t`, or Python `PIL.Image.open(p).text`): Title, Description (the legend text), Software, AstroTool.* fields (lat_deg, lon_deg, ut, jd_ut, az_deg, delta_t_s …, link); the ΔT key is an iTXt chunk and reads with its Δ; `pngcheck` reports no CRC errors. [Tier 2]
+- Copy view details, paste into a text editor: five lines and "View link: astrotool://sky?v=1&…"; for a date in 2500 BCE the second line says "2500 BCE (astronomical year −2499), Julian calendar" with LMT and UT. [Tier 2]
+- Paste field: paste the copied link (or the whole details block) after moving time and place, press Open: the sky goes back to the place (as a visit: "Viewing from … · ↩ my site" at the top; Settings › Saved sites unchanged), the time (paused), the direction and field, and the layers; the panel says what it did. A link with lat=95 is refused with a reason and nothing changes. Restart the app: your own layers are back. [Tier 2]
+- Phone: Share picture opens the share sheet with the PNG; send it to yourself (e-mail or Drive, not a messenger that re-encodes) and check the text chunks survive. In camera mode the picture shows the sky drawing only, not the camera image. [Tier 3]
+- Phone: tap an `astrotool://sky?…` link in an e-mail or a note (Gmail and Keep make the scheme tappable only in some versions; else paste it in the panel) with the app closed, then with the app open on Tools: AstroTool comes forward (one copy of the app in Recents, not a second one inside the mail app), shows the sky with the Share panel saying "Opened the shared view…". Back from the app, then reopen it from Recents: the link is not applied a second time. [Tier 3]
+- Phone, live sky on: opening a link leaves the live sky so the view stays where the link points. [Tier 3]
+- Phone: the home-screen widget still opens the sky view (the activity is now singleTask), and the share sheet, photo capture and file picker still return to the app. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
