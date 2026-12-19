@@ -118,6 +118,8 @@ public static class BackupKeys
         ["sensor.headingCorrectionOrigin"] = PrefKind.String,
         ["sensor.tiltCorrectionOrigin"] = PrefKind.String,
         ["sensor.liveMode"] = PrefKind.String,
+        ["guide.toleranceDeg"] = PrefKind.Double, // on-target cue (W33)
+        ["guide.voice"] = PrefKind.Bool,
         ["sensor.startLive"] = PrefKind.Bool,
         ["sensor.cameraOn"] = PrefKind.Bool,
         ["sensor.calibration"] = PrefKind.String,

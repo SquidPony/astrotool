@@ -3721,3 +3721,33 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   altitude, the k spread moves it the right way), Polaris (no limit on its own side), a V 6 star on the equator (band
   closes in from both sides), a V 8 star (seen nowhere, finite zenith margin), and the needed altitude rising
   monotonically with magnitude (V −1 to 6: 1.2° to 17°) and with k (0.12 to 0.7: 0.2° to 8.2° for V 2.5).
+
+## 2026-12-18 On-target cue (W33)
+- **What.** While the live sky follows the phone, she can be guided to a target: "Guide me here" in the details sheet (the
+  selected object) or "Guide me there" in the sightline panel, beside "Look there" (its typed true azimuth and altitude,
+  so no new form). Either starts the live sky if it is off. A small box just below the crosshair says which way to turn
+  ("3.2° left, 1.0° up", with an arrow) and turns green with "● On target" on arrival, when the phone gives one short
+  buzz (70 ms). The box carries the tolerance (0.5°, 1° default, 2°), a Voice switch (default off) and Stop; leaving the
+  live sky also stops it. Core `OnTargetCue`, `TargetOffset`, `GuideTarget`; app `GuideCue.razor`.
+- **On target** is the great-circle separation of the view centre (the phone's corrected true azimuth and apparent
+  altitude, the same values that drive the view) from the target, within the tolerance. **Hysteresis:** off again only
+  beyond 1.5 × the tolerance; leaving and coming back re-arms the buzz. Changing the tolerance, a new target, or the phone
+  laid flat re-arms it too.
+- **Left/right is the azimuth turn**, wrapped to ±180° (what she turns her body through, as a compass reads), not the
+  angle on the sky; the arrow uses the turn × cos(altitude) so it points the way the sky looks. Roll is ignored (the phone
+  held upright). Near the zenith the azimuth turn grows large and means little; the separation test is unaffected.
+- **Chart modes** (flat on a table or overhead) have no view centre: the box says "Hold the phone up to aim at …" and the
+  cue waits. While Match horizon freezes the view the cue is not fed (it keeps its last state).
+- **An object's position** is refreshed every 2 s at the sky's displayed time (the same time the live sky draws), so with
+  a paused or shifted clock it guides to where the sky shows the object, not where it is now. The sheet closes on "Guide
+  me here" so the sky and the box are not covered; the box names the target.
+- **Voice** says "On target. Azimuth 123.4, altitude 2.1": the target's position, not the phone's reading (the phone is
+  only within the tolerance and the compass error). Tolerance and Voice are remembered (Preferences `guide.toleranceDeg`,
+  `guide.voice`, both in the backup like the other sightline-panel memory).
+- **Platforms.** The buzz only on Android and only when `Vibration.Default.IsSupported`; Windows skips it (any error is
+  logged, never shown). Android manifest: `VIBRATE` added (it was missing) and a `TTS_SERVICE` intent query, which
+  Android 11+ needs for `TextToSpeech`.
+- **Visiting another place:** the cue records nothing, so it runs during a visit (the PhoneReadingRefusal rule is for
+  recordings only).
+- **Re-render cost:** the box is its own component fed from the 50 Hz sensor path; it re-renders at once on a change of
+  state and at most about five times a second for the numbers, so the sky page is not redrawn per reading.

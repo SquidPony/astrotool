@@ -86,6 +86,10 @@
             <button class="btn-astro" title="The saved profile's altitude at this azimuth and, where its source states one, its ±; they follow the azimuth until you type an altitude or ±" @onclick="() => UseHorizon(hp)">Horizon altitude here</button>
         }
         <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((TrueAz, Alt))">Look there</button>
+        @if (CanGuide)
+        {
+            <button class="btn-astro" title="Live sky: say which way to turn to this azimuth and altitude, and buzz when the crosshair is on it" @onclick="() => OnGuide.InvokeAsync((TrueAz, Alt))">Guide me there</button>
+        }
         <button class="btn-astro" @onclick="Save">Save to log</button>
         <button class="btn-astro" title="Theodolite, total station or sighting compass: orient the horizontal circle by Sun sights and get true azimuths of the targets" @onclick="() => _instrumentOpen = !_instrumentOpen">@(_instrumentOpen ? "Close instrument readings" : "Reduce instrument readings…")</button>
         <button class="btn-astro" title="The azimuth (and, with heights, the altitude) from the observer's point to the foresight's: two GNSS fixes, saved sites or typed coordinates, with the ± from their accuracies" @onclick="() => _pointsOpen = !_pointsOpen">@(_pointsOpen ? "Close two points" : "From two points…")</button>
@@ -194,6 +198,9 @@
     [Parameter] public bool Live { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<(double Az, double Alt)> OnShow { get; set; }
+    /// <summary>The live sky can run here: offer "Guide me there" (the on-target cue to this azimuth and altitude).</summary>
+    [Parameter] public bool CanGuide { get; set; }
+    [Parameter] public EventCallback<(double Az, double Alt)> OnGuide { get; set; }
 
     private double Az = 90, Alt = 0.5, AzErr = 0.5, AltErr = 0.2;
     private double? Pressure, Temperature;

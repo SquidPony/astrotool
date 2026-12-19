@@ -664,6 +664,15 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Pick a faint star handed over from the sky view (Tycho-2, V about 8): the line says it is too faint for the naked eye from anywhere and by how many magnitudes at the zenith; no NaN. Pick M31: the Assumptions add the point-of-light caveat. A deep-sky object with no magnitude shows "No magnitude listed…". [Tier 2]
 - On a narrow phone the new lines wrap under the Boundaries column without widening the card. [Tier 3]
 
+### On-target cue (W33, 2026-12-18; OnTargetTests and the Core suite pass; Windows and Android builds compile; the app was not run: it would use the owner's real data; DECISIONS.md "On-target cue (W33)")
+- Phone, live sky held up: tap a bright star › details sheet › "Guide me here": the sheet closes, a box below the crosshair reads e.g. "↑ 3.2° left, 1.0° up to Vega" with the arrow pointing the way to turn; turning that way shrinks the numbers. [Tier 3]
+- Phone: bring the star into the crosshair: one short buzz and the box turns green "● On target"; hold it there, wobbling at the edge: no second buzz; move well off (more than 1.5°) and back: it buzzes again. Try 0.5° and 2°: the radius changes and the choice is remembered after a restart. [Tier 3]
+- Phone: Voice on: on arrival it says "On target. Azimuth …, altitude …" once, short; Voice off is silent; Stop mid-sentence stops guiding. Check also with no speech engine installed (nothing breaks, nothing shown). [Tier 3]
+- Phone: sightline panel, type azimuth 270, altitude 0, "Guide me there" (live sky off): the live sky starts and guides to "az 270.0°, alt 0.0°"; across north (target 2°, phone at 358°) it says "4.0° right", not 356° left. [Tier 3]
+- Phone: lay the phone flat (table chart): the box says "Hold the phone up to aim at …"; pick it up: guiding resumes (and buzzes if already on target). Turn the live sky off: the box goes; turn it on again: no box. [Tier 3]
+- Phone, while visiting another place (a link): the cue still works; ● and ☉ are still refused. [Tier 3]
+- Windows (no live sky without sensors): the details sheet and sightline panel show no "Guide me" buttons; on a Windows device with sensors, arrival shows the green mark with no buzz and no error. [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
