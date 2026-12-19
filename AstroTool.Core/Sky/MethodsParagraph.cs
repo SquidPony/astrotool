@@ -79,9 +79,10 @@ public static class MethodsParagraph
     /// The paragraph for a survey set: the set's name and its inclusion rules with when they were written relative to the
     /// first sightline (wall-clock times, UTC), any later amendment (when, and after how many sightlines), then the
     /// paragraph for every member (excluded ones were measured the same way), then the counts and each exclusion's
-    /// reason, and whether the set is closed. Empty rule fields are "not recorded".
+    /// reason, and whether the set is closed. Empty rule fields are "not recorded". With <paramref name="statistics"/>, its
+    /// methods and results sentences (<see cref="OrientationStats.MethodsText"/>) come last.
     /// </summary>
-    public static string Write(SurveySetView v, string? appVersion, DeltaTModel deltaT)
+    public static string Write(SurveySetView v, string? appVersion, DeltaTModel deltaT, OrientationReport? statistics = null)
     {
         var set = v.Set;
         var s = new List<string>();
@@ -132,6 +133,7 @@ public static class MethodsParagraph
         int back = SurveySets.Reversals(set);
         if (back > 0) s.Add($"{Cap(Count(back, "exclusion"))} {(back == 1 ? "was" : "were")} later taken back; the set's record keeps {(back == 1 ? "it" : "them")}.");
         s.Add(set.ClosedUtc is { } c ? $"The set was closed on {SurveySets.Utc(c)}." : "The set was still open when this paragraph was written.");
+        if (statistics is { } st && st.Azimuth.N > 0) s.Add(OrientationStats.MethodsText(st));
         return string.Join(" ", s);
     }
 
