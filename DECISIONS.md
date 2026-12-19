@@ -3616,3 +3616,35 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   exactly. The dead band is applied separately to the view direction and the screen's up vector, so the display can
   lag a slow turn by up to 0.3° until it adds up. The setting is cached in a static field (the sensor callbacks run
   many times a second) and read again after a restore.
+
+## 2026-12-18 Third review fixes (W31; docs/research/review3-2026-12-18.md)
+
+- **Phone readings while another place is shown: refused, not re-placed.** A sightline from the sensors (● and the
+  sightline panel's "Use view centre" in the live sky), a sight on the Sun or a star (☉, compass or gyro) and Match
+  horizon are refused while a guest place is shown (view link, eclipse tool, altitude graph "Show in sky"), with the
+  way back named. Recording at her own site instead was considered, but the panel's shown results are for the
+  visited place, and her saved site is not necessarily where she stands; a refusal with ↩ beside it cannot save
+  anything wrong. The check is at the point of recording (`LocationService.PhoneReadingRefusal`), so every way into
+  a visit is covered. Tour visits (`Visit`, not a guest) are not covered: a tour is short and restores the place.
+- **A phone reading's time is `SkyTime.Now`**, never the view's clock; ● says "at the time now (not the view's
+  time)" when the clock is not live. Typed and instrument readings keep the view's time, as before (she sets it).
+- **The live sky's magnetic declination is for her own site** (`Places.OwnSite`), not a visited place.
+- **Back home offers Live time** whenever the clock is not live after ↩ (not only after a link): a toast with a
+  button, not forced, since she may want that time at her own site. Settings' "back home" does not show it (the sky
+  view is not open there).
+- **A link's layers are for that view only.** `SkySettings.ShowLayers` records her own value of each layer and the
+  grid the link changes; every save writes her own for each one she has not changed since (one she changes is hers).
+  So turning on the live sky (crosshair, save) or any setting no longer saves the link's set. "Keep these layers"
+  saves them; "My layers" puts hers back; the next start shows hers. A save copies the options (JSON) rather than
+  swapping values in place, so the screen keeps the link's view.
+- **Refraction never comes from a link** (`ViewLink.KeptLayer`): her setting stays, and the panel says when the link
+  was made with the other one.
+- **Links through `LinkActivity`.** MainActivity is back to the default launch mode; a no-history,
+  excluded-from-Recents, `Theme.NoDisplay` activity with an empty task affinity holds the `astrotool://sky` filter and
+  forwards the link (VIEW with the same data) to MainActivity with NewTask | ReorderToFront | SingleTop, then
+  finishes. MainActivity's existing OnCreate/OnNewIntent path puts it in `ViewLinkInbox`. The widget's intent drops
+  ClearTop (NewTask | SingleTop). A link that arrives while the camera is above MainActivity reorders MainActivity in
+  front of it rather than closing it; what MAUI does with that capture is a phone check.
+- **Widget freshness:** `SetWindow(Rtc, at, 10 min)` (no exact-alarm permission) and "as of Fri 14:05". The day
+  number was left out: the header is one line beside the site name and the refresh button. No screen-on redraw
+  (that needs a running receiver).
