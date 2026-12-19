@@ -1453,3 +1453,6 @@ AVM metadata; web/ has the pages read).
 - Merged W28 share a view (2c34a3c; MainActivity now SingleTask for astrotool:// links: check widget/share/photo/picker
   return on the phone) and W29 comfort settings (c1bb5b3). 1592 tests; Windows + Android compile.
   Running: third review of W22-W28 (writes docs/research/review3-2026-12-18.md), W30 meteor showers (.claude/worktrees/w30-meteors).
+- Third review (d9e1d9d, docs/research/review3-2026-12-18.md): 4 findings, 2 High from W28 (a view link's paused time and
+  visited place feed later phone sightlines/Sun sights; link layers get saved over hers). DO NOT RELEASE until fixed.
+  Running: W31 fixes (.claude/worktrees/w31-review3), W30 meteor showers.
