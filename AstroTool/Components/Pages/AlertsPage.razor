@@ -57,6 +57,11 @@
         </select>
     </div>
 
+    @if (_shown.Contains(SkyEventCategory.Meteors) && _meteorNote is { } meteorNote)
+    {
+        <div class="note-dim">@meteorNote</div>
+    }
+
     @foreach (var day in _events.Where(e => _shown.Contains(e.Category)).GroupBy(e => DayKey(_clock.Local(e.Time))))
     {
         <div class="day-head">@DayTitle(_clock.Local(day.First().Time))</div>
@@ -69,7 +74,7 @@
                     <div class="ev-title">@e.Title</div>
                     @if (!string.IsNullOrEmpty(e.Detail)) { <div class="ev-detail">@e.Detail</div> }
                 </div>
-                <button class="ev-go" title="See the sky at this moment" @onclick="() => ShowInSky(e)">Sky ›</button>
+                <button class="ev-go" title="@(e.SeeAt is null ? "See the sky at this moment" : "See the sky before dawn")" @onclick="() => ShowInSky(e)">Sky ›</button>
             </div>
         }
     }
@@ -83,6 +88,7 @@
     private List<SkyEvent> _events = new();
     private int _days = 7;
     private SkyTime _now;
+    private string? _meteorNote;
     private ObserverClock _clock = new(null, 0);
     private static HashSet<SkyEventCategory> _shown = new(Enum.GetValues<SkyEventCategory>());
 
@@ -96,6 +102,7 @@
         var from = _clock.FromLocal(_clock.Local(_now) with { Hour = 0, Minute = 0, Second = 0 });
         _events = _days <= 7 ? Astronomy.GetUpcomingEvents(_days).Where(e => e.Time >= from && e.Time <= from.AddDays(_days)).ToList()
                              : EventEngine.Find(from, from.AddDays(_days), Astronomy.Where, includePlanets: true);
+        _meteorNote = MeteorShowers.NotModelledNote(from, from.AddDays(_days));
     }
 
     private static (int, int, int) DayKey(CalendarDate d) => (d.Year, d.Month, d.Day);
@@ -121,9 +128,9 @@
     private void ShowInSky(SkyEvent e)
     {
         Astronomy.StopRange();
-        Astronomy.SetSimulatedTime(e.Time);
+        Astronomy.SetSimulatedTime(e.SeeAt ?? e.Time);
         Astronomy.SetRate(0);
-        Nav.NavigateTo("/?select=" + Uri.EscapeDataString(e.BodyId));
+        Nav.NavigateTo(string.IsNullOrEmpty(e.BodyId) ? "/" : "/?select=" + Uri.EscapeDataString(e.BodyId));
     }
 
     private static string CatName(SkyEventCategory c) => c switch
@@ -132,6 +139,7 @@
         SkyEventCategory.Planet => "Planets",
         SkyEventCategory.Eclipse => "Eclipses",
         SkyEventCategory.Season => "Seasons",
+        SkyEventCategory.Meteors => "Meteors",
         _ => c.ToString(),
     };
 
@@ -147,6 +155,7 @@
         SkyEventCategory.Planet => "●",
         SkyEventCategory.Eclipse => "◑",
         SkyEventCategory.Season => "✶",
+        SkyEventCategory.Meteors => "☄",
         _ => "·",
     };
 }
