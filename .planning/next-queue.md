@@ -40,11 +40,9 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 - Running: W28 share a view as image/link (.claude/worktrees/w28-share).
 
 ### Next (in order)
-1. [W29] Theodolite / total-station Sun-shot reduction: time + horizontal circle to Sun limb/centre and to target
-   -> true azimuth of target with +-; several shots averaged; goes into the field log as the instrument method.
+1. [W29] Comfort settings: text size (whole app), colour-blind-safe line colours, adjustable live-sky steadiness
+   (smoothing + dead band). (Sun-shot reduction already exists: InstrumentReduction.cs, W9.)
 2. Third review of W22-W27 (resume agent a2f0dc714b4eea330) once W28 lands.
-3. Adjustable steadiness: smoothing strength + dead band setting for the live sky (SensorService k=0.35 fixed today).
-4. Text size setting (whole app) and colour-blind-safe line colours.
 5. Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
 6. Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
 7. Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
