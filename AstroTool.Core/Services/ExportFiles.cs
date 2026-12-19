@@ -24,6 +24,8 @@ public static class ExportFiles
         // Kept copies shared as they are (Settings › Backup › Kept copies, review 2 #5).
         ["txt"] = "text/plain",
         ["json"] = "application/json",
+        // A shared sky view: the picture with its caption and text chunks (Layers › Share this view).
+        ["png"] = "image/png",
     };
 
     /// <summary>The fixed file name for a kind, e.g. "astrotool-export-field-data.kml".</summary>
