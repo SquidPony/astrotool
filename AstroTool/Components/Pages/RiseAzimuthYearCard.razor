@@ -1,0 +1,347 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Services
+@implements IDisposable
+@inject AstronomyService Astronomy
+@inject SkySettings Settings
+@inject MeasurementStore Log
+
+@* Sunrise and sunset azimuth against the date through one year at the current site, over its skyline, with the
+   solstices, equinoxes and cross-quarters, the lunar standstill limits and her own lines (AstroTool.Core/Sky/RiseAzimuthYear.cs). *@
+<section class="card" id="rise-azimuth-year">
+    <div class="card-title">Sunrise and sunset azimuth through the year</div>
+    <p class="note-dim">Where the Sun rises and sets on each day of a year at @SiteName, @(Astronomy.Horizon != null ? "over this site's saved skyline" : "over a level horizon (no skyline saved for this site)"),
+        against the date. Solstices, equinoxes and cross-quarters are marked on the date axis; your lines and the saved
+        sightlines at this site are drawn across, so you can read on which dates the Sun stands on them. Any era. Tap a graph to read a day.</p>
+
+    <div class="row ag-chips">
+        <button class="chip" @onclick="() => StepYear(-1)" aria-label="One year earlier">‹</button>
+        <label class="check">Year <input class="astro-input" type="number" step="1" style="width:6.5em" value="@_year.ToString(Inv)" @onchange="SetYear" aria-label="Year (astronomical: 0 = 1 BCE)" /></label>
+        <button class="chip" @onclick="() => StepYear(1)" aria-label="One year later">›</button>
+        <button class="chip" @onclick="SkyYear" title="The sky view's year">Sky's year</button>
+        <small class="note-dim">@AstroCalendar.YearText(_year)</small>
+    </div>
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 9em" value="@_limb" @onchange="SetLimb" aria-label="Part of the Sun on the horizon" title="The part of the disc that meets the horizon">
+            <option value="@LimbChoice.UpperLimb">upper limb (first gleam)</option>
+            <option value="@LimbChoice.Centre">centre</option>
+            <option value="@LimbChoice.LowerLimb">lower limb (whole disc)</option>
+        </select>
+        <label class="check"><input type="checkbox" checked="@_moon" @onchange="e => { _moon = (bool)e.Value!; Rescale(); }" /> Moon's standstill limits</label>
+        <label class="check"><input type="checkbox" checked="@_lines" @onchange="e => { _lines = (bool)e.Value!; Marks(); Rescale(); }" /> My lines and sightlines</label>
+    </div>
+
+    @if (_error != null) { <div class="note err">@_error</div> }
+    @if (_busy) { <div class="note-dim">Computing…</div> }
+
+    @if (_result is { } y)
+    {
+        <div class="ag-title">@SiteName · @AstroCalendar.YearText(y.Year) · @CalName calendar</div>
+        @foreach (bool rising in new[] { true, false })
+        {
+            bool r = rising;
+            var (lo, hi) = r ? _rise : _set;
+            <div class="ra-panel-title">@(r ? "Sunrise (east)" : "Sunset (west)")</div>
+            <svg class="ag-chart ra-chart" viewBox="0 0 @W @H" role="img" aria-label="@ChartLabel(y, r)">
+                @Panel(y, r, lo, hi)
+                @if (_sel is int si && si < y.Days.Count)
+                {
+                    string x = Xv(y, si + 0.5).ToString("0.##", Inv);
+                    <line x1="@x" x2="@x" y1="@Top" y2="@(H - Bottom)" stroke="#ffffff" stroke-width="0.8" stroke-dasharray="2 2" />
+                    @if ((r ? y.Days[si].RiseAzDeg : y.Days[si].SetAzDeg) is { } az)
+                    {
+                        <circle cx="@x" cy="@Yv(az, lo, hi).ToString("0.##", Inv)" r="3" fill="#ffffff" />
+                    }
+                }
+                @{
+                    int cols = Math.Max(1, (y.Days.Count + 1) / 2);
+                    double cw = (W - Left - Right) / (double)cols;
+                }
+                @for (int c = 0; c < cols; c++)
+                {
+                    int ix = Math.Min(y.Days.Count - 1, c * 2);
+                    <rect x="@((Left + c * cw).ToString("0.##", Inv))" y="0" width="@((cw + 0.2).ToString("0.##", Inv))" height="@H" fill="transparent" style="cursor:crosshair" @onclick="() => Select(ix)" />
+                }
+            </svg>
+        }
+        <div class="ag-legend">
+            <span><i style="background:#ffe08a"></i>Sun's @EphemerisTable.LimbText(y.Limb) @(y.HasSkyline ? "on the skyline" : "on a level horizon")</span>
+            <span><i style="background:#8fa6c6"></i>solstice, equinox, cross-quarter (XQ)</span>
+            @if (_moon) { <span><i style="background:rgba(200,200,230,0.45);height:8px"></i>Moon's standstill limits ± 0.15°</span> }
+        </div>
+        @if (_sel is int sj && sj < y.Days.Count)
+        {
+            var d = y.Days[sj];
+            <div class="ag-readout">
+                <button class="chip" @onclick="() => Select(sj - 1)" aria-label="Day before">◀</button>
+                <div class="ag-read">
+                    <b>@TimeText.DateLine(d.Date)</b> <small>day @((d.Index + 1).ToString(Inv))</small><br />
+                    sunrise az <b>@AzText(d.RiseAzDeg)</b> <small>(δ @Signed(d.RiseDecDeg, "0.00")°@(d.RiseTime is { } rt ? " at " + TimeOf(rt) : " at noon: no level sunrise"))</small><br />
+                    sunset az <b>@AzText(d.SetAzDeg)</b> <small>(δ @Signed(d.SetDecDeg, "0.00")°@(d.SetTime is { } st ? " at " + TimeOf(st) : " at noon: no level sunset"))</small>
+                </div>
+                <button class="chip" @onclick="() => Select(sj + 1)" aria-label="Day after">▶</button>
+            </div>
+        }
+        else
+        {
+            <div class="note-dim">Tap a graph to read a day's azimuths.</div>
+        }
+
+        @if (_lines)
+        {
+            @if (_marks.Count == 0)
+            {
+                <div class="note-dim">No azimuth lines here yet: add one under Layers › My lines, or save a sightline at this site (within @SavedSites.GpsNearSiteM.ToString("0", Inv) m).</div>
+            }
+            @foreach (var m in _marks)
+            {
+                var cs = RiseAzimuthYear.Crossings(y, m.AzDeg, m.Rising);
+                <div class="ra-mark"><i style="background:@m.Color"></i><b>@m.Label</b> <small>@m.Source · az @m.AzDeg.ToString("0.00", Inv)°</small>:
+                    @if (cs.Count > 0) { <span>@(m.Rising ? "sunrise" : "sunset") there on @string.Join(", ", cs.Select(c => RiseAzimuthYear.DateText(c.Local)))</span> }
+                    else { <span class="note-dim">the Sun never @(m.Rising ? "rises" : "sets") there this year</span> }
+                </div>
+            }
+        }
+        @if (_moon)
+        {
+            <div class="note-dim">Moon's centre at the mean standstill limits, δ = ±(ε ± i) with ε = @y.ObliquityDeg.ToString("0.000", Inv)°:
+                @string.Join("; ", y.MoonBands.Select(b => $"{b.Name} rises {Band(b.RiseLoDeg, b.RiseHiDeg)}, sets {Band(b.SetLoDeg, b.SetHiDeg)}")).
+                The Moon's own swing through the 18.6-year cycle is a different figure.</div>
+        }
+
+        <div class="row ag-chips">
+            <button class="btn-astro primary" @onclick="ExportCsv" disabled="@_busy">Share CSV</button>
+            @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+        </div>
+        @if (_csvMsg != null) { <div class="note @(_csvErr ? "err" : "")">@_csvMsg</div> }
+
+        <details class="wv-method">
+            <summary class="note-dim">Method and conventions</summary>
+            <p class="note-dim">One point per local calendar day of @AstroCalendar.YearText(y.Year) (@y.Days.Count days, @CalName calendar; days from
+                local midnight, @Astronomy.Clock.Offset(y.Days[0].Midnight).Label). The Sun's apparent geocentric declination is taken at that
+                day's sunrise (sunset) over a level horizon by the app's event convention, or at local noon when there is none; the azimuth is
+                where its @EphemerisTable.LimbText(y.Limb) (mean semi-diameter 16′) with that declination meets @(y.HasSkyline ? "the saved skyline (its stored apparent altitudes)" : "a level horizon at 0°"),
+                with Bennett's refraction for 1010 hPa and 10 °C (the same reduction as the sightline panel and the archaeo lines). Gaps: the Sun
+                does not rise (set) there that day. Markers: the Sun's apparent longitude at 0°, 45° … 315° (cross-quarters halfway in
+                longitude, not in time). Lines: My lines (azimuth lines, bearings, qiblas, and declination circles where they rise and set) and
+                the saved sightlines within @SavedSites.GpsNearSiteM.ToString("0", Inv) m of this site; dates are where the daily curve passes
+                them. ΔT (@DeltaT.ShortName(y.DeltaTModel), ± @y.DeltaTSigmaSeconds.ToString("0", Inv) s) only moves the sunrise times. The CSV header states all of this.</p>
+        </details>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const double W = 360, H = 170, Left = 30, Right = 6, Top = 12, Bottom = 18;
+    private static readonly string[] SightlineColours = { "#ff8a65", "#c6f06a", "#6cc4ff", "#b48cff", "#4fe0b6", "#f4f4f4" };
+
+    private int _year;
+    private LimbChoice _limb = LimbChoice.UpperLimb;
+    private bool _moon = true, _lines = true, _busy, _csvErr;
+    private RiseAzimuthYearResult? _result;
+    private List<AzimuthMark> _marks = new();
+    private (double Lo, double Hi) _rise = (40, 140), _set = (220, 320);
+    private int? _sel;
+    private string? _error, _csvMsg;
+    private List<string>? _saved;
+    private CancellationTokenSource? _cts;
+
+    private ObserverClock Clock => Astronomy.Clock;
+    private string SiteName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "this site" : Astronomy.Location.Name!;
+    private string CalName => Clock.Calendar switch { CalendarKind.Julian => "Julian", CalendarKind.Gregorian => "Gregorian", _ => _year < 1582 ? "Julian" : _year > 1582 ? "Gregorian" : "Julian / Gregorian" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _year = Clock.Local(Astronomy.Now).Year;
+        await Recompute();
+    }
+
+    private async Task StepYear(int n) { _year += n; await Recompute(); }
+    private async Task SkyYear() { _year = Clock.Local(Astronomy.Now).Year; await Recompute(); }
+    private async Task SetYear(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var y) && y is >= -12999 and <= 16999) { _year = y; await Recompute(); }
+    }
+    private async Task SetLimb(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<LimbChoice>(e.Value?.ToString(), out var l)) { _limb = l; await Recompute(); }
+    }
+
+    private void Select(int i)
+    {
+        if (_result is not { } y || y.Days.Count == 0) return;
+        _sel = Math.Clamp(i, 0, y.Days.Count - 1);
+    }
+
+    private async Task Recompute()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true; _error = null; _csvMsg = null;
+        try
+        {
+            int year = _year;
+            var clock = Clock;
+            var where = Astronomy.Where;
+            var skyline = Astronomy.Horizon;
+            var limb = _limb;
+            var y = await Task.Run(() => RiseAzimuthYear.Compute(year, clock, where, skyline, limb, cts.Token), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _result = y;
+            if (_sel is int s && s >= y.Days.Count) _sel = null;
+            Marks();
+            Rescale();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.RiseAzimuthYear", ex); }
+        finally { if (_cts == cts) _busy = false; }
+    }
+
+    /// <summary>My lines and the saved sightlines at this site as azimuth marks.</summary>
+    private void Marks()
+    {
+        _marks = new();
+        if (!_lines || _result is not { } y) return;
+        var where = Astronomy.Where;
+        var epoch = y.Days.Count > 0 ? y.Days[y.Days.Count / 2].Midnight : Astronomy.Now;
+        try
+        {
+            foreach (var l in Settings.Options.UserLines) _marks.AddRange(RiseAzimuthYear.MarksOf(l, where, Astronomy.Horizon, epoch));
+            int n = 0;
+            foreach (var m in Log.Items)
+                if (SavedSites.DistanceM(m.LatitudeDeg, m.LongitudeDeg, where.LatitudeDeg, where.LongitudeDeg) <= SavedSites.GpsNearSiteM)
+                    _marks.Add(RiseAzimuthYear.MarkOf(m, SightlineColours[n++ % SightlineColours.Length]));
+        }
+        catch (Exception ex) { AppLog.Error("Tools.RiseAzimuthYear.Lines", ex); }
+    }
+
+    // Each panel: the Sun's range that year, with the Moon's bands when shown and any line within 10° of it, to whole 5°.
+    private void Rescale()
+    {
+        if (_result is not { } y) return;
+        _rise = Range(y, true);
+        _set = Range(y, false);
+    }
+
+    private (double, double) Range(RiseAzimuthYearResult y, bool rising)
+    {
+        var vals = y.Days.Select(d => rising ? d.RiseAzDeg : d.SetAzDeg).OfType<double>().ToList();
+        double lo = vals.Count > 0 ? vals.Min() : rising ? 0 : 180, hi = vals.Count > 0 ? vals.Max() : rising ? 180 : 360;
+        double sunLo = lo, sunHi = hi;
+        if (_moon)
+            foreach (var b in y.MoonBands)
+                foreach (var v in rising ? new[] { b.RiseLoDeg, b.RiseHiDeg } : new[] { b.SetLoDeg, b.SetHiDeg })
+                    if (v is { } a) { lo = Math.Min(lo, a); hi = Math.Max(hi, a); }
+        if (_lines)
+            foreach (var m in _marks.Where(m => m.Rising == rising && m.AzDeg >= sunLo - 10 && m.AzDeg <= sunHi + 10))
+            { lo = Math.Min(lo, m.AzDeg); hi = Math.Max(hi, m.AzDeg); }
+        lo = Math.Floor((lo - 2) / 5) * 5; hi = Math.Ceiling((hi + 2) / 5) * 5;
+        return (Math.Max(rising ? 0 : 180, lo), Math.Min(rising ? 180 : 360, Math.Max(hi, lo + 10)));
+    }
+
+    // ---------- drawing ----------
+
+    private static double Xv(RiseAzimuthYearResult y, double index) => Left + index / Math.Max(1, y.Days.Count) * (W - Left - Right);
+    private static double Yv(double az, double lo, double hi) => Top + (hi - Math.Clamp(az, lo, hi)) / (hi - lo) * (H - Top - Bottom);
+
+    private MarkupString Panel(RiseAzimuthYearResult y, bool rising, double lo, double hi)
+    {
+        var sb = new StringBuilder();
+        double x0 = Left, x1 = W - Right, y0 = Top, y1 = H - Bottom;
+        sb.Append(Inv, $"<rect x=\"{x0}\" y=\"{y0}\" width=\"{x1 - x0}\" height=\"{y1 - y0}\" fill=\"#060b18\"/>");
+        // Moon's standstill bands.
+        if (_moon)
+            foreach (var b in y.MoonBands)
+            {
+                if ((rising ? b.RiseLoDeg : b.SetLoDeg) is not { } a || (rising ? b.RiseHiDeg : b.SetHiDeg) is not { } c) continue;
+                if (c < lo || a > hi) continue;
+                double ya = Yv(c, lo, hi), yb = Yv(a, lo, hi);
+                sb.Append(Inv, $"<rect x=\"{x0}\" y=\"{ya:0.##}\" width=\"{x1 - x0}\" height=\"{Math.Max(0.8, yb - ya):0.##}\" fill=\"rgba(200,200,230,0.28)\"/>");
+                string name = (b.Id.StartsWith("major") ? "major " : "minor ") + (b.Id.EndsWith("-n") ? "N" : "S");
+                Text(sb, x1 - 2, ya - 1.5, "#c8c8e6", 7.5, "Moon " + name, "end");
+            }
+        // Azimuth grid.
+        double step = hi - lo > 60 ? 20 : hi - lo > 25 ? 10 : 5;
+        for (double a = Math.Ceiling(lo / step) * step; a <= hi + 1e-9; a += step)
+        {
+            double yy = Yv(a, lo, hi);
+            sb.Append(Inv, $"<line x1=\"{x0}\" x2=\"{x1}\" y1=\"{yy:0.##}\" y2=\"{yy:0.##}\" stroke=\"#22314d\" stroke-width=\"0.6\"/>");
+            Text(sb, x0 - 3, yy + 3, "#8fa6c6", 9, a.ToString("0", Inv) + "°", "end");
+        }
+        // Month ticks (1st of each month on the shown calendar).
+        foreach (var d in y.Days.Where(d => d.Date.Day == 1))
+        {
+            double x = Xv(y, d.Index);
+            sb.Append(Inv, $"<line x1=\"{x:0.##}\" x2=\"{x:0.##}\" y1=\"{y1}\" y2=\"{y1 + 3}\" stroke=\"#8fa6c6\" stroke-width=\"0.6\"/>");
+            Text(sb, x + 1, y1 + 12, "#8fa6c6", 8.5, TimeText.MonthName(d.Date.Month)[..1], "start");
+        }
+        // Solstices, equinoxes, cross-quarters.
+        foreach (var m in y.Markers)
+        {
+            double x = Xv(y, m.Index);
+            bool main = m.Short != "XQ";
+            sb.Append(Inv, $"<line x1=\"{x:0.##}\" x2=\"{x:0.##}\" y1=\"{y0}\" y2=\"{y1}\" stroke=\"#8fa6c6\" stroke-width=\"{(main ? 0.9 : 0.6)}\" stroke-dasharray=\"{(main ? "4 2" : "1.5 2.5")}\"/>");
+            Text(sb, x, y0 - 3, "#8fa6c6", 7.5, m.Short, "middle");
+        }
+        // Lines across.
+        foreach (var m in _marks.Where(m => m.Rising == rising && m.AzDeg >= lo && m.AzDeg <= hi))
+        {
+            double yy = Yv(m.AzDeg, lo, hi);
+            string colour = System.Net.WebUtility.HtmlEncode(m.Color);
+            sb.Append(Inv, $"<line x1=\"{x0}\" x2=\"{x1}\" y1=\"{yy:0.##}\" y2=\"{yy:0.##}\" stroke=\"{colour}\" stroke-width=\"1\" stroke-dasharray=\"5 2\"/>");
+            Text(sb, x0 + 3, yy - 2, colour, 8, m.Label, "start");
+        }
+        // The Sun's curve, broken where it does not rise (set).
+        sb.Append("<path fill=\"none\" stroke=\"#ffe08a\" stroke-width=\"1.8\" stroke-linejoin=\"round\" d=\"");
+        bool pen = false;
+        foreach (var d in y.Days)
+        {
+            if ((rising ? d.RiseAzDeg : d.SetAzDeg) is not { } az) { pen = false; continue; }
+            sb.Append(Inv, $"{(pen ? 'L' : 'M')}{Xv(y, d.Index + 0.5):0.##},{Yv(az, lo, hi):0.##}");
+            pen = true;
+        }
+        sb.Append("\"/>");
+        sb.Append(Inv, $"<rect x=\"{x0}\" y=\"{y0}\" width=\"{x1 - x0}\" height=\"{y1 - y0}\" fill=\"none\" stroke=\"#22314d\"/>");
+        return new MarkupString(sb.ToString());
+    }
+
+    // Razor reserves <text>: SVG text goes in as markup (encoded).
+    private static void Text(StringBuilder sb, double x, double y, string fill, double size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{x:0.#}\" y=\"{y:0.#}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    // ---------- text ----------
+
+    private static string Signed(double v, string f) => v.ToString("+" + f + ";−" + f, Inv);
+    private static string AzText(double? a) => a is { } v ? v.ToString("0.00", Inv) + "°" : "none";
+    private static string Band(double? a, double? b) => a is { } x && b is { } y ? $"{x.ToString("0.0", Inv)}–{y.ToString("0.0", Inv)}°" : "never";
+
+    private string TimeOf(SkyTime t) => EphemerisTable.DateTimeText(t, Clock.Offset(t).Hours, Clock.Calendar).Time[..5];
+
+    private static string ChartLabel(RiseAzimuthYearResult y, bool rising)
+    {
+        var (min, max) = y.Extremes(rising);
+        string ext = min != null && max != null
+            ? $"; from {AzText(rising ? min.RiseAzDeg : min.SetAzDeg)} on {RiseAzimuthYear.DateText(min.Date)} to {AzText(rising ? max.RiseAzDeg : max.SetAzDeg)} on {RiseAzimuthYear.DateText(max.Date)}" : "";
+        return $"{(rising ? "Sunrise" : "Sunset")} azimuth against the date through {AstroCalendar.YearText(y.Year)}{ext}";
+    }
+
+    // ---------- CSV ----------
+
+    private async Task ExportCsv()
+    {
+        if (_result is not { } y) return;
+        try
+        {
+            string? version = null;
+            try { version = AppInfo.Current.VersionString; } catch (Exception) { }
+            string csv = RiseAzimuthYear.ToCsv(y, SiteName, Clock, _lines ? _marks : null, version);
+            _saved = await FileTransfer.ExportAsync($"Sunrise and sunset azimuth at {SiteName}, {AstroCalendar.YearText(y.Year)}",
+                new[] { FileTransfer.Text("sun-azimuth-year", "csv", csv) });
+            _csvErr = false;
+            _csvMsg = OperatingSystem.IsWindows() ? $"Saved {y.Days.Count} days: {FileTransfer.Where(_saved)}." : $"Exported {y.Days.Count} days.";
+        }
+        catch (Exception ex) { _csvErr = true; _csvMsg = "Could not export: " + ex.Message; AppLog.Error("Tools.RiseAzimuthYearCsv", ex); }
+    }
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}
