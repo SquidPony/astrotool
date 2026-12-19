@@ -1469,3 +1469,4 @@ AVM metadata; web/ has the pages read).
 - Merged W35 sweep-traced skyline (0457c27) and W36 rise azimuth through the year (d288bf1). 1659 tests. Version
   1.29.0; first APK build produced nothing (machine loaded), rebuilding. Running: W37 orientation statistics.
 - APK 1.29.0 installed on the phone 2026-12-18 20:05 (includes W34 qibla, W35 sweep trace, W36 azimuth year).
+- Merged W37 orientation statistics (e271aa8). 1675 tests. Running: W38 passage/light-box illumination.
