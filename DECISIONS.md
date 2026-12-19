@@ -3751,3 +3751,43 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   recordings only).
 - **Re-render cost:** the box is its own component fed from the 50 Hz sensor path; it re-renders at once on a change of
   state and at most about five times a second for the numbers, so the sky page is not redrawn per reading.
+
+## 2026-12-18 Qibla presets (W34)
+- **What.** Layers › My lines › "Qibla directions…" lists ten conventions with their azimuth at the site and the sky's
+  epoch to 0.1°, an optional measured axis with signed differences, and Add / Add all. Each becomes a My lines entry of
+  kind `qibla` with a `convention` id (`SkyLine.Convention`, default "" so older saves load), drawn as the existing
+  labelled azimuth line. Core: `AstroTool.Core/Sky/Qibla.cs`. The astronomical ones are recomputed when the sky's year
+  moves by more than one (`AstronomyService` cache key now has the year).
+- **Main source.** D. A. King, "Islamic sacred geography for finding the qibla by the sun and stars: a survey of the
+  historical sources" (2019, muslimheritage.com / academia.edu), read for this work; its p. 15 summary for Córdoba,
+  Cairo and Samarqand, p. 21 (Ibn al-Ajdābī), the Gibson appendix, and its bibliography for King 1995 ("The orientation of
+  medieval Islamic religious architecture and cities", JHA 26, 253–274), Hawkins & King 1982 (JHA 13) and King 1983
+  (al-Bazdawī, JHAS 7). The citations in the app say "after King 2019" (and King 1995 where the 2019 survey cites it for
+  the same point); King 1995 itself was not read for this work.
+- **Included.** Modern great circle (WGS84 geodesic, Vincenty, with distance; the spherical value is shown too because
+  published qiblas are spherical and differ by 0.1–0.15° at London, New York, Cairo); rhumb line (loxodrome on WGS84 by
+  isometric latitude, shorter way in longitude); medieval approximate formula; winter sunrise (Companions in Egypt;
+  Córdoba), winter sunset (Companions in Iraq and Samarqand; early mosques in Iraq, Iran, Central Asia), summer sunset
+  (eastern Yemen, India, S. China, after Ibn al-Ajdābī), rising and setting of Canopus (Cairo suburbs: any direction
+  between them; the Kaaba's main axis points to the rising; texts written at Mecca prescribed the rising even for Syria
+  and al-Andalus), due south (Medina; southern Syria and Jordan; Shāfiʿīs at Samarqand), due west (Ḥanafīs at
+  Samarqand). Checks: the app gives 117.2° for winter sunrise at Cairo in 641 (King 117°) and 155.4°/204.6° for Canopus at
+  Cairo in 1000 CE (King 156°/204°).
+- **Approximate formula.** tan q = sin Δλ / sin Δφ from the meridian (the form given for al-Battānī in Wikipedia's
+  "al-Battani"; King 2019 says it is 8th-century and only wrongly associated with him). Confirmed against King's "113°"
+  for Córdoba: 112.0° on modern coordinates. Applied to the modern coordinates of site and Kaaba, labelled so; a medieval
+  astronomer's own coordinates could move it by degrees. The "Indian method" (a geometric construction) was left out:
+  not implemented exactly from a source at hand.
+- **Event conventions.** The Sun's centre at δ = ±ε (mean obliquity of date, as the archaeo solstice lines), not first
+  gleam: the sources do not say which part of the disc, and the limb would move it by about 0.3–0.4°. Canopus from the
+  catalogue with proper motion and precession (`MedicineWheels.StarDeclination`). Both rise or set on the measured
+  skyline when the site has one, else a level horizon, with standard refraction (`Archaeo.RiseAzimuth`). "Winter" and
+  "summer" are the December and June solstices (all the documented uses are northern).
+- **Left out.** Summer sunrise and the setting of the Plough stars: King names them only as the directions of the
+  Kaaba's axes, not as a region's qibla. Pole-star rules (al-Bīrūnī and others): they set the Pole Star at a shoulder or
+  ear, a region-specific relative rule, not a single computable direction. Qiblas "parallel to a wall of the Kaaba"
+  (e.g. the Grand Mosque of Córdoba, 150°, "parallel" to the Kaaba's main axis, which King puts down to the Roman street
+  plan): a fixed Meccan azimuth, not a site computation, and the sector schemes are mutually inconsistent (King's own
+  warning, repeated in the panel). Wind-based rules. The "qibla of the astronomers" at Cairo (127°) is a computation with
+  medieval coordinates, not a convention: the great-circle value stands in for it.
+- **Kaaba position** 21.4225° N, 39.8262° E (as in the task; the value most calculators use).
