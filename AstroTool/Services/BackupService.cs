@@ -285,6 +285,8 @@ public sealed class BackupService(MeasurementStore log, SkySettings sky, Locatio
                 NightVision.Set(Preferences.Default.Get("ui.night", false));
                 ScreenDimmer.Set(Preferences.Default.Get("screen.dim", 0.0));
                 ScreenSettings.Apply();
+                SensorService.ReloadSteadiness();
+                ComfortSettings.Reload(); // text size and colour-blind-safe lines
             }
             catch (Exception ex) { AppLog.Error("Backup.Reload.Screen", ex); }
         }

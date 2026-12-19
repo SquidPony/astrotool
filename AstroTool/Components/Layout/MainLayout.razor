@@ -10,7 +10,8 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-<div class="astro-app @(NightVision.Enabled ? "night" : "")">
+@* --ts: Settings › Display › Text size (ComfortSettings); app.css scales its type by it. *@
+<div class="astro-app @(NightVision.Enabled ? "night" : "")" style="--ts: @ComfortSettings.TextScaleCss">
     <main class="astro-main">
         @Body
     </main>
@@ -39,6 +40,7 @@
         NightVision.Changed += OnNight;
         ScreenDimmer.Changed += OnDim;
         ScreenSettings.Changed += OnScreen;
+        ComfortSettings.Changed += OnDim;
         Places.Changed += OnPlaces;
         LaunchRequest.Arrived += OnLaunch;
         _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
@@ -98,6 +100,7 @@
         NightVision.Changed -= OnNight;
         ScreenDimmer.Changed -= OnDim;
         ScreenSettings.Changed -= OnScreen;
+        ComfortSettings.Changed -= OnDim;
         Places.Changed -= OnPlaces;
         LaunchRequest.Arrived -= OnLaunch;
     }

@@ -62,6 +62,10 @@ public sealed class SkyOptions
     public double FovH => Picked?.Field()?.Height ?? 0;
     public double FovRot => Picked?.RotationDeg ?? 0;
     public string FovName => Picked?.Label() ?? "";
+    // Settings › Display (ComfortSettings, kept in their own preferences): the labels' size and the colour-blind-safe
+    // line colours, for the renderer only like the field above.
+    public double TextScale => ComfortSettings.TextScale;
+    public bool ColorSafe => ComfortSettings.ColorSafe;
 }
 
 /// <summary>Persists user preferences (MAUI Preferences: per-app storage on every platform). The sky options, which hold

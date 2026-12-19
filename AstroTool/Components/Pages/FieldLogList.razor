@@ -203,7 +203,7 @@
 }
 @if (_paragraph != null)
 {
-    <textarea class="astro-input" style="width:100%;font-size:14px" rows="10" readonly aria-label="Methods paragraph">@_paragraph</textarea>
+    <textarea class="astro-input" style="width:100%;font-size:calc(14px * var(--ts))" rows="10" readonly aria-label="Methods paragraph">@_paragraph</textarea>
     <div class="row">
         <button class="btn-astro" @onclick="CopyParagraph">Copy</button>
         <button class="btn-astro" @onclick="() => _paragraph = null">Close</button>

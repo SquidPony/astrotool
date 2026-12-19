@@ -629,6 +629,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Android build compiles with the deposit bundle (FieldLogTransfer, SurveySetsPanel, SightlinePhotoService.ExportDepositAsync). [Tier 3]
 - On the phone: Field log › Deposit bundle › Export opens the share sheet with `astrotool-export-field-data-deposit.zip`; with 30 or more photos it takes no more than a few seconds and the UI stays responsive; save it to Drive and unzip on a PC: `sha256sum -c checksums.sha256` all OK, the photos byte-identical to the app's copies. [Tier 3]
 
+### Comfort settings (W29, 2026-12-18; Core tests pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Comfort settings")
+- On the phone, portrait and landscape: Settings › Display › Text size Larger: Settings, Tonight, Tools and the details sheet read at the larger size with nothing cut off or overlapping; the bottom tabs, the landscape rail, the time bar and the round sky buttons are unchanged; the sky view's header line is a little larger and still clear of an open panel; Normal again looks exactly as before. [Tier 3]
+- On the phone: Text size Larger, sky view: star, planet, line and azimuth-scale names are larger and do not overprint each other (fewer may fit). [Tier 3]
+- On the phone: Colour-blind-safe colours on, sky view with Layers › Archaeo lines, paths, ecliptic, equator and a selected body's track: solar lines orange, standstills sky blue, Sun's path yellow, ecliptic purple, track vermillion, skyline blue-grey; with night vision on, everything is red as before; off again, the usual colours. [Tier 3]
+- On the phone, live sky held still against a wall: Steady keeps the names still where Normal jitters; Quick follows faster; a slow turn under Steady still follows (lag under about 0.3°). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

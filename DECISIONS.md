@@ -3549,3 +3549,33 @@ phone's correction and be labelled Sun-calibrated. Android's backup stays on (it
   backups) can also carry the file. Settings › Live sky › Reset corrections clears them. Owner question below.
 - **Owner question (default applied):** photos stay out of Google's cloud backup so the field log keeps backing up;
   say if you would rather include them and accept that the whole app backup stops once they pass 25 MB.
+
+## 2026-12-18 Comfort settings: text size, colour-blind-safe lines, live-sky steadiness (W29)
+
+Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSize`, `ui.colorSafe`,
+`sensor.steadiness`); the defaults leave the app as it was.
+
+- **Text size** (Settings › Display): Normal / Large / Larger = 100 / 115 / 130 %. The layout sets the CSS variable
+  `--ts` on `.astro-app` (ComfortSettings); every `font-size: Npx` in app.css and the components' scoped CSS became
+  `calc(Npx * var(--ts))` (a script, so none was missed), and the app's base size is `16px * --ts`, so text that
+  inherits its size grows too. **Not scaled, by choice:** the bottom tabs and the landscape rail, the time bar, the
+  round sky buttons and the live-sky mode bar: they have fixed heights and widths (40 px tabs, a 52 px rail, 38–44 px
+  circles, a one-row live bar) and their labels already ellipsize at 100 % on a narrow phone. The sky view's header
+  line (direction, place, compass chip) grows to 115 % at most, because the panels open at a fixed 50 px below it.
+  SVG text in the graphs (font-size attributes) scales with the graph already and was left alone. The sky's own
+  labels scale through sky.js `fnt(weight, px)` and queueLabel's height (so the collision boxes match); the azimuth
+  scale's labels likewise. Nothing else on the canvas changed.
+- **Colour-blind-safe lines** (Settings › Display, off by default): sky.js keeps both colour sets in one table,
+  `INKS.usual` (the colours as they were, value for value) and `INKS.safe`, built on Okabe and Ito's palette: solar
+  lines orange, lunar standstill lines sky blue, Sun's path yellow, Moon's path a pale blue, ecliptic reddish purple,
+  a body's track vermillion, equator bluish green, skyline a neutral blue-grey (it was green beside the orange
+  astronomical horizon and azimuth scale, the worst red-green pair), deep-sky types purple / yellow / sky blue /
+  bluish green. Blue #0072B2 is too dark on the night sky and is not used; some others are lifted a little. Night
+  vision needs no code: app.css's filter over the whole app turns either set red, as before. Grid colours (only one
+  grid shows at a time), the user's own My lines (her chosen colours) and the bodies' own colours are not swapped.
+- **Steadiness** (Settings › Live sky): "Quick" (blend 0.6), "Normal" (0.35, the old constant) or "Steady" (0.15
+  and a 0.3° dead band: a reading within 0.3° of the smoothed direction is ignored). The maths is
+  `AstroTool.Core.Sky.SensorSmoothing.Step`, unit-tested; Normal is the old `Normalize(Lerp(prev, new, 0.35))`
+  exactly. The dead band is applied separately to the view direction and the screen's up vector, so the display can
+  lag a slow turn by up to 0.3° until it adds up. The setting is cached in a static field (the sensor callbacks run
+  many times a second) and read again after a restore.
