@@ -693,6 +693,16 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone, while visiting another place (a view link): Trace skyline is refused with the "you are viewing …" message, as ● is; with the gyro heading chosen but not anchored: refused with "North is not set yet"; with the gyro drifting past ±25° during a trace: the trace pauses with the drift message. [Tier 3]
 - Windows: no Camera button, so no Trace skyline button. [Tier 2]
 
+### Rise azimuth through the year (W36, 2026-12-18; RiseAzimuthYearTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Rise azimuth through the year (W36)")
+- Windows: Tools › "Sunrise and sunset azimuth through the year" sits below the altitude graph card; at Greenwich for 2026 (level horizon) the sunrise panel runs from about 49° (21 Jun) to about 128° (21 Dec), the sunset panel mirrors it (about 231° to 311°); "Eq", "Sol" and "XQ" ticks above the plots at 20 Mar, 21 Jun, 23 Sep, 21 Dec and the four cross-quarters; month initials J F M … along the bottom. [Tier 2]
+- Windows: tap a graph: the readout gives the date, day number, sunrise and sunset azimuths and δ with the sunrise time; ◀ ▶ step a day; the white mark sits on both curves. [Tier 2]
+- Windows: with a saved skyline at the site the intro says "over this site's saved skyline" and the curves move (sunrise later, so further south in the north on a raised eastern skyline); with none it says "level horizon". [Tier 2]
+- Windows: add an azimuth My line (e.g. 60°) and a declination line (δ +10°): they appear as dashed coloured lines on the sunrise (and for the declination also the sunset) panel, labelled, and the list below gives "sunrise there on <date>, <date>"; a saved sightline at this site appears the same way, one at another site does not. [Tier 2]
+- Windows: Moon's standstill limits on: four shaded bands labelled "Moon major N" etc., the major ones outside the Sun's curve, the panel widening to take them in; off: they go and the panel narrows. [Tier 2]
+- Windows: Year 1582 shows 355 days with no jump in the curve; year −2999 (3000 BCE) puts "Sol" for June in mid-July (Julian) and the solstice sunrise further north than in 2026; Svalbard (78° N) shows gaps for the midnight sun and polar night with no line drawn across them. [Tier 2]
+- Windows: "Share CSV" saves sun-azimuth-year.csv: the "# " header (site, calendar, ΔT, conventions, markers, Moon bands, each line with its dates), the column row, one row per day; "Show in folder" opens it. [Tier 2]
+- Phone: both panels fit the narrow width, the tap columns are wide enough to hit, the line labels do not overflow, and a year takes about 2–3 s to compute without blocking the UI ("Computing…"). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

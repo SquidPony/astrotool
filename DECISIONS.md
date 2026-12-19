@@ -3829,3 +3829,36 @@ gains "Trace skyline" beside Match horizon (not shown where there is no camera m
 - **Never silent.** Finish shows the review (graph of the trace over the profile now, the ranges, the ±, the sources it
   replaces and the largest altitude change, any sweep it drops); only Save writes. Cancel after more than 5° asks first.
   Closing the camera mid-trace opens the review; closing the live sky discards with a toast saying nothing was saved.
+
+## 2026-12-18 Rise azimuth through the year (W36)
+
+Tools › "Sunrise and sunset azimuth through the year" (`RiseAzimuthYear`, `RiseAzimuthYearCard`, next to the altitude
+graph): the standard archaeoastronomy figure for the current site and a chosen year (default: the sky's year).
+- **One point per local calendar day**, from local midnight on the observer's clock, on the clock's calendar (under the
+  app's automatic calendar Julian before 15 October 1582; the 1582 year has 355 days). Day of year on the x axis, month
+  initials at the 1st of each month in that calendar, so at 3000 BCE the June solstice falls in mid-July (Julian).
+- **Declination at the level sunrise (sunset)** of that day (Astronomy Engine, the event list's convention), then
+  `Archaeo.RiseAzimuth` for that declination over the saved skyline (else level). This reuses the sightline/archaeo-lines
+  reduction (Bennett inverted, 1010 hPa, 10 °C) so the figure agrees with the sightline panel and the drawn lines. Over a
+  raised skyline the real rise is minutes later, a declination change under 0.01°; checked against the altitude graph's
+  "clears the skyline" azimuth (within 0.02° on a 3° skyline). With no level rise that day the declination at local
+  noon is used and RiseAzimuth decides: a gap where the Sun never meets the horizon (polar day or night), but a value
+  where a high skyline hides a midnight Sun. Sun's parallax (8.8″) and the yearly change of semi-diameter (±0.3′) are
+  neglected; limb choice upper (default, first gleam), centre or lower, mean 16′.
+- **Two panels** (sunrise, sunset), each scaled to that year's range rather than one 0–360° axis, which would leave the
+  middle empty. Y increases upward (north at the bottom of the sunrise panel).
+- **Markers**: the Sun's apparent longitude at multiples of 45°: cross-quarters by longitude, as `Archaeo.Targets` does;
+  the halfway-in-time alternative (`Archaeo.TimeMidpoints`) is not marked, to keep the axis readable.
+- **Moon**: only the four mean standstill limits δ = ±(ε ± i) as bands of ±0.15° (the wobble), Moon's centre with mean
+  parallax, over the same skyline. The 18.6-year envelope of monthly extremes is a different figure and is not drawn.
+- **Lines**: My lines (azimuth lines, bearings, qiblas at the year's middle, and declination circles at the azimuths where
+  they rise and set; altitude circles and hidden lines left out) and saved sightlines whose recorded position is within
+  `SavedSites.GpsNearSiteM` (150 m) of the current site (the field log has no site id; 15 m would drop sightlines taken a
+  few steps apart). A sightline with az < 180° goes on the sunrise panel, else sunset. The y range widens to include lines
+  within 10° of the Sun's range; lines further out are listed with "the Sun never rises there". The crossing dates are
+  interpolated between days on the daily curve and listed under the graph and in the CSV header; they do not cross gaps.
+- **CSV** (`sun-azimuth-year.csv`): header lines in the ephemeris CSV's style (site, calendar, ΔT, conventions, markers,
+  Moon bands, each line with its dates), then one row per day: `day_of_year, local_date, calendar, sunrise_jd_ut,
+  sunrise_local_time, rise_dec_deg, rise_dec_at, rise_az_deg, sunset_jd_ut, sunset_local_time, set_dec_deg, set_dec_at,
+  set_az_deg` (blank azimuth: no rise or set; `*_dec_at` = sunrise/sunset or noon).
+- Computes in about a second a year on Windows (730 rise/set searches); off the UI thread, cancelled on a new request.
