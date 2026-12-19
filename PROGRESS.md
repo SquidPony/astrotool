@@ -1461,3 +1461,6 @@ AVM metadata; web/ has the pages read).
 - Merged W31 review3 fixes (version 1.27.0, APK built 40.6 MB) and W32 where visible by eye (0633ec0). 1615 tests.
   Release hold lifted on code grounds; release still waits on the phone checks (phone unreachable). Running: W33
   on-target buzz (.claude/worktrees/w33-ontarget).
+- Merged W33 on-target cue (649ff8f). 1630 tests; Windows + Android compile. Version 1.28.0, APK installed on the
+  phone 2026-12-18 18:32 (found by port scan: mDNS silent). Next: owner's on-phone checks (TESTS-DEFERRED Tier 3),
+  then release 1.28.x.
