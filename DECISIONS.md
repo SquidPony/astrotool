@@ -3561,7 +3561,7 @@ phone's correction and be labelled Sun-calibrated. Android's backup stays on (it
   after IHDR: the standard keywords Title, Description (the legend text), Software, then `AstroTool.*` fields with plain
   invariant values (ISO UT with its calendar, JD UT, local time and zone label, az/alt/fov, ΔT model, value and σ, refraction,
   horizon, link). Latin-1 values go in tEXt (what most readers show); values Latin-1 cannot hold (Δ, −, Greek place names)
-  go in uncompressed iTXt (UTF-8). Written by `astrotool-export-sky-view.png` (new export kind png, image/png).
+  go in uncompressed iTXt (UTF-8). Written as `astrotool-export-sky-view.png` (new export kind png, image/png).
 - **Caption.** Place, coordinates (5 decimals, N/S E/W), height; local date and time with the zone label (LMT for
   historical dates), UT, JD; BCE years as the historical year with the astronomical year beside it; the calendar of the
   date and the convention (Julian before 15 Oct 1582 for Auto); az, alt, field width; ΔT and its σ (the cautious σ,
