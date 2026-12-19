@@ -46,15 +46,15 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 5. (done, W33) Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
 6. (done, W30) Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
 7. (done, W34) Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
-8. (running, W35) Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
+8. (done, W35) Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
 9. (done, W32) First visibility with extinction for any star/latitude (extend the heliacal Schaefer code).
 10. Cloud forecast for a site via Open-Meteo, network, behind a default-off switch.
 11. (1.28.0 installed 2026-12-18 18:32) Phone: install newest APK, Tier 3 checks; then release 1.26.x (standing permission).
 12. IGRF-14 file (owner OK needed) then pin declinations vs NOAA.
 
 ## 2026-12-18 evening refill (read-only scout; each grepped as missing; re-grep before starting)
-1. [W36] Rise/set azimuth through the year graph (Sun, Moon extremes) with skyline and sightline overlaid (S).
-2. Orientation statistics for survey sets: circular mean, Rayleigh, Rao spacing, rose diagram, declination histogram (S/M).
+1. (done, W36) Rise/set azimuth through the year graph (Sun, Moon extremes) with skyline and sightline overlaid (S).
+2. (running, W37) Orientation statistics for survey sets: circular mean, Rayleigh, Rao spacing, rose diagram, declination histogram (S/M).
 3. Passage / light-box illumination: aperture geometry -> dates and minutes the beam reaches the back (S/M; Newgrange check).
 4. Venus 8-year / 5-fold cycle card: synodic events grouped, azimuth extremes, 2920-day return (S/M).
 5. Sun/Moon on a landmark: date list for a hill at distance/bearing/size with skyline and compass +- (S/M).

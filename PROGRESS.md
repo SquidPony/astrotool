@@ -1466,3 +1466,5 @@ AVM metadata; web/ has the pages read).
   then release 1.28.x.
 - Merged W34 qibla presets (60d95f1). 1639 tests. Running: W35 sweep-traced skyline (.claude/worktrees/w35-sweep),
   read-only scout refilling .planning/next-queue.md. 1.28.0 (before W34) is on the phone.
+- Merged W35 sweep-traced skyline (0457c27) and W36 rise azimuth through the year (d288bf1). 1659 tests. Version
+  1.29.0; first APK build produced nothing (machine loaded), rebuilding. Running: W37 orientation statistics.
