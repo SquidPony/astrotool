@@ -1464,3 +1464,5 @@ AVM metadata; web/ has the pages read).
 - Merged W33 on-target cue (649ff8f). 1630 tests; Windows + Android compile. Version 1.28.0, APK installed on the
   phone 2026-12-18 18:32 (found by port scan: mDNS silent). Next: owner's on-phone checks (TESTS-DEFERRED Tier 3),
   then release 1.28.x.
+- Merged W34 qibla presets (60d95f1). 1639 tests. Running: W35 sweep-traced skyline (.claude/worktrees/w35-sweep),
+  read-only scout refilling .planning/next-queue.md. 1.28.0 (before W34) is on the phone.

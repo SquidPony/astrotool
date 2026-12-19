@@ -43,11 +43,11 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 1. [W29] Comfort settings: text size (whole app), colour-blind-safe line colours, adjustable live-sky steadiness
    (smoothing + dead band). (Sun-shot reduction already exists: InstrumentReduction.cs, W9.)
 2. Third review of W22-W27 (resume agent a2f0dc714b4eea330) once W28 lands.
-5. (running, W33) Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
+5. (done, W33) Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
 6. (done, W30) Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
-7. Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
-8. Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
+7. (done, W34) Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
+8. (running, W35) Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
 9. (done, W32) First visibility with extinction for any star/latitude (extend the heliacal Schaefer code).
 10. Cloud forecast for a site via Open-Meteo, network, behind a default-off switch.
-11. Phone: install newest APK, Tier 3 checks; then release 1.26.x (standing permission).
+11. (1.28.0 installed 2026-12-18 18:32) Phone: install newest APK, Tier 3 checks; then release 1.26.x (standing permission).
 12. IGRF-14 file (owner OK needed) then pin declinations vs NOAA.
