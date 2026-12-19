@@ -6,11 +6,12 @@ namespace AstroTool.Core.Sky;
 /// A line the user draws on the sky (Layers › My lines; feature-gaps 2026-12 item 11), saved with the sky options:
 /// a declination circle (fixed on the equator of date, so the stars drift past it over the centuries), an azimuth line
 /// (from the horizon to the zenith), an altitude circle, or the bearing to another place (an azimuth line along the
-/// geodesic towards it). Property names are the saved JSON's (camelCase); add new ones with defaults so older saves load.
+/// geodesic towards it), or a qibla (the direction of the Kaaba by one of the conventions in <see cref="Qibla"/>).
+/// Property names are the saved JSON's (camelCase); add new ones with defaults so older saves load.
 /// </summary>
 public sealed class SkyLine
 {
-    public const string Declination = "dec", Azimuth = "az", Altitude = "alt", Bearing = "bearing";
+    public const string Declination = "dec", Azimuth = "az", Altitude = "alt", Bearing = "bearing", QiblaLine = "qibla";
 
     /// <summary>Colours to choose from: clear of the gold and silver archaeo lines, the cyan crosshair and the pink track.</summary>
     public static readonly string[] Palette = ["#4fe0b6", "#b48cff", "#ff8a65", "#c6f06a", "#6cc4ff", "#f4f4f4"];
@@ -23,6 +24,8 @@ public sealed class SkyLine
     /// <summary>The other place, for a bearing (geodetic WGS84 degrees, east positive).</summary>
     public double LatDeg { get; set; }
     public double LonDeg { get; set; }
+    /// <summary>For a qibla line: the <see cref="QiblaConvention.Id"/> (great circle, winter sunrise, ...).</summary>
+    public string Convention { get; set; } = "";
     /// <summary>False: kept in the list but not drawn.</summary>
     public bool Shown { get; set; } = true;
 
@@ -33,6 +36,7 @@ public sealed class SkyLine
         Azimuth => "az " + ValueDeg.ToString("F2", Inv) + "°",
         Altitude => "alt " + Signed(ValueDeg, 1) + "°",
         Bearing => Signed(LatDeg, 4) + "°, " + Signed(LonDeg, 4) + "°",
+        QiblaLine => Qibla.Find(Convention)?.Name ?? Convention,
         _ => Kind,
     };
 
@@ -55,15 +59,17 @@ public static class SkyLines
 
     /// <summary>A short key for a list of lines: the frame rebuilds them only when it changes.</summary>
     public static string Signature(IReadOnlyList<SkyLine> lines) => string.Join(";", lines.Select(l =>
-        string.Create(CultureInfo.InvariantCulture, $"{l.Kind}|{l.ValueDeg:R}|{l.LatDeg:R}|{l.LonDeg:R}|{l.Color}|{l.Shown}|{l.Label}")));
+        string.Create(CultureInfo.InvariantCulture, $"{l.Kind}|{l.ValueDeg:R}|{l.LatDeg:R}|{l.LonDeg:R}|{l.Color}|{l.Shown}|{l.Label}|{l.Convention}")));
 
     /// <summary>
     /// The shown lines as horizon-frame polylines (geometric, airless altitude; the renderer adds refraction). A
     /// declination circle is labelled where it meets the horizon (the measured skyline if there is one, as the
     /// archaeo lines are), or at its upper culmination if it never crosses it; an azimuth or bearing line a little
-    /// above the skyline; an altitude circle at north, east, south and west.
+    /// above the skyline; an altitude circle at north, east, south and west. Qibla lines that follow the Sun or Canopus
+    /// are computed at <paramref name="epoch"/> (J2000 if not given).
     /// </summary>
-    public static List<SceneUserLine> Build(IReadOnlyList<SkyLine> lines, GeoLocation where, HorizonProfile? horizon)
+    public static List<SceneUserLine> Build(IReadOnlyList<SkyLine> lines, GeoLocation where, HorizonProfile? horizon,
+        SkyTime? epoch = null)
     {
         var result = new List<SceneUserLine>();
         for (int n = 0; n < lines.Count; n++)
@@ -88,6 +94,11 @@ public static class SkyLines
                     if (BearingOf(line, where) is { } g)
                         result.Add(AzimuthLine(id, line.Kind, line.Color, g.InitialBearingDeg, horizon,
                             Join(name, $"{g.InitialBearingDeg.ToString("F2", SkyLine.Inv)}° · {DistanceText(g.DistanceM)}")));
+                    break;
+                case SkyLine.QiblaLine:
+                    if (Qibla.Compute(line.Convention, where, horizon, epoch ?? new SkyTime(0)) is { AzimuthDeg: { } qaz } q)
+                        result.Add(AzimuthLine(id, line.Kind, line.Color, qaz, horizon,
+                            Join(name.Length > 0 ? name : q.Convention.Name, $"{qaz.ToString("F1", SkyLine.Inv)}°")));
                     break;
             }
         }

@@ -218,7 +218,7 @@ public class AstronomyService
 
     private (double Year, GeoLocation Where)? _archaeoKey;
     private List<ScenePath>? _archaeo;
-    private (GeoLocation Where, string Sig)? _mineKey;
+    private (GeoLocation Where, string Sig, double Year)? _mineKey;
     private List<SceneUserLine>? _mine;
     // Kept between frames so an unchanged part is the same object, which lets the page skip re-sending it.
     private HorizonProfile? _sampledFrom;
@@ -285,14 +285,15 @@ public class AstronomyService
         if (myLines != null)
         {
             // A declination circle in the horizon frame depends only on the latitude (it is fixed on the equator of
-            // date; the stars precess past it), so the lines are rebuilt only when the place, skyline or list changes.
+            // date; the stars precess past it), so the lines are rebuilt only when the place, skyline or list changes,
+            // or the year moves by more than one (the astronomical qiblas follow the obliquity and Canopus).
             string sig = SkyLines.Signature(myLines);
             lock (_gate)
             {
-                if (_mine == null || _mineKey is not { } mk || mk.Where != where || mk.Sig != sig)
+                if (_mine == null || _mineKey is not { } mk || mk.Where != where || mk.Sig != sig || Math.Abs(mk.Year - now.Year) > 1)
                 {
-                    _mine = SkyLines.Build(myLines, where, _horizon);
-                    _mineKey = (where, sig);
+                    _mine = SkyLines.Build(myLines, where, _horizon, now);
+                    _mineKey = (where, sig, now.Year);
                 }
                 mine = _mine;
             }
