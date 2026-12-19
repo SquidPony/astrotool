@@ -133,6 +133,31 @@ public class SensorService : IDisposable
         set => Preferences.Default.Set("sensor.startLive", value);
     }
 
+    /// <summary>How steadily the live sky follows the phone: "responsive", "normal" (the smoothing before 2026-12-18)
+    /// or "steady" (smoother, and changes under 0.3° ignored so names stop jittering while the phone is held still).
+    /// Cached for the sensor callbacks, which run many times a second.</summary>
+    public string Steadiness
+    {
+        get => _steadiness;
+        set
+        {
+            _steadiness = value is SensorSmoothing.Responsive or SensorSmoothing.Steady ? value : SensorSmoothing.Normal;
+            _smoothing = SensorSmoothing.For(_steadiness);
+            Preferences.Default.Set("sensor.steadiness", _steadiness);
+        }
+    }
+    private static string _steadiness = ReadSteadiness();
+    private static Steadiness _smoothing = SensorSmoothing.For(_steadiness);
+    private static string ReadSteadiness() => Preferences.Default.Get("sensor.steadiness", SensorSmoothing.Normal) switch
+    {
+        SensorSmoothing.Responsive => SensorSmoothing.Responsive,
+        SensorSmoothing.Steady => SensorSmoothing.Steady,
+        _ => SensorSmoothing.Normal,
+    };
+
+    /// <summary>Read the steadiness again from storage (after a restore wrote it: BackupService).</summary>
+    public static void ReloadSteadiness() { _steadiness = ReadSteadiness(); _smoothing = SensorSmoothing.For(_steadiness); }
+
     /// <summary>The camera picture behind the live sky, remembered between visits.</summary>
     public bool CameraOn
     {
@@ -242,9 +267,10 @@ public class SensorService : IDisposable
             _ => new Vector3(0, 1, 0),
         };
         var u = Vector3.Transform(screenUp, q);
-        const float k = 0.35f; // light smoothing against sensor jitter
-        dir = dir == Vector3.Zero ? d : Vector3.Normalize(Vector3.Lerp(dir, d, k));
-        up = up == Vector3.Zero ? u : Vector3.Normalize(Vector3.Lerp(up, u, k));
+        // Smoothing against sensor jitter, as Settings › Live sky › Steadiness asks (normal: the old fixed 0.35 blend).
+        var s = _smoothing;
+        dir = SensorSmoothing.Step(dir, d, s);
+        up = SensorSmoothing.Step(up, u, s);
     }
 
     /// <summary>Set the public attitude from one sensor's smoothed vectors; <paramref name="headingOffset"/> turns its

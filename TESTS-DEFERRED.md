@@ -640,6 +640,12 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone, live sky on: opening a link leaves the live sky so the view stays where the link points. [Tier 3]
 - Phone: the home-screen widget still opens the sky view (the activity is now singleTask), and the share sheet, photo capture and file picker still return to the app. [Tier 3]
 
+### Comfort settings (W29, 2026-12-18; Core tests pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Comfort settings")
+- On the phone, portrait and landscape: Settings › Display › Text size Larger: Settings, Tonight, Tools and the details sheet read at the larger size with nothing cut off or overlapping; the bottom tabs, the landscape rail, the time bar and the round sky buttons are unchanged; the sky view's header line is a little larger and still clear of an open panel; Normal again looks exactly as before. [Tier 3]
+- On the phone: Text size Larger, sky view: star, planet, line and azimuth-scale names are larger and do not overprint each other (fewer may fit). [Tier 3]
+- On the phone: Colour-blind-safe colours on, sky view with Layers › Archaeo lines, paths, ecliptic, equator and a selected body's track: solar lines orange, standstills sky blue, Sun's path yellow, ecliptic purple, track vermillion, skyline blue-grey; with night vision on, everything is red as before; off again, the usual colours. [Tier 3]
+- On the phone, live sky held still against a wall: Steady keeps the names still where Normal jitters; Quick follows faster; a slow turn under Steady still follows (lag under about 0.3°). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

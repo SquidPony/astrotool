@@ -40,6 +40,14 @@
             </div>
             <label class="check"><input type="checkbox" checked="@Sensors.StartLive" @onchange="e => Sensors.StartLive = e.Value is true" />
                 Open the sky view with the live sky on</label>
+            <div class="row">
+                <span class="grow">How the sky follows the phone</span>
+                <select class="astro-input" value="@Sensors.Steadiness" @onchange="e => Sensors.Steadiness = e.Value?.ToString() ?? SensorSmoothing.Normal" aria-label="How the sky follows the phone">
+                    <option value="responsive">Quick (follows every small move)</option>
+                    <option value="normal">Normal</option>
+                    <option value="steady">Steady (names stay still while you hold the phone still)</option>
+                </select>
+            </div>
             <div class="note-dim">The compass is the weak part: ☉ in the live sky calibrates it on the Sun, the Moon, a planet or a bright
                 star in the crosshair, and the live sky shows how far to trust it (tap "compass ±…").</div>
             @if (Sensors.GyroSupported && Sensors.CompassAvailable)
@@ -172,6 +180,15 @@
 
     <section class="card">
         <div class="card-title">Display</div>
+        <div class="row" style="margin-top:0">
+            <span class="grow">Text size</span>
+            <select class="astro-input" value="@ComfortSettings.TextSize" @onchange="e => ComfortSettings.TextSize = e.Value?.ToString() ?? ComfortSettings.Normal" aria-label="Text size">
+                <option value="normal">Normal</option>
+                <option value="large">Large</option>
+                <option value="larger">Larger</option>
+            </select>
+        </div>
+        <label class="check" title="The solstice, equinox and standstill lines, the Sun's and Moon's paths, the ecliptic, the equator, a body's track, the skyline and the deep-sky marks in colours that stay apart for red-green colour blindness. Night vision still turns everything red."><input type="checkbox" checked="@ComfortSettings.ColorSafe" @onchange="e => ComfortSettings.ColorSafe = e.Value is true" /> Colour-blind-safe colours for the sky's lines</label>
         <label class="full" title="The chart's own limit. Wide views show fewer stars and more appear as you zoom in: past magnitude 8 only in a field narrower than about 27°, and magnitude 10 at about 12°. To match the stars to your real sky instead, use Layers › Match my sky.">Faintest stars on the chart: magnitude @Sky.Options.LimitMag.ToString("0.0")@(Sky.Options.SkyMatch ? " (not used while Match my sky is on)" : "")
             <input type="range" min="2" max="10" step="0.1" value="@Sky.Options.LimitMag" @onchange="e => SetDouble(v => Sky.Options.LimitMag = v, e)" />
         </label>

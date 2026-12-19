@@ -122,12 +122,16 @@ public static class BackupKeys
         ["sensor.cameraOn"] = PrefKind.Bool,
         ["sensor.calibration"] = PrefKind.String,
         ["sensor.headingSource"] = PrefKind.String,
+        ["sensor.steadiness"] = PrefKind.String,
         // Screen
         ["screen.orientation"] = PrefKind.String,
         ["screen.fullscreen"] = PrefKind.Bool,
         ["screen.tapsky"] = PrefKind.Bool,
         ["screen.dim"] = PrefKind.Double,
         ["ui.night"] = PrefKind.Bool,
+        // Display comfort (Settings › Display)
+        ["ui.textSize"] = PrefKind.String,
+        ["ui.colorSafe"] = PrefKind.Bool,
     };
 
     /// <summary>Horizons saved per position for places that are not saved sites (<see cref="SavedSites.LegacyHorizonKey"/>)

@@ -20,6 +20,8 @@
             refraction: true,
             archaeo: false, crosshair: false,
             limitMag: 6.5, starScale: 1,
+            // Settings › Display: labels' size (1, 1.15, 1.3) and the colour-blind-safe line colours (INKS below).
+            textScale: 1, colorSafe: false,
             // "Your sky": show only what an eye under this sky would see (nelm = faintest star at the zenith), plus
             // `reach` magnitudes more for binoculars or a telescope, marked as rings. inkAlpha and terrainAlpha fade
             // labels and lines, and the skyline, without touching the stars.
@@ -246,6 +248,46 @@
 
     // ---------- appearance ----------
     const FONT = "system-ui, 'Segoe UI', Roboto, sans-serif";
+    // Label size (Settings › Display › Text size; set by draw from opts.textScale): fnt('600', 10) is a 10 px label at
+    // the normal size. queueLabel scales the label's height to match.
+    let TS = 1;
+    const fnt = (weight, px) => (weight ? weight + ' ' : '') + Math.round(px * TS * 10) / 10 + 'px ' + FONT;
+
+    // Colours that carry a meaning, in one place: the usual set, and a colour-blind-safe set (Settings › Display,
+    // opts.colorSafe) built on Okabe and Ito's palette (Color Universal Design, 2008: orange #E69F00, sky blue #56B4E9,
+    // bluish green #009E73, yellow #F0E442, blue #0072B2, vermillion #D55E00, reddish purple #CC79A7), which stays
+    // apart for red-green colour blindness: Sun lines orange and yellow, Moon lines sky blue, the ecliptic reddish
+    // purple, a body's track vermillion, the equator bluish green, the skyline a neutral blue-grey against the orange
+    // astronomical horizon. Some are lifted a little for the dark sky. Night vision (app.css's filter over the whole
+    // app) still turns either set red. Each line keeps its dash pattern, which tells them apart in night red.
+    // line: the line itself; mark: its tick or ring; label: its text. day/night: over a daylit or a dark sky.
+    const INKS = {
+        usual: {
+            solar: { line: 'rgba(255,186,64,0.9)', mark: 'rgba(255,200,90,1)', label: 'rgba(255,212,120,0.98)' },
+            lunar: { line: 'rgba(206,216,240,0.85)', mark: 'rgba(222,230,248,1)', label: 'rgba(226,232,248,0.96)' },
+            sunPath: { line: 'rgba(255,214,110,0.6)', mark: 'rgba(255,220,130,0.9)', label: 'rgba(255,222,140,0.9)' },
+            moonPath: { line: 'rgba(214,220,238,0.5)', mark: 'rgba(222,226,242,0.8)', label: 'rgba(220,225,242,0.8)' },
+            ecliptic: { day: 'rgba(255,236,170,0.6)', night: 'rgba(214,178,104,0.55)' },
+            equator: 'rgba(120,200,255,0.5)',
+            track: { line: 'rgba(255,140,200,0.6)', mark: 'rgba(255,160,210,0.85)', label: 'rgba(255,176,218,0.9)' },
+            skyline: { day: 'rgba(214,226,190,0.95)', night: 'rgba(168,192,140,0.9)' },
+            horizon0: 'rgba(255,196,128,0.45)',
+            deep: { gal: '236,150,164', clu: '238,214,128', pn: '120,214,222', neb: '128,216,170' },
+        },
+        safe: {
+            solar: { line: 'rgba(230,159,0,0.95)', mark: 'rgba(240,172,30,1)', label: 'rgba(246,190,80,0.98)' },
+            lunar: { line: 'rgba(86,180,233,0.9)', mark: 'rgba(120,196,240,1)', label: 'rgba(150,210,245,0.98)' },
+            sunPath: { line: 'rgba(240,228,66,0.6)', mark: 'rgba(240,228,66,0.9)', label: 'rgba(244,234,110,0.9)' },
+            moonPath: { line: 'rgba(150,200,236,0.5)', mark: 'rgba(170,210,240,0.8)', label: 'rgba(180,215,242,0.8)' },
+            ecliptic: { day: 'rgba(224,150,192,0.7)', night: 'rgba(204,121,167,0.65)' },
+            equator: 'rgba(40,180,140,0.6)',
+            track: { line: 'rgba(213,94,0,0.75)', mark: 'rgba(226,110,24,0.9)', label: 'rgba(236,132,56,0.95)' },
+            skyline: { day: 'rgba(214,224,238,0.95)', night: 'rgba(176,192,214,0.9)' },
+            horizon0: 'rgba(230,159,0,0.5)',
+            deep: { gal: '204,121,167', clu: '240,228,66', pn: '86,180,233', neb: '40,180,140' },
+        },
+    };
+    let INK = INKS.usual;
     const clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
 
     // Sky colour at the zenith and at the horizon, and the faintest naked-eye star the sky allows, by Sun altitude.
@@ -792,7 +834,7 @@
         }
         ctx.setLineDash([]);
         if (!S.opts.labels || S.view.fov >= 170) return;
-        const font = 'italic 600 10px ' + FONT;
+        const font = fnt('italic 600', 10);
         for (const it of C.items) {
             const p = it.label;
             if (!p || !projEq(p[0], p[1], p[2]) || P.cz < 0.05) continue;
@@ -966,7 +1008,7 @@
     function queueLabel(pri, text, x, y, r, color, font, size, mode, force) {
         let L = labelPool[labelQ.length];
         if (!L) { L = {}; labelPool.push(L); }
-        L.pri = pri; L.text = text; L.x = x; L.y = y; L.r = r; L.color = color; L.font = font; L.size = size;
+        L.pri = pri; L.text = text; L.x = x; L.y = y; L.r = r; L.color = color; L.font = font; L.size = size * TS;
         L.mode = mode || 0; L.force = !!force; L.dx = 0; L.dy = -1;
         labelQ.push(L);
         return L;
@@ -1097,6 +1139,8 @@
         if (!ctx || !S.w) return;
         const t0 = performance.now();
         PERF.on = !!S.opts.perf; PERF.t = t0;
+        TS = S.opts.textScale > 0 ? S.opts.textScale : 1;
+        INK = S.opts.colorSafe ? INKS.safe : INKS.usual;
         updateMatrix();
         setupCamera();
         viewCone();
@@ -1146,17 +1190,17 @@
         if (S.opts.mulApin) drawCulture(ctx, CULT.mulApin, dayInk);
         if (S.opts.egyptDecans) drawCulture(ctx, CULT.decans, dayInk);
         if (S.opts.equator) {
-            ctx.strokeStyle = 'rgba(120,200,255,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = INK.equator; ctx.lineWidth = 1; ctx.setLineDash([6, 5]);
             strokeHorLine(ctx, equatorOfDate(), false); ctx.setLineDash([]);
         }
         if (S.opts.ecliptic) {
             // Dash-dot, thinner and cooler than the Sun's daily path and the solstice lines it runs near.
-            ctx.strokeStyle = dayInk ? 'rgba(255,236,170,0.6)' : 'rgba(214,178,104,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([10, 4, 2, 4]);
+            ctx.strokeStyle = dayInk ? INK.ecliptic.day : INK.ecliptic.night; ctx.lineWidth = 1; ctx.setLineDash([10, 4, 2, 4]);
             strokeHorLine(ctx, eqLine(eclipticOfDate()), false); ctx.setLineDash([]);
         }
         if (S.cons && S.opts.conNames && S.opts.labels && S.view.fov < 170) {
             const color = dayInk ? 'rgba(235,242,255,0.55)' : 'rgba(132,162,226,0.62)';
-            const font = '600 10px ' + FONT;
+            const font = fnt('600', 10);
             for (const c of S.cons) {
                 if (S.view.fov > 120 && c.rank > 1) continue;
                 if (!projEq(c.label[0], c.label[1], c.label[2]) || P.cz < 0.05) continue;
@@ -1464,7 +1508,7 @@
     // Hours along the grid's equator and degrees down the hour circle nearest the middle of the view; the degree
     // label nearest the middle also says which equinox the grid belongs to, so the two grids cannot be confused.
     function labelEquatorialGrid(grid) {
-        const color = grid.ofDate ? 'rgba(214,184,255,0.8)' : 'rgba(150,196,255,0.8)', font = GRID_FONT;
+        const color = grid.ofDate ? 'rgba(214,184,255,0.8)' : 'rgba(150,196,255,0.8)', font = fnt('', 10);
         const m = grid.m, f = cam.f, wide = S.view.fov > 100;
         // The view's centre in the grid's own frame: horizon -> J2000 (M transposed), then J2000 -> date.
         let cx = M[0] * f[0] + M[3] * f[1] + M[6] * f[2], cy = M[1] * f[0] + M[4] * f[1] + M[7] * f[2], cz = M[2] * f[0] + M[5] * f[1] + M[8] * f[2];
@@ -1481,8 +1525,7 @@
         }
         for (let h = 0; h < 24; h += wide ? 2 : 1) if (h * 15 !== ra0 || tagged !== 0) gridLabel(grid, h, 0, GRID_HOUR_TEXT[h], PRI.hour, color, font);
     }
-    const GRID_FONT = '10px ' + FONT;
-    // One label at a table place (hour h, declination dec): as projEq would place it, its horizon vector kept like
+        // One label at a table place (hour h, declination dec): as projEq would place it, its horizon vector kept like
     // the lines' points.
     function gridLabel(grid, h, dec, text, pri, color, font) {
         const i = h * 17 + (dec + 80) / 10, o = 3 * i, lab = grid.lab, hor = grid.labHor;
@@ -1548,7 +1591,7 @@
         // Its name and size above the highest point of the outline, kept on the screen.
         const text = o.fovName || '';
         if (!text) return;
-        const font = '500 11px ' + FONT;
+        const font = fnt('500', 11);
         ctx.font = font; ctx.textBaseline = 'alphabetic';
         const tw = textWidth(ctx, text, font);
         const lx = Math.max(4, Math.min(S.w - tw - 4, pts[top * 2] - tw / 2)), ly = pts[top * 2 + 1] - 7;
@@ -1573,7 +1616,7 @@
         const eye = match ? SEE.nelm : limit;
         const labelLimit = S.opts.labels ? Math.min(eye - 1.2, 1.0 + 1.6 * Math.log2(Math.max(1, 120 / S.view.fov))) : -99;
         const W = S.w + 4, H = S.h + 4, TAU = 2 * Math.PI;
-        const nameFont = '11px ' + FONT, brightFont = '500 12px ' + FONT;
+        const nameFont = fnt('', 11), brightFont = fnt('500', 12);
         const cone = CONE.on, kx = CONE.x, ky = CONE.y, kz = CONE.z, kcos = CONE.cos;
         const moon = ML.on, mx = ML.x, my = ML.y, mz = ML.z, dMag = ML.dMag, spare = ML.spare;
         for (let i = 0; i < c.n; i++) {
@@ -1917,12 +1960,11 @@
 
     // Atlas conventions: galaxies as oriented ellipses (rose), open clusters dashed and globulars crossed circles
     // (yellow), planetary nebulae a circle with four ticks (teal), other nebulae a box (green).
-    const DEEP_RGB = { gal: '236,150,164', clu: '238,214,128', pn: '120,214,222', neb: '128,216,170' };
     function drawDeepSky(ctx, limit, sky, match, ink) {
         const fov = S.view.fov, ppd = pxPerDeg();
         // Messier and naked-eye objects always; fainter NGC/IC objects as the view narrows.
         const ngcLimit = fov > 60 ? 6 : fov > 30 ? 8.5 : fov > 12 ? 10.5 : 13;
-        const font = '10px ' + FONT, mFont = '500 10.5px ' + FONT;
+        const font = fnt('', 10), mFont = fnt('500', 10.5);
         ctx.lineWidth = 1;
         for (const d of S.cat.deep) {
             if (!d.messier && d.mag > ngcLimit) continue;
@@ -1945,7 +1987,7 @@
             const rMin = Math.max(2.5, Math.min(300, d.minor / 60 * ppd / 2));
             const t = d.type;
             const galaxy = t === 'g' || t === 's' || t === 'e' || t === 'i';
-            const rgb = galaxy ? DEEP_RGB.gal : t === 'oc' || t === 'pos' || t === 'as' || t === 'gc' ? DEEP_RGB.clu : t === 'pn' ? DEEP_RGB.pn : DEEP_RGB.neb;
+            const deep = INK.deep, rgb = galaxy ? deep.gal : t === 'oc' || t === 'pos' || t === 'as' || t === 'gc' ? deep.clu : t === 'pn' ? deep.pn : deep.neb;
             ctx.strokeStyle = `rgba(${rgb},${d.messier ? 0.8 : 0.5})`;
             ctx.beginPath();
             if (galaxy) {
@@ -2020,7 +2062,7 @@
     }
     function drawDeepLooks(ctx, ink) {
         const ppd = pxPerDeg(), all = !!S.opts.deepLooks;
-        const font = '600 10px ' + FONT, color = `rgba(${LOOK_RGB},0.95)`;
+        const font = fnt('600', 10), color = `rgba(${LOOK_RGB},0.95)`;
         ctx.lineWidth = 1.2; ctx.setLineDash([]); ctx.globalAlpha = ink;
         for (const l of LOOKS.items) {
             if (!all && l.id !== S.selected) continue;
@@ -2044,15 +2086,15 @@
     }
 
     function drawDailyPaths(ctx, f, sky) {
-        const font = '10px ' + FONT;
+        const font = fnt('', 10);
         for (const path of f.paths) {
             const isSun = path.id === 'sun';
             const pts = [];
             for (let i = 0; i < path.pts.length; i += 2) pts.push(refract(horVec(path.pts[i], path.pts[i + 1])));
-            const color = isSun ? 'rgba(255,214,110,0.6)' : 'rgba(214,220,238,0.5)';
-            strokeCased(ctx, pts, color, 1.1, isSun ? [] : [4, 4], sky);
+            const ink = isSun ? INK.sunPath : INK.moonPath;
+            strokeCased(ctx, pts, ink.line, 1.1, isSun ? [] : [4, 4], sky);
             const every = S.view.fov > 120 ? 3 : S.view.fov > 60 ? 2 : 1;
-            ctx.fillStyle = isSun ? 'rgba(255,220,130,0.9)' : 'rgba(222,226,242,0.8)';
+            ctx.fillStyle = ink.mark;
             for (let k = 0; k < path.ticks.length; k++) {
                 const t = path.ticks[k], h = pts[t.i];
                 if (path.pts[t.i * 2 + 1] < -2 || !projHor(h[0], h[1], h[2])) continue;
@@ -2060,7 +2102,7 @@
                 const x = P.x, y = P.y;
                 ctx.beginPath(); ctx.arc(x, y, 2, 0, 2 * Math.PI); ctx.fill();
                 if (S.opts.labels && k % every === 0 && !hidden(h[0], h[1], h[2]))
-                    queueLabel(PRI.hour, t.label, x, y, 2, isSun ? 'rgba(255,222,140,0.9)' : 'rgba(220,225,242,0.8)', font, 10, 0);
+                    queueLabel(PRI.hour, t.label, x, y, 2, ink.label, font, 10, 0);
             }
         }
     }
@@ -2068,22 +2110,22 @@
     // Declination lines (ArchaeoLines style): solstices, equinox, cross-quarters (gold), lunar standstills (silver),
     // labelled with their azimuth where they meet the horizon.
     function drawArchaeo(ctx, lines, sky) {
-        const font = '500 11px ' + FONT;
+        const font = fnt('500', 11);
         for (const line of lines) {
             const moon = line.frame === 'hor-moon';
             const pts = [];
             for (let i = 0; i < line.pts.length; i += 2) pts.push(refract(horVec(line.pts[i], line.pts[i + 1])));
-            const color = moon ? 'rgba(206,216,240,0.85)' : 'rgba(255,186,64,0.9)';
-            strokeCased(ctx, pts, color, 1.4, moon ? [6, 3] : [], sky);
+            const ink = moon ? INK.lunar : INK.solar;
+            strokeCased(ctx, pts, ink.line, 1.4, moon ? [6, 3] : [], sky);
             for (const t of line.ticks) {
                 const h = pts[t.i];
                 if (!projHor(h[0], h[1], h[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
                 const x = P.x, y = P.y;
                 // Ring marker: the crossing point itself stays visible at its centre.
-                ctx.fillStyle = 'rgba(8,10,16,0.75)'; ctx.strokeStyle = moon ? 'rgba(222,230,248,1)' : 'rgba(255,200,90,1)'; ctx.lineWidth = 1.5;
+                ctx.fillStyle = 'rgba(8,10,16,0.75)'; ctx.strokeStyle = ink.mark; ctx.lineWidth = 1.5;
                 ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
                 if (S.opts.labels && S.view.fov < 150)
-                    queueLabel(PRI.archaeo, t.label, x, y, 4, moon ? 'rgba(226,232,248,0.96)' : 'rgba(255,212,120,0.98)', font, 11, 2);
+                    queueLabel(PRI.archaeo, t.label, x, y, 4, ink.label, font, 11, 2);
             }
         }
     }
@@ -2094,7 +2136,7 @@
     // the space instead of overprinting.
     const MINE_DASH = { dec: [], az: [8, 4], alt: [2, 4], bearing: [10, 3, 2, 3] };
     function drawMyLines(ctx, lines, sky) {
-        const font = '500 11px ' + FONT;
+        const font = fnt('500', 11);
         for (const line of lines) {
             const pts = [];
             for (let i = 0; i < line.pts.length; i += 2) pts.push(refract(horVec(line.pts[i], line.pts[i + 1])));
@@ -2136,16 +2178,16 @@
     function drawTrack(ctx, track) {
         const pts = [];
         for (let i = 0; i < track.pts.length; i += 2) pts.push(refract(toHor(vec(track.pts[i], track.pts[i + 1]))));
-        ctx.strokeStyle = 'rgba(255,140,200,0.6)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = INK.track.line; ctx.lineWidth = 1.2; ctx.setLineDash([2, 3]);
         strokeHorLine(ctx, pts, false); ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(255,160,210,0.85)';
-        const font = '10px ' + FONT;
+        ctx.fillStyle = INK.track.mark;
+        const font = fnt('', 10);
         for (const t of track.ticks) {
             const h = pts[t.i];
             if (!projHor(h[0], h[1], h[2]) || P.x < 0 || P.x > S.w || P.y < 0 || P.y > S.h) continue;
             const x = P.x, y = P.y;
             ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 2 * Math.PI); ctx.fill();
-            if (S.opts.labels && !hidden(h[0], h[1], h[2])) queueLabel(PRI.track, t.label, x, y, 2, 'rgba(255,176,218,0.9)', font, 10, 0);
+            if (S.opts.labels && !hidden(h[0], h[1], h[2])) queueLabel(PRI.track, t.label, x, y, 2, INK.track.label, font, 10, 0);
         }
     }
 
@@ -2154,7 +2196,7 @@
     // The ends are labelled "ΔT −1σ" and "ΔT +1σ" (the altitude graph's and details sheet's words) when the band is
     // long enough on screen.
     function drawSmear(ctx, f) {
-        const ppd = pxPerDeg(), font = '10px ' + FONT;
+        const ppd = pxPerDeg(), font = fnt('', 10);
         for (const s of f.smear) {
             const b = f.bodies.find(x => x.id === s.id);
             const hs = [];
@@ -2230,7 +2272,7 @@
         const jup = f.bodies.find(b => b.id === 'jupiter');
         const jupP = jup ? project(refract(hor.jupiter)) : null;
         const jupR = jup ? Math.max(2, jup.diamDeg / 2 * ppd) : 0;
-        const font = '600 12.5px ' + FONT, moonFont = '11px ' + FONT;
+        const font = fnt('600', 12.5), moonFont = fnt('', 11);
         // Draw far-to-near so the Moon covers planets behind it.
         const order = f.bodies.slice().sort((a, b) => (a.kind === 'moon') - (b.kind === 'moon') || (a.kind === 'sun') - (b.kind === 'sun'));
         for (const b of order) {
@@ -2385,13 +2427,13 @@
         ctx.globalAlpha = terrain;
         if (HZ.profile) {
             // The astronomical horizon (altitude 0) under a measured skyline, for reference.
-            ctx.strokeStyle = 'rgba(255,196,128,0.45)'; ctx.lineWidth = 1;
+            ctx.strokeStyle = INK.horizon0; ctx.lineWidth = 1;
             strokeHorLine(ctx, HORIZON0, false);
         }
         ctx.beginPath();
         traceHorizon(ctx);
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = sky.day > 0.5 ? 'rgba(214,226,190,0.95)' : 'rgba(168,192,140,0.9)'; ctx.lineWidth = HZ.profile ? 1.5 : 1.2;
+        ctx.strokeStyle = sky.day > 0.5 ? INK.skyline.day : INK.skyline.night; ctx.lineWidth = HZ.profile ? 1.5 : 1.2;
         ctx.stroke();
         if (S.opts.horizonBand && HZ.profile) drawHorizonBand(ctx);
         ctx.globalAlpha = 1;
@@ -2467,7 +2509,7 @@
         }
         const dAlt = Math.min(0.5, v.fov / 60);
         const tick = 'rgba(255,196,128,0.75)';
-        const numFont = '10.5px ' + FONT, cardFont = '700 13px ' + FONT, interFont = '600 11.5px ' + FONT;
+        const numFont = fnt('', 10.5), cardFont = fnt('700', 13), interFont = fnt('600', 11.5);
         const perLabel = Math.round(label / minor), perMid = mid ? Math.round(mid / minor) : 0, per45 = Math.round(45 / minor);
         ctx.strokeStyle = tick; ctx.lineWidth = 1; ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -2488,11 +2530,11 @@
             if (!isLabel) continue;
             const a = ((az % 360) + 360) % 360;
             const deg = (label < 1 ? a.toFixed(1) : String(Math.round(a))) + '°';
-            let text = deg, f = numFont, color = 'rgba(255,208,150,0.82)', size = 10.5;
+            let text = deg, f = numFont, color = 'rgba(255,208,150,0.82)', size = 10.5 * TS;
             if (isCard) {
                 const ci = Math.round(a / 45) % 8;
                 text = label <= 15 ? CARDINALS[ci] + ' ' + deg : CARDINALS[ci];
-                if (ci % 2 === 0) { f = cardFont; color = '#ffb35c'; size = 13; } else { f = interFont; color = 'rgba(255,190,120,0.85)'; size = 11.5; }
+                if (ci % 2 === 0) { f = cardFont; color = '#ffb35c'; size = 13 * TS; } else { f = interFont; color = 'rgba(255,190,120,0.85)'; size = 11.5 * TS; }
             }
             if (f !== font) { font = f; ctx.font = f; }
             const w = textWidth(ctx, text, f);

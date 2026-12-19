@@ -71,7 +71,7 @@
         [, latitude], or <b>name, declination, ± declination</b>; or any columns under a header row (name, az, az_sd, alt, alt_sd,
         dec, dec_sd, lat), so the field log's CSV can be pasted back. Azimuths true, altitudes apparent, all in degrees. ± values are
         taken as one standard deviation.</p>
-    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:13px" rows="4" placeholder="Temple 1	112.5	0.5	1.2	0.2" @bind="_pasteText" @bind:after="Reparse" aria-label="Pasted list"></textarea>
+    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:calc(13px * var(--ts))" rows="4" placeholder="Temple 1	112.5	0.5	1.2	0.2" @bind="_pasteText" @bind:after="Reparse" aria-label="Pasted list"></textarea>
     <div class="row">
         <button class="btn-astro" @onclick="PasteClipboard">Paste from clipboard</button>
         <button class="btn-astro" @onclick="ClearPaste" disabled="@(_pasteText.Length == 0)">Clear</button>

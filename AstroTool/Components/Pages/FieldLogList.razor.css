@@ -33,7 +33,7 @@
     display: block;
 }
 .photo-label {
-    font-size: 12px;
+    font-size: calc(12px * var(--ts));
     line-height: 1.2;
     color: var(--ink-dim);
     overflow: hidden;
@@ -45,7 +45,7 @@
     align-items: center;
     justify-content: center;
     min-height: 66px;
-    font-size: 12px;
+    font-size: calc(12px * var(--ts));
     color: var(--err);
 }
 .photo-view {
@@ -72,5 +72,5 @@
 .photo-view-bar {
     padding: 8px 12px 12px;
     color: var(--ink);
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
 }

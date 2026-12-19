@@ -1,10 +1,10 @@
-.hs-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+.hs-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: calc(12px * var(--ts)); }
 .hs-table th { text-align: left; color: #8fa9c6; font-weight: 600; border-bottom: 1px solid #172742; padding: 3px 4px; }
 .hs-table td { vertical-align: top; padding: 4px; border-bottom: 1px solid #10203a; overflow-wrap: anywhere; }
 .hs-table td:last-child { width: 1%; white-space: nowrap; }
 .hs-add { margin-top: 10px; }
 .hs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 6px 0; }
-.hs-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #8fa9c6; min-width: 0; }
+.hs-grid label { display: flex; flex-direction: column; gap: 4px; font-size: calc(12px * var(--ts)); color: #8fa9c6; min-width: 0; }
 .hs-grid .astro-input { min-width: 0; width: 100%; }
 @media (max-width: 420px) { .hs-grid { grid-template-columns: 1fr; } }
 /* Phones: one source per block (name and label across, then where it is in force and its ±, then Remove) instead of four

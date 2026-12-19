@@ -1,11 +1,11 @@
 .sites { margin-top: 12px; border-top: 1px solid #172742; padding-top: 8px; }
-.sites-head { font-size: 13px; color: #9fc0e0; margin-bottom: 4px; }
+.sites-head { font-size: calc(13px * var(--ts)); color: #9fc0e0; margin-bottom: 4px; }
 .site { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 8px 2px; border-bottom: 1px solid #14223a; }
 .site.cur { border-left: 3px solid var(--accent); padding-left: 8px; }
 .site-main { flex: 1 1 14em; min-width: 0; }
-.site-name { font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
-.site-tag { font-size: 11px; color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
-.site-detail { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
-.site-notes { font-size: 12px; color: var(--ink-dim); margin-top: 2px; white-space: pre-line; font-style: italic; }
+.site-name { font-size: calc(14px * var(--ts)); color: var(--ink-2); overflow-wrap: anywhere; }
+.site-tag { font-size: calc(11px * var(--ts)); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+.site-detail { font-size: calc(12px * var(--ts)); color: var(--ink-dim); margin-top: 2px; }
+.site-notes { font-size: calc(12px * var(--ts)); color: var(--ink-dim); margin-top: 2px; white-space: pre-line; font-style: italic; }
 .site-btns { display: flex; gap: 6px; flex: 0 0 auto; }
 .site-edit { flex: 1 1 100%; margin-top: 4px; }

@@ -54,7 +54,7 @@
         <button class="btn-astro" @onclick="PickFile" disabled="@_busy">Choose file…</button>
         <button class="btn-astro" @onclick="PreviewText" disabled="@(string.IsNullOrWhiteSpace(_importText) || _busy)">Preview pasted text</button>
     </div>
-    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:13px;margin-top:8px" rows="3"
+    <textarea class="astro-input" style="width:100%;font-family:monospace;font-size:calc(13px * var(--ts));margin-top:8px" rows="3"
               placeholder="…or paste the file's text here" @bind="_importText" aria-label="Pasted field data"></textarea>
     @if (_import is { } imp && _plan is { } plan)
     {
