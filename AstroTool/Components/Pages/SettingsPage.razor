@@ -58,7 +58,7 @@
                     The anchor lasts while the live sky is on.</div>
             }
             <CompassDetails />
-            <div class="note-dim">Camera scale ×@Preferences.Default.Get("camera.scale", 1.0).ToString("0.000").</div>
+            <div class="note-dim">Camera scale ×@DeviceBoundPrefs.Get("camera.scale", 1.0).ToString("0.000").</div>
             <div class="row">
                 <button class="btn-astro" @onclick="ResetSensors">Reset corrections</button>
             </div>
@@ -597,7 +597,7 @@
     private void ResetSensors()
     {
         Sensors.ResetCorrections();
-        Preferences.Default.Set("camera.scale", 1.0);
+        DeviceBoundPrefs.Set("camera.scale", 1.0);
         _sensorMessage = "Corrections cleared: the compass uses the magnetic sensor and the declination model only.";
     }
 

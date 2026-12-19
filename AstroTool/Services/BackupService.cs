@@ -6,7 +6,8 @@ namespace AstroTool.Services;
 
 /// <summary>
 /// The app's data as the backup sees it (Core <see cref="IBackupStore"/>): MAUI Preferences, the saved-site list of
-/// <see cref="LocationService"/> and the photo folder. Per-place horizon keys are found by listing the platform's
+/// <see cref="LocationService"/> and the photo folder; the settings that calibrate this device are in their own file
+/// (<see cref="DeviceBoundPrefs"/>). Per-place horizon keys are found by listing the platform's
 /// settings (Android's default shared preferences, which MAUI uses; on Windows MAUI's preferences.dat), plus the
 /// positions of the saved sites and the current place, in case listing fails.
 /// </summary>
@@ -17,32 +18,24 @@ public sealed class DeviceBackupStore(LocationService places, AstronomyService a
         ? log.HeldJson(key)
         : MainThread.InvokeOnMainThreadAsync(() => log.HeldJson(key)).GetAwaiter().GetResult();
 
-    public PrefValue? Get(string key, PrefKind kind)
-    {
-        var p = Preferences.Default;
-        if (!p.ContainsKey(key)) return null;
-        return kind switch
-        {
-            PrefKind.Bool => PrefValue.Of(key, p.Get(key, false)),
-            PrefKind.Int => PrefValue.Of(key, p.Get(key, 0)),
-            PrefKind.Double => PrefValue.Of(key, p.Get(key, 0.0)),
-            _ => p.Get<string?>(key, null) is { } s ? PrefValue.Of(key, s) : null,
-        };
-    }
+    private static readonly IPrefFile Main = DeviceBoundPrefs.Main;
+
+    /// <summary>A setting that calibrates this device (<see cref="BackupKeys.DeviceBound"/>) is read from and written to
+    /// its own file (<see cref="DeviceBoundPrefs"/>), the rest from the default one.</summary>
+    public PrefValue? Get(string key, PrefKind kind) =>
+        DeviceBoundSettings.IsDeviceBound(key) ? DeviceBoundPrefs.Read(key, kind) : Main.Get(key, kind);
 
     public void Set(PrefValue v)
     {
-        var p = Preferences.Default;
-        switch (v.Kind)
-        {
-            case PrefKind.Bool: p.Set(v.Key, v.AsBool()); break;
-            case PrefKind.Int: p.Set(v.Key, v.AsInt()); break;
-            case PrefKind.Double: p.Set(v.Key, v.AsDouble()); break;
-            default: p.Set(v.Key, v.Value); break;
-        }
+        if (DeviceBoundSettings.IsDeviceBound(v.Key)) DeviceBoundPrefs.Write(v);
+        else Main.Set(v);
     }
 
-    public void Remove(string key) => Preferences.Default.Remove(key);
+    public void Remove(string key)
+    {
+        if (DeviceBoundSettings.IsDeviceBound(key)) DeviceBoundPrefs.Remove(key);
+        else Main.Remove(key);
+    }
 
     public IReadOnlyCollection<string> DynamicKeys()
     {

@@ -78,6 +78,7 @@ public static class BackupKeys
     /// source (compass or gyro, a choice made for that phone's sensors). A restore sets them only when the backup was
     /// made on this device (<see cref="BackupManifest.DeviceId"/>); otherwise this device keeps its own and the preview
     /// says so. Applied to another phone they would bias every live azimuth and mislabel each sightline as calibrated.
+    /// The app keeps them in their own file (<see cref="DeviceBoundSettings"/>), which Android's own backup leaves out.
     /// </summary>
     public static readonly IReadOnlySet<string> DeviceBound = new HashSet<string>(StringComparer.Ordinal)
     {
