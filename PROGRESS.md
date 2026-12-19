@@ -1446,3 +1446,7 @@ AVM metadata; web/ has the pages read).
   W26 Android Auto Backup rules (device-bound calibration in its own prefs file, excluded) (.claude/worktrees/w26-abr).
 - Merged W25 ΔT uncertainty as areas. 1515 tests pass. Running: W26 Android backup rules, W27 deposit bundle
   (.claude/worktrees/w27-bundle).
+- Merged W27 deposit bundle (41f0b69) and W26 Android backup rules (b244807). 1537 tests; version 1.26.0 (165c5b2),
+  APK built. Weekly usage limit hit mid-round; after the reset the owner asked for a more measured pace (1-2 workers).
+  Running: W28 share a view (.claude/worktrees/w28-share, resumed), W29 comfort settings: text size, colour-blind
+  lines, steadiness (.claude/worktrees/w29-comfort). Queue: .planning/next-queue.md (afternoon section).
