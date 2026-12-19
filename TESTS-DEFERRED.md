@@ -673,6 +673,15 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone, while visiting another place (a link): the cue still works; ● and ☉ are still refused. [Tier 3]
 - Windows (no live sky without sensors): the details sheet and sightline panel show no "Guide me" buttons; on a Windows device with sensors, arrival shows the green mark with no buzz and no error. [Tier 2]
 
+### Qibla presets (W34, 2026-12-18; QiblaTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Qibla presets (W34)")
+- Windows: Layers › My lines › "Qibla directions…": a list of ten conventions, each with an azimuth to 0.1°, how it was found, where it was used and a source; at London for 2026 the great circle reads about 118.9° ("4,795 km to the Kaaba; on a sphere 119.0°"), the rhumb line about 133.7°, due south 180.0°, due west 270.0°; Canopus rising and setting read "none" and their Add buttons are greyed. [Tier 2]
+- Windows: set the site to Cairo and the sky's date to 1000 CE: Canopus rises near 155.4° and sets near 204.6°, winter sunrise near 117°; change the date to 2026 and back: the solar and Canopus values move by hundredths and the note under the list names the year. [Tier 2]
+- Windows: type a measured axis (e.g. 127) in "Measured axis": each row shows "(axis +x.x°)" signed measured minus convention, wrapping across north; clear it: the differences go. [Tier 2]
+- Windows: "Add" on one row: it becomes "Added", a line appears in My lines with "Qibla · <convention> · <az>°", "Show my lines" turns on and the sky shows a labelled azimuth line from the horizon to the zenith at that azimuth (label a little above the skyline). "Add all" adds the rest that exist here, no duplicates. [Tier 2]
+- Windows: edit a qibla line: Kind "Qibla" with a Convention list; switch Kind from Azimuth to Qibla: the preview shows the great-circle value (not an error about −90 to 90); Save keeps it; restart: the lines come back (saved with the sky options, `convention` in the JSON). [Tier 2]
+- Windows, with a measured skyline at the site: the solstitial and Canopus azimuths shift from the level-horizon values (the detail says "on the measured skyline") and the drawn line matches the list. [Tier 2]
+- Phone: the list scrolls in the My lines panel without overflowing at the narrow width; the source lines wrap. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
