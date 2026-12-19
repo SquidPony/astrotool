@@ -33,3 +33,23 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 - Running: W21 curvigram per-site skylines, two-point azimuth with ±, "a few steps away".
 - Next: Android home-screen widget (builds without phone); phone install + Tier 3 when it answers; IGRF (owner);
   release 1.25.x after phone checks; Tier 2 picker checks need a -Visible run when the owner is away.
+
+## 2026-12-18 afternoon (after the usage-limit reset; owner: "a more measured pace") -- 1-2 workers at a time
+- Merged since morning: W21 geometry, W22 widget, W23 fixes, W24 altitude graph, W25 dT areas, W26 device-bound
+  backup rules, W27 deposit bundle. 1.26.0 at 165c5b2, 1537 tests, APK built (not on the phone: unreachable).
+- Running: W28 share a view as image/link (.claude/worktrees/w28-share).
+
+### Next (in order)
+1. [W29] Theodolite / total-station Sun-shot reduction: time + horizontal circle to Sun limb/centre and to target
+   -> true azimuth of target with +-; several shots averaged; goes into the field log as the instrument method.
+2. Third review of W22-W27 (resume agent a2f0dc714b4eea330) once W28 lands.
+3. Adjustable steadiness: smoothing strength + dead band setting for the live sky (SensorService k=0.35 fixed today).
+4. Text size setting (whole app) and colour-blind-safe line colours.
+5. Haptic buzz (and optional spoken readout) when the live view centre reaches a chosen target or azimuth/altitude.
+6. Meteor showers: small IMO table (dates, radiant, ZHR) into events; enum MeteorShower exists, check data.
+7. Bearings to Mecca with historical qibla conventions, as presets of W5 bearings-to-places.
+8. Sweep-trace horizon in camera mode (fast near-field skyline), source-tagged for W10 mixed horizons.
+9. First visibility with extinction for any star/latitude (extend the heliacal Schaefer code).
+10. Cloud forecast for a site via Open-Meteo, network, behind a default-off switch.
+11. Phone: install newest APK, Tier 3 checks; then release 1.26.x (standing permission).
+12. IGRF-14 file (owner OK needed) then pin declinations vs NOAA.
