@@ -130,6 +130,82 @@
         }
     </details>
 
+    <details class="manual">
+        <summary>Orientation statistics (@v.Included.Count included)</summary>
+        @{ var rep = Stats(v); var c = rep.Azimuth; }
+        <div class="note">@OrientationStats.SelectionNote(v)</div>
+        <p class="note-dim">A significance test means little on a hand-picked set: it counts only when every structure the rules cover
+            was measured and each exclusion has its reason. Excluded sightlines are not in these statistics.</p>
+        <div class="row">
+            <label class="check" title="For structures without a known front, e.g. a rectangular building: the angles are doubled, so an axis and its opposite count as one"><input type="checkbox" @bind="_axial" /> Axial data (no known front)</label>
+        </div>
+        @if (c.N == 0)
+        {
+            <div class="note-dim">No included sightlines yet.</div>
+        }
+        else
+        {
+            <div class="note" style="user-select:text">@rep.Summary</div>
+            <div class="sheet-row"><span class="k">n</span><span class="v">@c.N@(c.Axial ? " (axial)" : "")</span></div>
+            <div class="sheet-row"><span class="k">@(c.Axial ? "Mean axis" : "Mean azimuth")</span><span class="v">@OrientationStats.MeanText(c)</span></div>
+            <div class="sheet-row" title="Fisher 1993: mean ± arcsin(1.96 σ̂), σ̂ the circular standard error; advised for n ≥ 25"><span class="k">95 % confidence interval@(c.CiLargeSample ? "" : " (approximate, n < 25)")</span><span class="v">@OrientationStats.CiText(c).Replace("95% CI ", "")</span></div>
+            <div class="sheet-row" title="Mean resultant length, 0 (no common direction) to 1 (all the same)@(c.Axial ? "; of the doubled angles" : "")"><span class="k">R̄</span><span class="v">@c.RBar.ToString("0.000", Inv)</span></div>
+            <div class="sheet-row" title="√(−2 ln R̄), Mardia and Jupp 2000"><span class="k">Circular standard deviation</span><span class="v">@(c.CircularSdDeg is { } sd ? sd.ToString("0.0", Inv) + "°" : "undefined")</span></div>
+            @if (c.RayleighZ is { } z && c.RayleighP is { } rp)
+            {
+                <div class="sheet-row" title="z = nR̄²; p from Zar 1999's small-sample approximation (Greenwood and Durand 1955). Tests against a single preferred direction"><span class="k">Rayleigh test</span><span class="v">z = @z.ToString("0.00", Inv), @OrientationStats.PText(rp)</span></div>
+            }
+            @if (c.Rao is { } rao)
+            {
+                <div class="sheet-row" title="U = ½ Σ|spacing − 360°/n|; p bracketed by Russell and Levitin (1995) Table II, row n = @rao.TableN. Sensitive to several clusters too"><span class="k">Rao's spacing test</span><span class="v">U = @rao.UDeg.ToString("0.0", Inv)°, @OrientationStats.RaoPText(rao)</span></div>
+            }
+            @if (c.KuiperV is { } kv && c.KuiperP is { } kp)
+            {
+                <div class="sheet-row" title="Stephens's (1970) modified V*, asymptotic p; shown for n ≥ @OrientationStats.KuiperMinN"><span class="k">Kuiper's test</span><span class="v">V = @kv.ToString("0.000", Inv), @OrientationStats.PText(kp)</span></div>
+            }
+            @if (rep.Declination is { } d)
+            {
+                <div class="sheet-row"><span class="k">Declination mean <small>(SD@(d.N > 1 ? ", 95 % CI, Student's t" : ""))</small></span><span class="v">@Dec(d.Mean)° (@d.Sd.ToString("0.0", Inv)°@(d.N > 1 ? $"; {Dec(d.CiLow)}° to {Dec(d.CiHigh)}°" : ""))</span></div>
+                <div class="sheet-row" title="Weights 1/σ², σ each sightline's ± carried through the reduction as in the curvigram. MSWD above 1: the declinations scatter more than their ± explain"><span class="k">Weighted mean <small>(MSWD)</small></span><span class="v">@Dec(d.WeightedMean)° ± @d.WeightedSe.ToString("0.00", Inv)°@(d.Mswd is { } w ? $" ({w.ToString("0.0", Inv)})" : "")</span></div>
+            }
+
+            <div class="row">
+                <select class="astro-input" style="flex:0 0 8em" @bind="_bin" aria-label="Rose bin width">
+                    <option value="5">5° bins</option>
+                    <option value="10">10° bins</option>
+                    <option value="15">15° bins</option>
+                </select>
+                <label class="check" title="Equal-area: a petal's radius goes as the square root of its count, so its area matches the count (Fisher 1993). Off: radius proportional to count, which makes the larger bins look bigger than they are"><input type="checkbox" @bind="_equalArea" /> Equal-area petals</label>
+            </div>
+            <div style="max-width:360px;margin:0 auto">@((MarkupString)OrientationStats.RoseSvg(v.Included.Select(m => m.AzimuthDeg).ToList(), _bin, _equalArea, c))</div>
+            <p class="note-dim">Rose diagram of true azimuths, north up, @_bin° bins, @(_equalArea ? "equal-area (radius ∝ √count)" : "radius ∝ count").
+                @(c.Axial ? "Axial: each structure is drawn at both ends. " : "")White: the mean direction, its length R̄; the arc outside the rings is the 95 % interval.</p>
+
+            <div class="row">
+                <span class="field-label">Epoch</span>
+                <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => _year = Astro(Int(e), _year <= 0)" aria-label="Epoch year for the declination lines" />
+                <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange='e => _year = Astro(Hist(_year), e.Value?.ToString() == "BCE")' aria-label="Epoch era">
+                    <option value="CE">CE</option>
+                    <option value="BCE">BCE</option>
+                </select>
+                <select class="astro-input" style="flex:0 0 7em" @bind="_decBin" aria-label="Histogram bin width">
+                    <option value="1">1° bins</option>
+                    <option value="2">2° bins</option>
+                    <option value="5">5° bins</option>
+                </select>
+            </div>
+            @((MarkupString)OrientationStats.DeclinationHistogramSvg(v.Included.Select(m => m.DeclinationDeg).ToList(), _decBin, DecLines(v)))
+            <p class="note-dim">Declinations of the included sightlines in @_decBin° bins. Lines at @AstroCalendar.YearText(_year): yellow Sun
+                (solstices, equinox, the mid-points in time between the solstices), blue Moon (mean standstill limits ε ± i as seen with the
+                mean parallax), centre of the disc, for the set's median latitude and horizon altitude; hold or hover on a line for its value.</p>
+            <div class="row">
+                <button class="btn-astro" @onclick='() => CopyText(rep.Summary, "summary line")'>Copy summary</button>
+                <button class="btn-astro" @onclick='() => CopyText(OrientationStats.ToCsv(rep, OrientationStats.SelectionNote(v)), "statistics (CSV)")'>Copy statistics (CSV)</button>
+            </div>
+            <p class="note-dim">The methods paragraph and the GeoJSON export carry these statistics (with the axial choice above).</p>
+        }
+    </details>
+
     <div class="row">
         <select class="astro-input" style="flex:0 0 9em" @bind="_format" aria-label="Survey set export format">
             <option value="both">CSV and GeoJSON</option>
@@ -171,9 +247,56 @@
 
     private SurveySet? Viewed => Log.Set(_viewId);
 
+    // Orientation statistics (AstroTool.Core/Sky/OrientationStats.cs).
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private bool _axial, _equalArea = true;
+    private int _bin = 10, _decBin = 2, _year;
+    private EpochDeclinations? _epoch;
+    private int? _epochYear;
+
+    private OrientationReport Stats(SurveySetView v) => OrientationStats.ForSurveySet(v, _axial);
+
+    /// <summary>The epoch's Sun and Moon declinations as seen at the set's median latitude and horizon altitude (the
+    /// curvigram's lines, centre of the disc, Moon with the mean parallax).</summary>
+    private List<DeclinationTarget> DecLines(SurveySetView v)
+    {
+        try
+        {
+            if (_epochYear != _year || _epoch is null)
+            {
+                var t = new SkyTime(AstroCalendar.UtDays(new CalendarDate(_year, 7, 1, 0, 0, 0, Astronomy.Calendar)));
+                _epoch = Curvigram.AtEpoch(t, Array.Empty<CatalogStar>());
+                _epochYear = _year;
+            }
+            return Curvigram.Lines(_epoch, Median(v.Included.Select(m => m.LatitudeDeg)), Median(v.Included.Select(m => m.ApparentAltitudeDeg)),
+                DiscLimb.Centre, moonAsSeen: true, moonGeocentric: false);
+        }
+        catch (Exception ex) { AppLog.Error("SurveySet.DecLines", ex); return new(); }
+    }
+
+    private static double Median(IEnumerable<double> values)
+    {
+        var a = values.OrderBy(x => x).ToArray();
+        return a.Length == 0 ? 0 : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2;
+    }
+
+    private async Task CopyText(string text, string what)
+    {
+        try { await Clipboard.Default.SetTextAsync(text); _error = false; _message = $"Copied the {what} to the clipboard."; }
+        catch (Exception ex) { _error = true; _message = "Could not copy: " + ex.Message; AppLog.Error("SurveySet.CopyStats", ex); }
+    }
+
+    private static string Dec(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("0.0", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+
     protected override void OnInitialized()
     {
         _viewId = Log.Active?.Id ?? Log.Sets.LastOrDefault()?.Id;
+        _year = Astronomy.Clock.Local(Astronomy.Now).Year;
         Log.Changed += OnLogChanged;
     }
 
@@ -233,7 +356,7 @@
     }
 
     private void WriteParagraph(SurveySetView v) =>
-        _paragraph = MethodsParagraph.Write(v, AstroTool.Services.SightlineMethodCapture.AppVersion(), Astronomy.DeltaTModel);
+        _paragraph = MethodsParagraph.Write(v, AstroTool.Services.SightlineMethodCapture.AppVersion(), Astronomy.DeltaTModel, Stats(v));
 
     private async Task CopyParagraph()
     {
@@ -264,11 +387,11 @@
                 var data = new[]
                 {
                     new FieldBundle.DataFile("survey-set.csv", SurveySetExport.ToCsv(v, photoColumns: true)),
-                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow), members)),
+                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow, Stats(v)), members)),
                     new FieldBundle.DataFile("survey-set.kml", FieldData.ToKml(site, members, 5000)),
                 };
                 var input = new DepositBundle.Input($"AstroTool survey set · {v.Set.Name}", "survey set", members, data,
-                    MethodsParagraph.Write(v, version, Astronomy.DeltaTModel), Places.Store?.Sites ?? Array.Empty<SavedSite>(),
+                    MethodsParagraph.Write(v, version, Astronomy.DeltaTModel, Stats(v)), Places.Store?.Sites ?? Array.Empty<SavedSite>(),
                     version, Astronomy.DeltaTModel, DateTimeOffset.UtcNow, v.Set.Name);
                 var (path, r) = await Photos.ExportDepositAsync("survey-set-deposit", input);
                 string with = $"a deposit bundle of survey set \"{v.Set.Name}\" ({SurveySets.CountLine(v)}) with {r.Photos} {(r.Photos == 1 ? "photo" : "photos")}"
@@ -285,7 +408,7 @@
                 var data = new[]
                 {
                     new FieldBundle.DataFile("survey-set.csv", SurveySetExport.ToCsv(v, photoColumns: true)),
-                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow), members)),
+                    new FieldBundle.DataFile("survey-set.geojson", SightlinePhotos.AddToGeoJson(SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow, Stats(v)), members)),
                     new FieldBundle.DataFile("survey-set.kml", FieldData.ToKml(site, members, 5000)),
                 };
                 var (path, r) = await Photos.ExportBundleAsync("survey-set-bundle", $"AstroTool survey set · {v.Set.Name} (with photos)", data, members);
@@ -300,7 +423,7 @@
             foreach (var k in kinds)
             {
                 // Only FileSystem.CacheDirectory, only the fixed astrotool-export-survey-set.* names (ExportFiles).
-                string text = k == "csv" ? SurveySetExport.ToCsv(v) : SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow);
+                string text = k == "csv" ? SurveySetExport.ToCsv(v) : SurveySetExport.ToGeoJson(v, site, 5000, DateTimeOffset.UtcNow, Stats(v));
                 paths.Add(await Task.Run(() => ExportFiles.Write(FileSystem.CacheDirectory, "survey-set", k, text)));
             }
             string what = $"survey set \"{v.Set.Name}\" ({SurveySets.CountLine(v)})";
