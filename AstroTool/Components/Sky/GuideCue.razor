@@ -1,0 +1,145 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@implements IDisposable
+@inject AstronomyService Astronomy
+
+@* On-target cue (DECISIONS.md 2026-12-18, "On-target cue (W33)"): below the crosshair while the live sky guides to a
+   target. Its own component so the 50 Hz sensor feed re-renders only this box (a few times a second), not the sky page. *@
+@if (Target is { } t)
+{
+    <div class="guide-cue @(_cue.IsOn && _aimable ? "on" : "")" role="status" aria-live="polite">
+        <div class="guide-line">
+            @if (!_aimable)
+            {
+                <span>Hold the phone up to aim at <b>@t.Name</b></span>
+            }
+            else if (_cue.IsOn)
+            {
+                <b class="guide-on">● On target</b><span class="guide-name">@t.Name</span>
+            }
+            else if (_offset is { } o)
+            {
+                <span class="guide-arrow" aria-hidden="true" style="transform:rotate(@(o.ArrowDeg.ToString("0", System.Globalization.CultureInfo.InvariantCulture))deg)">↑</span>
+                <b>@OnTargetCue.OffsetText(o)</b><span class="guide-name">to @t.Name</span>
+            }
+            else
+            {
+                <span>Guiding to <b>@t.Name</b>…</span>
+            }
+        </div>
+        <div class="guide-controls">
+            <span class="seg" role="radiogroup" aria-label="On target within">
+                @foreach (var tol in OnTargetCue.Tolerances)
+                {
+                    var v = tol;
+                    <button class="seg-btn @(Same(_cue.ToleranceDeg, v) ? "on" : "")" role="radio" aria-checked="@(Same(_cue.ToleranceDeg, v) ? "true" : "false")"
+                            title="On target within @Text(v)" @onclick="() => SetTolerance(v)">@Text(v)</button>
+                }
+            </span>
+            <span class="seg">
+                <button class="seg-btn @(_voice ? "on" : "")" role="switch" aria-checked="@(_voice ? "true" : "false")"
+                        title="Say &quot;On target&quot; and the target's azimuth and altitude on arrival" @onclick="ToggleVoice">Voice</button>
+                <button class="seg-btn" title="Stop guiding" @onclick="Stop">Stop</button>
+            </span>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>What to guide to; a new target restarts the cue.</summary>
+    [Parameter] public GuideTarget? Target { get; set; }
+    [Parameter] public EventCallback OnStop { get; set; }
+
+    private readonly OnTargetCue _cue = new() { ToleranceDeg = Preferences.Default.Get("guide.toleranceDeg", OnTargetCue.DefaultToleranceDeg) };
+    private bool _voice = Preferences.Default.Get("guide.voice", false);
+    private GuideTarget? _for;
+    private double _az, _alt;        // the target's position now (an object's is refreshed as time runs)
+    private DateTime _posAt;
+    private TargetOffset? _offset;
+    private bool _aimable = true;
+    private string? _shown;          // what the box shows, to re-render only when it changes
+    private DateTime _renderAt;
+    private CancellationTokenSource? _speech;
+
+    private static bool Same(double a, double b) => Math.Abs(a - b) < 1e-9;
+    private static string Text(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "°";
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(Target, _for)) return;
+        _for = Target;
+        _cue.Reset();
+        _offset = null;
+        _shown = null;
+        if (Target != null) { _az = Target.AzimuthDeg; _alt = Target.AltitudeDeg; _posAt = DateTime.UtcNow; }
+    }
+
+    /// <summary>
+    /// One reading of the view centre (true azimuth, apparent altitude), on the renderer's thread. <paramref name="aimable"/>
+    /// is false while the phone lies flat (a chart, not a view centre). Not fed while the view is frozen for a horizon match.
+    /// </summary>
+    public void Feed(double viewAzDeg, double viewAltDeg, bool aimable)
+    {
+        if (Target is not { } t) return;
+        var now = DateTime.UtcNow;
+        if (t.ObjectId != null && (now - _posAt).TotalSeconds >= 2)
+        {
+            _posAt = now;
+            try { if (Astronomy.Describe(t.ObjectId) is { } info) { _az = info.AzimuthDeg; _alt = info.AltitudeDeg; } }
+            catch (Exception ex) { AppLog.Error("GuideCue.Describe", ex); }
+        }
+        if (aimable != _aimable) { _aimable = aimable; _cue.Reset(); }
+        if (aimable)
+        {
+            var o = OnTargetCue.Offset(viewAzDeg, viewAltDeg, _az, _alt);
+            _offset = o;
+            if (_cue.Update(o.SeparationDeg)) Arrived();
+        }
+        string shown = !_aimable ? "flat" : _cue.IsOn ? "on" : _offset is { } oo ? OnTargetCue.OffsetText(oo) + (int)Math.Round(oo.ArrowDeg / 10) : "";
+        // A change of state shows at once; the numbers at most about five times a second.
+        static string Kind(string? s) => s is "on" or "flat" or null ? s ?? "" : "off";
+        if (shown != _shown && (Kind(shown) != Kind(_shown) || (now - _renderAt).TotalMilliseconds >= 200))
+        {
+            _shown = shown;
+            _renderAt = now;
+            StateHasChanged();
+        }
+    }
+
+    private void Arrived()
+    {
+        // One short buzz. Windows (and phones without a vibrator) have none: skip it quietly.
+        try { if (DeviceInfo.Current.Platform == DevicePlatform.Android && Vibration.Default.IsSupported) Vibration.Default.Vibrate(TimeSpan.FromMilliseconds(70)); }
+        catch (Exception ex) { AppLog.Error("GuideCue.Vibrate", ex); }
+        if (!_voice) return;
+        _speech?.Cancel();
+        _speech = new CancellationTokenSource();
+        var token = _speech.Token;
+        string words = OnTargetCue.Spoken(_az, _alt);
+        _ = Task.Run(async () =>
+        {
+            try { await TextToSpeech.Default.SpeakAsync(words, cancelToken: token); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { AppLog.Error("GuideCue.Speak", ex); }
+        });
+    }
+
+    private void SetTolerance(double v)
+    {
+        _cue.ToleranceDeg = v;
+        _cue.Reset(); // the next reading inside the new radius cues again
+        _shown = null;
+        Preferences.Default.Set("guide.toleranceDeg", v);
+    }
+
+    private void ToggleVoice()
+    {
+        _voice = !_voice;
+        Preferences.Default.Set("guide.voice", _voice);
+        if (!_voice) _speech?.Cancel();
+    }
+
+    private Task Stop() { _speech?.Cancel(); return OnStop.InvokeAsync(); }
+
+    public void Dispose() => _speech?.Cancel(); // not disposed: a speech task may still hold its token
+}

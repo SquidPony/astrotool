@@ -289,7 +289,7 @@
     }
     else if (_panel == Panel.Sightline)
     {
-        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" Live="_ar" OnClose="() => _panel = Panel.None" OnShow="LookAt" />
+        <SightlinePanel ViewAz="_view.Az" ViewAlt="_view.Alt" Live="_ar" OnClose="() => _panel = Panel.None" OnShow="LookAt" CanGuide="Sensors.IsSupported" OnGuide="GuideTo" />
     }
     else if (_panel == Panel.Compass)
     {
@@ -426,6 +426,11 @@
         </div>
     }
 
+    @if (_ar && _guide != null)
+    {
+        <GuideCue @ref="_guideCue" Target="_guide" OnStop="() => _guide = null" />
+    }
+
     @if (_ar && _modeMenu && !_matching)
     {
         <div class="live-menu" role="menu" aria-label="Live sky mode">
@@ -455,7 +460,7 @@
         <button class="fab clean-restore" title="Show the buttons again" aria-label="Show the buttons again" @onclick="() => _clean = false">⛶</button>
     }
 
-    <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" />
+    <ObjectSheet Info="_info" OnClose="ClearSelection" OnCenter="CenterSelected" CanGuide="Sensors.IsSupported" OnGuide="GuideToSelected" />
 
     <div class="sky-bottom">
         <TimeBar OnOpenTime="() => Toggle(Panel.Time)" />
@@ -850,6 +855,34 @@
 
     private Task LookAt((double Az, double Alt) where) => SetView(where.Az, where.Alt, Math.Min(_view.Fov, 30));
 
+    // ---------- on-target cue (DECISIONS.md 2026-12-18, "On-target cue (W33)") ----------
+    private GuideTarget? _guide;   // what the live sky guides to; null: no cue
+    private GuideCue? _guideCue;
+
+    /// <summary>"Guide me here" in the details sheet: the live sky (started if off) guides to the selected object.</summary>
+    private async Task GuideToSelected()
+    {
+        if (_info is not { } i) return;
+        var t = new GuideTarget(i.Name, i.AzimuthDeg, i.AltitudeDeg, i.Id);
+        await ClearSelection(); // the sheet would hide the sky and the cue; the cue names the target
+        await StartGuide(t);
+    }
+
+    /// <summary>"Guide me there" in the sightline panel: a typed true azimuth and altitude.</summary>
+    private async Task GuideTo((double Az, double Alt) where)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        _panel = Panel.None;
+        await StartGuide(new GuideTarget($"az {where.Az.ToString("F1", inv)}°, alt {where.Alt.ToString("F1", inv)}°", where.Az, where.Alt));
+    }
+
+    private async Task StartGuide(GuideTarget t)
+    {
+        if (!_ar) await ToggleAr();
+        if (!_ar) return;
+        _guide = t;
+    }
+
     private void Toggle(Panel p) => _panel = _panel == p ? Panel.None : p;
 
     /// <summary>The displayed date as a Julian epoch ("2026.9", "−1499.3"): the true equinox of the RA/Dec grid of date.</summary>
@@ -1056,6 +1089,7 @@
             _quality = null;
             _bearing = null;
             _gyroOffer = _gyroOfferDeclined = false;
+            _guide = null;
         }
     }
 
@@ -1106,6 +1140,7 @@
                 if (RefreshQuality()) StateHasChanged();
                 if (_flat) await JS.InvokeVoidAsync("AstroTool.sky.setTableHeading", Sensors.TopAzimuth);
                 else if (!_matching) await JS.InvokeVoidAsync("AstroTool.sky.setAttitude", Sensors.Azimuth, Sensors.Altitude, Sensors.Roll);
+                if (_guide != null && !_matching) _guideCue?.Feed(Sensors.Azimuth, Sensors.Altitude, aimable: !_flat); // frozen while matching: keep the last state
             }
             catch (Exception ex) when (ex is JSDisconnectedException or ObjectDisposedException or TaskCanceledException) { }
             finally { Interlocked.Exchange(ref _attitudePending, 0); }

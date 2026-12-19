@@ -24,6 +24,10 @@
             <span>Alt <b>@Info.AltitudeDeg.ToString("F1")°</b></span>
             <span>Az <b>@Info.AzimuthDeg.ToString("F1")° @ObjectDescriber.Compass(Info.AzimuthDeg)</b></span>
             @if (Info.AltitudeDeg < 0) { <span class="below">below horizon</span> }
+            @if (CanGuide)
+            {
+                <button class="sheet-guide-btn" title="Live sky: say which way to turn, and buzz when the crosshair is on it" @onclick="() => OnGuide.InvokeAsync()">Guide me here</button>
+            }
         </div>
         <div class="sheet-body">
             @if (_look is { } look)
@@ -125,6 +129,9 @@
     [Parameter] public ObjectInfo? Info { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnCenter { get; set; }
+    /// <summary>The live sky can run here: offer "Guide me here" (the on-target cue).</summary>
+    [Parameter] public bool CanGuide { get; set; }
+    [Parameter] public EventCallback OnGuide { get; set; }
     private bool _expanded;
     private IReadOnlyList<StarCultureName>? _cultureNames;
 
