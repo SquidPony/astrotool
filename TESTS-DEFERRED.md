@@ -682,6 +682,17 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Windows, with a measured skyline at the site: the solstitial and Canopus azimuths shift from the level-horizon values (the detail says "on the measured skyline") and the drawn line matches the list. [Tier 2]
 - Phone: the list scrolls in the My lines panel without overflowing at the narrow width; the source lines wrap. [Tier 3]
 
+### Sweep-traced skyline (W35, 2026-12-18; SkylineTraceTests and the Core suite pass; Windows and Android builds compile; the app was not run: it would use the owner's real data; DECISIONS.md "Sweep-traced skyline (W35)")
+- Phone, live sky with Camera on: a "Trace skyline" button beside "Match horizon"; in portrait the bar wraps to two rows rather than running off the screen. Tap it: the note reads "Tracing: … 0° traced" with Pause, Undo 5°, Finish, Cancel. [Tier 3]
+- Phone: keep the crosshair on the skyline and pan slowly about 30°: a sky-blue line is drawn over the picture along the path of the crosshair, sitting on the real skyline, and the count climbs by about 0.5° per half degree panned. Go back over 10° of it, aiming a little higher: the blue line there moves to the new pass (latest pass wins). [Tier 3]
+- Phone: Pause, pan away and back, Resume: nothing was added while paused. Undo 5°: the last 5° of line goes (after going back over a stretch, the earlier pass comes back). Pan quickly past 5° or more: the line breaks there and is not joined across. [Tier 3]
+- Phone: Finish: a small graph (grey dashed = the profile now, blue = the trace) and a note giving the traced range(s), the point count, azimuth ± (about the heading-trust value shown in the compass panel) and altitude ±0.5° and up (more on steep skyline), what it replaces inside the range and by how much the altitude changes. Nothing is saved yet: Keep tracing goes back (paused), Discard drops it, Save saves it. [Tier 3]
+- Phone: Save at a site with a terrain skyline: the toast names the range; the yellow outline now follows the traced line inside it and the terrain outside it; Settings › Horizon sources lists "measured by phone sweep (camera crosshair; heading: …; azimuth ±…)" over the traced range; the Sightline panel at an azimuth inside it says the source is the phone sweep with its ±. Trace the same stretch again and save: the sources list does not grow (the earlier sweep is dropped; a theodolite source is kept). Recompute the terrain skyline: the sweep is kept on top. [Tier 3]
+- Phone: at a site with no profile, trace 20° and save: outside the traced range the horizon is level (0°), not a line joining the trace's ends round the back. [Tier 3]
+- Phone: Cancel after tracing more than 5°: it asks "Discard the …° traced?" first. Close the camera mid-trace: the review opens (nothing lost); close the live sky mid-trace: the toast says it was discarded and nothing was saved. [Tier 3]
+- Phone, while visiting another place (a view link): Trace skyline is refused with the "you are viewing …" message, as ● is; with the gyro heading chosen but not anchored: refused with "North is not set yet"; with the gyro drifting past ±25° during a trace: the trace pauses with the drift message. [Tier 3]
+- Windows: no Camera button, so no Trace skyline button. [Tier 2]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

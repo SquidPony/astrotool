@@ -3791,3 +3791,41 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   warning, repeated in the panel). Wind-based rules. The "qibla of the astronomers" at Cairo (127°) is a computation with
   medieval coordinates, not a convention: the great-circle value stands in for it.
 - **Kaaba position** 21.4225° N, 39.8262° E (as in the task; the value most calculators use).
+
+## 2026-12-18 Sweep-traced skyline (W35)
+Feature-gaps 2026-12 "Trace the horizon by sweeping the phone or camera" (Observer Pro, AstraView). Camera live mode
+gains "Trace skyline" beside Match horizon (not shown where there is no camera mode, i.e. Windows). Logic in
+`AstroTool.Core/Sky/SkylineTrace.cs` (tests `SkylineTraceTests`), UI in `Components/Pages/Home.Trace.cs`.
+- **What is sampled.** The view centre (crosshair): `Sensors.Azimuth` and `Sensors.Altitude`, the corrected heading and
+  tilt exactly as a recorded sightline uses; apparent altitude, as horizon profiles hold. Refused while visiting another
+  place (`PhoneReadingRefusal`), with an unanchored gyro, or with the gyro past its record limit (a trace in progress
+  pauses when it drifts past it). The time does not enter the reading; the label carries the real UT of Finish.
+- **Binning.** Every 0.5° of azimuth (720 bins), not timed samples: the density follows the skyline, not her speed.
+  Readings within one pass through a bin are averaged (about a dozen at 50 Hz and a slow pan, which beats down hand and
+  sensor jitter); a later pass through the same bin replaces the earlier one ("latest wins", not an average of passes):
+  going back over a stretch is how she corrects it, and averaging would keep half of the bad pass. Reversing inside one
+  bin stays one pass.
+- **Undo** takes back the last 5° of passes (one button, "Undo 5°"), restoring what they replaced.
+- **Gaps.** Stretches are split where neighbouring points are more than 3° apart and each is saved as its own source, so
+  the profile below shows through a gap instead of a straight line across it; gaps up to 3° are interpolated (a quick
+  pan skips a bin or two). A stretch of one point is dropped. All round when no gap is over 3°. Wraps at north.
+- **±.** Altitude ±0.5° per point, the same as a phone sightline (`SightlineMethods.PhoneAltErrDeg`; the 0.3–0.5° tilt
+  noise plus holding the crosshair on an edge and the tilt calibration's own error, which averaging does not remove),
+  combined in quadrature with slope × azimuth ±, the slope taken over about 1° either side: on a sloping skyline a
+  heading error is an altitude error at a given azimuth, and that is what the Sightline panel reads off the profile.
+  Capped at 10° (as typed points) for cliffs. Azimuth ± = the largest `Sensors.HeadingSigmaDeg` (compass trust or gyro
+  drift model, refreshed twice a second) in force during the stretch, stated in the source label (profiles carry altitude
+  ± only).
+- **Source.** Kind Measured, label "measured by phone sweep (camera crosshair; heading: compass, declination …,
+  correction … | gyro anchored on …; azimuth ±…° from the heading trust estimate, altitude ±0.5° plus the slope ×
+  azimuth ±), traced <UT>". Measured, so W10's rules keep it on top when the terrain skyline is recomputed and set the
+  profile aside if it would be lost.
+- **Merge** (W10's mixed-source rules): each stretch goes on top over the arc its points span, replacing what is below
+  inside it with the usual 1° blend outside; everything else is kept. Earlier phone sweeps lying wholly inside a new
+  stretch are dropped (they would be nowhere in force and repeated sweeps would pile up); any other source (a
+  theodolite span, the terrain) is kept even when covered. With no profile at all, a level base ("level horizon
+  (altitude 0°: nothing measured or computed there)", kind unknown) goes under a partial trace, so the untraced
+  azimuths are not interpolated round the back; an all-round trace needs none.
+- **Never silent.** Finish shows the review (graph of the trace over the profile now, the ranges, the ±, the sources it
+  replaces and the largest altitude change, any sweep it drops); only Save writes. Cancel after more than 5° asks first.
+  Closing the camera mid-trace opens the review; closing the live sky discards with a toast saying nothing was saved.
