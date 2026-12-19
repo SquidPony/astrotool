@@ -3658,3 +3658,34 @@ Three settings, each saved in Preferences and backed up (BackupKeys: `ui.textSiz
   not trivial, so it was skipped as the brief allowed.
 - Line endings: the brief said CRLF, but this repository's files are LF in the index and the working copy
   (`git ls-files --eol`: i/lf w/lf), so the new files are LF to match.
+
+## 2026-12-18 Where visible with extinction (W32)
+- **What.** The Where visible card now also answers "from which latitudes could it actually be seen?": beside the band
+  where the object rises (the geometric limit with refraction), the band where it culminates high enough for its
+  extincted magnitude to beat the naked-eye threshold in a dark moonless sky, e.g. Canopus in 2000 BCE at a sea-level
+  site: rises south of 36.0° N, seen south of 34.5° N (needs 1.3° at k = 0.31). Core `WhereVisible.Seen`,
+  `SeenText`, `SeenAssumptions`, records `SeenBand`, `SeenLimits`; gap report item "Where a star first becomes visible,
+  allowing for extinction".
+- **Reuse, not a second model.** The needed altitude is the existing `WhereVisible.ExtinctionLimited` (the "by magnitude"
+  option's Schaefer extinction, dark-sky brightness with the Sun 30° down and no Moon, the Schaefer 1993 eye threshold,
+  default eye 36 years, Snellen 1, both eyes), with the same options: a typed k, or k derived for the current site's height
+  and latitude, averaged over four seasons, 40 % humidity. Its margin function was pulled out (`DarkSkyMargin`) so the
+  zenith margin of a too-faint object can be stated; the search itself is unchanged. The site's height feeds k even though
+  the bands assume a level sea-level horizon, to match the existing magnitude option; typing k overrides it. The k box is
+  now shown whenever the object has a magnitude, since the seen limit always uses it.
+- **Seen band.** |φ − δ| ≤ 90° − h_geo for the needed apparent altitude h (Bennett refraction as for the other
+  boundaries), with h never below the rising altitude (a raised skyline hides the star first; a negative rising altitude
+  does not lower it below the Schaefer scan's 0°). Each edge is null where the band reaches a pole; null altitude (not
+  seen even at the zenith) gives a plain "too faint for the naked eye from anywhere … falls x mag short at the zenith".
+  No magnitude: no seen limit, and the card says so.
+- **Rough ±.** The same question for a clearer and a hazier night, k ÷ and × 4/3 (about 0.24 and 0.42 around the derived
+  0.31 at sea level), a sensitivity rather than a statistical uncertainty: the range is roughly the spread of clear-night
+  sea-level k in Schaefer's papers, and k dominates the answer for bright stars near the horizon. Canopus 2000 BCE: the
+  seen edge runs 35.3° N to 33.4° N over that range. Night-to-night horizon refraction (±0.15°) adds a little more, as the
+  method text already says.
+- **Deep-sky objects** are run through the point-source threshold with their total magnitude and flagged in the
+  assumptions as flattered (their real band is narrower); an extended-source threshold is out of scope.
+- **Checked by tests**: Canopus 2000 BCE (seen edge 1.5° south of the rising edge, culmination at the edge equals the needed
+  altitude, the k spread moves it the right way), Polaris (no limit on its own side), a V 6 star on the equator (band
+  closes in from both sides), a V 8 star (seen nowhere, finite zenith margin), and the needed altitude rising
+  monotonically with magnitude (V −1 to 6: 1.2° to 17°) and with k (0.12 to 0.7: 0.2° to 8.2° for V 2.5).

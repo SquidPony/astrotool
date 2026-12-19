@@ -390,6 +390,22 @@ public static class WhereVisible
         return $"{rises}; seen by the naked eye {BandText(s.Nominal)} ({need}{spread}).";
     }
 
+    /// <summary>The model and inputs behind <see cref="SeenText"/>, in one or two sentences.</summary>
+    public static string SeenAssumptions(SeenLimits s, WhereVisibleOptions o)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var e = o.Eye;
+        string k = s.Limit.Derived
+            ? $"k derived for {o.SiteHeightM.ToString("0", inv)} m at this site's latitude, year-round mean, {e.RelativeHumidityPct.ToString("0", inv)} % humidity"
+            : "k as entered";
+        string text = $"Seen = culminates where its extincted magnitude beats the naked-eye threshold in a dark moonless sky (Sun 30° down): "
+            + $"Schaefer's extinction and threshold (1993), {k}; observer {e.ObserverAgeYears.ToString("0", inv)} years, "
+            + $"acuity {e.Snellen.ToString("0.##", inv)}, {(e.Binocular ? "both eyes" : "one eye")}. Clearer and hazier night: k ÷ and × "
+            + $"{SeenKFactor.ToString("0.00", inv)}. Level horizon, standard refraction.";
+        if (s.Extended) text += " Treated as a point of light: a galaxy or nebula of this total magnitude is harder to see, so its real band is narrower.";
+        return text;
+    }
+
     private static string SpreadText(SeenLimits s, IFormatProvider inv)
     {
         string kc = s.Clearer.ZenithExtinction.ToString("0.00", inv), kh = s.Hazier.ZenithExtinction.ToString("0.00", inv);
