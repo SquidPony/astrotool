@@ -301,8 +301,9 @@ public static class SkyWidgets
         var open = new Intent(ctx, typeof(MainActivity));
         open.SetAction(Intent.ActionMain);
         open.AddCategory(Intent.CategoryLauncher);
-        // Bring the running app forward on its one activity (onNewIntent), or start it.
-        open.AddFlags(ActivityFlags.NewTask | ActivityFlags.ClearTop | ActivityFlags.SingleTop);
+        // Bring the running app forward (onNewIntent when the sky activity is on top), or start it. Not ClearTop: that
+        // would close the camera or a file picker running above it, losing a photo.
+        open.AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop);
         open.PutExtra(OpenSkyExtra, true);
         v.SetOnClickPendingIntent(Resource.Id.widget_root,
             PendingIntent.GetActivity(ctx, OpenRequest, open, PendingIntentFlags.UpdateCurrent | PendingIntentFlags.Immutable));

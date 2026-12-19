@@ -6,12 +6,10 @@ using AstroTool.Services;
 
 namespace AstroTool;
 
-// LaunchMode SingleTask: a view link tapped in another app (astrotool://sky?…) comes to this activity's OnNewIntent
-// instead of starting a second copy of the app inside that app's task.
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTask, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
-[IntentFilter(new[] { Android.Content.Intent.ActionView },
-    Categories = new[] { Android.Content.Intent.CategoryDefault, Android.Content.Intent.CategoryBrowsable },
-    DataScheme = ViewLink.Scheme, DataHost = "sky")]
+// The default launch mode: singleTask (or a ClearTop intent) would close whatever runs above this activity in its
+// task when the icon or the widget brings the app back, such as the camera of a sightline photo or a file picker.
+// View links (astrotool://sky?…) come in through LinkActivity, which forwards them here.
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
     // Screen orientation lock and full screen (Settings › Screen): applied at start and again whenever Android may
@@ -35,7 +33,8 @@ public class MainActivity : MauiAppCompatActivity
         FromLink(intent);
     }
 
-    // A view link (Share this view): the sky view opens it as a visit, with the way back; nothing is saved.
+    // A view link (Share this view, forwarded by LinkActivity): the sky view opens it as a visit, with the way back;
+    // nothing is saved.
     private static void FromLink(Android.Content.Intent? intent)
     {
         if (intent?.Action != Android.Content.Intent.ActionView || intent.DataString is not { } link
