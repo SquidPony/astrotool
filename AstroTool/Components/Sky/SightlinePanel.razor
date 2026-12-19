@@ -13,8 +13,8 @@
     </div>
     @if (Places.IsGuest)
     {
-        <div class="note sight-guest">Visiting @(Astronomy.Location.Name ?? "another place"), not your own site: results and saved
-            measurements are for this place. <button class="btn-astro" @onclick="ReturnHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+        <div class="note sight-guest">Visiting @(Astronomy.Location.Name ?? "another place"), not your own site: results and typed
+            measurements are for this place; phone readings wait until you go back. <button class="btn-astro" @onclick="ReturnHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
     }
     <div class="grid2">
         <label title="The azimuth as read, against the north chosen below (true unless you change it)">Azimuth (° @NorthShort(North))<input class="astro-input" type="number" step="0.1" @bind="Az" @bind:after="Compute" /></label>
