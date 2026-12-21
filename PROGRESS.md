@@ -1473,3 +1473,4 @@ AVM metadata; web/ has the pages read).
 - PAUSED 2026-12-18 at the owner's request. W38 passage illumination stopped mid-work in .claude/worktrees/w38-passage
   (branch w38-passage; may hold uncommitted files). Resume: send the W38 agent a message to continue, or restart it
   from the queue item. Main branch e271aa8+ is clean; 1.29.0 is on the phone.
+- 2026-12-21: resumed after the pause (owner: continue). W38 passage illumination resumed in its worktree.
