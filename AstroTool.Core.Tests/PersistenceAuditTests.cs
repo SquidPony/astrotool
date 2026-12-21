@@ -1,0 +1,132 @@
+using Xunit;
+using AstroTool.Core.Models;
+using AstroTool.Core.Services;
+using AstroTool.Core.Sky;
+
+namespace AstroTool.Core.Tests;
+
+/// <summary>
+/// Persistence audit 2026-12-21 (docs/research/persistence-audit-2026-12-21.md): a damaged file on read falls back to the
+/// backup and the damaged one is kept; a write cut off between the temporary file and the move leaves the old file as
+/// it was; a truncated cache file is treated as missing.
+/// </summary>
+public sealed class PersistenceAuditTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "astrotool-persist-" + Guid.NewGuid().ToString("N"));
+    public PersistenceAuditTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    private string SitePath => Path.Combine(_dir, SiteStore.FileName);
+
+    // Two saves: the file holds "Kept" and "Second", the .bak holds "Kept".
+    private void TwoSites()
+    {
+        var store = SiteStore.Open(_dir, _ => null);
+        store.Add(new SavedSite { Name = "Kept", Latitude = 1, Longitude = 1 }, makeCurrent: true);
+        store.Add(new SavedSite { Name = "Second", Latitude = 2, Longitude = 2 }, makeCurrent: false);
+    }
+
+    // ---------------------------------------------------------------- saved sites
+
+    [Fact]
+    public void A_truncated_site_file_falls_back_to_the_backup_and_is_kept()
+    {
+        TwoSites();
+        string full = File.ReadAllText(SitePath);
+        string cut = full[..(full.Length / 2)]; // what a write cut off half way leaves
+        File.WriteAllText(SitePath, cut);
+
+        var back = SiteStore.Open(_dir, _ => throw new InvalidOperationException("must not migrate over a damaged list"));
+        Assert.Equal("Kept", Assert.Single(back.Sites).Name);
+        Assert.Null(back.SaveRefusal);
+        Assert.Equal(cut, File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, SiteStore.FileName + ".unreadable-*"))));
+
+        // Two more saves: the kept copy stays, and the backup is only ever a file that reads.
+        back.Add(new SavedSite { Name = "Third", Latitude = 3, Longitude = 3 }, makeCurrent: false);
+        back.Add(new SavedSite { Name = "Fourth", Latitude = 4, Longitude = 4 }, makeCurrent: false);
+        Assert.Equal(cut, File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, SiteStore.FileName + ".unreadable-*"))));
+        Assert.Equal(3, SiteStore.Open(_dir, _ => null).Sites.Count); // the backup now: Kept, Third
+    }
+
+    [Fact]
+    public void An_unreadable_backup_used_as_the_fallback_is_kept_before_it_could_be_rotated_away()
+    {
+        TwoSites();
+        File.WriteAllText(SitePath, "{ not json");
+        File.WriteAllText(SitePath + ".bak", "\0\0\0");
+
+        // Neither reads: as before, the single site of older versions would be taken over (none here).
+        var back = SiteStore.Open(_dir, _ => null);
+        Assert.Empty(back.Sites);
+        Assert.Contains(back.LoadProblems, n => n.Contains("backup copy") && n.Contains(".bak.unreadable-"));
+        back.Add(new SavedSite { Name = "New", Latitude = 5, Longitude = 5 }, makeCurrent: true);
+        back.Add(new SavedSite { Name = "Newer", Latitude = 6, Longitude = 6 }, makeCurrent: false); // rotates a .bak
+        Assert.Equal("{ not json", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, SiteStore.FileName + ".unreadable-*"))));
+        Assert.Equal("\0\0\0", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, SiteStore.FileName + ".bak.unreadable-*"))));
+    }
+
+    [Fact]
+    public void An_unreadable_file_that_cannot_be_moved_aside_is_copied_aside_and_never_becomes_the_backup()
+    {
+        if (!OperatingSystem.IsWindows()) return; // an open handle without delete sharing blocks a move only on Windows
+        TwoSites();
+        File.WriteAllText(SitePath, "{ not json");
+        SiteStore back;
+        using (new FileStream(SitePath, FileMode.Open, FileAccess.Read, FileShare.Read)) // readable, not movable
+            back = SiteStore.Open(_dir, _ => throw new InvalidOperationException("no migration"));
+        Assert.Equal("Kept", Assert.Single(back.Sites).Name);
+        Assert.Null(back.SaveRefusal);
+        Assert.Equal("{ not json", File.ReadAllText(Assert.Single(Directory.GetFiles(_dir, SiteStore.FileName + ".unreadable-*"))));
+
+        back.Add(new SavedSite { Name = "Third", Latitude = 3, Longitude = 3 }, makeCurrent: false);
+        // Before the audit the save copied the unreadable file over the good backup; the backup still reads now.
+        Assert.Contains("Kept", File.ReadAllText(SitePath + ".bak"));
+        File.Delete(SitePath);
+        Assert.Equal("Kept", Assert.Single(SiteStore.Open(_dir, _ => null).Sites).Name);
+    }
+
+    [Fact]
+    public void An_unreadable_file_that_cannot_be_kept_aside_is_never_written_over()
+    {
+        if (!OperatingSystem.IsWindows()) return; // an exclusive handle blocks reading and copying only on Windows
+        TwoSites();
+        File.WriteAllText(SitePath, "{ not json");
+        SiteStore back;
+        using (new FileStream(SitePath, FileMode.Open, FileAccess.Read, FileShare.None))
+            back = SiteStore.Open(_dir, _ => throw new InvalidOperationException("no migration"));
+        Assert.NotNull(back.SaveRefusal);
+        Assert.Contains(back.LoadProblems, n => n == back.SaveRefusal);
+        Assert.Equal("Kept", Assert.Single(back.Sites).Name); // the backup is shown
+
+        Assert.Throws<IOException>(() => back.Add(new SavedSite { Name = "Third", Latitude = 3, Longitude = 3 }, makeCurrent: false));
+        Assert.Equal("{ not json", File.ReadAllText(SitePath));
+        Assert.Contains("Kept", File.ReadAllText(SitePath + ".bak"));
+    }
+
+    [Fact]
+    public void A_save_cut_off_between_the_temporary_file_and_the_move_leaves_the_old_file_intact()
+    {
+        if (!OperatingSystem.IsWindows()) return; // an open handle without delete sharing blocks the move only on Windows
+        TwoSites();
+        string before = File.ReadAllText(SitePath);
+        var store = SiteStore.Open(_dir, _ => null);
+        using (new FileStream(SitePath, FileMode.Open, FileAccess.Read, FileShare.Read)) // the move over it fails
+            Assert.ThrowsAny<Exception>(() => store.Add(new SavedSite { Name = "Third", Latitude = 3, Longitude = 3 }, makeCurrent: false));
+        Assert.Equal(before, File.ReadAllText(SitePath));
+        Assert.True(File.Exists(SitePath + ".tmp")); // the new list got as far as the temporary file
+        Assert.Equal(2, SiteStore.Open(_dir, _ => null).Sites.Count);
+    }
+
+    [Fact]
+    public void A_temporary_file_left_by_a_killed_save_is_ignored_and_replaced()
+    {
+        TwoSites();
+        File.WriteAllText(SitePath + ".tmp", "{\"sites\":[{\"na"); // killed while writing the temporary file
+        var store = SiteStore.Open(_dir, _ => throw new InvalidOperationException("no migration"));
+        Assert.Equal(2, store.Sites.Count);
+        Assert.Empty(store.LoadProblems);
+        store.Add(new SavedSite { Name = "Third", Latitude = 3, Longitude = 3 }, makeCurrent: false);
+        Assert.False(File.Exists(SitePath + ".tmp"));
+        Assert.Equal(3, SiteStore.Open(_dir, _ => null).Sites.Count);
+    }
+}

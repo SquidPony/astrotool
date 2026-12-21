@@ -10,6 +10,10 @@ namespace AstroTool.Core.Services;
 /// the single site saved by earlier versions, and the horizon saved for its position, are copied into the list
 /// (<see cref="SavedSites.FromLegacy"/>); the old settings are never removed. An unreadable file is moved aside (never
 /// deleted) and the backup used. Thread-safe; every change is saved before it returns.
+/// <para>Persistence audit 2026-12-21: the new file is flushed to disk before it is moved into place; the backup is
+/// rotated only from a file known to read (an unreadable file left in place is never copied over a good backup); an
+/// unreadable backup is set aside too before a save could replace it; and an unreadable file that can be neither moved
+/// nor copied aside is never written over (saving is refused, <see cref="SaveRefusal"/>).</para>
 /// </summary>
 public sealed class SiteStore
 {
@@ -19,6 +23,9 @@ public sealed class SiteStore
     private readonly string _path;
     private readonly object _gate = new();
     private SiteBook _book;
+    private bool _mainReads;     // the file at _path is known to read (loaded, or written by this store)
+    private bool _keepBak;       // the .bak did not read and could not be set aside: never rotate over it
+    private string? _refusal;    // the file did not read and could not be set aside: never write over it
 
     /// <summary>What happened while loading (migration, a backup used, a file set aside), for the log and Settings.</summary>
     public IReadOnlyList<string> LoadNotes { get; }
@@ -41,23 +48,27 @@ public sealed class SiteStore
         var notes = new List<string>();
 
         SiteBook? book = null;
+        bool mainReads = false, keepBak = false;
+        string? refusal = null;
         if (File.Exists(path))
         {
             book = TryRead(path, out var error);
+            mainReads = book != null;
             if (book == null)
             {
-                string aside = path + ".unreadable-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
-                try { File.Move(path, aside); notes.Add($"The saved-site file could not be read ({error}); it was kept as {Path.GetFileName(aside)}."); }
-                catch (IOException ex) { notes.Add($"The saved-site file could not be read ({error}) or moved aside ({ex.Message})."); }
+                if (KeepAside(path, out var aside, out var why)) notes.Add($"The saved-site file could not be read ({error}); it was kept as {Path.GetFileName(aside)}.");
+                else notes.Add(refusal = $"The saved-site file could not be read ({error}) or kept aside ({why}), so nothing is saved over it.");
             }
         }
         if (book == null && File.Exists(path + ".bak"))
         {
-            book = TryRead(path + ".bak", out _);
+            book = TryRead(path + ".bak", out var bakError);
             if (book != null) notes.Add("The saved sites were restored from the backup copy.");
+            else if (KeepAside(path + ".bak", out var aside, out var why)) notes.Add($"The backup copy of the saved sites could not be read ({bakError}) either; it was kept as {Path.GetFileName(aside)}.");
+            else { keepBak = true; notes.Add($"The backup copy of the saved sites could not be read ({bakError}) or kept aside ({why}); it is left as it is."); }
         }
         var problems = notes.ToList(); // so far only set-aside and backup notes
-        var store = new SiteStore(path, book ?? new SiteBook(), notes) { LoadProblems = problems };
+        var store = new SiteStore(path, book ?? new SiteBook(), notes) { LoadProblems = problems, _mainReads = mainReads, _keepBak = keepBak, _refusal = refusal };
         if (book == null && !File.Exists(path))
         {
             var migrated = SavedSites.FromLegacy(legacy);
@@ -71,6 +82,23 @@ public sealed class SiteStore
         }
         return store;
     }
+
+    // Keep an unreadable file: moved to "<name>.unreadable-<time>", else copied there (then the original stays in place,
+    // and is not trusted). False when neither worked.
+    private static bool KeepAside(string file, out string aside, out string? why)
+    {
+        string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        aside = file + ".unreadable-" + stamp;
+        for (int n = 1; File.Exists(aside) || Directory.Exists(aside); n++) aside = file + ".unreadable-" + stamp + "-" + n;
+        try { File.Move(file, aside); why = null; return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { why = ex.Message; }
+        try { File.Copy(file, aside); why = null; return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { why += "; " + ex.Message; }
+        return false;
+    }
+
+    /// <summary>Why nothing can be saved (the file did not read and could not be kept aside), or null.</summary>
+    public string? SaveRefusal => _refusal;
 
     /// <summary>
     /// The current site as saved in <paramref name="directory"/>, read without changing anything (no migration, no file
@@ -215,12 +243,15 @@ public sealed class SiteStore
 
     private void SaveLocked()
     {
+        if (_refusal != null) throw new IOException(_refusal);
         string json = JsonSerializer.Serialize(_book, Json);
         string temp = _path + ".tmp", bak = _path + ".bak";
         RefuseNonFile(_path); RefuseNonFile(temp); RefuseNonFile(bak);
-        File.WriteAllText(temp, json, new UTF8Encoding(false));
-        if (File.Exists(_path)) File.Copy(_path, bak, overwrite: true);
+        DurableFile.WriteAllText(temp, json);
+        // Only a file known to read becomes the backup (never an unreadable one over a good backup).
+        if (File.Exists(_path) && _mainReads && !_keepBak) File.Copy(_path, bak, overwrite: true);
         File.Move(temp, _path, overwrite: true);
+        _mainReads = true;
     }
 
     private static void RefuseNonFile(string path)
