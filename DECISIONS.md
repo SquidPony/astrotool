@@ -3999,3 +3999,48 @@ Venus's synodic cycle at a site (`AstroTool.Core/Sky/VenusCycle.cs`; Tools › "
   broad ranges round the textbook means, mean of 8 synodic periods 583.4–584.4, 5-cycle return within −4…+3 days of 2920 and
   inferior conjunctions 2918.5–2920.7 apart, northernmost evening setting in the same cycle of each 8-year block, under 1°
   and 2910–2930 days apart, CSV columns.
+
+## 2026-12-21 Persistence audit (W40)
+
+The audit table is docs/research/persistence-audit-2026-12-21.md. Judgement calls:
+
+- **Already safe, left alone**: the field log, survey sets and kept-photo list, the sky options and the instrument session
+  (`GuardedJson`, W18/W23: an unreadable value is copied to `set-aside/` before anything is saved over it, the previous
+  good copy is used, saving is refused if the copy cannot be made); the deep-look and survey image caches (temp then move,
+  full PNG IEND / JPEG EOI check, a bad file deleted and fetched again); restore (safety copy, SHA-256 checked photos,
+  undo stack). Settings that are only settings fall back to defaults (string switches) and have no backups, as asked.
+- **Windows `preferences.dat` is the real High risk.** Unpackaged MAUI keeps every Preference, the field log included,
+  in one JSON file that it rewrites in place on each change, and (per MAUI's source; not re-verified against the 10.0.20
+  binary, deferred check) starts empty when that file does not parse, so the next change writes the empty set over it.
+  `GuardedJson` cannot see this: the value is simply absent. Fix: `PreferencesFileGuard.Check` at the very start of
+  `CreateMauiApp` (Windows only, before any Preferences read): a file that reads is copied to `preferences.dat.good`
+  (temp, flushed, moved); one that does not is moved aside as `preferences.dat.bad-<UTC time>` (copied if it cannot be
+  moved; never deleted) and the `.good` copy put in its place; a missing file with a `.good` copy is put back too. The
+  notice goes on the field-log card (`MeasurementStore.SettingsFileNotices`, first in `Notices`). The good copy lags by
+  one session: whatever changed after the last start is only in the kept bad file, which the notice says. "Reads" means
+  MAUI's layout (object of share names, each an object of string or null values), so a file that parses but is not that
+  layout is treated as damaged too. Not changed: the file MAUI writes after that (still in place, not atomic); a cut-off
+  write during a session is caught at the next start.
+- **Android SharedPreferences not guarded the same way.** Android writes the XML crash-safely itself (the old file is
+  kept as `.bak` until the new one is complete), so a crash or kill cannot cut it; only damage on the flash could, and
+  then Android reads it as empty. Rare enough that a second guard (XML parse at start-up, before MAUI touches it) is
+  left as a possible follow-up rather than done here.
+- **SiteStore** kept its existing name for a set-aside file, `sites.v1.json.unreadable-<time>`, rather than the
+  `.bad-<time>` asked for (Settings and earlier tests already use it; the new Windows guard uses `.bad-`). Three gaps
+  closed: the backup is rotated only from a file known to read (before, a damaged file that could not be moved aside was
+  copied over the good `.bak` on the next save, then replaced: both lost); an unreadable `.bak` used as the fallback is set
+  aside too before the second save could rotate it away; a damaged file that can be neither moved nor copied aside is
+  never written over (`SaveRefusal`, in `LoadProblems`; saves throw `IOException` as a full disk does). When neither the
+  file nor the backup reads, the single site of older versions is taken over as before (unchanged behaviour).
+- **Flush before relying on a write** (`DurableFile`, `FileStream.Flush(true)`): the site list's temp file, sightline
+  photos, exports and backups (so the backup's read-back check reads what is on the disk, not only the OS cache) and
+  set-aside copies. Not the caches (a lost cache file is fetched again) and not MAUI's own Preferences.
+- **Terrain tile cache**: a cached tile must be a whole PNG (signature and IEND chunk, the deep-look check); before, any
+  file starting with the 4-byte signature was used and a truncated one made `TerrariumTile.Decode` throw, failing the
+  whole terrain horizon, every time when offline. A bad cached tile is not deleted: the fresh download is moved over it.
+- **Static initializers**: `NightVision.Enabled` and `ScreenDimmer.Level` read Preferences in a static initializer, where a
+  throw (a value of the wrong type) would make the class unusable for the whole run; both now fall back to off (and a NaN
+  dimmer level, which `Math.Clamp` passes through, to 0). Other settings read on demand were not wrapped (listed as a
+  deferred check).
+- Not done (out of scope): the field log's scale and save cost (separate queue item); making MAUI's own Windows write
+  atomic (would mean replacing `Preferences.Default` with an own implementation).
