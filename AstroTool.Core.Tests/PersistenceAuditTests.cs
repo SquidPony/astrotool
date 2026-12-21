@@ -129,4 +129,43 @@ public sealed class PersistenceAuditTests : IDisposable
         Assert.False(File.Exists(SitePath + ".tmp"));
         Assert.Equal(3, SiteStore.Open(_dir, _ => null).Sites.Count);
     }
+
+    // ---------------------------------------------------------------- caches
+
+    private sealed class TileHandler(byte[] tile) : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Calls);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(tile) });
+        }
+    }
+
+    [Fact]
+    public async Task A_truncated_terrain_tile_in_the_cache_is_treated_as_missing_and_fetched_again()
+    {
+        var tile = TerrainHorizonTests.EncodePng(256, 256, new byte[256 * 256 * 3]);
+        var handler = new TileHandler(tile);
+        using var http = new HttpClient(handler);
+        var source = new TerrariumHttpTileSource(http, Path.Combine(_dir, "tiles"));
+        string path = source.CachePath(10, 1, 2)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, tile[..(tile.Length / 2)]); // the PNG signature, but cut off
+
+        source.OfflineOnly = true;
+        Assert.Null(await source.GetTileAsync(10, 1, 2)); // not used: offline, so missing
+        Assert.Equal(0, handler.Calls);
+
+        source.OfflineOnly = false;
+        var got = await source.GetTileAsync(10, 1, 2);
+        Assert.Equal(tile, got);
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(tile, File.ReadAllBytes(path)); // the whole tile replaced the cut one
+        Assert.Equal(256, TerrariumTile.Decode(got!).Width);
+
+        Assert.Equal(tile, await source.GetTileAsync(10, 1, 2)); // and is used from the cache now
+        Assert.Equal(1, handler.Calls);
+        Assert.Equal(1, source.FromCache);
+    }
 }

@@ -54,11 +54,7 @@ public sealed class TerrariumHttpTileSource : ITerrainTileSource
     public async Task<byte[]?> GetTileAsync(int z, int x, int y, CancellationToken ct = default)
     {
         var path = CachePath(z, x, y);
-        if (path != null && File.Exists(path))
-        {
-            var cached = await File.ReadAllBytesAsync(path, ct);
-            if (TerrariumTile.IsPng(cached)) { Interlocked.Increment(ref _fromCache); return cached; }
-        }
+        if (path != null && await ReadCacheAsync(path, ct) is { } cached) { Interlocked.Increment(ref _fromCache); return cached; }
         if (OfflineOnly) return null;
         var url = _url.Replace("{z}", z.ToString()).Replace("{x}", x.ToString()).Replace("{y}", y.ToString());
         using var resp = await _http.GetAsync(url, ct);
@@ -80,6 +76,20 @@ public sealed class TerrariumHttpTileSource : ITerrainTileSource
             catch (UnauthorizedAccessException) { }
         }
         return bytes;
+    }
+
+    // A cached tile, or null when it is missing or not a whole PNG (truncated, unreadable): then it is fetched again and
+    // the new copy moved over it (persistence audit 2026-12-21; a truncated tile used to reach Decode and throw).
+    private static async Task<byte[]?> ReadCacheAsync(string path, CancellationToken ct)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            var cached = await File.ReadAllBytesAsync(path, ct);
+            return DeepLookImageSource.IsPng(cached) ? cached : null;
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 }
 
