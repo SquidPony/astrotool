@@ -1476,3 +1476,4 @@ AVM metadata; web/ has the pages read).
 - 2026-12-21: resumed after the pause (owner: continue). W38 passage illumination resumed in its worktree.
 - Merged W38 passage illumination (b51575f; Newgrange window approximate, built from a secondary summary of Ray 1989).
   1681 tests. Running: W39 Venus cycle card.
+- Merged W39 Venus cycle card (b885817). 1685 tests. Running: W40 atomic-write and corruption audit.
