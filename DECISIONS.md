@@ -3958,3 +3958,44 @@ When light reaches a target inside a passage tomb or through a light-box (`Astro
   lit every day from 3 to 23 January, about 8:48–9:05 local mean time, 16.2 min at the solstice (14.3–18.2 with the ±),
   whole disc inside at the best moment, ΔT ± σ moving the start by ±31 s. The test asserts only: lit on the solstice day
   and ± 3 days, 15–20 minutes in one stretch, entry 8:30–9:30, narrow ≤ nominal ≤ wide.
+
+## 2026-12-21 Venus cycle card (W39)
+
+Venus's synodic cycle at a site (`AstroTool.Core/Sky/VenusCycle.cs`; Tools › "Venus cycle", after "Planetary phenomena").
+- **Reuse**: the four stations are `PlanetPhenomena.Find` for Venus (arcus visionis, Ptolemy's 5° by default, or the
+  physical model), their ΔT day shifts `PlanetPhenomena.DeltaTDayShifts` (σ = `DeltaT.CautiousSigmaSeconds` at the middle
+  of the span), Maya dates `MayaCalendar.FromJdn` with the card's correlation (GMT 584283, Lounsbury 584285,
+  Martin–Skidmore 584286), azimuths `Archaeo.RiseAzimuth` with the saved skyline. No new visibility code.
+- **Cycle convention**: the Dresden table's order, heliacal rising first: morning first (Γ), morning last (Σ), evening
+  first (Ξ), evening last (Ω), next morning first. A cycle is anchored on the inferior conjunction that opens it (so a lost
+  station leaves a gap, never merges two cycles); the first cycle is the first whose rising falls on or after 1 January
+  of the start year (shown calendar, local mean time). Spans 8 / 16 / 40 / 48 / 104 years = round(years × 365.25 /
+  583.92) = 5 / 10 / 25 / 30 / 65 cycles (104 years: the Dresden table's 65 × 584 = 2 Calendar Rounds).
+- **Intervals** are differences of local civil days (JDN at local mean time), like a day count. Compared with the textbook
+  mean intervals 263 / 50 / 263 / 8 days (as the task gave them; e.g. Aveni, Skywatchers, 2001) and the Dresden table's
+  canonical 236 / 90 / 250 / 8 (Thompson 1972, A Commentary on the Dresden Codex; Aveni 2001) shown beside them as
+  schematic. Synodic mean 583.92 d (Meeus, Astronomical Algorithms ch. 36) and the canonical 584. The synodic period is
+  given both from rising to rising (day counts) and from inferior conjunction to conjunction (instants).
+- **8-year return**: each station's day count 5, 10, … cycles on from the first cycle, against 8 × 365 = 2920 per period
+  (vague year) and against the same calendar date 8, 16, … years on (2922 Julian days per 8 years, 2920/2921 Gregorian).
+  Range over every pair in the span shown too.
+- **Horizon extremes**: per apparition (morning Γ→Σ, evening Ξ→Ω), Venus's topocentric declination of date each day at the
+  hour of the first sighting drifting linearly to that of the last; on the extreme day and its two neighbours the
+  declination is re-taken at the true moment Venus is on a level horizon (`SearchRiseSet`) and carried to the skyline by
+  `Archaeo.RiseAzimuth` (refraction, centre of a point source). Circles of declination do not cross, so the extreme of
+  declination is the extreme of azimuth on any skyline. Amplitude = degrees north (+) / south (−) of due east (rising) or
+  due west (setting). The figure plots the four extremes of each cycle against the date with the solstice Sun's setting
+  amplitude (mean obliquity) dashed for scale. The concept line cites Šprajc 1993 ("The Venus-rain-maize complex in the
+  Mesoamerican world view", parts I and II, JHA 24 and Archaeoastronomy supplement 18) and 1996 (Venus, lluvia y maíz,
+  INAH) and claims nothing beyond the 8-year repeat.
+- **Harness values** (arcus visionis 5°, level horizon). Copán (14.84 N, 89.14 W), 10 cycles from 750 CE (Julian):
+  first rising 14 Jan 751 = 9.15.19.12.11 10 Chuwen 9 Kumk'u (GMT); means 266.3 / 43.0 / 266.0 / 8.6 d (textbook 263 /
+  50 / 263 / 8); synodic rising-to-rising 583.90, by conjunctions 583.68 over these 10. Northernmost evening setting of
+  each 8-year block in cycle 4 of 5: 27 Apr 757 az 298.41° (dec +27.22°, 28.4° north of west), 26 Apr 765 298.37°, 25 Apr
+  773 298.30°; southernmost evening about 242°, morning extremes about 65° and 114.6°. Athens, 10 cycles from 501 BCE:
+  each station after 8 years 2919–2920 days (−1 / 0 against 2920; −2 / −3 against the Julian calendar). ΔT ± σ at 750
+  CE (σ about 27 s): no station moves.
+- **Tests** (VenusCycleTests): gapless at Copán (every station, consecutive cycles share the closing rising), intervals in
+  broad ranges round the textbook means, mean of 8 synodic periods 583.4–584.4, 5-cycle return within −4…+3 days of 2920 and
+  inferior conjunctions 2918.5–2920.7 apart, northernmost evening setting in the same cycle of each 8-year block, under 1°
+  and 2910–2930 days apart, CSV columns.
