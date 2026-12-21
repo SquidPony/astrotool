@@ -1,0 +1,11 @@
+.ag-chips { flex-wrap: wrap; gap: 6px; }
+.ag-title { margin-top: 10px; font-weight: 600; color: var(--ink); }
+.ag-chart { display: block; width: 100%; max-width: 640px; height: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: #060b18; margin-top: 6px; }
+.ag-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: calc(12px * var(--ts)); color: var(--ink-dim); margin: 6px 0 4px; }
+.ag-legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 1px; }
+.pl-grid { display: grid; grid-template-columns: auto 5.5em auto 4.5em auto; gap: 4px 6px; align-items: center; margin: 6px 0; max-width: 420px;
+    font-size: calc(13px * var(--ts)); color: var(--ink-2); }
+.pl-grid input { width: 100%; min-width: 0; }
+.pl-table { margin: 6px 0; max-width: 640px; font-size: calc(12.5px * var(--ts)); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pl-row { display: grid; grid-template-columns: 4.5em 1fr 1fr 1fr 3.5em; gap: 4px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.pl-head { color: var(--ink-dim); font-weight: 600; }
