@@ -26,7 +26,19 @@ public static class ScreenDimmer
     /// switch the backlight off at 0, which would leave the screen unreadable; 0.01 is the usual floor.</summary>
     public const float LowestBacklight = 0.01f;
 
-    public static double Level { get; private set; } = Math.Clamp(Preferences.Default.Get(Key, 0.0), 0, 1);
+    public static double Level { get; private set; } = ReadSaved();
+
+    // Read in the static initializer: a stored value that does not read, or is not a number (NaN passes Math.Clamp),
+    // falls back to off instead of breaking this class for the whole run (persistence audit 2026-12-21).
+    private static double ReadSaved()
+    {
+        try
+        {
+            double v = Preferences.Default.Get(Key, 0.0);
+            return double.IsFinite(v) ? Math.Clamp(v, 0, 1) : 0;
+        }
+        catch (Exception ex) { AppLog.Error("ScreenDimmer.ReadSaved", ex); return 0; }
+    }
     public static event Action? Changed;
 
     public static bool On => Level > 0;

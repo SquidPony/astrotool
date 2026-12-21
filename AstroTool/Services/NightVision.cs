@@ -5,8 +5,16 @@ namespace AstroTool.Services;
 public static class NightVision
 {
     private const string Key = "ui.night";
-    public static bool Enabled { get; private set; } = Preferences.Default.Get(Key, false);
+    public static bool Enabled { get; private set; } = ReadSaved();
     public static event Action? Changed;
+
+    // Read in the static initializer: a stored value that does not read (another type, after a restore or a damaged
+    // settings file) falls back to off instead of breaking this class for the whole run (persistence audit 2026-12-21).
+    private static bool ReadSaved()
+    {
+        try { return Preferences.Default.Get(Key, false); }
+        catch (Exception ex) { AppLog.Error("NightVision.ReadSaved", ex); return false; }
+    }
 
     public static void Set(bool on)
     {
