@@ -32,6 +32,7 @@ public static class SetAside
             {
                 var bytes = new UTF8Encoding(false).GetBytes(text);
                 f.Write(bytes, 0, bytes.Length);
+                f.Flush(flushToDisk: true);
             }
             return path;
         }

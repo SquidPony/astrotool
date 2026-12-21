@@ -9,6 +9,9 @@ public static class MauiProgram
 	public static MauiApp CreateMauiApp()
 	{
 		AppLog.Info("MauiProgram.CreateMauiApp: start");
+#if WINDOWS
+		CheckSettingsFile(); // before anything reads Preferences
+#endif
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
@@ -47,4 +50,21 @@ public static class MauiProgram
 		AstroTool.Services.PerfLog.Mark("mauiBuilt");
 		return app;
 	}
+
+#if WINDOWS
+	// Unpackaged Windows keeps every Preference in one file that MAUI rewrites in place; a cut-off file would be read as
+	// empty and then saved over (persistence audit 2026-12-21). Kept aside and put back from the last good copy here.
+	private static void CheckSettingsFile()
+	{
+		try
+		{
+			string path = Path.GetFullPath(Path.Combine(FileSystem.AppDataDirectory, "..", "Settings", "preferences.dat"));
+			var r = PreferencesFileGuard.Check(path, DateTime.UtcNow);
+			foreach (var n in r.Log) AppLog.Info(n);
+			foreach (var n in r.Problems) AppLog.Info("Settings file: " + n);
+			MeasurementStore.SettingsFileNotices.AddRange(r.Problems);
+		}
+		catch (Exception ex) { AppLog.Error("MauiProgram.CheckSettingsFile", ex); }
+	}
+#endif
 }

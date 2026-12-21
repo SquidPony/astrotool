@@ -729,6 +729,16 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Windows: 104 years with ΔT ± σ takes several seconds on the PC without blocking the UI; Cancel stops it. [Tier 2]
 - Phone: the stations and extremes tables scroll inside their wrapper at the narrow width; a 104-year run finishes (expect tens of seconds) or can be cancelled. [Tier 3]
 
+### Persistence audit (W40, 2026-12-21; PersistenceAuditTests and the Core suite pass; Windows build compiles; the app was not run: it would write the owner's real data; docs/research/persistence-audit-2026-12-21.md, DECISIONS.md "2026-12-21 Persistence audit (W40)")
+- Windows, on a copy of the app data only (not the owner's): start the app once, close it; `Settings\preferences.dat.good` is there beside `preferences.dat` with the same bytes. Cut `preferences.dat` in half, start again: the field-log card shows "The app's settings file on this computer could not be read … kept as preferences.dat.bad-… put back from the copy made when the app last started", the field log and sky options are those of the last start, and the .bad file holds the cut bytes. [Tier 2]
+- Windows, same copy: delete `preferences.dat` (keep `.good`), start: the "was missing … put back" notice, the log is back. Delete both: a first run, no notice. [Tier 2]
+- Windows: MAUI 10.0.20's unpackaged Preferences really read `FileSystem.AppDataDirectory\..\Settings\preferences.dat` (the guard's path) and, on a file that does not parse, start empty (or throw): check once against the MAUI source or by starting with a cut file on a copy; if MAUI throws instead, the guard still runs first and the start-up succeeds. [Tier 2]
+- Phone: night vision on and dimmer at 0.3, then (adb, debug build only) write `ui.night` and `screen.dim` as a wrong type into the shared_prefs XML and start: night vision off, dimmer off, no crash, AppLog has "NightVision.ReadSaved" / "ScreenDimmer.ReadSaved". [Tier 3]
+- Phone: Settings › Saved sites shows the SiteStore load problems; on a debug build, cut `sites.v1.json` in half via adb run-as and start: sites from the backup, the "kept as sites.v1.json.unreadable-…" warning; two more site changes later the unreadable file is still there. [Tier 3]
+- Phone: a sightline photo taken just before force-stopping the app is a whole JPEG after restart (the write is flushed before the move); a backup written and then the app force-stopped re-checks OK when picked for a restore. [Tier 3]
+- Phone and Windows: other settings read on demand (ComfortSettings, ScreenSettings, SensorService modes, guide cue, sightline panel defaults) with a wrong-typed stored value: the screen that reads it falls back or shows the error boundary, not a crash loop (not changed by W40; check only). [Tier 2/3]
+- A restore killed mid-way (Settings › Backup › Restore, force-stop during "Restoring…") on a copy: the safety copy is listed and restores the phone's data as it was (not changed by W40). [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

@@ -69,7 +69,11 @@ public static class ExportFiles
         RefuseNonFile(temp);
         try
         {
-            using (var f = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None)) fill(f);
+            using (var f = new FileStream(temp, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            {
+                fill(f);
+                f.Flush(flushToDisk: true); // on disk before the move, so a backup checked after it is what is kept (audit 2026-12-21)
+            }
         }
         catch
         {
