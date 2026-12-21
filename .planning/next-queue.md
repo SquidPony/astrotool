@@ -55,8 +55,8 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 ## 2026-12-18 evening refill (read-only scout; each grepped as missing; re-grep before starting)
 1. (done, W36) Rise/set azimuth through the year graph (Sun, Moon extremes) with skyline and sightline overlaid (S).
 2. (done, W37) Orientation statistics for survey sets: circular mean, Rayleigh, Rao spacing, rose diagram, declination histogram (S/M).
-3. (running, W38) Passage / light-box illumination: aperture geometry -> dates and minutes the beam reaches the back (S/M; Newgrange check).
-4. Venus 8-year / 5-fold cycle card: synodic events grouped, azimuth extremes, 2920-day return (S/M).
+3. (done, W38) Passage / light-box illumination: aperture geometry -> dates and minutes the beam reaches the back (S/M; Newgrange check).
+4. (running, W39) Venus 8-year / 5-fold cycle card: synodic events grouped, azimuth extremes, 2920-day return (S/M).
 5. Sun/Moon on a landmark: date list for a hill at distance/bearing/size with skyline and compass +- (S/M).
 6. Atomic-write and corruption audit of every settings/data writer (S).
 7. Old-date performance budget test at 9000 BCE / 3000 BCE / 9000 CE (S).
