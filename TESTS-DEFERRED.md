@@ -721,6 +721,14 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Windows: "Share CSV" saves passage-light.csv with the "# " header (site, skyline, body, criterion, window with ±, ΔT, disc model), the column row and one row per day; "Show in folder" opens it. [Tier 2]
 - Phone: the input grid (label, value, ±, unit) and the five-column table fit the narrow width without horizontal scrolling; a ±20-day Sun run takes about a second. [Tier 3]
 
+### Venus cycle (W39, 2026-12-21; VenusCycleTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "2026-12-21 Venus cycle card (W39)")
+- Windows: Tools › "Venus cycle" after "Planetary phenomena": year with ‹ ›, span select (8 / 16 / 40 / 48 / 104 years with their 5 / 10 / 25 / 30 / 65 cycles), rule select with AV field, Maya correlation select, Site skyline (disabled without a saved skyline), ΔT ± σ; "Compute" shows "Working… n %" and then the result. [Tier 2]
+- Windows: at Copán (14.84 N, 89.14 W) from 750, 16 years, arcus visionis: intervals table about 266 / 43 / 266 / 9 against 263 / 50 / 263 / 8 and Dresden 236 / 90 / 250 / 8; the stations table starts 14 Jan 751, 9.15.19.12.11, 10 Chuwen 9 Kumk'u; the 8-year table gives about 2919–2920 days (−1/0 · −2/−3 cal). [Tier 2]
+- Windows: the horizon-extremes figure shows four coloured dot series with dashed solstice-Sun lines and year ticks; the extremes table bolds the span's extremes (evening north about 298.4° (+28.4) on 27 Apr 757). [Tier 2]
+- Windows: switching the correlation and recomputing moves the Long Count / Calendar Round by the constant's difference; "Share CSV" saves venus-cycle.csv with the "# " header and 8 rows per cycle; "Show in folder" opens it. [Tier 2]
+- Windows: 104 years with ΔT ± σ takes several seconds on the PC without blocking the UI; Cancel stops it. [Tier 2]
+- Phone: the stations and extremes tables scroll inside their wrapper at the narrow width; a 104-year run finishes (expect tens of seconds) or can be cancelled. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.
