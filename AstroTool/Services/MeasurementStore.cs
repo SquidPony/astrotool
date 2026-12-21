@@ -106,8 +106,13 @@ public sealed class MeasurementStore
         return JsonSerializer.Serialize(value, value.GetType(), json);
     }
 
-    /// <summary>What happened when the log was loaded (a value set aside, a previous copy used), for the field-log card.</summary>
-    public IReadOnlyList<string> Notices => _logStore.Notes.Concat(_setStore.Notes).Concat(_orphanStore.Notes).ToList();
+    /// <summary>What the start-up check of the settings file found (Windows: <see cref="PreferencesFileGuard"/>; the field
+    /// log is kept in that file), set before the store is made. Empty normally.</summary>
+    public static List<string> SettingsFileNotices { get; } = new();
+
+    /// <summary>What happened when the log was loaded (a value set aside, a previous copy used, the settings file put back
+    /// from its last good copy), for the field-log card.</summary>
+    public IReadOnlyList<string> Notices => SettingsFileNotices.Concat(_logStore.Notes).Concat(_setStore.Notes).Concat(_orphanStore.Notes).ToList();
 
     /// <summary>Why the last save of the log, the sets or the photo list failed; null when they all saved.</summary>
     public string? SaveError => _logStore.LastError ?? _setStore.LastError ?? _orphanStore.LastError;

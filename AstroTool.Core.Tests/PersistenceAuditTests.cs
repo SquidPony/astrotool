@@ -168,4 +168,102 @@ public sealed class PersistenceAuditTests : IDisposable
         Assert.Equal(1, handler.Calls);
         Assert.Equal(1, source.FromCache);
     }
+
+    // ---------------------------------------------------------------- Windows preferences.dat
+
+    private string PrefsPath => Path.Combine(_dir, "Settings", "preferences.dat");
+    private static readonly DateTime When = new(2026, 12, 21, 9, 30, 0, DateTimeKind.Utc);
+    // MAUI's layout: share name -> key -> string value ("" is the default file).
+    private const string GoodPrefs = """{"":{"measurements.v1":"[{\"az\":101.5}]","ui.night":"True"},"devicebound":{"sensor.calibration":null}}""";
+
+    private void WritePrefs(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PrefsPath)!);
+        File.WriteAllText(PrefsPath, text);
+    }
+
+    [Fact]
+    public void A_settings_file_that_reads_is_copied_as_the_good_copy_and_nothing_is_reported()
+    {
+        WritePrefs(GoodPrefs);
+        var r = PreferencesFileGuard.Check(PrefsPath, When);
+        Assert.Empty(r.Problems);
+        Assert.Equal(GoodPrefs, File.ReadAllText(PrefsPath));
+        Assert.Equal(GoodPrefs, File.ReadAllText(PrefsPath + PreferencesFileGuard.GoodSuffix));
+        Assert.False(File.Exists(PrefsPath + PreferencesFileGuard.GoodSuffix + ".tmp"));
+    }
+
+    [Theory]
+    [InlineData("""{"":{"measurements.v1":"[{\"az\":1""")]   // cut off mid-write
+    [InlineData("")]                                             // created, killed before anything was written
+    [InlineData("\0\0\0\0")]
+    [InlineData("""{"":{"ui.night":true}}""")]                   // not MAUI's layout
+    public void A_damaged_settings_file_is_kept_aside_and_the_good_copy_put_back(string damaged)
+    {
+        WritePrefs(GoodPrefs);
+        PreferencesFileGuard.Check(PrefsPath, When.AddDays(-1)); // last good start-up
+        File.WriteAllText(PrefsPath, damaged);
+
+        var r = PreferencesFileGuard.Check(PrefsPath, When);
+        var problem = Assert.Single(r.Problems);
+        Assert.Contains("preferences.dat.bad-20261221-093000", problem);
+        Assert.Contains("put back from the copy", problem);
+        Assert.Equal(GoodPrefs, File.ReadAllText(PrefsPath));
+        Assert.Equal(damaged, File.ReadAllText(PrefsPath + ".bad-20261221-093000"));
+
+        // A second damage the same second gets its own name; the first kept file is untouched.
+        File.WriteAllText(PrefsPath, "{");
+        PreferencesFileGuard.Check(PrefsPath, When);
+        Assert.Equal(damaged, File.ReadAllText(PrefsPath + ".bad-20261221-093000"));
+        Assert.Equal("{", File.ReadAllText(PrefsPath + ".bad-20261221-093000-1"));
+    }
+
+    [Fact]
+    public void A_damaged_settings_file_with_no_good_copy_is_kept_aside_and_the_app_starts_empty()
+    {
+        WritePrefs("{\"\":{\"measurements.v1\":\"[");
+        var r = PreferencesFileGuard.Check(PrefsPath, When);
+        Assert.Contains("No earlier copy", Assert.Single(r.Problems));
+        Assert.False(File.Exists(PrefsPath)); // MAUI starts empty; its first save cannot touch the kept file
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(PrefsPath)!, "preferences.dat.bad-*"));
+    }
+
+    [Fact]
+    public void A_missing_settings_file_is_put_back_from_the_good_copy_and_a_first_run_is_quiet()
+    {
+        Assert.Empty(PreferencesFileGuard.Check(PrefsPath, When).Problems); // first run: no folder, nothing to do
+        Assert.False(File.Exists(PrefsPath));
+
+        WritePrefs(GoodPrefs);
+        PreferencesFileGuard.Check(PrefsPath, When);
+        File.Delete(PrefsPath);
+        var r = PreferencesFileGuard.Check(PrefsPath, When);
+        Assert.Contains("missing", Assert.Single(r.Problems));
+        Assert.Equal(GoodPrefs, File.ReadAllText(PrefsPath));
+    }
+
+    [Fact]
+    public void A_damaged_good_copy_is_never_put_in_place()
+    {
+        WritePrefs("{ cut");
+        Directory.CreateDirectory(Path.GetDirectoryName(PrefsPath)!);
+        File.WriteAllText(PrefsPath + PreferencesFileGuard.GoodSuffix, "{ also cut");
+        var r = PreferencesFileGuard.Check(PrefsPath, When);
+        Assert.Contains("No earlier copy", Assert.Single(r.Problems));
+        Assert.Equal("{ also cut", File.ReadAllText(PrefsPath + PreferencesFileGuard.GoodSuffix));
+        Assert.False(File.Exists(PrefsPath));
+    }
+}
+
+/// <summary>The settings-file check's notices reach the field-log card (MeasurementStore.Notices), first.</summary>
+[Collection(FieldLogStoreCollection.Name)]
+public sealed class SettingsFileNoticeTests
+{
+    [Fact]
+    public void The_settings_file_check_is_shown_on_the_field_log_card()
+    {
+        AstroTool.Services.MeasurementStore.SettingsFileNotices.Add("The app's settings file was put back.");
+        try { Assert.Equal("The app's settings file was put back.", new AstroTool.Services.MeasurementStore().Notices[0]); }
+        finally { AstroTool.Services.MeasurementStore.SettingsFileNotices.Clear(); }
+    }
 }
