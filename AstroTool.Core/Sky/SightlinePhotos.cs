@@ -240,7 +240,7 @@ public static class SightlinePhotos
         string temp = path + ".tmp";
         if (Directory.Exists(temp) || (System.IO.File.Exists(temp) && new FileInfo(temp).Attributes.HasFlag(FileAttributes.ReparsePoint)))
             throw new IOException("The temporary name is taken: " + temp);
-        System.IO.File.WriteAllBytes(temp, bytes);
+        AstroTool.Core.Services.DurableFile.WriteAllBytes(temp, bytes); // flushed: never an empty photo after a power cut
         System.IO.File.Move(temp, path, overwrite: false);
         return path;
     }
