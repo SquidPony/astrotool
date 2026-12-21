@@ -1477,3 +1477,5 @@ AVM metadata; web/ has the pages read).
 - Merged W38 passage illumination (b51575f; Newgrange window approximate, built from a secondary summary of Ray 1989).
   1681 tests. Running: W39 Venus cycle card.
 - Merged W39 Venus cycle card (b885817). 1685 tests. Running: W40 atomic-write and corruption audit.
+- Merged W40 persistence audit (2bd3987; Windows preferences.dat guard checked against the real file's layout).
+  1701 tests. Version 1.30.0, APK building. Running: W41 Sun/Moon on a landmark.
