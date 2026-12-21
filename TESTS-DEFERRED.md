@@ -713,6 +713,14 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Windows: a set with 0, 1, 2 included sightlines: "No included sightlines yet", or the summary with "too few for the tests" and no interval; no errors. [Tier 2]
 - Phone: the rose (max 360 px) fits the width, the histogram scrolls sideways in its frame like the curvigram, and the hover titles show on a long press. [Tier 3]
 
+### Passage and light-box illumination (W38, 2026-12-18; PassageLightTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "Passage illumination (W38)")
+- Windows: Tools › "Passage and light-box illumination" after the gnomon card: edges style shows four rows (left/right az, bottom/top alt) each with a ± field; "Compute" with the defaults (136.1–138.9°, 0.9–3.2°) at a north-European site in the current year gives a lit-days line, the graph (yellow line, pale ± band, "Sol" mark), the table with local and UT times. [Tier 2]
+- Windows: switch to "passage dimensions": nine rows with ±, and the "Edges from these" line updates on each change (e.g. width 1 → 2 m widens both az edges); Compute uses those edges. [Tier 2]
+- Windows: at Newgrange (53.6947 N, 6.4755 W, local mean time) year −3199 with the default window: lit 3–23 January (Julian), about 8:48 local mean time, about 16 min (14–18), disc max 100 %, "ΔT … moves the times by up to about 32 s". [Tier 2]
+- Windows: an empty window (right edge anticlockwise of the left, or top under bottom) gives the "window is empty" message and no result; Moon + whole year shows "Computing…" for a few seconds and then a result, UI not blocked. [Tier 2]
+- Windows: "Share CSV" saves passage-light.csv with the "# " header (site, skyline, body, criterion, window with ±, ΔT, disc model), the column row and one row per day; "Show in folder" opens it. [Tier 2]
+- Phone: the input grid (label, value, ±, unit) and the five-column table fit the narrow width without horizontal scrolling; a ±20-day Sun run takes about a second. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

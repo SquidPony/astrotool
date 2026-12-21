@@ -3911,3 +3911,50 @@ under Field log › Survey sets › "Orientation statistics"). Excluded sightlin
   follow the panel's axial choice.
 - Tests: Zar's worked example (45, 55, 81, 96, 110, 117, 132, 154°: ā = 99°, r = 0.82522, z = 5.448, Rao U = 206° by
   hand) plus edge cases (n = 0/1/2, identical, evenly spaced, wrap at north, axial, t quantiles, Kuiper tail).
+
+## 2026-12-18 Passage illumination (W38)
+
+When light reaches a target inside a passage tomb or through a light-box (`AstroTool.Core/Sky/PassageLight.cs`; Tools ›
+"Passage and light-box illumination", after the gnomon card).
+- **Model**: from the target point the opening is an angular box (azimuth left→right clockwise, apparent altitude
+  low→high), narrower than 180°. Light reaches the target while the chosen part of the disc (any part = first gleam,
+  the default; centre; whole disc) is inside the box and above the site's skyline (its stored apparent altitudes; a level
+  0° horizon without one). For a few degrees across, the box and a planar rectangle square to the axis differ by well
+  under an arcminute (the off-axis altitude factor 1/cos Δaz), so one model serves both input styles.
+- **Disc**: centre, 48 rim points and 200 sunflower-spiral points; each refracted (Bennett inverted, site pressure from
+  height, 10 °C), refraction linearised across the disc (under 0.2′ at the horizon). Fraction = share of the 200 (±0.5 %).
+  Semi-diameter of the moment (Sun 959.63″/r; Moon asin(1737.4 km/topocentric distance)).
+- **Positions**: Astronomy Engine topocentric apparent of date, hourly; hour angle (from GAST) and declination interpolated
+  quadratically (Moon under 0.005°). Hours where the body comes within 2° + semi-diameter of the box (checked every 5 min)
+  are scanned every 10 s, and each change bisected to about 0.2 s. Local calendar days from local midnight; a stretch
+  over midnight is split at it (only the Moon in practice).
+- **Passage dimensions → edges** (shown under the inputs): D = horizontal length target → opening plane; z_b = sill −
+  D·tan(floor slope) − target-centre height; z_t = z_b + opening height; alt_low = atan((z_b − h_t/2)/D), alt_high =
+  atan((z_t + h_t/2)/D), az = axis ∓ atan((w + w_t)/(2D)). The target's size widens the window (a ray counts if it hits any
+  part of the patch: the Minkowski difference of two parallel rectangles). Slope positive when the target end is higher
+  (Newgrange's floor rises about 2 m towards the chamber). Each edge's ± is the linear worst case Σ|∂edge/∂input|·±input
+  (numerical partials); the edges style takes a ± per edge directly.
+- **Ranges, not one number**: every result is computed five times: nominal; every edge moved in by its ± ("narrow");
+  out ("wide"); ΔT − σ and + σ (σ = `DeltaT.CautiousSigmaSeconds`, whole recomputation under `DeltaT.ShiftOnThisThread`).
+  Rows give minutes as nominal (min–max of the three window runs) and the start/end shift in seconds for ΔT ± σ. At a
+  fixed UT the Earth has turned the same amount whatever ΔT is, so ΔT only moves the Sun along its path: at Newgrange in
+  3200 BCE σ ≈ 2.9 h shifts the times by only about ±30 s. Stated as such in the card and the CSV header.
+- **Dates**: the solstice is found (Sun's apparent longitude 270° or 90° within the calendar year), and the span is its
+  local date ± N days (default 20), both solstices, or the whole year. In deep time the December solstice falls in January
+  of the Julian calendar (3200 BCE: 13 January), so the span is set from the solstice, not from calendar dates.
+- **Moon**: the same machinery with Body.Moon (cheap: a whole year, five runs, takes about 5 s on the desktop). No
+  standstill finder in the card: she gives the year (the note names 2006 and 2024–25 and the 18.6-year spacing) and
+  "whole year". Daylight is not checked (a moonbeam at noon counts).
+- **Not modelled** (stated in the card): the passage walls and any constriction between the opening and the target (give
+  the tightest opening), light scattered or reflected down the passage, the penumbral fall-off of the beam's brightness.
+- **Newgrange check (approximation)**: published edge values were not found in the time available (Patrick 1974, Nature
+  249, 517–519, "Midwinter sunrise at Newgrange", and Ray 1989, Nature 337, 343–345, "The winter solstice phenomenon at
+  Newgrange, Ireland: accident or design?", hold them but were not read). The test uses an approximate window: az
+  136.1°–138.9° (± 0.2°), apparent alt 0.9°–3.2° (± 0.2°), over a flat 0.85° skyline to the south-east, built round the
+  first-light azimuth 137°42′ that a secondary page (newgrange.com, "The winter solstice phenomenon at Newgrange",
+  stonelight20.htm, summarising Ray 1989) gives for the lower limb, and sized so that the duration is about the present-day
+  17 minutes (O'Kelly 1982, Newgrange: Archaeology, Art and Legend). These numbers are approximations, not survey values.
+  Result at lat 53.6947 N, lon 6.4755 W, 3200 BCE (year −3199), mean local time: solstice 13 January 22:12 (Julian);
+  lit every day from 3 to 23 January, about 8:48–9:05 local mean time, 16.2 min at the solstice (14.3–18.2 with the ±),
+  whole disc inside at the best moment, ΔT ± σ moving the start by ±31 s. The test asserts only: lit on the solstice day
+  and ± 3 days, 15–20 minutes in one stretch, entry 8:30–9:30, narrow ≤ nominal ≤ wide.
