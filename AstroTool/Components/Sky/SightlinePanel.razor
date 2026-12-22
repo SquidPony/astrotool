@@ -154,6 +154,16 @@
                     @DaysView()
                 }
             </div>
+            @if (!_landmarkOpen)
+            {
+                <div class="which-days">
+                    <button class="btn-astro" title="The dates and local times in a year (or, for the Moon, a run of years) when the Sun or Moon rises or sets on this point, with the ± and ΔT ranges" @onclick="() => _landmarkOpen = true">When does the Sun/Moon sit here? ›</button>
+                </div>
+            }
+            else
+            {
+                <LandmarkDatesCard Embedded="true" Az="@TrueAz" AzErr="@TrueAzErr" Alt="@Alt" AltErr="@Math.Abs(AltErr)" Pressure="@Pressure" Temperature="@Temperature" />
+            }
             <div class="which-days">
                 @if (!_stepsOpen)
                 {
@@ -342,6 +352,9 @@
         // two points.
         RememberNorth();
     }
+
+    // ---------- When does the Sun/Moon sit here? (LandmarkDatesCard, W41) ----------
+    private bool _landmarkOpen;
 
     // ---------- A few steps away (review 2026-12-18 item 13) ----------
     private bool _stepsOpen;
