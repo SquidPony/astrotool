@@ -98,7 +98,7 @@ tests pinned to a UT date before 755 CE move with the ΔT lunar term (AncientSky
 eclipse tests: re-pin only after checking the size and direction); `PlutoDeepTimeTests` was rewritten and never run; tolerances of DeepTimeAccuracyTests and AncientSkyJplTests are
 looser than the new fit. Lines marked SUPERSEDED name the newer expected value.
 (2026-12-17: those stale tests are all fixed or re-pinned; the whole suite passes, 1,030 tests. What is left below is
-five card checks marked [Tier 2] whose Core part is tested, one timing check that needs an idle PC, and one SUPERSEDED record.)
+five card checks marked [Tier 2] whose Core part is tested, one timing check that needs an idle PC, and one SUPERSEDED record. 2026-12-21: the timing check is done (W42 performance budget).)
 
 ### Re-running the existing suite
 Test file: dotnet test AstroTool.Core.Tests (no new file; re-pin tests that move)
@@ -152,7 +152,7 @@ Test file: PlutoDeepTimeTests.cs (add `ReportPluto` to DeepTimeDiagnostics.cs; S
 ### Precession, LongTermFit and the deep-time fit
 Test file: PrecessionTests.cs and DeepTimeAccuracyTests.cs (tolerances also in AncientSkyJplTests.cs)
 
-- [Vondrák precession in the engine] Speed: one `SkyScene` frame at 3000 BCE costs no more than 10% over the build before this change (planet corrections now evaluate up to 125 terms each). Tried 2026-12-17 with the PC at 100 % CPU: runs of one build spread up to 50 %, so nothing could be judged; builds to compare are cbb007a (before) and 5963e45 (after) (DECISIONS 2026-12-17). Needs an idle PC.
+(2026-12-21, W42: the Vondrák frame-cost timing is done and its line removed. Per update the precession build cost 15–20 % more at every date; a basis speed-up in `LongTermFit.Build` brought it back to the old cost, bit-identical. `PerformanceBudgetTests` now holds every hot path to a budget at five epochs: DECISIONS 2026-12-21 "Performance budget (W42)", docs/research/perf-budget-2026-12-21.md.)
 
 ### Showpieces, FindDarkWindow, Tonight
 Test file: new ShowpiecesTests.cs
@@ -453,7 +453,7 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone perf.log with a grid on: `lines` phase within 0.3 ms of grid off at fov ≤ 110 while panning (was +2–3.5 ms). [FAILED 2026-12-11 on 1.18.0: RA/Dec J2000 grid at 110°, panning: lines 2.97–3.04 ms against 1.30 ms off (+1.7 ms). Re-measured on 1.18.1 (grid speed-up): lines 1.92–2.06 ms against 1.31–1.34 ms off, +0.6 ms; p50 3.8 against 3.2–3.3 ms, p95 5.5–6.9 against 4.3–5.8, 86–90 fps either way. Clock at 1 h/s, still (about 25 draws/s at low clocks): lines 5.4–5.5 against 3.7–3.8 ms, +1.7 ms. Still above 0.3 ms; 60° not measured (no pinch zoom over adb)] [Re-measure after "Grid frame cost (2026-12-11)": PC, Chromium canvas, 110° landscape panning: lines +0.28–0.34 → +0.11–0.13 ms (60°: +0.17 → +0.08); Node bench +0.29 → +0.12; expect the phone near +0.5–0.7 ms, so likely still over 0.3]
 
 ### DE441 fit extended (Fable round 6)
-- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE. [not reached 2026-12-11]
+- Timing on the phone: sky redraw at 9600 BCE no slower than at 5000 BCE. [not reached 2026-12-11] [2026-12-21 PC, W42: no sky-view path costs more in deep time (frame, catalogue: 9000 BCE within 15 % of today, `PerformanceBudgetTests`); the phone itself still to time]
 
 ### ΔT refit and eclipse extras (Fable round 6)
 - Phone: time for one statement of each kind and for the sketch (PC: 4–125 ms and 22 ms). [not reached 2026-12-11]
@@ -769,7 +769,7 @@ Blocked on a book, a downloaded data set or an owner decision. Queue the questio
 - Deep-sky markers at limit 10 (atlas mode shows objects to limit + 4): the zoomed view is not cluttered; decide whether to cap it. [Blocked on: owner decision: cap deep-sky markers at limit 10?]
 
 ### Historical eclipse tool (Fable round 4)
-- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there. [Blocked on: owner decision: lower the 500-year cap on the phone?] [2026-12-11 phone, Both, seen here: 100 years 3.2 s, 500 years 12.7 s, with progress; default suggestion: keep 500]
+- Phone: time for 100 and 500 years of both kinds (PC: 2 s and 9 s); decide whether the 500-year cap should be lower there. [Blocked on: owner decision: lower the 500-year cap on the phone?] [2026-12-11 phone, Both, seen here: 100 years 3.2 s, 500 years 12.7 s, with progress; default suggestion: keep 500] [2026-12-21 PC re-measured, W42: Babylon, both kinds, 700 BCE on: Release 1.1 s for 100 years, 5.4 s for 500; so the phone runs this at about 1.4–1.6× the PC; docs/research/perf-budget-2026-12-21.md]
 
 ### Binary motions, ΔT lunar correction, grid culling (Fable round 5)
 - All S10/S11 solar records through the eclipse tool: our window minus SMH's against year; refit `LunarCorrectionEndYear` and the coefficient (now from six epochs). [Blocked on: needs the SMH S10/S11 records (book) to refit]
@@ -809,4 +809,4 @@ These lines were exact (or near-exact) copies of a line above; their text is kep
 | Merged duplicates (listed above) | 14 | | |
 | Total accounted for | 584 | | the 569 checks in the file before triage plus 6 added 2026-12-12 (famous deep looks) and 9 added 2026-12-16 (Roman's first images) |
 
-The table is the count at triage. Tier 1 on 2026-12-17: 7 lines left (5 [Tier 2] card checks, the Vondrák frame-cost timing, 1 SUPERSEDED).
+The table is the count at triage. Tier 1 on 2026-12-17: 7 lines left (5 [Tier 2] card checks, the Vondrák frame-cost timing, 1 SUPERSEDED). 2026-12-21: 6 (the Vondrák timing done by the W42 performance budget).
