@@ -62,6 +62,6 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 7. (done, W42) Old-date performance budget test at 9000 BCE / 3000 BCE / 9000 CE (S).
 8. Chinese calendar and sexagenary dates with stated +- (M).
 9. Easter / Passover: Julian and Gregorian computus vs astronomical paschal full moon (S).
-10. (running, W43) Field-log scale test (5,000 records) and, if slow, move off Preferences to GuardedJson files (S).
+10. (paused, W43 branch w43-logscale: storage moved but measurements not written; review before merge) Field-log scale test (5,000 records) and, if slow, move off Preferences to GuardedJson files (S).
 11. IGRF-14 checks (blocked on owner OK to download).
 12. Cloud forecast via Open-Meteo behind a default-off switch (M).

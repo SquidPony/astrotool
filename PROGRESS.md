@@ -8,6 +8,44 @@ rise/set; orbit + ecliptic projections with Sun and Moon paths on by default; ta
 scientific accuracy above all). Owner (2026-12-03): old code/UI may be discarded freely; run with it, they steer.
 Main user: owner's mother, PhD in archaeoastronomy -> expert depth, deep time, horizon/azimuth work.
 
+## >>> HANDOFF (2026-12-21, paused by the owner to restart in a fresh session) -- read this first
+State: branch feat/make-functional at the commit that adds this section (after 97acabe, W42 merged). Working tree
+clean. 1720 Core tests pass; Windows + Android build. Version 1.30.0 (APK built at artifacts/android, NOT on the phone:
+phone was off Wi-Fi). Phone has 1.29.0. Not pushed (272+ commits ahead of origin); no release since v1.20.1.
+Owner asked for a MEASURED pace (1-2 workers at a time) on 2026-12-18; keep to it.
+
+Unfinished: W43 field-log scale (branch w43-logscale, worktree .claude/worktrees/w43-logscale, commits a91065a + WIP
+132f9f8). It moved the field log from Preferences to its own file (FileValueStore + one-time migration + backup
+routing) BEFORE writing the measurements the brief asked for (docs/research/fieldlog-scale-2026-12-21.md missing).
+Unreviewed. Next: write/measure first, review the migration carefully (her real data), then build + test, then merge,
+or drop the branch if the numbers don't justify moving storage.
+
+Next queue: .planning/next-queue.md, section "2026-12-18 evening refill": left are 8 Chinese calendar, 9 Easter /
+Passover computus, 10 W43 (above), 11 IGRF-14 (blocked: owner OK to download from NOAA), 12 cloud forecast (default off).
+Refill with a read-only scout when it runs low. Older open owner questions are logged with defaults in DECISIONS.md.
+
+How this round worked (reuse):
+- Worker per item in a hand-made worktree: git worktree add -q -b <branch> .claude/worktrees/<name> HEAD; brief the
+  agent to work only there, commit, build Windows (+ Android if Android files), run AstroTool.Core.Tests, log
+  DECISIONS.md / TESTS-DEFERRED.md, never launch the app (Windows app writes the owner's real data).
+- Merge: git merge --no-ff <branch>; DECISIONS/TESTS-DEFERRED add/add conflicts -> python scripts/dev/union-merge.py
+  DECISIONS.md TESTS-DEFERRED.md && git add them; then build + test, commit.
+- Windows build: dotnet build AstroTool/AstroTool.csproj -f net10.0-windows10.0.19041.0
+- Android build: dotnet exec "C:/Program Files/dotnet/sdk/10.0.100/dotnet.dll" build AstroTool/AstroTool.csproj
+  -f net10.0-android36.1 -p:EnableAndroidTarget=true "-p:JavaSdkDirectory=C:/Program Files/Android/Android Studio/jbr"
+- Version + APK: powershell -File scripts/version.ps1 bump-minor; powershell -File scripts/android/build-apk.ps1
+- Phone: StudioKit phone-connect.ps1; if it fails but 192.168.0.132 pings, scan TCP 30000-49999 for the open
+  wireless-debugging port, adb connect, install at once (port changes when the phone sleeps). Wrap installs with
+  StudioKit phone-log.ps1 start/done. adb = %LOCALAPPDATA%/Android/Sdk/platform-tools/adb.exe.
+- Release (standing permission once tested): waits on the owner's phone checks in TESTS-DEFERRED.md Tier 3; the camera
+  return test (photo survives Home + icon/widget) matters most.
+
+Merged this round (2026-12-18..21): W26-W42 -- backup rules, deposit bundle, share view + review3 fixes, comfort
+settings, meteor showers, where-visible by eye, on-target cue, qibla presets, sweep-traced skyline, rise azimuth year,
+orientation statistics, passage illumination, Venus cycle, persistence audit, landmark dates, performance budget.
+Reviews: docs/research/review-2026-12-18.md, review2-..., review3-... (all fixed). Audits: persistence-audit-2026-12-21,
+perf-budget-2026-12-21.
+
 ## Done (branch feat/make-functional, pushed to origin; no PR)
 - Engines: SkyEngine/EventEngine on a vendored, DE441-corrected Astronomy Engine (Vendor/AstronomyEngine/README.md):
   present-day JPL checks pass (bodies < 1', rise/set < 90 s); since 2026-12-09 corrected from 9501 BCE to 3000 CE
@@ -1483,3 +1521,4 @@ AVM metadata; web/ has the pages read).
   Running: W42 old-date performance budget test.
 - Merged W42 performance budget (97acabe; LongTermFit speed-up, bit-identical). 1720 tests. 1.30.0 APK built but not
   installed: phone off the network (install attempt stopped). Running: W43 field-log scale test.
+- PAUSED 2026-12-21 for a fresh session: see HANDOFF at the top.
