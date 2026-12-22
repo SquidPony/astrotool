@@ -14,6 +14,10 @@ clean. 1720 Core tests pass; Windows + Android build. Version 1.30.0 (APK built 
 phone was off Wi-Fi). Phone has 1.29.0. Not pushed (272+ commits ahead of origin); no release since v1.20.1.
 Owner asked for a MEASURED pace (1-2 workers at a time) on 2026-12-18; keep to it.
 
+Resumed 2026-12-21 in a fresh session. Running: W43 measurements (its worktree; merge or drop is decided after them,
+then a careful review of the migration) and W44 Chinese calendar (branch w44-chinese, .claude/worktrees/w44-chinese).
+Phone unreachable again at the restart (no ping).
+
 Unfinished: W43 field-log scale (branch w43-logscale, worktree .claude/worktrees/w43-logscale, commits a91065a + WIP
 132f9f8). It moved the field log from Preferences to its own file (FileValueStore + one-time migration + backup
 routing) BEFORE writing the measurements the brief asked for (docs/research/fieldlog-scale-2026-12-21.md missing).
