@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 2 x 1 compact widget (SkyWidgetCompactProvider): Sun and Moon only; grows into the full widget when resized. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/sky_widget_compact"
+    android:previewLayout="@layout/sky_widget_compact"
+    android:description="@string/sky_widget_compact_description"
+    android:widgetCategory="home_screen" />

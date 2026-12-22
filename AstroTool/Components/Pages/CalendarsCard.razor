@@ -1,0 +1,439 @@
+@using System.Globalization
+@using HebrewCalendar = AstroTool.Core.Sky.HebrewCalendar
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@implements IDisposable
+
+@* One day in several calendars, both ways: Maya, Egyptian civil (with the Sothic relation), Roman, Hebrew, Islamic
+   (AstroTool.Core/Sky/MayaCalendar.cs, EgyptianCivilCalendar.cs, Sothic.cs, RomanCalendar.cs, HebrewCalendar.cs,
+   IslamicCalendar.cs). Written from the published rules; each result says its convention and how far to trust it. *@
+<section class="card" id="calendars">
+    <div class="card-title">Calendars</div>
+    <p class="note-dim">One day in other calendars, and back. Days are matched by their daylight: a calendar whose day begins at
+        sunset (Hebrew, Islamic) or dawn (Egyptian) is given the day that is current at noon. Every line names the rule or
+        reconstruction it uses.</p>
+
+    <div class="row">
+        <span class="field-label">Day</span>
+        <button class="chip @(_followSky ? "on" : "")" @onclick="FollowSky">The sky's date</button>
+        <button class="chip @(!_followSky ? "on" : "")" @onclick="() => _followSky = false">Enter a date</button>
+    </div>
+
+    @if (!_followSky)
+    {
+        <div class="row">
+            <span class="field-label">In</span>
+            <select class="astro-input" style="flex:0 0 12em" @bind="_input" aria-label="Calendar to enter the date in">
+                <option value="@InputKind.Civil">Julian / Gregorian</option>
+                <option value="@InputKind.LongCount">Maya Long Count</option>
+                <option value="@InputKind.CalendarRound">Maya Calendar Round</option>
+                <option value="@InputKind.Egyptian">Egyptian civil</option>
+                <option value="@InputKind.Roman">Roman</option>
+                <option value="@InputKind.Hebrew">Hebrew</option>
+                <option value="@InputKind.Islamic">Islamic (tabular)</option>
+            </select>
+        </div>
+        <div class="row">
+            @switch (_input)
+            {
+                case InputKind.Civil:
+                    <input class="astro-input" type="number" min="1" style="flex:0 0 5.5em" @bind="_cYear" aria-label="Year" />
+                    <select class="astro-input" style="flex:0 0 4.8em" value="@(_cBce ? "BCE" : "CE")" @onchange="@(e => _cBce = Is(e, "BCE"))" aria-label="Era"><option value="BCE">BCE</option><option value="CE">CE</option></select>
+                    <select class="astro-input" style="flex:0 0 5em" @bind="_cMonth" aria-label="Month">
+                        @for (int m = 1; m <= 12; m++) { <option value="@m">@Months[m - 1]</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="1" max="31" style="flex:0 0 4em" @bind="_cDay" aria-label="Day" />
+                    <select class="astro-input" style="flex:0 0 11em" @bind="_cCal" aria-label="Calendar">
+                        <option value="@CalendarKind.Auto">Julian to 1582, then Gregorian</option>
+                        <option value="@CalendarKind.Julian">Julian</option>
+                        <option value="@CalendarKind.Gregorian">Gregorian (proleptic)</option>
+                    </select>
+                    break;
+                case InputKind.LongCount:
+                    @for (int i = 0; i < 5; i++)
+                    {
+                        int ix = i;
+                        <input class="astro-input" type="number" min="0" max="@(ix == 0 ? 19 : ix == 3 ? 17 : 19)" style="flex:0 0 3.6em" value="@_lc[ix]" @onchange="e => _lc[ix] = Int(e)" aria-label="@LcPlaces[ix]" title="@LcPlaces[ix]" />
+                    }
+                    <select class="astro-input" style="flex:0 0 13em" value="@(_lcPrevious ? "previous" : "current")" @onchange="@(e => _lcPrevious = Is(e, "previous"))" aria-label="Era of the Long Count">
+                        <option value="current">from the base (3114 BCE) on</option>
+                        <option value="previous">previous era (up to the base)</option>
+                    </select>
+                    break;
+                case InputKind.CalendarRound:
+                    <input class="astro-input" type="number" min="1" max="13" style="flex:0 0 3.6em" @bind="_crNum" aria-label="Tzolk'in number" />
+                    <select class="astro-input" style="flex:0 0 6.5em" @bind="_crName" aria-label="Tzolk'in day name">
+                        @for (int n = 1; n <= 20; n++) { <option value="@n">@MayaCalendar.TzolkinNames[n - 1]</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="0" max="19" style="flex:0 0 3.6em" @bind="_crDay" aria-label="Haab' day" />
+                    <select class="astro-input" style="flex:0 0 6.5em" @bind="_crMonth" aria-label="Haab' month">
+                        @for (int n = 1; n <= 19; n++) { <option value="@n">@MayaCalendar.HaabNames[n - 1]</option> }
+                    </select>
+                    <span class="note-dim">nearest to the day shown below</span>
+                    break;
+                case InputKind.Egyptian:
+                    <label class="check">Nabonassar year <input class="astro-input" type="number" style="width:6em" @bind="_eYear" /></label>
+                    <select class="astro-input" style="flex:0 0 12em" @bind="_eMonth" aria-label="Month">
+                        @for (int m = 1; m <= 13; m++) { <option value="@m">@EgyptMonth(m)</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="1" max="30" style="flex:0 0 4em" @bind="_eDay" aria-label="Day" />
+                    break;
+                case InputKind.Roman:
+                    <input class="astro-input" type="number" min="1" style="flex:0 0 5.5em" @bind="_rYear" aria-label="Year" />
+                    <select class="astro-input" style="flex:0 0 4.8em" value="@(_rBce ? "BCE" : "CE")" @onchange="@(e => _rBce = Is(e, "BCE"))" aria-label="Era"><option value="BCE">BCE</option><option value="CE">CE</option></select>
+                    <select class="astro-input" style="flex:0 0 5em" @bind="_rMonth" aria-label="Month">
+                        @for (int m = 1; m <= 12; m++) { <option value="@m">@Months[m - 1]</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="1" max="31" style="flex:0 0 4em" @bind="_rDay" aria-label="Day of the month" />
+                    <span class="note-dim">day of the month as now numbered, in the reckoning chosen below</span>
+                    break;
+                case InputKind.Hebrew:
+                    <label class="check">AM <input class="astro-input" type="number" min="1" style="width:6em" @bind="_hYear" /></label>
+                    <select class="astro-input" style="flex:0 0 7em" @bind="_hMonth" aria-label="Month">
+                        @foreach (int m in new[] { 7, 8, 9, 10, 11, 12, 13, 1, 2, 3, 4, 5, 6 }) { <option value="@m">@(m == 12 ? "Adar (I)" : HebrewCalendar.MonthName(2, m))</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="1" max="30" style="flex:0 0 4em" @bind="_hDay" aria-label="Day" />
+                    break;
+                case InputKind.Islamic:
+                    <label class="check">AH <input class="astro-input" type="number" min="1" style="width:6em" @bind="_iYear" /></label>
+                    <select class="astro-input" style="flex:0 0 8em" @bind="_iMonth" aria-label="Month">
+                        @for (int m = 1; m <= 12; m++) { <option value="@m">@IslamicCalendar.MonthNames[m - 1]</option> }
+                    </select>
+                    <input class="astro-input" type="number" min="1" max="30" style="flex:0 0 4em" @bind="_iDay" aria-label="Day" />
+                    break;
+            }
+            <button class="btn-astro primary" @onclick="Convert">Convert</button>
+        </div>
+    }
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @{ var jul = DayCount.Date(_jdn, CalendarKind.Julian); var greg = DayCount.Date(_jdn, CalendarKind.Gregorian); }
+    <div class="sheet-row"><span class="k">Julian · Gregorian <small>(proleptic before 1582)</small></span>
+        <span class="v">@if (UsesGregorian) { @AstroCalendar.DateText(jul, false) <span> · </span><b>@AstroCalendar.DateText(greg, false)</b> } else { <b>@AstroCalendar.DateText(jul, false)</b> <span> · </span>@AstroCalendar.DateText(greg, false) } · @Weekdays[DayCount.Weekday(_jdn)]</span></div>
+    <div class="sheet-row"><span class="k">Julian Day Number <small>(the JD at noon)</small></span><span class="v">@_jdn.ToString(Inv)</span></div>
+    @if (_followSky)
+    {
+        <div class="note-dim">The sky's date on the site's clock (@_clockLabel); it follows the sky view.</div>
+    }
+    else
+    {
+        <div class="row"><button class="btn-astro" @onclick="ShowInSky">Set the sky to this day ›</button></div>
+    }
+
+    @* ---------- Maya ---------- *@
+    <div class="card-title sub">Maya</div>
+    <div class="row">
+        <span class="field-label">Correlation</span>
+        <select class="astro-input" style="flex:0 0 14em" value="@CorrelationKey" @onchange="PickCorrelation" aria-label="Correlation constant">
+            @foreach (var c in MayaCalendar.Correlations) { <option value="@c.Jdn">@c.Jdn @c.Name</option> }
+            <option value="custom">Other value…</option>
+        </select>
+        @if (_customCorrelation)
+        {
+            <input class="astro-input" type="number" style="flex:0 0 7em" value="@_correlation" @onchange="SetCorrelation" aria-label="Correlation constant (JDN of 13.0.0.0.0)" />
+        }
+    </div>
+    @{ var maya = MayaCalendar.FromJdn(_jdn, _correlation); var corr = MayaCalendar.Correlation(_correlation); }
+    <div class="sheet-row"><span class="k">Long Count</span>
+        <span class="v"><b>@(maya.LongCount ?? "before the previous era")</b>@(maya.Days == 0 ? " (the base date)" : maya.Days < 0 && maya.LongCount != null ? " (previous era)" : "") <small class="note-dim">@DaysFromBase(maya.Days)</small></span></div>
+    <div class="sheet-row"><span class="k">Calendar Round · Lord of the Night</span><span class="v"><b>@maya.Tzolkin @maya.Haab</b> · @maya.LordText</span></div>
+    <div class="note-dim">Correlation @_correlation (@corr.Name: @corr.Source): 13.0.0.0.0 = @AstroCalendar.DateText(DayCount.Date(_correlation, CalendarKind.Gregorian), false) (Gregorian)
+        = @AstroCalendar.DateText(DayCount.Date(_correlation, CalendarKind.Julian), false) (Julian). The correlation is not settled: the
+        GMT family runs from 584283 to 584286, so dates can shift by up to 3 days (Kennett et al. 2013 found radiocarbon support for that family).
+        The counts themselves are exact. When the Maya day began (sunrise, sunset or midnight) is not known. Haab' days run 0–19
+        (0 = the month's seating); Lords of the Night G1–G9 as numbered by Thompson.</div>
+
+    @* ---------- Egyptian ---------- *@
+    <div class="card-title sub">Egyptian civil</div>
+    @{ var eg = EgyptianCivilCalendar.FromJdn(_jdn); }
+    <div class="sheet-row"><span class="k">Date</span><span class="v"><b>@eg.Native</b> (@eg.Greek) · day @eg.DayOfYear of the year</span></div>
+    <div class="sheet-row"><span class="k">Year of Nabonassar</span><span class="v">@eg.Year.ToString(Inv).Replace("-", "−")@(eg.Year < 1 ? " (counted back before the era; year 0 precedes year 1)" : "")</span></div>
+    <div class="note-dim">The 365-day wandering year: three seasons of four 30-day months, then five epagomenal days, never a leap day.
+        Anchor: the Era of Nabonassar as Ptolemy used it, 1 Thoth year 1 = 26 Feb 747 BCE (Julian); it reproduces Censorinus'
+        New Year days of 20 July 139 CE and 25 June 238 CE (De die natali 21.10). Earlier dates assume the count ran unbroken,
+        the standard assumption of Sothic dating but not a documented fact. The Egyptian day began at dawn (Parker 1950).</div>
+
+    <div class="row">
+        <span class="field-label">Sirius rising at</span>
+        <button class="chip @(_sothicPlace == null ? "on" : "")" @onclick="() => PickSothicPlace(null)">@(Astronomy.Location.Name ?? "this site")</button>
+        @foreach (var (name, place) in EgyptPlaces)
+        {
+            var nn = name;
+            <button class="chip @(_sothicPlace == nn ? "on" : "")" title="@place.LatitudeDeg.ToString("0.00", Inv)° N, @place.LongitudeDeg.ToString("0.00", Inv)° E" @onclick="() => PickSothicPlace(nn)">@nn</button>
+        }
+    </div>
+    <div class="row">
+        <label class="check" title="Arcus visionis: the Sun's depression below the horizon when Sirius is at true altitude 0°">AV <input class="astro-input" type="number" step="0.5" min="7" max="14" style="width:5em" @bind="_av" />°</label>
+        <button class="btn-astro primary" @onclick="ComputeSothic" disabled="@_sothicBusy">@(_sothicBusy ? "Computing…" : $"Compute for {AstroCalendar.YearText(jul.Year)}")</button>
+    </div>
+    @if (_sothic is { } s)
+    {
+        @if (s.RisingDate is { } rd && s.CivilDate is { } rc)
+        {
+            <div class="sheet-row"><span class="k">Heliacal rising of Sirius</span><span class="v"><b>@AstroCalendar.DateText(rd, true)</b> = @rc.Native (@rc.Greek)</span></div>
+            <div class="sheet-row"><span class="k">1 Thoth (civil New Year)</span><span class="v">@(s.DaysAfterThoth == 0 ? "on the rising day" : $"{s.DaysAfterThoth} days before the rising")</span></div>
+            @if (s.Coincidence is { } q)
+            {
+                <div class="sheet-row"><span class="k">Nearest coincidence <small>(1 Thoth on the rising day)</small></span>
+                    <span class="v">@YearSpan(q.FirstYear, q.LastYear)@(s.CoincidenceRisingDate is { } cr ? $" · rising then {cr.Day} {Months[cr.Month - 1]} (Julian)" : "")</span></div>
+            }
+        }
+        else
+        {
+            <div class="note">Sirius has no heliacal rising here in @AstroCalendar.YearText(s.Year) (it never sets, or never rises clear of twilight).</div>
+        }
+        <div class="note-dim">@_sothicPlaceText · classical arcus visionis @s.ArcusVisionisDeg.ToString("0.0", Inv)° (the Sun that far below the horizon
+            when Sirius is at true altitude 0°; Tools › Heliacal rising explains it and has the physical model). Dates by local mean time.
+            1 Thoth keeps a Julian date for four years and then moves a day earlier, so a coincidence lasts a quadrennium and returns after
+            about 1460 years. Check: Censorinus puts a rising on 1 Thoth in 139 CE; at Alexandria with 9° this computes 20 July 139,
+            1 Thoth exactly, and the quadrennium 136–139 CE.</div>
+    }
+
+    @* ---------- Roman ---------- *@
+    <div class="card-title sub">Roman</div>
+    <div class="row">
+        <span class="field-label">Leap years 45 BCE – 4 CE</span>
+        <button class="chip @(_reckoning == RomanReckoning.ProlepticJulian ? "on" : "")" @onclick="() => _reckoning = RomanReckoning.ProlepticJulian">Proleptic Julian</button>
+        <button class="chip @(_reckoning == RomanReckoning.Bennett ? "on" : "")" title="The pontiffs' every-third-year leap days, as reconstructed by C. Bennett (ZPE 142, 2003)" @onclick="() => _reckoning = RomanReckoning.Bennett">As kept (Bennett 2003)</button>
+    </div>
+    @{ var ro = RomanCalendar.FromJdn(_jdn, _reckoning); }
+    @if (ro != null)
+    {
+        <div class="sheet-row"><span class="k">Date</span><span class="v"><b>@ro.Latin</b> @(ro.Auc is { } auc ? $"{auc} AUC" : "") <small class="note-dim">= @ro.Day @Months[ro.Month - 1] @AstroCalendar.YearText(ro.Year)@(ro.Leap ? ", a leap year" : "")</small></span></div>
+    }
+    else
+    {
+        <div class="sheet-row"><span class="k">Date</span><span class="v">before 1 Jan 45 BCE: the Republic's calendar (355 days, intercalary months at the pontiffs' will) cannot be converted by rule</span></div>
+    }
+    <div class="note-dim">Days counted inclusively to the next Kalends, Nones (5th; 7th in March, May, July, October) or Ides (13th; 15th);
+        the doubled day of a leap year is shown as "a.d. bis VI Kal. Mart." (24 Feb). Quinctilis is Iulius from 44 BCE, Sextilis
+        Augustus from 8 BCE. AUC years after Varro (753 BCE), changing on 1 January; Romans named years by their consuls.
+        @if (_reckoning == RomanReckoning.Bennett)
+        {
+            <span>Bennett's reconstruction: Roman 1 Jan 45 BCE = 31 Dec 46 BCE (proleptic Julian); leap years 44, 41, … 8 BCE; none
+            again until 4 CE; dates agree with the proleptic Julian calendar from 25 Feb 1 BCE. Other reconstructions (Scaliger, Ideler,
+            Matzat, Soltau and others) differ from it by a day or two in parts of 45–1 BCE.</span>
+        }
+        else
+        {
+            <span>The proleptic Julian calendar, as the app counts dates. Between 45 BCE and 4 CE the Romans' own dates ran up to three
+            days off it because of the pontiffs' leap-year error; choose "As kept" for Bennett's reconstruction. Before 45 BCE these are
+            not dates any Roman used.</span>
+        }
+    </div>
+
+    @* ---------- Hebrew ---------- *@
+    <div class="card-title sub">Hebrew</div>
+    @{ var he = HebrewCalendar.FromJdn(_jdn); }
+    <div class="sheet-row"><span class="k">Date <small>(fixed calendar)</small></span><span class="v">@if (he != null) { <b>@he</b> <span>AM</span> } else { <span>before AM 1 (7 Oct 3761 BCE)</span> }</span></div>
+    <div class="note-dim">The arithmetic calendar of Hillel II's tradition: 19-year cycle, molad of 29 d 12 h 793 parts and the four postponements
+        (Maimonides, Sanctification of the New Moon 6–8). The day begins at the previous sunset. Before the fixed calendar (until about the
+        9th century) months began from the sighted crescent and leap years were declared, so earlier dates are proleptic and may be off by
+        a day, or by a month where a year was intercalated differently.</div>
+
+    @* ---------- Islamic ---------- *@
+    <div class="card-title sub">Islamic</div>
+    <div class="row">
+        <span class="field-label">Epoch</span>
+        <button class="chip @(_islamicEpoch == IslamicEpoch.Civil ? "on" : "")" title="1 Muharram AH 1 = Friday 16 July 622 (Julian)" @onclick="() => _islamicEpoch = IslamicEpoch.Civil">Civil (Friday)</button>
+        <button class="chip @(_islamicEpoch == IslamicEpoch.Astronomical ? "on" : "")" title="1 Muharram AH 1 = Thursday 15 July 622 (Julian)" @onclick="() => _islamicEpoch = IslamicEpoch.Astronomical">Astronomical (Thursday)</button>
+    </div>
+    @{ var isl = IslamicCalendar.FromJdn(_jdn, _islamicEpoch); }
+    <div class="sheet-row"><span class="k">Date <small>(tabular)</small></span><span class="v">@if (isl != null) { <b>@isl</b> <span>AH</span> } else { <span>before AH 1 (July 622)</span> }</span></div>
+    <div class="note-dim">Tabular: months of 30 and 29 days alternately, 11 leap years in 30 (2, 5, 7, 10, 13, 16, 18, 21, 24, 26, 29) giving Dhu
+        al-Hijja 30 days. This is a schedule, not the calendar as kept: each month begins on the evening the new crescent is seen (or by a
+        national rule), commonly a day or two either side of this date. The day begins at the previous sunset.
+        <a href="tools#crescent">Lunar crescent: compute the first sighting ›</a></div>
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly string[] Months = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedMonthNames;
+    private static readonly string[] Weekdays = CultureInfo.InvariantCulture.DateTimeFormat.DayNames;
+    private static readonly string[] LcPlaces = ["bak'tun", "k'atun", "tun", "winal", "k'in"];
+    private static readonly (string, GeoLocation)[] EgyptPlaces =
+    [
+        ("Alexandria", new GeoLocation(31.20, 29.92, 10)), ("Memphis", new GeoLocation(29.85, 31.25, 20)),
+        ("Thebes", new GeoLocation(25.70, 32.65, 80)), ("Elephantine", new GeoLocation(24.09, 32.89, 100)),
+    ];
+
+    private enum InputKind { Civil, LongCount, CalendarRound, Egyptian, Roman, Hebrew, Islamic }
+
+    private bool _followSky = true;
+    private long _jdn;
+    private string _clockLabel = "";
+    private string? _message;
+    private InputKind _input = InputKind.Civil;
+    private System.Threading.Timer? _timer;
+
+    // Typed entry.
+    private int _cYear = 1, _cMonth = 1, _cDay = 1;
+    private bool _cBce;
+    private CalendarKind _cCal = CalendarKind.Auto;
+    private readonly int[] _lc = [9, 12, 11, 5, 18];
+    private bool _lcPrevious;
+    private int _crNum = 4, _crName = 20, _crDay = 8, _crMonth = 18;
+    private long _eYear = 887;
+    private int _eMonth = 1, _eDay = 1;
+    private int _rYear = 44, _rMonth = 3, _rDay = 15;
+    private bool _rBce = true;
+    private int _hYear = 5787, _hMonth = 7, _hDay = 1;
+    private int _iYear = 1448, _iMonth = 1, _iDay = 1;
+
+    // Options.
+    private long _correlation = MayaCalendar.Gmt;
+    private bool _customCorrelation;
+    private RomanReckoning _reckoning = RomanReckoning.ProlepticJulian;
+    private IslamicEpoch _islamicEpoch = IslamicEpoch.Civil;
+
+    // Sothic.
+    private string? _sothicPlace;
+    private double _av = 10;
+    private bool _sothicBusy;
+    private SothicResult? _sothic;
+    private string _sothicPlaceText = "";
+
+    protected override void OnInitialized()
+    {
+        SyncSky();
+        var local = DayCount.Date(_jdn, CalendarKind.Auto);
+        (_cYear, _cBce, _cMonth, _cDay) = (Hist(local.Year), local.Year <= 0, local.Month, local.Day);
+        _av = Math.Round(Heliacal.DefaultArcusVisionis(SkyCatalog.Star(Sothic.SiriusId)?.VMag ?? -1.46) * 2) / 2;
+        // The sky's date changes rarely; check every two seconds and redraw only when it does.
+        _timer = new System.Threading.Timer(_ => InvokeAsync(() => { if (_followSky && SyncSky()) StateHasChanged(); }), null, 2000, 2000);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+
+    /// <summary>Take the day from the sky's clock; true if it changed.</summary>
+    private bool SyncSky()
+    {
+        try
+        {
+            var t = Astronomy.Now;
+            var clock = Astronomy.Clock;
+            long jdn = DayCount.Jdn(clock.Local(t));
+            _clockLabel = clock.Offset(t).Label;
+            if (jdn == _jdn) return false;
+            _jdn = jdn;
+            _sothic = null;
+            return true;
+        }
+        catch (Exception ex) { AppLog.Error("CalendarsCard.SyncSky", ex); return false; }
+    }
+
+    private void FollowSky()
+    {
+        _followSky = true;
+        _message = null;
+        SyncSky();
+    }
+
+    private void Convert()
+    {
+        _message = null;
+        try
+        {
+            long? jdn = _input switch
+            {
+                InputKind.Civil => CivilJdn(),
+                InputKind.LongCount => MayaCalendar.ToJdn(_lc[0], _lc[1], _lc[2], _lc[3], _lc[4], _correlation, _lcPrevious),
+                InputKind.CalendarRound => MayaCalendar.CalendarRound(_crNum, _crName, _crDay, _crMonth, _jdn - _correlation) is { } d ? d + _correlation : Fail("That Calendar Round never occurs: a Tzolk'in day name falls only on every fifth Haab' day."),
+                InputKind.Egyptian => EgyptianCivilCalendar.ToJdn(_eYear, _eMonth, _eDay),
+                InputKind.Roman => RomanCalendar.ToJdn(_rBce ? 1 - Math.Max(1, _rYear) : Math.Max(1, _rYear), _rMonth, _rDay, _reckoning)
+                    ?? Fail(_reckoning == RomanReckoning.Bennett && _rBce && _rYear > 45 ? "Bennett's reckoning starts on 1 Jan 45 BCE." : "No such day in that month."),
+                InputKind.Hebrew => HebrewCalendar.ToJdn(_hYear, _hMonth, _hDay),
+                InputKind.Islamic => IslamicCalendar.ToJdn(_iYear, _iMonth, _iDay, _islamicEpoch),
+                _ => null,
+            };
+            if (jdn is not { } j) return;
+            if (j < DayCount.Jdn(DateReliability.FirstYear, 1, 1, CalendarKind.Julian) || j > DayCount.Jdn(DateReliability.LastYear, 12, 31, CalendarKind.Gregorian))
+            {
+                _message = $"That day is outside the app's span ({AstroCalendar.YearText(DateReliability.FirstYear)} to {DateReliability.LastYear} CE).";
+                return;
+            }
+            _jdn = j;
+            _sothic = null;
+        }
+        catch (ArgumentOutOfRangeException ex) { _message = "Not a day of that calendar: " + ex.ParamName switch { "month" => "no such month that year.", "day" => "no such day in that month.", "year" => "the year is before the era.", _ => ex.Message }; }
+        catch (Exception ex) { _message = "Could not convert: " + ex.Message; AppLog.Error("CalendarsCard.Convert", ex); }
+    }
+
+    private long? CivilJdn()
+    {
+        int year = _cBce ? 1 - Math.Max(1, _cYear) : Math.Max(1, _cYear);
+        bool gregorian = _cCal == CalendarKind.Gregorian || (_cCal == CalendarKind.Auto && (year, _cMonth, _cDay).CompareTo((1582, 10, 15)) >= 0);
+        if (_cDay < 1 || _cDay > DayCount.DaysInMonth(year, _cMonth, gregorian)) return Fail("No such day in that month.");
+        if (_cCal == CalendarKind.Auto && year == 1582 && _cMonth == 10 && _cDay is > 4 and < 15) return Fail("5–14 Oct 1582 were skipped when the Gregorian calendar began.");
+        return DayCount.Jdn(year, _cMonth, _cDay, _cCal);
+    }
+
+    private long? Fail(string message) { _message = message; return null; }
+
+    private void ShowInSky()
+    {
+        var clock = Astronomy.Clock;
+        var now = clock.Local(Astronomy.Now);
+        var d = DayCount.Date(_jdn, CalendarKind.Julian);
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(clock.FromLocal(new CalendarDate(d.Year, d.Month, d.Day, now.Hour, now.Minute, now.Second, CalendarKind.Julian)));
+        Astronomy.SetRate(0);
+        Nav.NavigateTo("/");
+    }
+
+    /// <summary>The app's own calendar for this day (bold in the first line).</summary>
+    private bool UsesGregorian => DayCount.Date(_jdn, Astronomy.Calendar).Calendar == CalendarKind.Gregorian;
+
+    private string CorrelationKey => _customCorrelation ? "custom" : _correlation.ToString(Inv);
+
+    private void PickCorrelation(ChangeEventArgs e)
+    {
+        string v = e.Value?.ToString() ?? "";
+        _customCorrelation = v == "custom";
+        if (!_customCorrelation && long.TryParse(v, NumberStyles.Integer, Inv, out var c)) _correlation = c;
+    }
+
+    private void SetCorrelation(ChangeEventArgs e)
+    {
+        if (long.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var c)) _correlation = Math.Clamp(c, 0, 2_000_000);
+    }
+
+    private void PickSothicPlace(string? name) { _sothicPlace = name; _sothic = null; }
+
+    private async Task ComputeSothic()
+    {
+        var where = _sothicPlace == null ? Astronomy.Where : EgyptPlaces.First(p => p.Item1 == _sothicPlace).Item2;
+        string label = _sothicPlace ?? (Astronomy.Location.Name ?? "This site");
+        int year = DayCount.Date(_jdn, CalendarKind.Julian).Year;
+        double av = Math.Clamp(_av, 5, 20);
+        _sothicBusy = true;
+        StateHasChanged();
+        try
+        {
+            _sothic = await Task.Run(() => Sothic.Find(year, where, av));
+            _sothicPlaceText = $"{label} ({where.LatitudeDeg.ToString("0.00", Inv)}° {(where.LatitudeDeg >= 0 ? "N" : "S")})";
+        }
+        catch (Exception ex) { _message = "Could not compute Sirius's rising: " + ex.Message; AppLog.Error("CalendarsCard.Sothic", ex); }
+        finally { _sothicBusy = false; }
+    }
+
+    private static string YearSpan(int first, int last) =>
+        first <= 0 && last <= 0 ? $"{1 - first}–{1 - last} BCE"
+        : first <= 0 ? $"{1 - first} BCE – {last} CE" : $"{first}–{last} CE";
+
+    private static string EgyptMonth(int m) => m == 13 ? "epagomenal days"
+        : $"{new EgyptianCivilDate(1, m, 1).Native[..^2]} ({EgyptianCivilCalendar.GreekMonths[m - 1]})";
+
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? Math.Max(0, v) : 0;
+    private static string DaysFromBase(long days) => days switch
+    {
+        0 => "",
+        1 => "1 day after the base 13.0.0.0.0",
+        -1 => "1 day before the base 13.0.0.0.0",
+        > 0 => $"{days.ToString("N0", Inv)} days after the base 13.0.0.0.0",
+        _ => $"{(-days).ToString("N0", Inv)} days before the base 13.0.0.0.0",
+    };
+
+    private static bool Is(ChangeEventArgs e, string value) => e.Value?.ToString() == value;
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+}

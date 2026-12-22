@@ -1,5 +1,9 @@
 <Project>
-  <!-- Read version from version.txt and apply it to all projects -->
+  <!-- Read version from version.txt and apply it to all projects. Read at evaluation time (2026-12-18): the target below
+       runs after the project file has already set ApplicationDisplayVersion, so Windows builds reported "1.0.0". -->
+  <PropertyGroup>
+    <AppVersion Condition="'$(AppVersion)' == '' and Exists('$(MSBuildThisFileDirectory)version.txt')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.txt').Trim())</AppVersion>
+  </PropertyGroup>
   <Target Name="ReadVersionFromFile" BeforeTargets="Build">
     <ReadLinesFromFile File="$(MSBuildThisFileDirectory)version.txt">
       <Output TaskParameter="Lines" ItemName="VersionFileContents"/>

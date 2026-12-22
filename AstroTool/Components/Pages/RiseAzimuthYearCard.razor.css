@@ -1,0 +1,11 @@
+.ag-chips { flex-wrap: wrap; gap: 6px; }
+.ag-title { margin-top: 10px; font-weight: 600; color: var(--ink); }
+.ra-panel-title { margin: 8px 0 2px; font-size: calc(13px * var(--ts)); color: var(--ink-2); }
+.ag-chart { display: block; width: 100%; max-width: 640px; height: auto; border: 1px solid var(--line-strong); border-radius: 8px; background: #060b18; touch-action: manipulation; }
+.ag-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: calc(12px * var(--ts)); color: var(--ink-dim); margin: 6px 0 4px; }
+.ag-legend i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 1px; }
+.ag-readout { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; max-width: 640px; }
+.ag-read { flex: 1 1 auto; min-width: 0; font-size: calc(13px * var(--ts)); color: var(--ink-2); font-variant-numeric: tabular-nums; line-height: 1.45; }
+.ra-mark { font-size: calc(13px * var(--ts)); color: var(--ink-2); margin: 3px 0; }
+.ra-mark i { display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; border-radius: 1px; }
+.ra-mark small { color: var(--ink-dim); }

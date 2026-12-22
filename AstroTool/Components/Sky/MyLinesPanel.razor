@@ -1,0 +1,282 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@using System.Globalization
+@inject AstronomyService Astronomy
+
+@* Layers › My lines: the user's own declination, azimuth and altitude lines and bearings to places, kept with the sky
+   options (SkyOptions.UserLines) and drawn when "Show my lines" is on (feature-gaps 2026-12 item 11). *@
+<div class="panel mylines-panel">
+    <div class="panel-head">
+        <span>My lines</span>
+        <span class="myline-head-btns">
+            <button class="sheet-btn" title="Back to Layers" @onclick="() => OnBack.InvokeAsync()">‹</button>
+            <button class="sheet-btn" title="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+        </span>
+    </div>
+    <label class="check"><input type="checkbox" checked="@O.MyLines" @onchange="e => Change(() => O.MyLines = (bool)e.Value!)" /> Show my lines on the sky</label>
+    @for (int i = 0; i < O.UserLines.Count; i++)
+    {
+        int k = i;
+        var l = O.UserLines[k];
+        <div class="myline-row">
+            <span class="myline-swatch" style="background:@l.Color"></span>
+            <button class="myline-name" title="Edit" @onclick="() => Edit(k)">
+                <b>@(l.Label.Trim().Length > 0 ? l.Label : KindName(l.Kind))</b>
+                <small>@KindName(l.Kind) · @l.Summary()@BearingText(l)@QiblaText(l)</small>
+            </button>
+            <input type="checkbox" class="myline-shown" title="Show this line" aria-label="Show this line" checked="@l.Shown" @onchange="e => Change(() => l.Shown = (bool)e.Value!)" />
+            <button class="sheet-btn" title="Delete" aria-label="Delete" @onclick="() => Delete(k)">🗑</button>
+        </div>
+    }
+    @if (_undo is { } u)
+    {
+        <div class="note-dim">Deleted “@(u.Line.Label.Trim().Length > 0 ? u.Line.Label : KindName(u.Line.Kind))”. <button class="btn-astro" @onclick="Undo">Undo</button></div>
+    }
+    @if (_draft is { } d)
+    {
+        <div class="myline-form">
+            <div class="grid2">
+                <label>Kind
+                    <select class="astro-input" value="@d.Kind" @onchange="e => { d.Kind = (string)e.Value!; _msg = null; if (d.Kind == SkyLine.QiblaLine && Qibla.Find(d.Convention) == null) d.Convention = Qibla.GreatCircle; }">
+                        <option value="@SkyLine.Declination">Declination</option>
+                        <option value="@SkyLine.Azimuth">Azimuth</option>
+                        <option value="@SkyLine.Altitude">Altitude</option>
+                        <option value="@SkyLine.Bearing">Bearing to a place</option>
+                        <option value="@SkyLine.QiblaLine">Qibla</option>
+                    </select>
+                </label>
+                <label>Label<input class="astro-input" maxlength="40" placeholder="@KindName(d.Kind)" @bind="d.Label" /></label>
+                @if (d.Kind == SkyLine.Bearing)
+                {
+                    <label>Latitude (° N)<input class="astro-input" type="number" step="0.0001" min="-90" max="90" @bind="d.LatDeg" /></label>
+                    <label>Longitude (° E)<input class="astro-input" type="number" step="0.0001" min="-180" max="180" @bind="d.LonDeg" /></label>
+                }
+                else if (d.Kind == SkyLine.QiblaLine)
+                {
+                    <label>Convention
+                        <select class="astro-input" value="@d.Convention" @onchange="e => d.Convention = (string)e.Value!">
+                            @foreach (var c in Qibla.Conventions) { <option value="@c.Id">@c.Name</option> }
+                        </select>
+                    </label>
+                }
+                else
+                {
+                    <label>@ValueCaption(d.Kind)<input class="astro-input" type="number" step="0.01" @bind="d.ValueDeg" /></label>
+                    <label>&nbsp;<button class="btn-astro" title="Take the value at the centre of the view" @onclick="FromView">From view centre</button></label>
+                }
+            </div>
+            @if (d.Kind == SkyLine.Bearing)
+            {
+                <div class="note-dim">@BearingPreview(d)</div>
+            }
+            else if (d.Kind == SkyLine.QiblaLine && Qibla.Compute(d.Convention, Astronomy.Where, Astronomy.Horizon, Astronomy.Now) is { } qp)
+            {
+                <div class="note-dim">@Az(qp) · @qp.Detail. @qp.Convention.UsedIn. Source: @qp.Convention.Source.</div>
+            }
+            <div class="myline-colours" role="radiogroup" aria-label="Colour">
+                @foreach (var c in SkyLine.Palette)
+                {
+                    <button class="myline-colour @(c == d.Color ? "on" : "")" style="background:@c" title="@c" aria-label="Colour @c" @onclick="() => d.Color = c"></button>
+                }
+            </div>
+            @if (_msg != null) { <div class="note-dim">@_msg</div> }
+            <div class="row">
+                <button class="btn-astro" @onclick="SaveDraft">@(_editing >= 0 ? "Save" : "Add")</button>
+                <button class="btn-astro" @onclick="() => { _draft = null; _msg = null; }">Cancel</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <button class="btn-astro" @onclick="Add">+ Add a line</button>
+            <button class="btn-astro" title="The qibla by the modern and the historical conventions" @onclick="() => _qibla = !_qibla">Qibla directions…</button>
+        </div>
+    }
+    @if (_qibla && _draft == null)
+    {
+        @* The qibla presets (feature-gaps 2026-12, historical qiblas): every convention's azimuth here at the sky's epoch,
+           to compare with a measured mosque axis; each can be added as a line. *@
+        var dirs = Qibla.All(Astronomy.Where, Astronomy.Horizon, Astronomy.Now);
+        <div class="myline-form qibla-list">
+            <label>Measured axis (° true, optional)<input class="astro-input" type="number" step="0.1" @bind="_axis" /></label>
+            @foreach (var q in dirs)
+            {
+                var qq = q;
+                bool have = O.UserLines.Any(x => x.Kind == SkyLine.QiblaLine && x.Convention == qq.Convention.Id);
+                <div class="myline-row">
+                    <span class="myline-name" style="cursor:default">
+                        <b>@qq.Convention.Name: @Az(qq)@AxisDiff(qq)</b>
+                        <small>@qq.Detail. @qq.Convention.UsedIn.</small>
+                        <small>@qq.Convention.Source.</small>
+                    </span>
+                    <button class="btn-astro" disabled="@(have || qq.AzimuthDeg is null)" @onclick="() => AddQibla(qq.Convention.Id)">@(have ? "Added" : "Add")</button>
+                </div>
+            }
+            <div class="row"><button class="btn-astro" @onclick="AddAllQibla">Add all</button></div>
+            <div class="note-dim">At @(Astronomy.Location.Name ?? "this site") for @AstroCalendar.YearText((int)Math.Round(Astronomy.Now.Year)) (the sky's date). The Sun and Canopus
+                rise or set with standard refraction on the measured skyline if there is one; the Sun's centre is used. King warns that the
+                medieval schemes are mutually inconsistent and should not be applied wholesale to explain an orientation.</div>
+        </div>
+    }
+    <div class="note-dim">Declination lines are fixed on the equator of date (over the centuries the stars drift past them) and are
+        labelled with their azimuth on the skyline. Altitudes are apparent. A bearing follows the WGS84 geodesic from true north;
+        it does not say whether the place can be seen from here.</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SkyOptions O { get; set; } = default!;
+    [Parameter] public double ViewAz { get; set; }
+    [Parameter] public double ViewAlt { get; set; }
+    /// <summary>The list or a line changed: save the options and redraw.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private SkyLine? _draft;
+    private int _editing = -1;
+    private string? _msg;
+    private (SkyLine Line, int Index)? _undo;
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private static string KindName(string kind) => kind switch
+    {
+        SkyLine.Declination => "Declination",
+        SkyLine.Azimuth => "Azimuth",
+        SkyLine.Altitude => "Altitude",
+        SkyLine.Bearing => "Bearing",
+        SkyLine.QiblaLine => "Qibla",
+        _ => kind,
+    };
+
+    private static string ValueCaption(string kind) => kind switch
+    {
+        SkyLine.Declination => "Declination δ (°)",
+        SkyLine.Azimuth => "Azimuth (° true)",
+        _ => "Altitude (° apparent)",
+    };
+
+    private string BearingText(SkyLine l)
+    {
+        if (l.Kind != SkyLine.Bearing) return "";
+        return SkyLines.BearingOf(l, Astronomy.Where) is { } g
+            ? $" · {g.InitialBearingDeg.ToString("F2", Inv)}°, {SkyLines.DistanceText(g.DistanceM)}"
+            : " · no bearing from here";
+    }
+
+    private bool _qibla;
+    private double? _axis;
+
+    private static string Az(QiblaDirection q) => q.AzimuthDeg is { } a ? a.ToString("F1", Inv) + "°" : "none";
+
+    private string AxisDiff(QiblaDirection q)
+    {
+        if (_axis is not { } m || !double.IsFinite(m) || q.AzimuthDeg is not { } a) return "";
+        double d = ((m - a) % 360 + 540) % 360 - 180;
+        return $" (axis {(d < 0 ? "−" : "+")}{Math.Abs(d).ToString("F1", Inv)}°)";
+    }
+
+    private string QiblaText(SkyLine l)
+    {
+        if (l.Kind != SkyLine.QiblaLine) return "";
+        return Qibla.Compute(l.Convention, Astronomy.Where, Astronomy.Horizon, Astronomy.Now) is { AzimuthDeg: { } a }
+            ? " · " + a.ToString("F1", Inv) + "°"
+            : " · none here";
+    }
+
+    private SkyLine NewQiblaLine(string id) => new()
+    {
+        Kind = SkyLine.QiblaLine, Convention = id, Color = SkyLine.Palette[O.UserLines.Count % SkyLine.Palette.Length],
+    };
+
+    private async Task AddQibla(string id)
+    {
+        O.UserLines.Add(NewQiblaLine(id));
+        O.MyLines = true;
+        _undo = null;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task AddAllQibla()
+    {
+        var epoch = Astronomy.Now;
+        foreach (var c in Qibla.Conventions)
+        {
+            if (O.UserLines.Any(x => x.Kind == SkyLine.QiblaLine && x.Convention == c.Id)) continue;
+            if (Qibla.Compute(c, Astronomy.Where, Astronomy.Horizon, epoch).AzimuthDeg is null) continue;
+            O.UserLines.Add(NewQiblaLine(c.Id));
+        }
+        O.MyLines = true;
+        _undo = null;
+        await OnChanged.InvokeAsync();
+    }
+
+    private string BearingPreview(SkyLine d)
+    {
+        if (Math.Abs(d.LatDeg) > 90 || Math.Abs(d.LonDeg) > 180) return "Latitude −90 to 90, longitude −180 to 180.";
+        return SkyLines.BearingOf(d, Astronomy.Where) is { } g
+            ? $"From {Astronomy.Location.Name ?? "here"}: bearing {g.InitialBearingDeg.ToString("F2", Inv)}° true, {SkyLines.DistanceText(g.DistanceM)} (arrives heading {g.FinalBearingDeg.ToString("F2", Inv)}°). WGS84 geodesic by Vincenty's method (1975); an azimuth from a theodolite levelled on gravity can differ by a few arcseconds, up to about 0.01° in high mountains."
+            : "No bearing: the same place as the site, or nearly opposite it on the globe, where the shortest path is not defined to 0.01°.";
+    }
+
+    private void Add()
+    {
+        _editing = -1; _msg = null;
+        _draft = new SkyLine { Kind = SkyLine.Declination, Color = SkyLine.Palette[O.UserLines.Count % SkyLine.Palette.Length] };
+        FromView();
+    }
+
+    private void Edit(int i) { _editing = i; _msg = null; _draft = O.UserLines[i].Copy(); }
+
+    private void FromView()
+    {
+        if (_draft is not { } d) return;
+        double v = d.Kind switch
+        {
+            SkyLine.Azimuth => ViewAz,
+            SkyLine.Altitude => ViewAlt,
+            // The centre's declination, as the crosshair readout gives it: refraction removed when the view applies it.
+            _ => Archaeo.DeclinationOf(ViewAz, ViewAlt - (O.Refraction ? Archaeo.RefractionFromApparent(ViewAlt) : 0), Astronomy.Location.Latitude),
+        };
+        if (d.Kind == SkyLine.Azimuth) v = ((v % 360) + 360) % 360;
+        d.ValueDeg = Math.Round(v, 2);
+    }
+
+    private async Task SaveDraft()
+    {
+        if (_draft is not { } d) return;
+        if (d.Kind == SkyLine.Bearing)
+        {
+            if (!double.IsFinite(d.LatDeg) || !double.IsFinite(d.LonDeg) || Math.Abs(d.LatDeg) > 90 || Math.Abs(d.LonDeg) > 180)
+            { _msg = "Latitude −90 to 90, longitude −180 to 180."; return; }
+        }
+        else if (d.Kind != SkyLine.QiblaLine && (!double.IsFinite(d.ValueDeg) || (d.Kind != SkyLine.Azimuth && Math.Abs(d.ValueDeg) > 90)))
+        { _msg = "Declination and altitude run from −90° to +90°."; return; }
+        if (d.Kind == SkyLine.QiblaLine && Qibla.Find(d.Convention) == null) d.Convention = Qibla.GreatCircle;
+        if (d.Kind == SkyLine.Azimuth) d.ValueDeg = ((d.ValueDeg % 360) + 360) % 360;
+        d.Label = d.Label.Trim();
+        if (_editing >= 0 && _editing < O.UserLines.Count) O.UserLines[_editing] = d;
+        else O.UserLines.Add(d);
+        O.MyLines = true; // a line just made is meant to be seen
+        _draft = null; _editing = -1; _msg = null; _undo = null;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Delete(int i)
+    {
+        _undo = (O.UserLines[i], i);
+        O.UserLines.RemoveAt(i);
+        if (_editing == i) { _draft = null; _editing = -1; }
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Undo()
+    {
+        if (_undo is not { } u) return;
+        O.UserLines.Insert(Math.Min(u.Index, O.UserLines.Count), u.Line);
+        _undo = null;
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task Change(Action a) { a(); await OnChanged.InvokeAsync(); }
+}

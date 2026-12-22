@@ -1,0 +1,263 @@
+@using AstroTool.Core.Sky
+@using AstroTool.Services
+@implements IDisposable
+@inject SurveyService Survey
+@inject DeepLookService Looks
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@* Bottom sheet with an object's full statistics for the current observer and (real or simulated) time. *@
+@if (Info != null)
+{
+    <div class="sheet @(_expanded ? "expanded" : "")" data-id="@Info.Id">
+        <div class="sheet-grip" @onclick="() => _expanded = !_expanded"></div>
+        <div class="sheet-head">
+            <span class="sheet-swatch" style="background:@Info.Color"></span>
+            <div class="sheet-titles" @onclick="() => _expanded = !_expanded">
+                <div class="sheet-title">@Info.Name</div>
+                <div class="sheet-sub">@Info.Subtitle</div>
+            </div>
+            <button class="sheet-btn" title="Centre in view" @onclick="() => OnCenter.InvokeAsync()">◎</button>
+            <button class="sheet-btn" title="Close" @onclick="() => OnClose.InvokeAsync()">✕</button>
+        </div>
+        <div class="sheet-quick">
+            <span>Alt <b>@Info.AltitudeDeg.ToString("F1")°</b></span>
+            <span>Az <b>@Info.AzimuthDeg.ToString("F1")° @ObjectDescriber.Compass(Info.AzimuthDeg)</b></span>
+            @if (Info.AltitudeDeg < 0) { <span class="below">below horizon</span> }
+            @if (CanGuide)
+            {
+                <button class="sheet-guide-btn" title="Live sky: say which way to turn, and buzz when the crosshair is on it" @onclick="() => OnGuide.InvokeAsync()">Guide me here</button>
+            }
+        </div>
+        <div class="sheet-body">
+            @if (_look is { } look)
+            {
+                @* A famous deep picture: the publisher's picture only when asked for, with its credit and licence. *@
+                <div class="sheet-section sheet-look">
+                    @if (_lookShown)
+                    {
+                        <img id="@_lookImgId" class="sheet-look-img" alt="@look.Name: the published picture" />
+                        <div class="sheet-photo-meta">@look.Year · @look.Telescope · @look.FieldText@(_lookNote != null ? " · " + _lookNote : "")</div>
+                        <div class="sheet-photo-credit sheet-look-credit">
+                            Credit: @look.Credit · Licence: <a href="@look.LicenceUrl" target="_blank" rel="noopener">@look.Licence</a> ·
+                            <a href="@look.PageUrl" target="_blank" rel="noopener">@look.Publisher.Name</a>
+                            (<a href="@look.Publisher.TermsUrl" target="_blank" rel="noopener">terms</a>)
+                        </div>
+                    }
+                    else if (_lookLoading)
+                    {
+                        <div class="sheet-photo-status">Downloading the picture (@look.DownloadSizeText)…</div>
+                    }
+                    else
+                    {
+                        <button class="sheet-photo-btn sheet-look-btn" @onclick="LoadLook">@(_lookCached ? "Show the picture (saved on this device)" : $"Show the picture (download, {look.DownloadSizeText})")</button>
+                        @if (_lookError != null) { <div class="sheet-photo-status error">@_lookError</div> }
+                    }
+                </div>
+            }
+            @if (_photoRequest is { } pr)
+            {
+                <div class="sheet-section sheet-photo">
+                    @if (_photoUrl != null)
+                    {
+                        <div class="sheet-photo-frame">
+                            <img src="@_photoUrl" alt="Sky survey photo of @Info.Name" />
+                            @if (_look is { } fl && LookFrameStyle(fl, pr) is { } frameStyle)
+                            {
+                                <div class="sheet-photo-look @(fl.Shape == LookShape.Circle ? "circle" : "")" style="@frameStyle" title="The famous picture's frame"></div>
+                            }
+                        </div>
+                        <div class="sheet-photo-meta">
+                            @pr.FovText · north up, east left · DSS2 colour@(_look != null ? " · the famous picture's patch outlined" : "")@(_photoNote != null ? " · " + _photoNote : "")
+                        </div>
+                        <div class="sheet-photo-credit">
+                            @SurveyImageSource.DssCredit <a href="@SurveyImageSource.DssLicenceUrl" target="_blank" rel="noopener">Terms</a>
+                        </div>
+                    }
+                    else if (_photoLoading)
+                    {
+                        <div class="sheet-photo-status">Downloading survey photo…</div>
+                    }
+                    else
+                    {
+                        <button class="sheet-photo-btn" @onclick="LoadPhoto">@(_look != null
+                            ? (_photoCached ? "The same patch in an ordinary sky survey (saved on this device)" : "The same patch in an ordinary sky survey (DSS, download, ~100 KB)")
+                            : (_photoCached ? "Survey photo (saved on this device)" : "Survey photo (download, ~100 KB)"))</button>
+                        @if (_photoError != null) { <div class="sheet-photo-status error">@_photoError</div> }
+                    }
+                </div>
+            }
+            @if (_graphable || Info.Kind is "Star" or "Deep sky")
+            {
+                <div class="sheet-section">
+                    @if (_graphable)
+                    {
+                        <button class="sheet-photo-btn" @onclick="OpenAltitudeGraph" title="Its altitude through the night against this site's skyline, and an ephemeris table">Altitude graph…</button>
+                    }
+                    @if (Info.Kind is "Star" or "Deep sky")
+                    {
+                        <button class="sheet-photo-btn" @onclick="OpenWhereVisible" title="From which latitudes it can be seen, at any epoch">Where visible…</button>
+                    }
+                </div>
+            }
+            @foreach (var sec in Info.Sections)
+            {
+                <div class="sheet-section">
+                    <div class="sheet-section-title">@sec.Title</div>
+                    @foreach (var row in sec.Rows)
+                    {
+                        <div class="sheet-row"><span class="k">@row.Label</span><span class="v">@row.Value</span></div>
+                    }
+                </div>
+            }
+            @if (_cultureNames is { Count: > 0 } cultureNames)
+            {
+                @* Names in other cultures (AstroTool.Core/Sky/StarNames.cs): folded, as a bright star can have twenty. *@
+                <div class="sheet-section">
+                    <details>
+                        <summary class="sheet-section-title" style="cursor:pointer">Names in other cultures (@cultureNames.Count)</summary>
+                        <StarNamesList Names="cultureNames" />
+                        <p class="note-dim">@StarNames.PartialNote Tap a name for its source and licence; Tools › Star names across cultures lists them all.</p>
+                    </details>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ObjectInfo? Info { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnCenter { get; set; }
+    /// <summary>The live sky can run here: offer "Guide me here" (the on-target cue).</summary>
+    [Parameter] public bool CanGuide { get; set; }
+    [Parameter] public EventCallback OnGuide { get; set; }
+    private bool _expanded;
+    private IReadOnlyList<StarCultureName>? _cultureNames;
+
+    private void OpenWhereVisible() => Nav.NavigateTo("/where-visible?id=" + Uri.EscapeDataString(Info?.Id ?? ""));
+    private void OpenAltitudeGraph() => Nav.NavigateTo("/altitude-graph?id=" + Uri.EscapeDataString(Info?.Id ?? ""));
+    private bool _graphable; // the altitude graph can follow this object (EphemerisTarget.Resolve)
+
+    // Survey photo: only for stars and deep-sky objects, only on tap; one image held at a time (dropped on a new object).
+    private string? _photoFor;
+    private SurveyRequest? _photoRequest;
+    private string? _photoUrl, _photoNote, _photoError;
+    private bool _photoLoading, _photoCached;
+    private CancellationTokenSource? _photoCts;
+
+    protected override void OnParametersSet()
+    {
+        var id = Info?.Id;
+        if (id == _photoFor) return;
+        ResetPhoto();
+        _photoFor = id;
+        _graphable = EphemerisTarget.Resolve(id) != null;
+        _cultureNames = Info?.Kind == "Star" ? StarNames.ForId(id) : null;
+        _look = Info?.Kind == ObjectDescriber.LookKind ? FamousDeepLooks.Find(id) : null;
+        _lookCached = _look != null && Looks.Source.IsCached(_look.ImageUrl);
+        // Famous deep looks: the DSS photo of the same patch, for contrast ("what an ordinary telescope sees there").
+        _photoRequest = _look != null ? _look.SurveyComparison()
+            : Info is { Kind: "Star" or "Deep sky" } ? SurveyImageSource.ForObject(id) : null;
+        _photoCached = _photoRequest != null && Survey.Source.IsCached(_photoRequest);
+    }
+
+    private void ResetPhoto()
+    {
+        _photoCts?.Cancel(); _photoCts?.Dispose(); _photoCts = null;
+        _photoRequest = null; _photoUrl = _photoNote = _photoError = null;
+        _photoLoading = _photoCached = false;
+        _lookCts?.Cancel(); _lookCts?.Dispose(); _lookCts = null;
+        if (_lookShown) _ = ReleaseLookImage();
+        _look = null; _lookBytes = null; _lookMime = _lookNote = _lookError = null;
+        _lookLoading = _lookCached = _lookShown = false;
+    }
+
+    // ---------- famous deep looks: the publisher's picture ----------
+
+    private DeepLook? _look;
+    private bool _lookLoading, _lookCached, _lookShown;
+    private string? _lookMime, _lookNote, _lookError;
+    private byte[]? _lookBytes; // waiting to be handed to the <img> after the next render
+    private CancellationTokenSource? _lookCts;
+    private readonly string _lookImgId = "look-img-" + Guid.NewGuid().ToString("N")[..8];
+
+    private async Task LoadLook()
+    {
+        if (_look is not { } look || _lookLoading) return;
+        var forId = _photoFor;
+        _lookLoading = true; _lookError = null;
+        var cts = _lookCts = new CancellationTokenSource();
+        try
+        {
+            var r = await Looks.GetAsync(look.ImageUrl, cts.Token);
+            if (forId != _photoFor || cts.IsCancellationRequested) return;
+            if (r.Bytes is { } bytes)
+            {
+                _lookBytes = bytes; _lookMime = r.MimeType;
+                _lookShown = true;
+                _lookNote = r.Status == SurveyImageStatus.FromCache && !SurveyService.Online ? "saved copy, shown offline" : null;
+            }
+            else _lookError = r.Message ?? "Couldn't load the picture.";
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (forId == _photoFor) _lookLoading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_lookBytes is not { } bytes || !_lookShown) return;
+        _lookBytes = null; // hand over once; the blob stays in the page until another object is picked
+        try { await JS.InvokeAsync<bool>("AstroTool.sky.showImageBytes", _lookImgId, bytes, _lookMime ?? "image/jpeg"); }
+        catch (JSDisconnectedException) { }
+        catch (Exception ex) { AppLog.Error("ObjectSheet.ShowPicture", ex); _lookError = "Couldn't show the picture."; _lookShown = false; StateHasChanged(); }
+    }
+
+    private async Task ReleaseLookImage()
+    {
+        try { await JS.InvokeVoidAsync("AstroTool.sky.releaseImage", _lookImgId); }
+        catch (Exception) { } // the page may be going away
+    }
+
+    /// <summary>
+    /// The famous picture's frame over the survey photo (north up, east left): its size as a share of the photo,
+    /// turned by its position angle (counterclockwise on a north-up, east-left picture), or null when it would be
+    /// smaller than a few pixels (the black holes) or bigger than the photo.
+    /// </summary>
+    private static string? LookFrameStyle(DeepLook l, SurveyRequest pr)
+    {
+        double w = l.WidthArcmin / pr.FovArcmin * 100, h = l.HeightArcmin / pr.FovArcmin * 100;
+        if (w < 1.5 || w > 100 || h > 100) return null;
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        return string.Create(c, $"width:{w:0.##}%;height:{h:0.##}%;transform:translate(-50%,-50%) rotate({-l.PaDeg:0.#}deg)");
+    }
+
+    private async Task LoadPhoto()
+    {
+        if (_photoRequest is not { } req || _photoLoading) return;
+        var forId = _photoFor;
+        _photoLoading = true; _photoError = null;
+        var cts = _photoCts = new CancellationTokenSource();
+        try
+        {
+            var r = await Survey.GetAsync(req, cts.Token);
+            if (forId != _photoFor || cts.IsCancellationRequested) return; // another object was picked meanwhile
+            if (r.Jpeg is { } jpeg)
+            {
+                _photoUrl = "data:image/jpeg;base64," + Convert.ToBase64String(jpeg);
+                _photoNote = r.Status == SurveyImageStatus.FromCache && !SurveyService.Online ? "saved copy, shown offline" : null;
+            }
+            else _photoError = r.Message ?? "Couldn't load the survey photo.";
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (forId == _photoFor) _photoLoading = false;
+        }
+    }
+
+    public void Dispose() => ResetPhoto();
+}

@@ -1,0 +1,281 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Services
+@implements IDisposable
+@inject AstronomyService Astronomy
+
+@* When the Sun's (or Moon's) light reaches a target inside a passage tomb or through a light-box: the opening as an
+   angular window seen from the target, the disc sampled against it and the site's skyline (AstroTool.Core/Sky/PassageLight.cs). *@
+<section class="card" id="passage-light">
+    <div class="card-title">Passage and light-box illumination</div>
+    <p class="note-dim">On which days, from when to when and for how long light reaches a target inside a monument (a back-stone, a
+        floor patch) through an outer opening, at @SiteName, @(Astronomy.Horizon != null ? "over this site's saved skyline" : "over a level horizon (no skyline saved for this site)").
+        Describe the opening by its edges as seen from the target, or by passage dimensions converted to edges. Every input has a ±; the
+        result gives the range it makes, and the shift ΔT's uncertainty makes.</p>
+
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 12em" value="@_style" @onchange="e => _style = e.Value?.ToString() ?? EdgesStyle" aria-label="How the opening is described">
+            <option value="@EdgesStyle">edges seen from the target</option>
+            <option value="@PassageStyle">passage dimensions</option>
+        </select>
+    </div>
+
+    @if (_style == EdgesStyle)
+    {
+        <div class="pl-grid">
+            <span>Left edge az</span><input class="astro-input" type="number" step="0.1" @bind="_azL" aria-label="Left edge azimuth" /><span>±</span><input class="astro-input" type="number" step="0.05" min="0" @bind="_azLe" aria-label="Left edge azimuth uncertainty" /><span>°</span>
+            <span>Right edge az</span><input class="astro-input" type="number" step="0.1" @bind="_azR" aria-label="Right edge azimuth" /><span>±</span><input class="astro-input" type="number" step="0.05" min="0" @bind="_azRe" aria-label="Right edge azimuth uncertainty" /><span>°</span>
+            <span>Bottom edge alt</span><input class="astro-input" type="number" step="0.1" @bind="_altLo" aria-label="Bottom edge apparent altitude" /><span>±</span><input class="astro-input" type="number" step="0.05" min="0" @bind="_altLoe" aria-label="Bottom edge altitude uncertainty" /><span>°</span>
+            <span>Top edge alt</span><input class="astro-input" type="number" step="0.1" @bind="_altHi" aria-label="Top edge apparent altitude" /><span>±</span><input class="astro-input" type="number" step="0.05" min="0" @bind="_altHie" aria-label="Top edge altitude uncertainty" /><span>°</span>
+        </div>
+        <div class="note-dim">Azimuths east of north, left to right as seen looking out from the target; altitudes apparent (as measured with a clinometer from the target).</div>
+    }
+    else
+    {
+        <div class="pl-grid">
+            @for (int i = 0; i < PassageFields.Length; i++)
+            {
+                int k = i;
+                var f = PassageFields[k];
+                <span title="@f.Help">@f.Label</span>
+                <input class="astro-input" type="number" step="@f.Step" value="@_dims[k].ToString(Inv)" @onchange="e => SetDim(k, e, false)" aria-label="@f.Label" />
+                <span>±</span>
+                <input class="astro-input" type="number" step="@f.Step" min="0" value="@_dimErr[k].ToString(Inv)" @onchange="e => SetDim(k, e, true)" aria-label="@(f.Label + " uncertainty")" />
+                <span>@f.Unit</span>
+            }
+        </div>
+        var (pw, pe) = PassageLight.FromPassage(Dims(_dims), Dims(_dimErr));
+        <div class="note-dim">Edges from these: az @F(pw.AzLeftDeg)° (± @F(pe.AzLeftDeg)) to @F(pw.AzRightDeg)° (± @F(pe.AzRightDeg)); apparent alt @F(pw.AltLowDeg)° (± @F(pe.AltLowDeg)) to @F(pw.AltHighDeg)° (± @F(pe.AltHighDeg)).
+            With D the length, z<sub>b</sub> = sill − D·tan(slope) − target-centre height, z<sub>t</sub> = z<sub>b</sub> + opening height:
+            alt<sub>low</sub> = atan((z<sub>b</sub> − h<sub>t</sub>/2)/D), alt<sub>high</sub> = atan((z<sub>t</sub> + h<sub>t</sub>/2)/D), az = axis ∓ atan((w + w<sub>t</sub>)/(2D)).
+            The target's size widens the window (a ray counts if it reaches any part of the patch). The ± are the linear worst case.</div>
+    }
+
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 6em" value="@_body" @onchange="e => _body = Enum.TryParse<PassageBody>(e.Value?.ToString(), out var b) ? b : PassageBody.Sun" aria-label="Body">
+            <option value="@PassageBody.Sun">Sun</option>
+            <option value="@PassageBody.Moon">Moon</option>
+        </select>
+        <select class="astro-input" style="flex:0 1 11em" value="@_criterion" @onchange="e => _criterion = Enum.TryParse<DiscCriterion>(e.Value?.ToString(), out var c) ? c : DiscCriterion.AnyPart" aria-label="Part of the disc in the window">
+            <option value="@DiscCriterion.AnyPart">any part of the disc (first gleam)</option>
+            <option value="@DiscCriterion.Centre">disc centre</option>
+            <option value="@DiscCriterion.WholeDisc">whole disc</option>
+        </select>
+    </div>
+    <div class="row ag-chips">
+        <button class="chip" @onclick="() => _year--" aria-label="One year earlier">‹</button>
+        <label class="check">Year <input class="astro-input" type="number" step="1" style="width:6.5em" @bind="_year" aria-label="Year (astronomical: 0 = 1 BCE)" /></label>
+        <button class="chip" @onclick="() => _year++" aria-label="One year later">›</button>
+        <button class="chip" @onclick="() => _year = Astronomy.Clock.Local(Astronomy.Now).Year" title="The sky view's year">Sky's year</button>
+        <small class="note-dim">@AstroCalendar.YearText(_year)</small>
+    </div>
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 11em" value="@_span" @onchange="e => _span = Enum.TryParse<PassageSpan>(e.Value?.ToString(), out var s) ? s : PassageSpan.DecemberSolstice" aria-label="Dates">
+            <option value="@PassageSpan.DecemberSolstice">round the December solstice</option>
+            <option value="@PassageSpan.JuneSolstice">round the June solstice</option>
+            <option value="@PassageSpan.BothSolstices">round both solstices</option>
+            <option value="@PassageSpan.WholeYear">the whole year</option>
+        </select>
+        @if (_span != PassageSpan.WholeYear)
+        {
+            <label class="check">± <input class="astro-input" type="number" step="1" min="0" max="120" style="width:4.5em" @bind="_either" aria-label="Days either side of the solstice" /> days</label>
+        }
+        <button class="btn-astro primary" @onclick="Recompute" disabled="@_busy">Compute</button>
+    </div>
+    @if (_body == PassageBody.Moon)
+    {
+        <div class="note-dim">For a lunar standstill, give a year at or next to it (the last major standstills: 2006, 2024–25; one each 18.6 years) and the whole year: the Moon passes the window on a few nights a month.</div>
+    }
+
+    @if (_error != null) { <div class="note err">@_error</div> }
+    @if (_busy) { <div class="note-dim">Computing… (a whole year of the Moon takes several seconds)</div> }
+
+    @if (_result is { } r)
+    {
+        var q = r.Request;
+        <div class="ag-title">@SiteName · @AstroCalendar.YearText(q.Year) · @(q.Body == PassageBody.Sun ? "Sun" : "Moon"), @CritText(q.Criterion)</div>
+        <div class="note-dim">Lit on <b>@r.LitDays</b> of @r.Days.Count days@(r.LitDaysNarrow != r.LitDays || r.LitDaysWide != r.LitDays ? $" ({r.LitDaysNarrow}–{r.LitDaysWide} with every edge moved in or out by its ±)" : "").
+            @foreach (var s in r.Solstices) { <span>@s.Name: @TimeText.DateLine(q.Clock.Local(s.Time)) @TimeOf(s.Time) local. </span> }
+            ΔT @((r.DeltaTSeconds / 3600).ToString("0.00", Inv)) h ± @((r.DeltaTSigmaSeconds / 60).ToString("0", Inv)) min@(MaxShift(r) is { } ms ? $" moves the times by up to {ms.ToString("0", Inv)} s" : "").</div>
+        <svg class="ag-chart" viewBox="0 0 @W @H" role="img" aria-label="Minutes of light against the date">@Chart(r)</svg>
+        <div class="ag-legend">
+            <span><i style="background:#ffe08a"></i>minutes of light (nominal)</span>
+            <span><i style="background:rgba(255,224,138,0.3);height:8px"></i>range from the inputs' ±</span>
+        </div>
+        <div class="pl-table">
+            <div class="pl-row pl-head"><span>Date</span><span>Start local (UT)</span><span>End local (UT)</span><span>Minutes (±)</span><span>Disc max</span></div>
+            @foreach (var d in r.Days.Where(d => d.Nominal.Lit || d.WideMinutes > 0))
+            {
+                var n = d.Nominal;
+                <div class="pl-row">
+                    <span>@RiseAzimuthYear.DateText(n.Date)</span>
+                    <span>@(n.First is { } a ? $"{TimeOf(a)} ({UtOf(a)})" : "–")</span>
+                    <span>@(n.Last is { } b ? $"{TimeOf(b)} ({UtOf(b)})" : "–")@(n.Intervals.Count > 1 ? $" · {n.Intervals.Count} stretches" : "")</span>
+                    <span>@PassageLight.MinutesText(d)</span>
+                    <span>@((n.MaxFraction * 100).ToString("0", Inv))%</span>
+                </div>
+            }
+        </div>
+        <div class="row ag-chips">
+            <button class="btn-astro" @onclick="ExportCsv" disabled="@_busy">Share CSV</button>
+            @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+        </div>
+        @if (_csvMsg != null) { <div class="note @(_csvErr ? "err" : "")">@_csvMsg</div> }
+        <details>
+            <summary class="note-dim">Method and conventions</summary>
+            <p class="note-dim">The opening is an angular box seen from the target point. The disc (topocentric, of date; its true semi-diameter
+                at the moment) is sampled at its centre, 48 rim points and 200 points spread evenly over it; each point is refracted (Bennett, at the
+                site's pressure, 10 °C) and is lit when it is inside the box and above @(q.Skyline != null ? "the saved skyline's apparent altitude" : "a level 0° horizon").
+                "Any part" counts the first gleam; the disc figure is the largest share of the disc in the box that day (±0.5 %). Positions from Astronomy
+                Engine hourly, interpolated, scanned every 10 s near the window, edges to under a second. Days are local calendar days
+                (@q.Clock.Offset(r.Days.Count > 0 ? r.Days[0].Nominal.Midnight : Astronomy.Now).Label); a stretch over midnight is split at it.
+                Minutes in brackets: every edge moved in, and out, by its ±. ΔT ± σ is applied as a whole recomputation; at a fixed UT the Earth's
+                rotation is the same, so it only moves the Sun a little along its path (about 0.04″ per second of ΔT; the Moon 0.55″) and the
+                times by seconds to a minute for the Sun. The passage's own walls and any sill between the opening and the target are not modelled:
+                give the tightest opening.</p>
+        </details>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const string EdgesStyle = "edges", PassageStyle = "passage";
+    private const double W = 360, H = 150, Left = 30, Right = 6, Top = 10, Bottom = 18;
+
+    private sealed record Field(string Label, string Unit, string Step, string Help);
+    private static readonly Field[] PassageFields =
+    {
+        new("Axis az", "°", "0.1", "Azimuth of the passage axis, looking out from the target"),
+        new("Length D", "m", "0.1", "Horizontal distance from the target to the plane of the outer opening"),
+        new("Floor slope", "°", "0.1", "How steeply the floor rises from the opening towards the target (positive when the target end is higher)"),
+        new("Sill height", "m", "0.05", "Height of the opening's lower edge above the floor at the opening (0 for a doorway; a roof-box's sill)"),
+        new("Opening height", "m", "0.05", "Height of the opening"),
+        new("Opening width", "m", "0.05", "Width of the opening"),
+        new("Target centre height", "m", "0.05", "Height of the target's centre above the floor at the target"),
+        new("Target width", "m", "0.05", "Width of the lit patch (0 for a point)"),
+        new("Target height", "m", "0.05", "Height of the lit patch (0 for a point)"),
+    };
+
+    private string _style = EdgesStyle;
+    private double _azL = 136.1, _azR = 138.9, _altLo = 0.9, _altHi = 3.2, _azLe = 0.2, _azRe = 0.2, _altLoe = 0.2, _altHie = 0.2;
+    private readonly double[] _dims = { 135, 19, 0, 2, 0.25, 1, 0.5, 0.5, 0.5 };
+    private readonly double[] _dimErr = { 0.5, 0.2, 0.5, 0.05, 0.05, 0.05, 0.05, 0, 0 };
+    private PassageBody _body = PassageBody.Sun;
+    private DiscCriterion _criterion = DiscCriterion.AnyPart;
+    private PassageSpan _span = PassageSpan.DecemberSolstice;
+    private int _year, _either = 20;
+    private bool _busy, _csvErr;
+    private PassageLightResult? _result;
+    private string? _error, _csvMsg;
+    private List<string>? _saved;
+    private CancellationTokenSource? _cts;
+
+    private string SiteName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "this site" : Astronomy.Location.Name!;
+
+    protected override void OnInitialized() => _year = Astronomy.Clock.Local(Astronomy.Now).Year;
+
+    private static PassageDimensions Dims(double[] v) => new(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+
+    private void SetDim(int k, ChangeEventArgs e, bool err)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v) || !double.IsFinite(v)) return;
+        if (err) _dimErr[k] = Math.Abs(v); else _dims[k] = v;
+    }
+
+    private (LightWindow, EdgeErrors) Window() => _style == PassageStyle
+        ? PassageLight.FromPassage(Dims(_dims), Dims(_dimErr))
+        : (new LightWindow(_azL, _azR, _altLo, _altHi), new EdgeErrors(Math.Abs(_azLe), Math.Abs(_azRe), Math.Abs(_altLoe), Math.Abs(_altHie)));
+
+    private async Task Recompute()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true; _error = null; _csvMsg = null;
+        try
+        {
+            if (_year is < -12999 or > 16999) { _error = "Year out of range (−12999 to 16999)."; return; }
+            var (w, e) = Window();
+            if (w.IsEmpty) { _error = "The window is empty: the right edge must be clockwise of the left, and the top above the bottom."; return; }
+            var q = new PassageLightRequest(Astronomy.Where, Astronomy.Clock, Astronomy.Horizon, w, e, _year, _span,
+                Math.Clamp(_either, 0, 120), _body, _criterion);
+            var r = await Task.Run(() => PassageLight.Compute(q, cts.Token), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _result = r;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.PassageLight", ex); }
+        finally { if (_cts == cts) _busy = false; }
+    }
+
+    private static string F(double v) => v.ToString("0.00", Inv);
+    private static string CritText(DiscCriterion c) => c switch { DiscCriterion.Centre => "disc centre", DiscCriterion.WholeDisc => "whole disc", _ => "any part of the disc" };
+    private string TimeOf(SkyTime t) => EphemerisTable.DateTimeText(t, Astronomy.Clock.Offset(t).Hours, Astronomy.Clock.Calendar).Time[..5];
+    private string UtOf(SkyTime t) => EphemerisTable.DateTimeText(t, 0, Astronomy.Clock.Calendar).Time[..5] + " UT";
+
+    private static double? MaxShift(PassageLightResult r)
+    {
+        var v = r.Days.SelectMany(d => new[] { d.StartShiftMinusSec, d.StartShiftPlusSec, d.EndShiftMinusSec, d.EndShiftPlusSec }).OfType<double>().Select(Math.Abs).ToList();
+        return v.Count > 0 ? v.Max() : null;
+    }
+
+    // Minutes against the day: the nominal line, the ± band behind it, the solstices marked.
+    private static MarkupString Chart(PassageLightResult r)
+    {
+        var sb = new StringBuilder();
+        int n = r.Days.Count;
+        double max = Math.Max(5, r.Days.Count > 0 ? r.Days.Max(d => d.MaxMinutes) : 5);
+        double top = Math.Ceiling(max / 5) * 5;
+        double X(double i) => Left + (i + 0.5) / Math.Max(1, n) * (W - Left - Right);
+        double Y(double m) => Top + (top - m) / top * (H - Top - Bottom);
+        sb.Append(Inv, $"<rect x=\"{Left}\" y=\"{Top}\" width=\"{W - Left - Right}\" height=\"{H - Top - Bottom}\" fill=\"#060b18\" stroke=\"#22314d\"/>");
+        double step = top > 60 ? 30 : top > 20 ? 10 : 5;
+        for (double m = 0; m <= top + 1e-9; m += step)
+        {
+            sb.Append(Inv, $"<line x1=\"{Left}\" x2=\"{W - Right}\" y1=\"{Y(m):0.##}\" y2=\"{Y(m):0.##}\" stroke=\"#22314d\" stroke-width=\"0.6\"/>");
+            Text(sb, Left - 3, Y(m) + 3, "#8fa6c6", 9, m.ToString("0", Inv), "end");
+        }
+        for (int i = 0; i < n; i++)
+        {
+            var d = r.Days[i];
+            if (d.Nominal.Date.Day == 1 || i == 0)
+                Text(sb, X(i), H - 5, "#8fa6c6", 8.5, RiseAzimuthYear.DateText(d.Nominal.Date), "start");
+            if (d.MaxMinutes > d.MinMinutes)
+            {
+                double bw = Math.Max(1, (W - Left - Right) / Math.Max(1, n));
+                sb.Append(Inv, $"<rect x=\"{X(i) - bw / 2:0.##}\" y=\"{Y(d.MaxMinutes):0.##}\" width=\"{bw:0.##}\" height=\"{Math.Max(0.5, Y(d.MinMinutes) - Y(d.MaxMinutes)):0.##}\" fill=\"rgba(255,224,138,0.3)\"/>");
+            }
+        }
+        foreach (var (t, _) in r.Solstices)
+        {
+            int k = r.Days.ToList().FindIndex(d => d.Nominal.Midnight <= t && t < d.Nominal.Midnight.AddDays(1));
+            if (k < 0) continue;
+            sb.Append(Inv, $"<line x1=\"{X(k):0.##}\" x2=\"{X(k):0.##}\" y1=\"{Top}\" y2=\"{H - Bottom}\" stroke=\"#8fa6c6\" stroke-dasharray=\"4 2\" stroke-width=\"0.9\"/>");
+            Text(sb, X(k), Top + 8, "#8fa6c6", 7.5, "Sol", "middle");
+        }
+        sb.Append("<path fill=\"none\" stroke=\"#ffe08a\" stroke-width=\"1.6\" d=\"");
+        for (int i = 0; i < n; i++) sb.Append(Inv, $"{(i == 0 ? 'M' : 'L')}{X(i):0.##},{Y(r.Days[i].Nominal.Minutes):0.##}");
+        sb.Append("\"/>");
+        return new MarkupString(sb.ToString());
+    }
+
+    private static void Text(StringBuilder sb, double x, double y, string fill, double size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{x:0.#}\" y=\"{y:0.#}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    private async Task ExportCsv()
+    {
+        if (_result is not { } r) return;
+        try
+        {
+            string? version = null;
+            try { version = AppInfo.Current.VersionString; } catch (Exception) { }
+            string csv = PassageLight.ToCsv(r, SiteName, version);
+            _saved = await FileTransfer.ExportAsync($"Passage illumination at {SiteName}, {AstroCalendar.YearText(r.Request.Year)}",
+                new[] { FileTransfer.Text("passage-light", "csv", csv) });
+            _csvErr = false;
+            _csvMsg = OperatingSystem.IsWindows() ? $"Saved {r.Days.Count} days: {FileTransfer.Where(_saved)}." : $"Exported {r.Days.Count} days.";
+        }
+        catch (Exception ex) { _csvErr = true; _csvMsg = "Could not export: " + ex.Message; AppLog.Error("Tools.PassageLightCsv", ex); }
+    }
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}

@@ -1,0 +1,249 @@
+@using AstroTool.Services
+@using System.Globalization
+@inject LocationService Places
+@inject AlertService Alerts
+@implements IDisposable
+
+@* The saved-site list inside Settings' Observer card: switch, rename and edit, delete (asked first), and import or export
+   as KML or CSV. Core: AstroTool.Core/Sky/SavedSites.cs, AstroTool.Core/Services/SiteStore.cs. *@
+<div class="sites" id="saved-sites">
+    <div class="sites-head">Saved sites (@Places.Sites.Count)</div>
+    @foreach (var problem in Places.SiteLoadProblems)
+    {
+        @* Review 2026-12-18 #7: shown here, not only in the app log. The set-aside file is next to the site file in the app's data folder. *@
+        <div class="note err" role="alert">⚠ @problem</div>
+    }
+    @if (Places.Store == null)
+    {
+        <div class="note err">The site list cannot be opened on this device; the place above is still kept as your site.</div>
+    }
+    else if (Places.Sites.Count == 0)
+    {
+        <div class="note-dim">None yet. Use GPS, choose a place or enter coordinates above: each becomes a saved site with its own horizon.</div>
+    }
+    @foreach (var s in Places.Sites)
+    {
+        bool current = s.Id == Places.CurrentSite?.Id;
+        <div class="site @(current ? "cur" : "")" @key="s.Id">
+            <div class="site-main">
+                <div class="site-name">
+                    @s.Name
+                    @if (current) { <span class="site-tag">@(Places.IsGuest ? "your site" : "in use")</span> }
+                </div>
+                <div class="site-detail">@Coords(s) · @s.HeightM.ToString("0.#", CultureInfo.InvariantCulture) m@(s.TimeZoneId is { } tz ? " · " + tz : "") · @HorizonText(s)</div>
+                @if (s.Notes is { } n) { <div class="site-notes">@n</div> }
+            </div>
+            <div class="site-btns">
+                @if (!current || Places.IsGuest) { <button class="btn-astro primary" @onclick="() => Use(s)">Use</button> }
+                <button class="btn-astro" @onclick="() => Edit(s)">Edit</button>
+                @if (!current) { <button class="btn-astro" @onclick="() => AskDelete(s)">Delete</button> }
+            </div>
+            @if (_editId == s.Id)
+            {
+                <div class="site-edit">
+                    <div class="grid2">
+                        <label>Name<input class="astro-input" @bind="_editName" /></label>
+                        <label>Height (m)<input class="astro-input" type="number" step="0.1" @bind="_editHeight" /></label>
+                    </div>
+                    <label class="full">Time zone
+                        <select class="astro-input" @bind="_editTz">
+                            <option value="">(this device's)</option>
+                            @foreach (var z in Zones) { <option value="@z.Id">@z.DisplayName</option> }
+                            @* The site's own zone stays in the list when the device's list lacks it (an IANA id such as
+                               Europe/London on Windows, LMT, a fixed offset), so it can be chosen again after trying
+                               another (QA 2026-12-18). *@
+                            @foreach (var id in ExtraZones()) { <option value="@id">@ZoneLabel(id)</option> }
+                        </select>
+                    </label>
+                    <label class="full">Notes<textarea class="astro-input" rows="3" @bind="_editNotes"></textarea></label>
+                    <div class="note-dim">The position stays as it is, so the site keeps its horizon. For another position, add a new site.</div>
+                    <div class="row">
+                        <button class="btn-astro primary" @onclick="SaveEdit">Save</button>
+                        <button class="btn-astro" @onclick="() => _editId = null">Cancel</button>
+                    </div>
+                </div>
+            }
+            @if (_deleteId == s.Id)
+            {
+                <div class="site-edit note err">
+                    Delete "@s.Name" from the saved sites?@(s.Horizon != null ? " Its saved horizon goes with it." : "") Sightlines in the field log are kept.
+                    <div class="row">
+                        <button class="btn-astro" @onclick="() => ConfirmDelete(s)">Delete</button>
+                        <button class="btn-astro" @onclick="() => _deleteId = null">Keep it</button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+
+    <details class="manual" id="sites-transfer">
+        <summary>Import or export sites (KML, CSV)</summary>
+        <div class="note-dim">KML (Google Earth, GIS) keeps each site's horizon; CSV has name, latitude, longitude, height, time zone and notes.
+            Import only adds: a site with the same name within @SavedSites.SamePlaceM.ToString("0", CultureInfo.InvariantCulture) m of a saved one is skipped, and no saved site is changed.</div>
+        <div class="row">
+            <button class="btn-astro" @onclick='() => Export("kml")' disabled="@(Places.Sites.Count == 0 || _busy)">Export KML</button>
+            <button class="btn-astro" @onclick='() => Export("csv")' disabled="@(Places.Sites.Count == 0 || _busy)">Export CSV</button>
+            @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+            <button class="btn-astro" @onclick="Pick" disabled="@(_busy || Places.Store == null)">Import file…</button>
+        </div>
+        @if (_import is { } imp && _plan is { } plan)
+        {
+            <div class="note-dim"><b>@_importName</b>: @Count(imp.Sites.Count, "site") read; <b>@Count(plan.ToAdd.Count, "new one")</b>@(plan.Duplicates.Count > 0 ? $", {plan.Duplicates.Count} already saved (skipped)" : "")@(imp.Problems.Count > 0 ? $", {Count(imp.Problems.Count, "problem")}" : "").</div>
+            @foreach (var s in plan.ToAdd.Take(12))
+            {
+                <div class="ev"><div class="ev-main"><div class="ev-title">@s.Name</div>
+                    <div class="ev-detail">@Coords(s) · @s.HeightM.ToString("0.#", CultureInfo.InvariantCulture) m@(s.Horizon != null ? " · with a horizon" : "")</div></div></div>
+            }
+            @if (plan.ToAdd.Count > 12) { <div class="note-dim">and @(plan.ToAdd.Count - 12) more.</div> }
+            @foreach (var d in plan.Duplicates.Take(6)) { <div class="note-dim">Already saved: @d.Name</div> }
+            @foreach (var p in imp.Problems.Take(8)) { <div class="note err">@p</div> }
+            <div class="row">
+                <button class="btn-astro primary" @onclick="ConfirmImport" disabled="@(plan.ToAdd.Count == 0)">Add @Count(plan.ToAdd.Count, "site")</button>
+                <button class="btn-astro" @onclick="() => { _import = null; _plan = null; }">Cancel</button>
+            </div>
+        }
+        @if (_transferMessage != null) { <div class="note @(_transferError ? "err" : "")">@_transferMessage</div> }
+    </details>
+</div>
+
+@code {
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private const int MaxImportBytes = 5 * 1024 * 1024;
+    private static List<TimeZoneInfo>? _zones;
+    private static List<TimeZoneInfo> Zones => _zones ??= TimeZoneInfo.GetSystemTimeZones().OrderBy(z => z.BaseUtcOffset).ThenBy(z => z.DisplayName).ToList();
+
+    private string? _editId, _deleteId, _editName, _editTz, _editNotes, _editOrigTz;
+    private double _editHeight;
+    private string? _message, _transferMessage, _importName;
+    private bool _error, _transferError, _busy;
+    private List<string>? _saved;
+    private SiteImport? _import;
+    private SiteMerge? _plan;
+
+    protected override void OnInitialized() => Places.Changed += OnChanged;
+    public void Dispose() => Places.Changed -= OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+
+    private static string Coords(SavedSite s) =>
+        $"{Math.Abs(s.Latitude):F4}° {(s.Latitude >= 0 ? "N" : "S")}, {Math.Abs(s.Longitude):F4}° {(s.Longitude >= 0 ? "E" : "W")}";
+
+    private static string HorizonText(SavedSite s)
+    {
+        if (s.Horizon == null) return "level horizon";
+        int n = s.Horizon.Split('\n').Count(l => l.Length > 0 && l[0] != '#'); // # lines: the sources of a mixed profile
+        string src = s.HorizonSource is { } h ? (h.StartsWith("mixed sources") ? "mixed sources" : h.StartsWith("terrain model") ? "terrain model" : h.StartsWith("typed") ? "typed" : h.Split(new[] { ',', '(' })[0].Trim()) : "source not recorded";
+        return $"horizon {n} points ({src})";
+    }
+
+    private async Task Use(SavedSite s)
+    {
+        _message = null;
+        if (!Places.UseSite(s.Id)) { _error = true; _message = "That site is no longer in the list."; return; }
+        _error = false;
+        _message = $"Using {s.Name}.";
+        _ = Task.Run(Alerts.Reschedule);
+        await Changed.InvokeAsync();
+    }
+
+    private void Edit(SavedSite s)
+    {
+        _deleteId = null;
+        _editId = s.Id;
+        (_editName, _editHeight, _editTz, _editNotes) = (s.Name, s.HeightM, s.TimeZoneId ?? "", s.Notes ?? "");
+        _editOrigTz = s.TimeZoneId;
+    }
+
+    // Zone ids to offer besides the device's list: the site's saved one and the one chosen now, when not in that list.
+    private IEnumerable<string> ExtraZones()
+    {
+        foreach (var id in new[] { _editOrigTz, _editTz }.Distinct())
+            if (!string.IsNullOrEmpty(id) && Zones.All(z => z.Id != id)) yield return id;
+    }
+
+    private static string ZoneLabel(string id)
+    {
+        if (LocalTimeZones.Create(id) is { } local) return local.DisplayName;
+        try { return $"{id} ({TimeZoneInfo.FindSystemTimeZoneById(id).DisplayName})"; }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException) { return $"{id} (not known on this device)"; }
+    }
+
+    private async Task SaveEdit()
+    {
+        if (_editId == null) return;
+        try
+        {
+            Places.UpdateSite(_editId, _editName ?? "", _editHeight, _editTz, _editNotes);
+            _error = false;
+            _message = $"Saved {SavedSites.CleanName(_editName)}.";
+            _editId = null;
+            await Changed.InvokeAsync();
+        }
+        catch (Exception ex) { _error = true; _message = "Not saved: " + ex.Message; }
+    }
+
+    private void AskDelete(SavedSite s) { _editId = null; _deleteId = s.Id; _message = null; }
+
+    private void ConfirmDelete(SavedSite s)
+    {
+        _deleteId = null;
+        _error = !Places.DeleteSite(s.Id);
+        _message = _error ? $"{s.Name} was not deleted (it is the site in use, or already gone)." : $"Deleted {s.Name} from the saved sites.";
+    }
+
+    private async Task Export(string kind)
+    {
+        _busy = true;
+        _transferError = false;
+        try
+        {
+            var sites = Places.Sites;
+            var item = kind == "kml" ? FileTransfer.Text("sites", "kml", SavedSites.ToKml(sites)) : FileTransfer.Text("sites", "csv", SavedSites.ToCsv(sites));
+            _saved = await FileTransfer.ExportAsync($"AstroTool saved sites · {Count(sites.Count, "site")}", new[] { item });
+            _transferMessage = OperatingSystem.IsWindows()
+                ? $"Saved {Count(sites.Count, "site")}: {FileTransfer.Where(_saved)}"
+                : $"Exported {Count(sites.Count, "site")} as {kind.ToUpperInvariant()}.";
+        }
+        catch (Exception ex) { _transferError = true; _transferMessage = "Could not export: " + ex.Message; AppLog.Error("Sites.Export", ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task Pick()
+    {
+        _transferMessage = null;
+        try
+        {
+            var picked = await FileTransfer.PickAsync("Sites to import (KML or CSV)", MaxImportBytes);
+            if (picked is not { } f) return;
+            var text = System.Text.Encoding.UTF8.GetString(f.Bytes);
+            var imp = SavedSites.Parse(text);
+            _importName = f.Name;
+            if (imp.Sites.Count == 0)
+            {
+                _import = null; _plan = null;
+                _transferError = true;
+                _transferMessage = "No sites found. " + string.Join(" ", imp.Problems.Take(3));
+                return;
+            }
+            _import = imp;
+            _plan = Places.Store!.PlanImport(imp.Sites);
+        }
+        catch (Exception ex) { _transferError = true; _transferMessage = "Could not read the file: " + ex.Message; AppLog.Error("Sites.Pick", ex); }
+    }
+
+    private void ConfirmImport()
+    {
+        if (_import is not { } imp) return;
+        try
+        {
+            var done = Places.ImportSites(imp.Sites);
+            _transferError = false;
+            _transferMessage = $"Added {Count(done.ToAdd.Count, "site")}" + (done.Duplicates.Count > 0 ? $"; {done.Duplicates.Count} already saved {(done.Duplicates.Count == 1 ? "was" : "were")} skipped." : ".");
+        }
+        catch (Exception ex) { _transferError = true; _transferMessage = "Not imported: " + ex.Message; AppLog.Error("Sites.Import", ex); }
+        _import = null; _plan = null;
+    }
+}

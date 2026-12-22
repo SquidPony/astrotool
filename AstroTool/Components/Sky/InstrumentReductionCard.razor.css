@@ -1,0 +1,12 @@
+.instr { margin-top: 10px; border-top: 1px solid #14223a; padding-top: 6px; }
+.instr-sub { margin-top: 10px; }
+/* A sight wraps onto a second line on a phone (time, Now, H circle / limb, V circle, ✕) rather than squeeze every box
+   until "130 47 14.3" shows as "130 ·" (QA 2026-12-18, 360 and 411 px). */
+.instr-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.instr-row .astro-input { flex: 1 1 6.2em; min-width: 6.2em; padding-left: 6px; padding-right: 6px; }
+.instr-row .astro-input.t { flex: 1 1 6.2em; }
+.instr-row .astro-input.n { flex: 2 1 7em; min-width: 7em; }
+.instr-row select.astro-input { flex: 1 1 5.5em; min-width: 5.5em; }
+.instr-row .btn-astro { flex: 0 0 auto; padding-left: 10px; padding-right: 10px; }
+.instr-row .btn-astro.x { min-width: 40px; padding-left: 0; padding-right: 0; }
+.instr-actions { justify-content: flex-end; margin-bottom: 4px; }

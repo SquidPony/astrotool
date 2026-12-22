@@ -1,0 +1,174 @@
+@using System.Globalization
+@inject AstronomyService Astronomy
+@implements IDisposable
+
+@* The time now (the sky's instant) in several time systems, at the current place. Ticks while shown. *@
+<section class="card" id="clocks">
+    <div class="card-title">Time here, several ways</div>
+    <div class="sheet-row"><span class="k">Clock (@_zoneLabel)</span><span class="v">@_zone</span></div>
+    <div class="sheet-row"><span class="k">Universal time (UT1)</span><span class="v">@Hms(_ut)</span></div>
+
+    <div class="card-title sub">By the Sun</div>
+    <div class="sheet-row"><span class="k">Sundial time <small>(apparent solar; 12:00 = Sun due @(Astronomy.Location.Latitude >= 0 ? "south" : "north"))</small></span><span class="v"><b>@Hms(_apparent)</b></span></div>
+    <div class="sheet-row"><span class="k">Local mean time</span><span class="v">@Hms(_mean)</span></div>
+    <div class="sheet-row"><span class="k">Equation of time</span><span class="v">@Eot</span></div>
+    @if (_day is { } day)
+    {
+        <div class="sheet-row"><span class="k">Solar noon <small>(Sun on the meridian)</small></span><span class="v">@At(day.Noon)</span></div>
+        <div class="sheet-row"><span class="k">Sun highest</span><span class="v">@At(day.Highest) · @day.HighestAltitudeDeg.ToString("F2")°</span></div>
+        <div class="sheet-row"><span class="k">Sunrise · sunset</span><span class="v">@(day.Rise is { } r ? At(r) : "none") · @(day.Set is { } s ? At(s) : "none")</span></div>
+    }
+
+    <div class="card-title sub">By the stars</div>
+    <div class="sheet-row"><span class="k">Local sidereal time <small>(apparent · mean)</small></span><span class="v">@Hms(_last) · @Hms(_lmst)</span></div>
+    <div class="sheet-row"><span class="k">Greenwich sidereal time <small>(apparent · mean)</small></span><span class="v">@Hms(_gast) · @Hms(_gmst)</span></div>
+
+    <div class="card-title sub">Astronomical</div>
+    <div class="sheet-row"><span class="k">Terrestrial time (TT = UT + ΔT)</span><span class="v">@Hms(_tt)</span></div>
+    <div class="sheet-row"><span class="k">Julian day (UT · TT)</span><span class="v">@_jd.ToString("F5", CultureInfo.InvariantCulture) · @_jdTt.ToString("F5", CultureInfo.InvariantCulture)</span></div>
+    <div class="sheet-row"><span class="k">Modified Julian day (UT)</span><span class="v">@((_jd - 2400000.5).ToString("F5", CultureInfo.InvariantCulture))</span></div>
+
+    <div class="card-title sub">Historical reckonings <small>(on the true Sun here)</small></div>
+    @if (_seasonal is { } h)
+    {
+        <div class="sheet-row"><span class="k">Seasonal hours <small>(12 of daylight, 12 of night)</small></span>
+            <span class="v">@Ordinal(h.Hour) hour of the @(h.Day ? "day" : "night") · each now @h.LengthMinutes.ToString("F0") min</span></div>
+        <div class="sheet-row"><span class="k">Roman</span><span class="v"><i>hōra @Latin[h.Hour - 1]</i> @(h.Day ? "diēī" : $"noctis · vigilia {Watch[Math.Min(3, (h.Hour - 1) / 3)]}")</span></div>
+    }
+    else
+    {
+        <div class="sheet-row"><span class="k">Seasonal hours</span><span class="v">none: no sunrise and sunset to count from</span></div>
+    }
+    @if (_sinceRise is { } sr)
+    {
+        <div class="sheet-row"><span class="k">Babylonian hours <small>(equal, from sunrise)</small></span><span class="v">@Clock(sr) after sunrise</span></div>
+        <div class="sheet-row"><span class="k">Indian <small>(ghaṭikā of 24 min, pala of 24 s, from sunrise)</small></span><span class="v">@((int)(sr * 2.5)) ghaṭikā @((int)(sr * 150 % 60)) pala</span></div>
+    }
+    @if (_sinceSet is { } ss)
+    {
+        <div class="sheet-row"><span class="k">Italian hours <small>(equal, from sunset)</small></span><span class="v">@Clock(ss) after sunset</span></div>
+    }
+    @if (Babylonian is { } bab)
+    {
+        <div class="sheet-row"><span class="k">Mesopotamian <small>(UŠ of 4 min; bēru = 30 UŠ)</small></span><span class="v">@bab</span></div>
+    }
+    <div class="sheet-row"><span class="k">Chinese <small>(double hour · 100 kè a day)</small></span><span class="v">@Shichen · kè @((int)(_apparent / 24 * 100))</span></div>
+    <div class="sheet-row"><span class="k">French decimal <small>(1793; on mean time)</small></span><span class="v">@Decimal</span></div>
+    <div class="note-dim">
+        Sundial time puts noon at the Sun's meridian transit; the Sun is highest within seconds of it (its declination
+        drifts during the day). The equation of time is sundial minus mean time. Sunrise and sunset are the upper limb on a
+        flat horizon with standard refraction. Historical hours are reckoned here from the true Sun at this place; in
+        practice they were kept by sundials and water clocks, and their epochs and conventions varied by place and period.
+        ΔT model: @DeltaT.ShortName(DeltaT.Current).
+    </div>
+</section>
+
+@code {
+    private static readonly string[] Latin = ["prīma", "secunda", "tertia", "quārta", "quīnta", "sexta", "septima", "octāva", "nōna", "decima", "ūndecima", "duodecima"];
+    private static readonly string[] Watch = ["prīma", "secunda", "tertia", "quārta"];
+
+    private System.Threading.Timer? _timer;
+    private SunDay? _day;
+    private GeoLocation _dayWhere;
+    private string _zone = "", _zoneLabel = "";
+    private double _ut, _apparent, _mean, _eot, _gast, _gmst, _last, _lmst, _tt, _jd, _jdTt;
+    private double? _sinceRise, _sinceSet;
+    private (bool Day, int Hour, double Elapsed, double LengthMinutes)? _seasonal;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        _timer = new System.Threading.Timer(_ => InvokeAsync(() => { Refresh(); StateHasChanged(); }), null, 1000, 1000);
+    }
+
+    public void Dispose() => _timer?.Dispose();
+
+    private void Refresh()
+    {
+        try
+        {
+            var t = Astronomy.Now;
+            var where = Astronomy.Where;
+            var clock = Astronomy.Clock;
+            var local = clock.Local(t);
+            _zone = $"{TimeText.ClockSeconds(local)} · {TimeText.DateLine(local)}";
+            _zoneLabel = clock.Offset(t).Label;
+            _ut = (t.Ut + 0.5 - Math.Floor(t.Ut + 0.5)) * 24;
+            _apparent = TimeSystems.ApparentSolarHours(t, where);
+            _mean = TimeSystems.MeanSolarHours(t, where.LongitudeDeg);
+            _eot = TimeSystems.EquationOfTimeMinutes(t, where);
+            _gast = TimeSystems.GastHours(t);
+            _gmst = TimeSystems.GmstHours(t);
+            _last = TimeSystems.Wrap24(_gast + where.LongitudeDeg / 15);
+            _lmst = TimeSystems.Wrap24(_gmst + where.LongitudeDeg / 15);
+            double dt = AstroCalendar.DeltaTSeconds(t.Ut);
+            _tt = TimeSystems.Wrap24(_ut + dt / 3600);
+            _jd = t.JulianDay;
+            _jdTt = _jd + dt / 86400;
+
+            // The Sun's day changes only at apparent midnight or when the place changes.
+            if (_day == null || !_day.Covers(t) || _dayWhere != where) { _day = TimeSystems.Day(t, where); _dayWhere = where; }
+            _seasonal = TimeSystems.SeasonalHour(t, _day);
+            _sinceRise = _day.LastRise(t) is { } r && t - r < 1.5 ? (t - r) * 24 : null;
+            _sinceSet = _day.LastSet(t) is { } s && t - s < 1.5 ? (t - s) * 24 : null;
+        }
+        catch (Exception ex) { AppLog.Error("TimeSystemsCard.Refresh", ex); }
+    }
+
+    private string At(SkyTime t) => TimeText.ClockSeconds(Astronomy.Clock.Local(t));
+
+    private string Eot
+    {
+        get
+        {
+            double s = Math.Abs(_eot) * 60;
+            return $"{(_eot >= 0 ? "+" : "−")}{(int)(s / 60)} min {(int)(s % 60):00} s · sundial {(_eot >= 0 ? "ahead of" : "behind")} mean time";
+        }
+    }
+
+    /// <summary>UŠ (time degrees) since the last sunrise or sunset, whichever is more recent, as the Babylonian diaries measure.</summary>
+    private string? Babylonian
+    {
+        get
+        {
+            bool fromSet = _sinceSet is { } a && (_sinceRise is not { } b || a < b);
+            if ((fromSet ? _sinceSet : _sinceRise) is not { } hours) return null;
+            int us = (int)(hours * 15);
+            string beru = us >= 30 ? $" ({us / 30} bēru {us % 30} UŠ)" : "";
+            return $"{us} UŠ after {(fromSet ? "sunset" : "sunrise")}{beru}";
+        }
+    }
+
+    private string Shichen
+    {
+        get
+        {
+            var (i, second) = TimeSystems.ShichenAt(_apparent);
+            var (han, pinyin) = TimeSystems.Shichen[i];
+            return $"{han}{(second ? "正" : "初")} {pinyin} {(second ? "zhèng" : "chū")}";
+        }
+    }
+
+    private string Decimal
+    {
+        get
+        {
+            double s = _mean / 24 * 100000;
+            return $"{(int)(s / 10000)} h {(int)(s / 100 % 100):00} m {(int)(s % 100):00} s";
+        }
+    }
+
+    private static string Hms(double hours)
+    {
+        int s = (int)Math.Floor(TimeSystems.Wrap24(hours) * 3600);
+        return $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
+    }
+
+    private static string Clock(double hours)
+    {
+        int m = (int)Math.Floor(hours * 60);
+        return $"{m / 60}:{m % 60:00}";
+    }
+
+    private static string Ordinal(int n) => n + (n is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+}

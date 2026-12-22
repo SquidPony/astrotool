@@ -1,0 +1,135 @@
+@using AstroTool.Services
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject LocationService Places
+@implements IDisposable
+
+@* Horizon exchange with desktop tools, inside Settings' horizon-profile card: import a Stellarium landscape (also
+   HeyWhatsThat's and PeakFinder's Stellarium downloads), a horizon list or HeyWhatsThat's CSV; export the site's horizon
+   as a Stellarium landscape or a skyscapeR CSV. Core: AstroTool.Core/Sky/HorizonFiles.cs. *@
+<details class="manual" id="horizon-exchange">
+    <summary>Import or export (Stellarium, HeyWhatsThat, PeakFinder, skyscapeR)</summary>
+    <div class="note-dim">
+        <b>Import</b>: a Stellarium landscape ZIP (also HeyWhatsThat's and PeakFinder's "for Stellarium" downloads), its
+        horizon list (horizon.txt), or HeyWhatsThat's horizon CSV. You see it first; nothing changes until you use it for
+        @PlaceName. The file's name, maker and settings are kept as the horizon's source.
+    </div>
+    <div class="row">
+        <button class="btn-astro" @onclick="Pick" disabled="@_busy">Import horizon file…</button>
+    </div>
+    @if (_import is { } imp)
+    {
+        var p = imp.Profile;
+        <div class="note-dim">
+            <b>@_importName</b> (@imp.Format): @p.Points.Count points, altitude @p.Points.Min(x => x.Alt).ToString("F2")° to @p.Points.Max(x => x.Alt).ToString("F2")°.
+            @if (imp.Site is { } s)
+            {
+                <span> For @(s.Name ?? "an unnamed site")@(s.LatitudeDeg is { } la && s.LongitudeDeg is { } lo ? $" at {la:F4}°, {lo:F4}°" : "")@(s.HeightM is { } h ? $", {h:F0} m" : "").</span>
+            }
+            <br />Source: @p.Source
+        </div>
+        @if (Distance(imp) is { } d && d > 200)
+        {
+            <div class="note err">This horizon is for a place @(d >= 2000 ? (d / 1000).ToString("F1") + " km" : d.ToString("F0") + " m") from @PlaceName. A skyline changes as you move; use it only if you mean to.</div>
+        }
+        @foreach (var w in imp.Warnings) { <div class="note">@w</div> }
+        <div class="row">
+            <button class="btn-astro primary" @onclick="UseImport">Use for @PlaceName</button>
+            <button class="btn-astro" @onclick="() => _import = null">Cancel</button>
+        </div>
+    }
+
+    <div class="note-dim" style="margin-top:10px">
+        <b>Export</b> @PlaceName's horizon: a Stellarium landscape (ZIP for Settings › Landscape › Add/remove landscapes, with
+        the site's coordinates) or a CSV of <code>az,alt</code> for skyscapeR:
+        <code>h &lt;- read.csv("file.csv"); hor &lt;- createHor(h$az, h$alt, alt.unc = 0.5, loc = c(@Lat, @Lon, @Height))</code>
+        (choose alt.unc yourself).
+    </div>
+    <div class="row">
+        <button class="btn-astro" @onclick='() => Export("stellarium")' disabled="@(Astronomy.Horizon == null || _busy)">Stellarium landscape</button>
+        <button class="btn-astro" @onclick='() => Export("skyscaper")' disabled="@(Astronomy.Horizon == null || _busy)">skyscapeR CSV</button>
+        @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+    </div>
+    @if (Astronomy.Horizon == null) { <div class="note-dim">No horizon saved for @PlaceName yet (a level horizon is not exported).</div> }
+    @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+</details>
+
+@code {
+    /// <summary>Called after an imported horizon was saved, so the card around shows it.</summary>
+    [Parameter] public EventCallback Saved { get; set; }
+
+    // Redraw when the site or its horizon changes (Use, the sky view's picker, a profile saved in the card): the page's
+    // own redraw does not reach this component, whose only parameter is an unchanged callback (QA 2026-12-18).
+    protected override void OnInitialized() => Places.Changed += OnPlacesChanged;
+    public void Dispose() => Places.Changed -= OnPlacesChanged;
+    private void OnPlacesChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private HorizonImport? _import;
+    private string? _importName, _message;
+    private bool _busy, _error;
+    private List<string>? _saved;
+
+    private string PlaceName => Astronomy.Location.Name is { Length: > 0 } n ? n : "this place";
+    private string Lat => Astronomy.Location.Latitude.ToString("0.######", CultureInfo.InvariantCulture);
+    private string Lon => Astronomy.Location.Longitude.ToString("0.######", CultureInfo.InvariantCulture);
+    private string Height => Astronomy.Location.AltitudeMeters.ToString("0.#", CultureInfo.InvariantCulture);
+
+    // Stellarium wants an IANA zone ("Europe/Dublin"); Windows names its zones otherwise.
+    private static string Iana(string id) => TimeZoneInfo.TryConvertWindowsIdToIanaId(id, out var iana) ? iana : id;
+
+    private double? Distance(HorizonImport imp) =>
+        imp.Site is { LatitudeDeg: { } la, LongitudeDeg: { } lo }
+            ? SavedSites.DistanceM(la, lo, Astronomy.Location.Latitude, Astronomy.Location.Longitude) : null;
+
+    private async Task Pick()
+    {
+        _message = null;
+        try
+        {
+            var picked = await FileTransfer.PickAsync("Horizon file (Stellarium ZIP, horizon.txt or HeyWhatsThat CSV)", HorizonFiles.MaxFileBytes);
+            if (picked is not { } f) return;
+            _busy = true;
+            StateHasChanged();
+            _import = await Task.Run(() => HorizonFiles.Read(f.Name, f.Bytes, DateTime.UtcNow));
+            _importName = f.Name;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException)
+        {
+            _import = null; _error = true; _message = "Not read: " + ex.Message;
+        }
+        catch (Exception ex) { _import = null; _error = true; _message = "Could not read the file: " + ex.Message; AppLog.Error("HorizonExchange.Pick", ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task UseImport()
+    {
+        if (_import is not { } imp) return;
+        // Measured sources already on the site's profile stay on top of the imported skyline.
+        IReadOnlyList<HorizonLayer> kept = Array.Empty<HorizonLayer>();
+        var profile = Astronomy.Horizon is { } current ? current.WithBase(imp.Profile, out kept) : imp.Profile;
+        string? aside = Places.SetHorizon(profile);
+        _import = null;
+        _error = false;
+        _message = $"Saved {imp.Profile.Points.Count} points for {PlaceName}." + HorizonSources.KeptText(kept) + (aside != null ? " " + aside : "");
+        await Saved.InvokeAsync();
+    }
+
+    private async Task Export(string kind)
+    {
+        if (Astronomy.Horizon is not { } p) return;
+        _busy = true;
+        _error = false;
+        try
+        {
+            var l = Astronomy.Location;
+            string name = PlaceName, slug = HorizonFiles.Slug(name);
+            var item = kind == "stellarium"
+                ? new FileTransfer.Item("horizon-" + slug, "zip", HorizonFiles.ToStellariumZip(p, name, l.Latitude, l.Longitude, l.AltitudeMeters, Iana(Astronomy.Zone.Id), slug))
+                : FileTransfer.Text("horizon-" + slug + "-skyscaper", "csv", HorizonFiles.ToSkyscapeRCsv(p));
+            _saved = await FileTransfer.ExportAsync($"Horizon of {name}", new[] { item });
+            _message = OperatingSystem.IsWindows() ? "Saved " + FileTransfer.Where(_saved) : $"Exported the horizon of {name}.";
+        }
+        catch (Exception ex) { _error = true; _message = "Could not export: " + ex.Message; AppLog.Error("HorizonExchange.Export", ex); }
+        finally { _busy = false; }
+    }
+}

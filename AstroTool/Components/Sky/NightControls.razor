@@ -1,0 +1,53 @@
+@using AstroTool.Services
+@implements IDisposable
+
+@* Night vision and the dimmer, shared by the sky view's night strip (◐) and Settings › Display. *@
+<label class="check"><input type="checkbox" checked="@NightVision.Enabled" @onchange="SetNight" /> Night vision (red screen, keeps your eyes dark-adapted)</label>
+<label class="slide night-slide" title="@Title">
+    Dimmer: <b>@ScreenDimmer.Describe(_level, ScreenDimmer.HasBacklight)</b>
+    <input type="range" min="0" max="1" step="@Step" value="@Inv(_level)" aria-label="Dimmer"
+           @oninput="Slide" />
+</label>
+
+@code {
+    /// <summary>After either changed (the sky view's ◐ button shows whether one is on).</summary>
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    private double _level = ScreenDimmer.Level;
+    private static readonly string Step = ScreenDimmer.Step.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string Title => ScreenDimmer.HasBacklight
+        ? "Darker than the phone's own slider allows. The first step puts the backlight at its lowest (never brighter than the phone's own setting); further steps lay a black veil over the screen. Leaving the app gives the phone its own brightness back."
+        : "Lays a black veil over the window, to dim it below the screen's own brightness.";
+
+    protected override void OnInitialized()
+    {
+        NightVision.Changed += OnChanged;
+        ScreenDimmer.Changed += OnChanged;
+    }
+
+    private void OnChanged() => InvokeAsync(() => { _level = ScreenDimmer.Level; StateHasChanged(); });
+
+    /// <summary>The screen follows the finger: the level has only 21 steps, each saved once (Set ignores repeats).</summary>
+    private Task Slide(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return Task.CompletedTask;
+        bool was = ScreenDimmer.On;
+        _level = v;
+        ScreenDimmer.Set(v);
+        return was != ScreenDimmer.On ? OnChange.InvokeAsync() : Task.CompletedTask;
+    }
+
+    private Task SetNight(ChangeEventArgs e)
+    {
+        NightVision.Set((bool)e.Value!);
+        return OnChange.InvokeAsync();
+    }
+
+    private static string Inv(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    public void Dispose()
+    {
+        NightVision.Changed -= OnChanged;
+        ScreenDimmer.Changed -= OnChanged;
+    }
+}

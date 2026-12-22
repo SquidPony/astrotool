@@ -1,12 +1,16 @@
 name: Build and Test
 
+# Manual-only since 2026-12-03 (owner: no automatic CI after an unexpected Actions bill).
+# Former triggers, to restore if wanted:
+#   on:
+#     push:
+#       branches: [ main ]
+#     pull_request:
+#       branches: [ main ]
+#     release:
+#       types: [ created, published ]
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  release:
-    types: [ created, published ]
+  workflow_dispatch:
 
 env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"

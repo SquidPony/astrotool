@@ -1,0 +1,361 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+
+@* Set the time directly (any era), jump to an upcoming event, or animate a range. Times are on the observer's clock. *@
+<div class="panel time-panel">
+    <div class="panel-head">
+        <span>Time</span>
+        <button class="sheet-btn" @onclick="() => OnClose.InvokeAsync()">✕</button>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Date and time (@_zoneLabel)</label>
+        <DateFields @bind-Value="_when" />
+        <div class="row">
+            <select class="astro-input" value="@Astronomy.Calendar" @onchange="SetCalendar" aria-label="Calendar">
+                <option value="@CalendarKind.Auto">Julian before 1582, then Gregorian</option>
+                <option value="@CalendarKind.Gregorian">Proleptic Gregorian</option>
+                <option value="@CalendarKind.Julian">Julian</option>
+            </select>
+            <button class="btn-astro primary" @onclick="GoTo">Go</button>
+        </div>
+        @* The Sun's longitude: Julian month names drift against the seasons in deep time (the June solstice of 2000 BCE
+           fell on 10 July, Julian), λ☉ does not. *@
+        <div class="note-dim sun-lon" title="The Sun's apparent ecliptic longitude: 0° March equinox, 90° June solstice, 180° September equinox, 270° December solstice">@SunLine</div>
+        <DateNotice Year="_when.Year" />
+        <div class="chips">
+            <button class="chip" @onclick="Now">Now</button>
+            <button class="chip" @onclick="Tonight">Tonight 21:00</button>
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Step by</label>
+        <div class="row step-row">
+            <button class="btn-astro" title="Back one step" aria-label="Back one step" disabled="@_busy" @onclick="() => DoStep(-1)">◀</button>
+            <select class="astro-input" @bind="_step" aria-label="Step">
+                <option value="@TimeStep.SolarDay">Day (24 h)</option>
+                <option value="@TimeStep.SiderealDay">Sidereal day: stars return</option>
+                <option value="@TimeStep.SamePhase">Lunar month: same phase</option>
+                <option value="@TimeStep.SynodicMonthMean">Mean synodic month (29.53 d)</option>
+                <option value="@TimeStep.TropicalYear">Tropical year: same λ☉</option>
+            </select>
+            <button class="btn-astro" title="Forward one step" aria-label="Forward one step" disabled="@_busy" @onclick="() => DoStep(1)">▶</button>
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Previous / next</label>
+        <div class="row step-row">
+            <button class="btn-astro" title="Previous" aria-label="Previous" disabled="@_busy" @onclick="() => DoJump(false)">◀</button>
+            <select class="astro-input" @bind="_target" aria-label="Event">
+                <optgroup label="Moon">
+                    <option value="new">New Moon</option>
+                    <option value="full">Full Moon</option>
+                    <option value="major">Major lunar standstill</option>
+                    <option value="minor">Minor lunar standstill</option>
+                </optgroup>
+                <optgroup label="Sun (by its longitude λ☉)">
+                    <option value="sol">Either solstice</option>
+                    <option value="jun">June solstice (90°)</option>
+                    <option value="dec">December solstice (270°)</option>
+                    <option value="eqx">Either equinox</option>
+                    <option value="mar">March equinox (0°)</option>
+                    <option value="sep">September equinox (180°)</option>
+                    <option value="xq">Any cross-quarter (45°, 135°…)</option>
+                    <option value="xq45">Cross-quarter 45°</option>
+                    <option value="xq135">Cross-quarter 135°</option>
+                    <option value="xq225">Cross-quarter 225°</option>
+                    <option value="xq315">Cross-quarter 315°</option>
+                </optgroup>
+                @if (_selectedName != null)
+                {
+                    <optgroup label="@_selectedName">
+                        <option value="rise">@_selectedName: rising</option>
+                        @if (_selectedStar != null)
+                        {
+                            <option value="heliacal">@_selectedName: heliacal rising</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+            <button class="btn-astro" title="Next" aria-label="Next" disabled="@_busy" @onclick="() => DoJump(true)">▶</button>
+        </div>
+        @if (TargetLongitude(_target) is not null)
+        {
+            <div class="row year-row">
+                <span class="to">in year</span>
+                <input class="astro-input" type="number" min="1" max="9999" @bind="_seasonYear" aria-label="Year" />
+                <select class="astro-input" @bind="_seasonBce" aria-label="Era">
+                    <option value="@false">CE</option>
+                    <option value="@true">BCE</option>
+                </select>
+                <button class="btn-astro primary" disabled="@_busy" @onclick="GoSeasonOfYear">Go</button>
+            </div>
+        }
+        @if (_busy)
+        {
+            <div class="note-dim">Searching…</div>
+        }
+        else if (_note.Length > 0)
+        {
+            <div class="note-dim">@_note</div>
+        }
+    </div>
+
+    <div class="panel-section">
+        <div class="note-dim">@_deltaT</div>
+        <div class="note-dim"><a href="tools#clocks">Sundial, sidereal and historical time here ›</a></div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Coming up</label>
+        <div class="chips">
+            @foreach (var e in _jumps)
+            {
+                <button class="chip" @onclick="() => Jump(e.Time)">@e.Title <small>@TimeText.When(e.Time, Astronomy.Now, Astronomy.Clock)</small></button>
+            }
+        </div>
+    </div>
+
+    <div class="panel-section">
+        <label class="field-label">Animate a range</label>
+        <DateFields @bind-Value="_from" />
+        <div class="row"><span class="to">to</span></div>
+        <DateFields @bind-Value="_to" />
+        <DateNotice Year="RangeYear" />
+        <div class="row">
+            <select class="astro-input" @bind="_rateIndex">
+                @for (int i = 1; i < TimeBar.Rates.Length; i++)
+                {
+                    <option value="@i">@TimeText.DescribeRate(TimeBar.Rates[i])</option>
+                }
+            </select>
+            <label class="check"><input type="checkbox" @bind="_loop" /> Loop</label>
+            @if (Astronomy.Range != null)
+            {
+                <button class="btn-astro active" @onclick="StopRange">Stop</button>
+            }
+            else
+            {
+                <button class="btn-astro primary" @onclick="PlayRange">Play</button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private CalendarDate _when, _from, _to;
+    private int _rateIndex = 3;
+    private bool _loop = true;
+    private string _zoneLabel = "", _deltaT = "";
+    private List<SkyEvent> _jumps = new();
+
+    // Steps and jumps (TimeJumps). The target is a key: the Moon's and Sun's events, and the selected object's risings.
+    private TimeStep _step = TimeStep.SolarDay;
+    private string _target = "jun";
+    private int _seasonYear = 2000;
+    private bool _seasonBce;
+    private bool _busy;
+    private string _note = "";
+    private string? _selectedId, _selectedName;
+    private CatalogStar? _selectedStar;
+    // The exact instant behind the fields (they drop the seconds): steps start from it until the fields are edited,
+    // so repeated sidereal-day steps do not lose the 4 seconds a day the fields cannot show.
+    private SkyTime _exact;
+    private CalendarDate _whenAtLoad;
+    private SkyTime From() => _when == _whenAtLoad ? _exact : ToSky(_when);
+
+    protected override void OnInitialized()
+    {
+        Load();
+        _seasonBce = _when.Year <= 0;
+        _seasonYear = _seasonBce ? 1 - _when.Year : _when.Year;
+        // The object selected in the sky view, if any: its risings can be stepped through.
+        _selectedId = Home.Current?.SelectedId;
+        if (_selectedId != null && Astronomy.Describe(_selectedId) is { } info)
+        {
+            _selectedName = info.Name;
+            _selectedStar = SkyCatalog.Star(_selectedId);
+        }
+    }
+
+    /// <summary>"Sun λ☉ 109.62°, 19.6° after the June solstice" for the date in the fields.</summary>
+    private string SunLine
+    {
+        get
+        {
+            double lon = TimeJumps.SunLongitude(ToSky(_when));
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Sun λ☉ {lon:0.00}°, {TimeJumps.SeasonText(lon)}");
+        }
+    }
+
+    /// <summary>The Sun's longitude for a target that names one point of the year, else null.</summary>
+    private static double? TargetLongitude(string key) => key switch
+    {
+        "mar" => 0, "jun" => 90, "sep" => 180, "dec" => 270,
+        "xq45" => 45, "xq135" => 135, "xq225" => 225, "xq315" => 315,
+        _ => null,
+    };
+
+    private string TargetLabel(string key) => key switch
+    {
+        "new" => "New Moon", "full" => "Full Moon", "major" => "Major standstill", "minor" => "Minor standstill",
+        "sol" => "Solstice", "jun" => "June solstice", "dec" => "December solstice",
+        "eqx" => "Equinox", "mar" => "March equinox", "sep" => "September equinox",
+        "xq" => "Cross-quarter", "xq45" => "Cross-quarter 45°", "xq135" => "Cross-quarter 135°",
+        "xq225" => "Cross-quarter 225°", "xq315" => "Cross-quarter 315°",
+        "rise" => $"{_selectedName} rises", "heliacal" => $"Heliacal rising of {_selectedName}",
+        _ => key,
+    };
+
+    private string At(SkyTime t)
+    {
+        var d = Astronomy.Clock.Local(t);
+        return $"{TimeText.DateLine(d)}{(d.Calendar == CalendarKind.Julian && d.Year < 1700 ? " (Julian)" : "")} {TimeText.Clock(d)}";
+    }
+
+    private static string Deg(double x) => (x < 0 ? "−" : "+") + Math.Abs(x).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "°";
+
+    private void Load()
+    {
+        var clock = Astronomy.Clock;
+        var now = Astronomy.Now;
+        _zoneLabel = clock.Offset(now).Label;
+        _when = clock.Local(now) with { Second = 0 };
+        _exact = now;
+        _whenAtLoad = _when;
+        _from = _when with { Hour = 18, Minute = 0 };
+        _to = clock.Local(clock.FromLocal(_from).AddHours(12));
+        double dt = AstroCalendar.DeltaTSeconds(now.Ut), sigma = DeltaT.CautiousSigmaSeconds(now.Ut);
+        string model = DeltaT.ShortName(DeltaT.Current);
+        _deltaT = sigma >= 60
+            ? $"ΔT = {dt / 3600:F2} h ± {DateReliability.Span(sigma)} ({model}). The clock times of eclipses and Moon phases are uncertain by that much; positions among the stars are not."
+            : $"ΔT = {dt:F1} s ± {DateReliability.Span(sigma)} ({model})";
+        var wanted = new[] { SkyEventKind.Rise, SkyEventKind.Set, SkyEventKind.Culmination, SkyEventKind.NewMoon,
+            SkyEventKind.FirstQuarter, SkyEventKind.FullMoon, SkyEventKind.LastQuarter, SkyEventKind.AstronomicalDusk };
+        _jumps = Astronomy.GetUpcomingEvents(30)
+            .Where(e => e.Time > now && wanted.Contains(e.Kind) && e.Category is not SkyEventCategory.Planet)
+            .GroupBy(e => (e.Kind, e.BodyId)).Select(g => g.First())
+            .OrderBy(e => e.Time).Take(10).ToList();
+    }
+
+    /// <summary>The end of the range that is further from the present: the one a date warning is about.</summary>
+    private int RangeYear => Math.Abs(_from.Year - 2000) > Math.Abs(_to.Year - 2000) ? _from.Year : _to.Year;
+
+    private SkyTime ToSky(CalendarDate local) => Astronomy.Clock.FromLocal(local with { Calendar = Astronomy.Calendar });
+
+    private void SetCalendar(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<CalendarKind>(e.Value?.ToString(), out var k)) { Astronomy.Calendar = k; Load(); }
+    }
+
+    private Task GoTo() { Astronomy.StopRange(); Astronomy.SetSimulatedTime(ToSky(_when)); return OnClose.InvokeAsync(); }
+    private Task Now() { Astronomy.StopRange(); Astronomy.GoLive(); return OnClose.InvokeAsync(); }
+    /// <summary>Move the sky to <paramref name="t"/>, paused there, and keep the panel open so the next press steps on from there.</summary>
+    private void MoveTo(SkyTime t) { Astronomy.StopRange(); Astronomy.SetRate(0); Astronomy.SetSimulatedTime(t); Load(); }
+
+    private async Task Busy(Func<Task> work)
+    {
+        if (_busy) return;
+        _busy = true;
+        StateHasChanged();
+        try { await work(); }
+        catch (Exception ex) { _note = "Not found: " + ex.Message; AppLog.Error("TimeSheet", ex); }
+        finally { _busy = false; }
+    }
+
+    private Task DoStep(int dir) => Busy(async () =>
+    {
+        var from = From();
+        var step = _step;
+        var t = await Task.Run(() => TimeJumps.Step(from, step, dir));
+        _note = step switch
+        {
+            TimeStep.SamePhase => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Same phase, {Math.Abs(t - from):0.000} days {(dir > 0 ? "later" : "earlier")}"),
+            TimeStep.TropicalYear => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Same λ☉, {Math.Abs(t - from):0.0000} days {(dir > 0 ? "later" : "earlier")}"),
+            TimeStep.SiderealDay => "23 h 56 min 4.1 s of UT: the stars stand where they stood",
+            _ => "",
+        };
+        MoveTo(t);
+    });
+
+    private Task DoJump(bool forward) => Busy(async () =>
+    {
+        var from = From();
+        var where = Astronomy.Where;
+        string key = _target, label = TargetLabel(key);
+        switch (key)
+        {
+            case "major" or "minor":
+            {
+                var r = await Task.Run(() => TimeJumps.Standstill(key == "major", from, where, forward));
+                _note = $"{label}: the Moon's northern extreme {Deg(r.North.DeclinationDeg)} ({At(r.North.Time)}"
+                    + (r.North.RiseAzimuthDeg is { } na ? $", rises at azimuth {na:0.0}°" : "") + $"), southern {Deg(r.South.DeclinationDeg)} ({At(r.South.Time)}"
+                    + (r.South.RiseAzimuthDeg is { } sa ? $", rises at azimuth {sa:0.0}°" : "") + "). Geocentric declinations; azimuths on a level horizon.";
+                MoveTo(r.North.Time);
+                return;
+            }
+            case "rise":
+            {
+                var id = _selectedId!;
+                var t = await Task.Run(() => TimeJumps.Rising(id, from, where, forward));
+                if (t is { } rt) { _note = $"{label} (level horizon, standard refraction)"; MoveTo(rt); }
+                else _note = $"{_selectedName} does not rise here within two days {(forward ? "after" : "before")} this time.";
+                return;
+            }
+            case "heliacal":
+            {
+                var star = _selectedStar!;
+                var t = await Task.Run(() => TimeJumps.HeliacalRising(star, from, where, forward));
+                if (t is { } ht)
+                {
+                    _note = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                        $"{label}: arcus visionis {Heliacal.DefaultArcusVisionis(star.VMag):0.0}° (classical rule, level horizon). The Tools page has the physical model.");
+                    MoveTo(ht);
+                }
+                else _note = $"{_selectedName} has no heliacal rising here in that year.";
+                return;
+            }
+        }
+        SkyTime hit;
+        if (TargetLongitude(key) is { } lon) hit = await Task.Run(() => TimeJumps.SunAtLongitude(lon, from, forward));
+        else
+        {
+            var target = key switch
+            {
+                "new" => TimeTarget.NewMoon, "full" => TimeTarget.FullMoon, "sol" => TimeTarget.Solstice,
+                "eqx" => TimeTarget.Equinox, _ => TimeTarget.CrossQuarter,
+            };
+            hit = await Task.Run(() => TimeJumps.Jump(target, from, forward));
+        }
+        _note = key is "new" or "full" ? label : $"{label}: λ☉ {TimeJumps.SunLongitude(hit):0.00}°";
+        MoveTo(hit);
+    });
+
+    /// <summary>"Go to the June solstice (or another point of the year) of year X" on the panel's calendar and clock.</summary>
+    private Task GoSeasonOfYear() => Busy(async () =>
+    {
+        if (TargetLongitude(_target) is not { } lon) return;
+        int year = Math.Clamp(_seasonYear, 1, 9999);
+        int astro = _seasonBce ? 1 - year : year;
+        var clock = Astronomy.Clock;
+        var (t, inYear) = await Task.Run(() => TimeJumps.SunLongitudeInYear(astro, lon, clock));
+        string yearText = AstroCalendar.YearText(astro);
+        _note = inYear
+            ? $"{TargetLabel(_target)} of {yearText}"
+            : $"No {TargetLabel(_target)} falls inside {yearText} on this calendar; the nearest is shown.";
+        MoveTo(t);
+    });
+    private Task Tonight() { _when = _when with { Hour = 21, Minute = 0 }; return GoTo(); }
+    private Task Jump(SkyTime t) { Astronomy.StopRange(); Astronomy.SetSimulatedTime(t); return OnClose.InvokeAsync(); }
+
+    private Task PlayRange()
+    {
+        Astronomy.PlayRange(ToSky(_from), ToSky(_to), TimeBar.Rates[_rateIndex], _loop);
+        return OnClose.InvokeAsync();
+    }
+    private void StopRange() { Astronomy.StopRange(); Astronomy.SetRate(0); }
+}

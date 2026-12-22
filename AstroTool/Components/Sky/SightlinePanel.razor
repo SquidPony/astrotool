@@ -1,0 +1,635 @@
+@using AstroTool.Core.Sky
+@inject AstronomyService Astronomy
+@inject AstroTool.Services.LocationService Places
+@inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.SensorService Sensors
+@implements IDisposable
+
+@* Reduce a measured sightline (azimuth + apparent horizon altitude) to declination and list matching targets. *@
+<div class="panel sight-panel">
+    <div class="panel-head">
+        <span>Sightline</span>
+        <button class="sheet-btn" @onclick="() => OnClose.InvokeAsync()">✕</button>
+    </div>
+    @if (Places.IsGuest)
+    {
+        <div class="note sight-guest">Visiting @(Astronomy.Location.Name ?? "another place"), not your own site: results and typed
+            measurements are for this place; phone readings wait until you go back. <button class="btn-astro" @onclick="ReturnHome">↩ @(Places.Home?.Name ?? "My site")</button></div>
+    }
+    <div class="grid2">
+        <label title="The azimuth as read, against the north chosen below (true unless you change it)">Azimuth (° @NorthShort(North))<input class="astro-input" type="number" step="0.1" @bind="Az" @bind:after="Compute" /></label>
+        <label>± azimuth<input class="astro-input" type="number" step="0.1" min="0" @bind="AzErr" @bind:after="Compute" /></label>
+        <label>Horizon altitude (° apparent)<input class="astro-input" type="number" step="0.1" @bind="Alt" @bind:after="Compute" /></label>
+        <label>± altitude<input class="astro-input" type="number" step="0.1" min="0" @bind="AltErr" @bind:after="Compute" /></label>
+        <label title="Air pressure at the site (not reduced to sea level). Blank: 1010 hPa, the refraction formula's standard. Refraction scales with it.">Pressure (hPa)<input class="astro-input" type="number" step="5" min="300" max="1100" placeholder="1010" @bind="Pressure" @bind:after="Compute" /></label>
+        <label title="Air temperature. Blank: 10 °C, the refraction formula's standard. Colder air refracts more.">Temperature (°C)<input class="astro-input" type="number" step="1" min="-60" max="60" placeholder="10" @bind="Temperature" @bind:after="Compute" /></label>
+        <label title="How this azimuth was measured; saved with the sightline for the methods paragraph (Tools › Field log). Remembered for the next one.">Measured with
+            <select class="astro-input" @bind="Kind" @bind:after="KindChanged">
+                <option value="@SightlineMethods.Instrument">@SightlineMethods.Label(SightlineMethods.Instrument)</option>
+                <option value="@SightlineMethods.Map">@SightlineMethods.Label(SightlineMethods.Map)</option>
+                @* Only with the points (From two points… › Use these): a two-points kind without them would misstate the method (review 2 #4). *@
+                @if (Kind == SightlineMethods.TwoPoints)
+                {
+                    <option value="@SightlineMethods.TwoPoints">@SightlineMethods.Label(SightlineMethods.TwoPoints)</option>
+                }
+                <option value="@SightlineMethods.Other">@SightlineMethods.Label(SightlineMethods.Other)</option>
+            </select></label>
+        <label title="The compass, theodolite or total station; for a map or imagery its source and date. Remembered for the next one.">Instrument, or map and date
+            <input class="astro-input" @bind="Instrument" @bind:after="Remember" placeholder="not recorded" /></label>
+        <label title="The north the azimuth was read against. Magnetic and grid azimuths are turned to true here and the value as read is kept with the sightline. Remembered for the next one.">North
+            <select class="astro-input" @bind="North" @bind:after="NorthChanged">
+                @foreach (var t in NorthTypes.All)
+                {
+                    <option value="@t">@NorthTypes.Label(t)</option>
+                }
+            </select></label>
+        @if (North == NorthTypes.Magnetic)
+        {
+            <label title="Date of the compass reading (or of the survey whose plan shows magnetic north): the declination changes by degrees over a century.">Date of the reading
+                <input class="astro-input" type="date" @bind="ReadingDate" @bind:after="RememberNorth" /></label>
+            <label title="IGRF-14: the international model, 1900–2030, at this site for that date. Or the declination the survey itself states (east positive), which is better when the plan gives it.">Declination from
+                <select class="astro-input" @bind="DeclSource" @bind:after="RememberNorth">
+                    <option value="igrf">IGRF model for that date</option>
+                    <option value="stated">as stated for the survey</option>
+                </select></label>
+            @if (DeclSource == "stated")
+            {
+                <label title="Magnetic declination, degrees east positive (13° W = −13)">Declination (° east +)<input class="astro-input" type="number" step="0.1" @bind="StatedDecl" @bind:after="RememberNorth" /></label>
+                <label>± declination<input class="astro-input" type="number" step="0.1" min="0" @bind="StatedDeclErr" @bind:after="RememberNorth" /></label>
+            }
+        }
+        else if (North == NorthTypes.Utm)
+        {
+            <label title="The plan's UTM zone. Blank: the zone of the site's position.">UTM zone<input class="astro-input" type="number" step="1" min="1" max="60" placeholder="@TransverseMercator.UtmZone(Astronomy.Where.LatitudeDeg, Astronomy.Where.LongitudeDeg)" @bind="UtmZone" @bind:after="RememberNorth" /></label>
+        }
+    </div>
+    @if (_north is { } nc && (nc.Reference != null || !nc.Ok))
+    {
+        @if (!nc.Ok)
+        {
+            <div class="note sight-guest">@NorthTypes.Label(North): @nc.Error.</div>
+        }
+        else
+        {
+            <div class="note-dim" title="True azimuth = azimuth as read + correction. The ± used below is the reading's and the correction's, added in quadrature.">
+                <b>True azimuth @TrueAz.ToString("F2", Inv)° ± @TrueAzErr.ToString("0.0##", Inv)°</b> · @NorthTypes.Describe(nc.Reference!)</div>
+            @if (nc.Warning is { } w)
+            {
+                <div class="note-dim">⚠ @w</div>
+            }
+        }
+    }
+    <div class="row">
+        <button class="btn-astro" title="@(Live ? "The phone's reading now (compass or gyro heading, with its live ±): saved as a phone reading while these values are unchanged" : "The chart's view centre, panned by hand: saved as \"view centre, not a measurement\" unless you type a reading")" @onclick="UseView">Use view centre</button>
+        @if (Astronomy.Horizon is { } hp)
+        {
+            <button class="btn-astro" title="The saved profile's altitude at this azimuth and, where its source states one, its ±; they follow the azimuth until you type an altitude or ±" @onclick="() => UseHorizon(hp)">Horizon altitude here</button>
+        }
+        <button class="btn-astro" @onclick="() => OnShow.InvokeAsync((TrueAz, Alt))">Look there</button>
+        @if (CanGuide)
+        {
+            <button class="btn-astro" title="Live sky: say which way to turn to this azimuth and altitude, and buzz when the crosshair is on it" @onclick="() => OnGuide.InvokeAsync((TrueAz, Alt))">Guide me there</button>
+        }
+        <button class="btn-astro" @onclick="Save">Save to log</button>
+        <button class="btn-astro" title="Theodolite, total station or sighting compass: orient the horizontal circle by Sun sights and get true azimuths of the targets" @onclick="() => _instrumentOpen = !_instrumentOpen">@(_instrumentOpen ? "Close instrument readings" : "Reduce instrument readings…")</button>
+        <button class="btn-astro" title="The azimuth (and, with heights, the altitude) from the observer's point to the foresight's: two GNSS fixes, saved sites or typed coordinates, with the ± from their accuracies" @onclick="() => _pointsOpen = !_pointsOpen">@(_pointsOpen ? "Close two points" : "From two points…")</button>
+        @if (Astronomy.Where.HeightM > 150)
+        {
+            <button class="btn-astro" title="Standard-atmosphere pressure at the site's height (@Astronomy.Where.HeightM.ToString("F0") m)" @onclick="UseSitePressure">Pressure for site height</button>
+        }
+    </div>
+    @if (FromView && _viewNote != null)
+    {
+        <div class="note-dim">@_viewNote</div>
+    }
+    @if (SkylineHere() is { } skyline)
+    {
+        <div class="note-dim" title="The source in force at this azimuth (Settings › Horizon sources)">@skyline</div>
+    }
+    @if (_saved != null) { <div class="note">@_saved</div> }
+    @if (_instrumentOpen)
+    {
+        <InstrumentReductionCard Instrument="@Instrument" OnSaved="InstrumentSaved" OnUse="UseInstrumentTarget" />
+    }
+    @if (_pointsOpen)
+    {
+        <TwoPointsCard OnUse="UsePoints" />
+    }
+    @if (PairInUse && _pair is { } pr)
+    {
+        <div class="note-dim">From two points, @pr.DistanceM.ToString("0.#", Inv) m apart: saved as “@SightlineMethods.Label(SightlineMethods.TwoPoints)” with both positions while the azimuth and its ± are left as filled@(_pairAlt is null ? "" : AltFromPair ? "; the altitude is from the heights" : "; the altitude was typed over").</div>
+    }
+    @if (_result != null)
+    {
+        <div class="sight-result">
+            <div class="big">δ = @Signed(_result.DeclinationDeg)°</div>
+            <div class="note-dim">Declination of the horizon point itself (a star there). Range @Signed(_result.MinDeg)° to @Signed(_result.MaxDeg)° ·
+                true altitude @_result.TrueAltitudeDeg.ToString("F2")° after @((_result.RefractionDeg * 60).ToString("F1"))′ of refraction
+                (Bennett, @_result.PressureHPa.ToString("F0") hPa, @_result.TemperatureC.ToString("F0").Replace("-", "−") °C) ·
+                latitude @Astronomy.Location.Latitude.ToString("F3")° · epoch @AstroCalendar.YearText(AstroCalendar.FromUtDays(Astronomy.Now.Ut).Year) (mean obliquity @Archaeo.MeanObliquity(Astronomy.Now).ToString("F3")°)</div>
+            <div class="sheet-row" title="Declination of the Sun's centre when its upper limb (first or last gleam), its centre, or its lower limb (whole disc standing on the horizon) is on this point. Semi-diameter 16.0′, parallax 8.8″.">
+                <span class="k">Sun here <small>(upper limb · centre · lower limb)</small></span>
+                <span class="v">@Signed(_result.Sun.UpperLimbDeg)° · @Signed(_result.Sun.CentreDeg)° · @Signed(_result.Sun.LowerLimbDeg)°</span>
+            </div>
+            <div class="sheet-row" title="Geocentric declination of the Moon's centre when its upper limb, centre or lower limb is on this point: corrected for the mean parallax 57.0′ × cos(altitude), semi-diameter 15.5′. The parallax of a given night runs 54′ to 61′ (±0.06°).">
+                <span class="k">Moon here <small>(upper limb · centre · lower limb)</small></span>
+                <span class="v">@Signed(_result.Moon.UpperLimbDeg)° · @Signed(_result.Moon.CentreDeg)° · @Signed(_result.Moon.LowerLimbDeg)°</span>
+            </div>
+            <div class="which-days">
+                @if (!_daysOpen)
+                {
+                    <button class="btn-astro" title="The dates in a year when the Sun rises or sets at this declination, and whether the Moon can" @onclick="OpenDays">Which days? ›</button>
+                }
+                else
+                {
+                    <div class="row">
+                        <span class="field-label">Which days?</span>
+                        <input class="astro-input" type="number" step="1" aria-label="Year (astronomical: 0 = 1 BCE, −1 = 2 BCE)" title="Year (astronomical numbering: 0 = 1 BCE, −1 = 2 BCE)" @bind="_year" @bind:after="FindDays" />
+                        <select class="astro-input" aria-label="Part of the disc on the skyline" value="@_limb" @onchange="e => { _limb = (string)e.Value!; FindDays(); }">
+                            <option value="upper">upper limb (first or last gleam)</option>
+                            <option value="centre">centre</option>
+                            <option value="lower">lower limb (disc on the skyline)</option>
+                        </select>
+                    </div>
+                    @DaysView()
+                }
+            </div>
+            @if (!_landmarkOpen)
+            {
+                <div class="which-days">
+                    <button class="btn-astro" title="The dates and local times in a year (or, for the Moon, a run of years) when the Sun or Moon rises or sets on this point, with the ± and ΔT ranges" @onclick="() => _landmarkOpen = true">When does the Sun/Moon sit here? ›</button>
+                </div>
+            }
+            else
+            {
+                <LandmarkDatesCard Embedded="true" Az="@TrueAz" AzErr="@TrueAzErr" Alt="@Alt" AltErr="@Math.Abs(AltErr)" Pressure="@Pressure" Temperature="@Temperature" />
+            }
+            <div class="which-days">
+                @if (!_stepsOpen)
+                {
+                    <button class="btn-astro" title="How δ changes if the observer stood a few metres to the side of, or along, the line to a near foresight" @onclick="() => _stepsOpen = true">A few steps away? ›</button>
+                }
+                else
+                {
+                    <div class="row">
+                        <span class="field-label">A few steps away?</span>
+                        <input class="astro-input" type="number" step="1" min="0" placeholder="D (m)" aria-label="Distance to the foresight (m)" title="Horizontal distance from the observer to the foresight, metres (filled by “From two points”)" @bind="_stepD" />
+                        <input class="astro-input" type="number" step="0.5" min="0" aria-label="First step (m)" title="First step, metres" @bind="_step1" />
+                        <input class="astro-input" type="number" step="0.5" min="0" aria-label="Second step (m)" title="Second step, metres" @bind="_step2" />
+                    </div>
+                    @StepsView()
+                }
+            </div>
+            @if (_result.Matches.Count == 0)
+            {
+                <div class="note-dim">No solstice, equinox, cross-quarter, standstill or bright named star in this range.</div>
+            }
+            @foreach (var m in _result.Matches.Take(12))
+            {
+                <div class="sheet-row" title="@m.Detail"><span class="k">@m.Name <small>(@m.Kind)</small></span><span class="v">@Signed(m.DeclinationDeg)° (@Signed(m.OffsetDeg)°)</span></div>
+                @if (m.Detail.Length > 0)
+                {
+                    <div class="note-dim">target minus sightline: centre @Signed(m.OffsetDeg)°, @m.Detail</div>
+                }
+            }
+            <div class="note-dim">Targets are listed at their own geocentric declination of date; the bracket is target minus sightline, where the
+                sightline is the Sun-centre value for solar targets, the Moon-centre value (parallax-corrected) for lunar ones and δ for stars.
+                Lunar standstill limits are the mean ε ± i; the monthly extremes swing ±0.15° about them. Cross-quarter days are the Sun at
+                ecliptic longitude 45°, 135°, 225°, 315° (the Tools page also gives them by time). Azimuth is true (from north through east);
+                altitude is the apparent altitude of the skyline. Refraction near the horizon varies by about ±0.15° from day to day.</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public double ViewAz { get; set; }
+    [Parameter] public double ViewAlt { get; set; }
+    /// <summary>True when the sky view is the live sky (the phone's sensors drive it).</summary>
+    [Parameter] public bool Live { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(double Az, double Alt)> OnShow { get; set; }
+    /// <summary>The live sky can run here: offer "Guide me there" (the on-target cue to this azimuth and altitude).</summary>
+    [Parameter] public bool CanGuide { get; set; }
+    [Parameter] public EventCallback<(double Az, double Alt)> OnGuide { get; set; }
+
+    private double Az = 90, Alt = 0.5, AzErr = 0.5, AltErr = 0.2;
+    private double? Pressure, Temperature;
+    private SightlineResult? _result;
+    private string? _saved;
+
+    // How typed readings are measured, remembered between sightlines (she often takes many with one instrument).
+    private string Kind = RememberedKind();
+    private string? Instrument = Preferences.Default.Get<string?>("sightline.instrument", null);
+
+    // Two points is never the remembered kind (review 2 #4): it holds only for the sightline its points were used for.
+    // An earlier version could remember it; that reads as an instrument.
+    private static string RememberedKind() => SightlineMethods.RememberableKind(Preferences.Default.Get("sightline.methodKind", SightlineMethods.Instrument));
+
+    // Another kind picked by hand: the two points no longer describe this reading.
+    private void KindChanged()
+    {
+        if (Kind != SightlineMethods.TwoPoints) _pair = null;
+        Remember();
+    }
+
+    private void Remember()
+    {
+        if (Kind != SightlineMethods.TwoPoints) Preferences.Default.Set("sightline.methodKind", Kind);
+        if (string.IsNullOrWhiteSpace(Instrument)) Preferences.Default.Remove("sightline.instrument");
+        else Preferences.Default.Set("sightline.instrument", Instrument.Trim());
+    }
+
+    private void Save()
+    {
+        if (_north is { Ok: false } bad) { _saved = "Not saved: " + bad.Error + "."; return; }
+        string note = Pressure is null && Temperature is null ? ""
+            : $"refraction for {(Pressure ?? Archaeo.StandardPressureHPa):F0} hPa, {(Temperature ?? Archaeo.StandardTemperatureC):F0} C";
+        // A horizon altitude still linked to the profile: say where it came from (the profile at the TRUE azimuth).
+        if (_linked && Alt == _linkedAlt && AltErr == _linkedErr && Astronomy.Horizon is { } hz)
+            note = (note.Length > 0 ? note + "; " : "") + HorizonSources.FromProfileNote + ": " + (hz.At(TrueAz).Source ?? "source not recorded");
+        // Copied from the view centre and not typed over: say what it really is (review 2026-12-18 #9).
+        bool fromView = FromView;
+        var method = fromView ? _viewMethod!
+            : AstroTool.Services.SightlineMethodCapture.Typed(Kind, Instrument, Astronomy) with
+            {
+                North = _north?.Reference,
+                // From two points and not typed over: the points go with it (the altitude only if it is still theirs).
+                PointPair = PairInUse && Kind == SightlineMethods.TwoPoints ? _pair! with { AltitudeFromHeights = AltFromPair } : null,
+            };
+        bool phone = fromView && SightlineMethods.IsPhone(method.Kind);
+        // A phone reading is for where she stands: not while another place is shown (review 3 #1).
+        if (phone && Places.PhoneReadingRefusal("Not saved") is { } no) { _saved = no; return; }
+        string source = !fromView ? "manual" : phone ? _viewSource! : "sky chart view centre";
+        var when = phone ? _viewTime : Astronomy.Now; // a phone reading: the real time it was read, whatever the clock shows
+        var m = Measurements.Reduce(when, Astronomy.Where, Astronomy.Location.Name ?? "", TrueAz, Alt, TrueAzErr, Math.Abs(AltErr), source, note, Pressure, Temperature, method);
+        Log.Add(m);
+        string asRead = _north?.Reference is { } n ? $" (read {n.OriginalAzimuthDeg:F2}° against {NorthTypes.Label(n.Type).ToLowerInvariant()})" : "";
+        _saved = $"Saved: az {TrueAz:F2}° true{asRead}, alt {Alt:F2}° → δ {m.DeclinationDeg:+0.00;−0.00}° ({Log.Items.Count} in the log; Tools has the field log and a curvigram of them all).";
+    }
+
+    // ---------- North type (feature-gaps 2026-12 item 8) ----------
+    // Remembered between sightlines: she often types a run of bearings from one plan or one compass session.
+    private string North = Preferences.Default.Get("sightline.northType", NorthTypes.True);
+    private DateTime? ReadingDate = LoadDate("sightline.readingDate");
+    private string DeclSource = Preferences.Default.Get("sightline.declSource", "igrf");
+    private double? StatedDecl = Preferences.Default.ContainsKey("sightline.statedDecl") ? Preferences.Default.Get("sightline.statedDecl", 0.0) : null;
+    private double StatedDeclErr = Preferences.Default.Get("sightline.statedDeclErr", 0.5);
+    private int? UtmZone = Preferences.Default.ContainsKey("sightline.utmZone") ? Preferences.Default.Get("sightline.utmZone", 0) : null;
+    private NorthConversion? _north;
+    private double TrueAz => _north is { Ok: true } n ? n.TrueAzimuthDeg : Az;
+    private double TrueAzErr => NorthTypes.CombinedErr(Math.Abs(AzErr), _north is { Ok: true } n ? n.Reference : null);
+
+    private static DateTime? LoadDate(string key) =>
+        DateTime.TryParseExact(Preferences.Default.Get<string?>(key, null), "yyyy-MM-dd", Inv, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+
+    private static string NorthShort(string type) => type switch
+    {
+        NorthTypes.Magnetic => "magnetic",
+        NorthTypes.Utm => "UTM grid",
+        NorthTypes.Osgb => "OS grid",
+        NorthTypes.IrishGrid or NorthTypes.Itm => "Irish grid",
+        _ => "true",
+    };
+
+    private void NorthChanged() { RememberNorth(); }
+
+    private void RememberNorth()
+    {
+        var p = Preferences.Default;
+        p.Set("sightline.northType", North);
+        if (ReadingDate is { } rd) p.Set("sightline.readingDate", rd.ToString("yyyy-MM-dd", Inv)); else p.Remove("sightline.readingDate");
+        p.Set("sightline.declSource", DeclSource);
+        if (StatedDecl is { } sd) p.Set("sightline.statedDecl", sd); else p.Remove("sightline.statedDecl");
+        p.Set("sightline.statedDeclErr", Math.Abs(StatedDeclErr));
+        if (UtmZone is { } z) p.Set("sightline.utmZone", z); else p.Remove("sightline.utmZone");
+        Compute();
+    }
+
+    private NorthConversion ConvertNorth() => NorthTypes.Convert(North, Az, Astronomy.Where, ReadingDate,
+        North == NorthTypes.Magnetic && DeclSource == "stated" ? StatedDecl ?? double.NaN : null, Math.Abs(StatedDeclErr), UtmZone);
+
+    // ---------- Instrument readings (feature-gaps 2026-12 item 7) ----------
+    private bool _instrumentOpen;
+
+    private void InstrumentSaved(string message) => _saved = message;
+
+    // A reduced target put into the fields above (true azimuth, its altitude and ±), to look at its declination.
+    private void UseInstrumentTarget((double Az, double Alt, double AzErr, double AltErr) t)
+    {
+        North = NorthTypes.True; Kind = SightlineMethods.Instrument;
+        Az = Math.Round(t.Az, 4); Alt = Math.Round(t.Alt, 3); AzErr = Math.Round(t.AzErr, 4); AltErr = Math.Round(t.AltErr, 3);
+        Remember(); RememberNorth();
+    }
+
+    // ---------- From two points (review 2026-12-18 item 12) ----------
+    private bool _pointsOpen;
+    private PointPairRecord? _pair;
+    private double _pairAz, _pairAzErr;
+    private double? _pairAlt, _pairAltErr;
+
+    /// <summary>The azimuth and its ± are still those filled from two points (true north).</summary>
+    private bool PairInUse => _pair != null && Az == _pairAz && AzErr == _pairAzErr && North == NorthTypes.True;
+    private bool AltFromPair => _pairAlt is { } a && Alt == a && AltErr == _pairAltErr;
+
+    private void UsePoints((PointPairResult Result, PointPairRecord Record) p)
+    {
+        var r = p.Result;
+        _viewMethod = null; _viewNote = null;
+        North = NorthTypes.True; Kind = SightlineMethods.TwoPoints;
+        // Rounded so the fields show them; the ± rounded up, never narrower than computed.
+        Az = Math.Round(r.AzimuthDeg, 4); AzErr = Math.Ceiling(r.AzimuthErrDeg * 1e4 - 1e-9) / 1e4;
+        _pairAz = Az; _pairAzErr = AzErr; _pairAlt = _pairAltErr = null;
+        if (r.ApparentAltitudeDeg is { } alt && r.AltitudeErrDeg is { } ae)
+        {
+            _linked = false;
+            Alt = Math.Round(alt, 4); AltErr = Math.Ceiling(ae * 1e4 - 1e-9) / 1e4;
+            _pairAlt = Alt; _pairAltErr = AltErr;
+        }
+        _pair = p.Record;
+        _stepD = Math.Round(r.DistanceM, 1);
+        _pointsOpen = false;
+        // The kind is set for this sightline but not remembered for the next one: a typed reading after it is not from
+        // two points.
+        RememberNorth();
+    }
+
+    // ---------- When does the Sun/Moon sit here? (LandmarkDatesCard, W41) ----------
+    private bool _landmarkOpen;
+
+    // ---------- A few steps away (review 2026-12-18 item 13) ----------
+    private bool _stepsOpen;
+    private double? _stepD;
+    private double _step1 = 2, _step2 = 10;
+
+    private RenderFragment StepsView() => __builder =>
+    {
+        if (_result is null) return;
+        if (_stepD is not { } d || !(d > 0))
+        {
+            <div class="note-dim">Type the distance D to the foresight in metres (or fill it from two points). It matters for near
+                foresights, a stone or a notch under a kilometre or so; for a skyline many kilometres off a step or two changes nothing.</div>
+            return;
+        }
+        double p = Pressure is > 0 ? Pressure.Value : Archaeo.StandardPressureHPa, t = Temperature ?? Archaeo.StandardTemperatureC;
+        var (here, rows) = Archaeo.FewSteps(TrueAz, Alt, d, new[] { _step1, _step2 }, _where.LatitudeDeg, p, t);
+        string Cell(StepShift s) => s.Valid ? Signed(s.DeclinationDeg - here.DeclinationDeg) : "—";
+        string Tip(StepShift s) => s.Valid ? string.Create(Inv, $"az {s.AzimuthDeg:F2}°, alt {s.ApparentAltitudeDeg:F2}°, {s.DistanceM:0.#} m away: δ {Signed(s.DeclinationDeg)}°") : "at or past the foresight";
+        <div class="note-dim">Change in δ from the sightline above (δ @Signed(here.DeclinationDeg)°), facing a foresight @d.ToString("0.#", Inv) m away:</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <tr><th>Observer moves</th><th>left · back</th><th>right · fwd</th></tr>
+                @foreach (var row in rows)
+                {
+                    double turn = Math.Atan(row.StepM / d) * 180 / Math.PI;
+                    <tr><td title="A step of @row.StepM.ToString("0.#", Inv) m across the line turns the azimuth by atan(N/D) = @turn.ToString("0.00", Inv)°">@row.StepM.ToString("0.#", Inv) m across <small>(Δaz @turn.ToString(turn < 0.1 ? "0.000" : "0.00", Inv)°)</small></td>
+                        <td title="@Tip(row.Left)">@Cell(row.Left)°</td><td title="@Tip(row.Right)">@Cell(row.Right)°</td></tr>
+                    <tr><td title="A step along the line changes the foresight's altitude: its height is kept, the distance changes">@row.StepM.ToString("0.#", Inv) m along</td>
+                        <td title="@Tip(row.Back)">@Cell(row.Back)°</td><td title="@Tip(row.Forward)">@Cell(row.Forward)°</td></tr>
+                }
+            </table>
+        </div>
+        <div class="note-dim">Left and right as seen facing the foresight; back is away from it. A single foresight point at D: its height above the
+            eye is kept from the altitude and D (Earth curvature, terrestrial refraction k = @PointPair.StandardK.ToString("0.00", Inv)), and the eye is
+            taken to stay at the same height (level ground). Refraction of the sky as above. Uncertainties are not shown here: this is how much
+            the result depends on where the observer stood.</div>
+    };
+
+    private GeoLocation _where;
+
+    protected override void OnInitialized()
+    {
+        Az = Math.Round(ViewAz, 1); Alt = Math.Round(ViewAlt, 1);
+        // The panel opens on the view centre: label it as "Use view centre" does (unless the azimuths are being typed
+        // against another north, which is remembered and left alone).
+        if (North == NorthTypes.True) UseView(); else Compute();
+        Astronomy.Changed += OnSkyChanged;
+    }
+
+    public void Dispose() => Astronomy.Changed -= OnSkyChanged;
+
+    // The result belongs to the site it was computed for: when the place changes (the top bar's way back from a visited
+    // place, a tour, Settings), work it out again for the new one.
+    private void OnSkyChanged()
+    {
+        if (Astronomy.Where == _where && (!_daysOpen || Astronomy.Clock.Local(Astronomy.Now).Year == _syncedYear)) return;
+        _ = InvokeAsync(() =>
+        {
+            if (Astronomy.Where != _where) Compute();
+            SyncYear(); // the shown year follows the sky's
+            StateHasChanged();
+        });
+    }
+
+    private void ReturnHome() { Places.ReturnHome(); Compute(); }
+
+    // "Use view centre" (review 2026-12-18 #9). In the live sky the view centre is the phone's reading, so it is recorded
+    // as one (compass or gyro, as the Record button does) with the live ±; in the chart panned by hand it is not a
+    // measurement and is saved as such. Either holds only while the azimuth and altitude are left as copied.
+    private SightlineMethod? _viewMethod;
+    private string? _viewSource, _viewNote;
+    private double _viewAz, _viewAlt;
+    private SkyTime _viewTime;
+
+    // The altitude may instead be taken from the horizon profile (its note then says so); typed over, it is a typed reading.
+    private bool FromView => _viewMethod != null && Az == _viewAz && North == NorthTypes.True
+        && (Alt == _viewAlt || (_linked && Alt == _linkedAlt && AltErr == _linkedErr));
+
+    // The view's azimuth is true: switch the north back to true rather than read it as magnetic or grid.
+    private void UseView()
+    {
+        _viewMethod = null; _viewNote = null; _viewSource = null;
+        if (Live)
+        {
+            if (Places.PhoneReadingRefusal("Not read") is { } no) { _saved = no; return; }
+            if (Sensors.GyroDrives && !Sensors.UsingGyro)
+            {
+                _saved = "North is not set yet: anchor the gyro heading first (☉ on an object in the crosshair, or a known bearing).";
+                return;
+            }
+            double sigma = Sensors.HeadingSigmaDeg;
+            if (Sensors.UsingGyro && GyroHeading.RecordRefusal(sigma) is { } drifted) { _saved = drifted; return; }
+            var method = AstroTool.Services.SightlineMethodCapture.Phone(Sensors, Astronomy);
+            Az = Math.Round(Sensors.Azimuth, 2); Alt = Math.Round(Sensors.Altitude, 2);
+            AzErr = Math.Ceiling(sigma * 100 - 1e-6) / 100; // rounded up: never narrower than the live estimate
+            AltErr = SightlineMethods.Errors(method, AzErr, AltErr).AltErrDeg;
+            _viewMethod = method;
+            _viewTime = SkyTime.Now; // the real time of the reading, not the view's (a paused or past clock)
+            _viewSource = Sensors.UsingGyro ? "phone gyro heading, view centre" : "phone sensor, view centre";
+            _viewNote = $"The phone's reading now ({(Sensors.UsingGyro ? "gyro heading" : "compass")}, ±{AzErr:0.0#}° live estimate): saved as a phone reading unless you type over the azimuth or altitude.";
+        }
+        else
+        {
+            Az = Math.Round(ViewAz, 2); Alt = Math.Round(ViewAlt, 2);
+            _viewMethod = AstroTool.Services.SightlineMethodCapture.Typed(SightlineMethods.Other, SightlineMethods.ChartViewCentre, Astronomy);
+            _viewNote = "The chart's view centre, panned by hand: saved as \"view centre, not a measurement\" unless you type a reading over it.";
+        }
+        _viewAz = Az; _viewAlt = Alt;
+        if (North != NorthTypes.True) { North = NorthTypes.True; RememberNorth(); } else Compute();
+    }
+
+    // Horizon altitude here: the profile's altitude and ± (feature-gaps 2026-12 item 12) stay linked to the azimuth until
+    // the altitude or its ± is typed over (or the profile goes).
+    private bool _linked;
+    private double _linkedAlt, _linkedErr;
+
+    private string? SkylineHere()
+    {
+        if (Astronomy.Horizon is not { } hp) return null;
+        var r = hp.At(TrueAz); // the skyline is in true azimuths; Az may be magnetic or grid
+        string err = r.Err is { } e ? "± " + e.ToString(e < 0.1 ? "0.###" : "0.##") + "°" : "(± not stated)";
+        return $"Skyline at {((TrueAz % 360 + 360) % 360):F1}° true: {r.Alt:F2}° {err} · {r.Source ?? "source not recorded"}" + (_linked ? " · in use above" : "");
+    }
+
+    private void UseHorizon(HorizonProfile hp)
+    {
+        _linked = true;
+        Pull(hp);
+        Compute();
+    }
+
+    private void Pull(HorizonProfile hp)
+    {
+        var r = hp.At(TrueAz); // the skyline is in true azimuths; Az may be magnetic or grid
+        Alt = Math.Round(r.Alt, 2);
+        // Rounded up, so the ± is never smaller than the source states.
+        if (r.Err is { } e) AltErr = Math.Ceiling(e * 1000 - 1e-6) / 1000;
+        _linkedAlt = Alt; _linkedErr = AltErr;
+    }
+
+    private void Compute()
+    {
+        // The azimuth, its ± or the north changed from what the two points gave: they no longer apply, and neither does
+        // their kind (review 2 #4); back to the remembered one.
+        if (_pair != null && !PairInUse) _pair = null;
+        if (Kind == SightlineMethods.TwoPoints && _pair == null) Kind = RememberedKind();
+        _north = ConvertNorth(); // first: the linked horizon is read at the true azimuth
+        if (_linked)
+        {
+            if (Astronomy.Horizon is not { } hp || Alt != _linkedAlt || AltErr != _linkedErr) _linked = false;
+            else Pull(hp);
+        }
+        _where = Astronomy.Where;
+        if (!_north.Ok) { _result = null; _days = null; return; }
+        _result = Archaeo.Sightline(TrueAz, Alt, TrueAzErr, Math.Abs(AltErr), _where, Astronomy.Now,
+            Pressure is > 0 ? Pressure : null, Temperature);
+        FindDays();
+    }
+
+    private void UseSitePressure() { Pressure = Math.Round(Archaeo.PressureAtHeight(Astronomy.Where.HeightM)); Compute(); }
+
+    private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F2");
+
+    // ---------- Which days? (feature-gaps 2026-12 item 5) ----------
+    private bool _daysOpen;
+    private int _year, _syncedYear = int.MinValue;
+    private string _limb = "centre";
+    private int _daysRun;
+    private DaysResult? _days;
+    private (long Day, GeoLocation Where, StandstillResult? Next)? _standstill;
+
+    private static string LimbText(string limb) => limb switch
+    {
+        "upper" => "upper limb on the skyline",
+        "lower" => "lower limb on the skyline",
+        _ => "centre on the skyline",
+    };
+
+    private sealed record DaysResult(string Limb, double Dec, double Lo, double Hi, bool Rising, int Year, List<SunDateMatch> Sun, double SunMin, double SunMax,
+        double MoonDec, MoonReach Moon, StandstillResult? Next, ObserverClock Clock);
+
+    private void SyncYear()
+    {
+        int y = Astronomy.Clock.Local(Astronomy.Now).Year;
+        if (y == _syncedYear) return;
+        _syncedYear = y; _year = y;
+        if (_daysOpen) FindDays();
+    }
+
+    private void OpenDays() { _daysOpen = true; _syncedYear = int.MinValue; SyncYear(); FindDays(); }
+
+    /// <summary>Search off the UI thread; a newer search makes an older one's answer be dropped.</summary>
+    private void FindDays()
+    {
+        if (!_daysOpen || _result is not { } r) return;
+        int run = ++_daysRun;
+        var limbs = r.Sun;
+        double sun = _limb == "upper" ? limbs.UpperLimbDeg : _limb == "lower" ? limbs.LowerLimbDeg : limbs.CentreDeg;
+        double moon = _limb == "upper" ? r.Moon.UpperLimbDeg : _limb == "lower" ? r.Moon.LowerLimbDeg : r.Moon.CentreDeg;
+        // The ± range of the horizon point, moved with the limb and parallax offset (both change by well under 0.001°
+        // across the range).
+        double lo = r.MinDeg + (sun - r.DeclinationDeg), hi = r.MaxDeg + (sun - r.DeclinationDeg);
+        bool rising = ((TrueAz % 360) + 360) % 360 < 180;
+        string limb = _limb;
+        int year = _year;
+        var clock = Astronomy.Clock; var where = _where; var now = Astronomy.Now;
+        _ = Task.Run(() =>
+        {
+            var days = WhichDays.Sun(sun, lo, hi, year, clock, where, rising);
+            var (min, max) = WhichDays.SunExtremes(year, clock);
+            var reach = WhichDays.Moon(moon, now);
+            long day = (long)Math.Floor(now.Ut);
+            StandstillResult? next;
+            if (_standstill is { } c && c.Day == day && c.Where == where) next = c.Next;
+            else
+            {
+                try { next = TimeJumps.Standstill(true, now, where, true); } catch (InvalidOperationException) { next = null; }
+                _standstill = (day, where, next);
+            }
+            return new DaysResult(limb, sun, lo, hi, rising, year, days, min, max, moon, reach, next, clock);
+        }).ContinueWith(t => InvokeAsync(() =>
+        {
+            if (run != _daysRun) return;
+            if (t.IsFaulted) { AppLog.Error("Sightline.WhichDays", t.Exception!); return; }
+            _days = t.Result; StateHasChanged();
+        }));
+    }
+
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    private static string DateOf(ObserverClock clock, SkyTime t) => AstroCalendar.DateText(clock.Local(t), false);
+
+    private RenderFragment DaysView() => __builder =>
+    {
+        if (_days is not { } d) { <div class="note-dim">Searching…</div> return; }
+        var cal = d.Clock.Local(Astronomy.Now).Calendar;
+        string ev = d.Rising ? "sunrise" : "sunset";
+        // The zone's offset on each date, not today's: across a summer-time change the dates have different offsets
+        // (QA 2026-12-18: a March date in GMT was headed "UTC+1").
+        var offsets = d.Sun.Select(m => d.Clock.Offset(m.HasEvent ? m.Event : m.Crossing).Label).Distinct().ToList();
+        string zone = offsets.Count == 0 ? d.Clock.Offset(Astronomy.Now).Label : string.Join(" and ", offsets);
+        <div class="note-dim">Sun's centre at δ @Signed(d.Dec)° (@LimbText(d.Limb); range @Signed(d.Lo)° to @Signed(d.Hi)°) at @ev in @AstroCalendar.YearText(d.Year),
+            @(cal == CalendarKind.Julian ? "Julian" : "Gregorian") calendar, @zone:</div>
+        if (d.Sun.Count == 0)
+        {
+            <div class="note-dim"><b>No date:</b> the Sun's δ runs @Signed(d.SunMin)° to @Signed(d.SunMax)° this year.</div>
+        }
+        SkyTime? shownFrom = null;
+        foreach (var m in d.Sun)
+        {
+            var local = d.Clock.Local(m.Event);
+            <div class="sheet-row" title="The @ev nearest in declination to the instant the Sun's centre has it (@DateOf(d.Clock, m.Crossing) @TimeText.Clock(d.Clock.Local(m.Crossing))). Sunrise and sunset are the almanac's (level horizon); over a raised skyline the Sun's δ differs by under 0.01°.">
+                <span class="k">@AstroCalendar.DateText(local, false) <small>@(m.HasEvent ? TimeText.Clock(local) + (offsets.Count > 1 ? " " + d.Clock.Offset(m.Event).Label : "") : "no " + ev)</small></span>
+                <span class="v">δ @Signed(m.SunDecDeg)° · λ☉ @m.SunLonDeg.ToString("F2", Inv)°</span>
+            </div>
+            if (m.RangeFrom is { } f && m.RangeTo is { } to && shownFrom != f)
+            {
+                shownFrom = f;
+                <div class="note-dim">± range: @(ev)s from @DateOf(d.Clock, f) to @DateOf(d.Clock, to)@(m.TakesInSolstice ? " (takes in the solstice: the two dates run together)" : "")</div>
+            }
+            else if (m.RangeFrom is null)
+            {
+                <div class="note-dim">± range: no @ev falls inside it.</div>
+            }
+        }
+        var mr = d.Moon;
+        string verdict = mr.EveryMonth ? $"reached every month in every year of the 18.6-year cycle (|δ| ≤ ε − i = {mr.MinorLimitDeg.ToString("F2", Inv)}°)"
+            : mr.Never ? $"never in this era: beyond ε + i + 0.15° = {(mr.MajorLimitDeg + Archaeo.LunarInclinationWobble).ToString("F2", Inv)}°"
+            : mr.WobbleOnly ? $"only at a major standstill, in the months when the ±0.15° wobble adds to ε + i = {mr.MajorLimitDeg.ToString("F2", Inv)}° (near eclipse seasons)"
+            : $"reached only within about ±{mr.YearsEitherSide.ToString("F1", Inv)} years of each major standstill (mean model: monthly extremes ε + i·cos Ω, up to {mr.MajorLimitDeg.ToString("F2", Inv)}°; ±0.15° wobble on top)";
+        <div class="note-dim" title="Geocentric declination of the Moon's centre (parallax-corrected) for the same part of the disc; ε is the mean obliquity at the shown date, i = 5.145°."><b>Moon at δ @Signed(d.MoonDec)°:</b> @verdict.</div>
+        if (d.Next is { } n)
+        {
+            <div class="note-dim">Next major standstill after the shown date: @DateOf(d.Clock, n.North.Time) (northern extreme δ @Signed(n.North.DeclinationDeg)°, southern @Signed(n.South.DeclinationDeg)° on @DateOf(d.Clock, n.South.Time)).</div>
+        }
+    };
+}

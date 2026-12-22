@@ -1,0 +1,344 @@
+@using System.Globalization
+@using System.Text
+@using AstroTool.Services
+@using AstroTool.Components.Sky
+@using CosineKitty
+@implements IDisposable
+@inject AstronomyService Astronomy
+
+@* Venus's synodic cycle at the site in the order of the Dresden Codex Venus table: the four stations, their intervals, the
+   8-year return and the horizon extremes of each apparition (AstroTool.Core/Sky/VenusCycle.cs, over PlanetPhenomena.cs). *@
+<section class="card" id="venus-cycle">
+    <div class="card-title">Venus cycle</div>
+    <p class="note-dim">Venus's synodic cycles at @SiteName in the order of the Dresden Codex Venus table: first and last visibility as
+        morning star (heliacal rising first), then as evening star; the days of each visibility and invisibility against the textbook means;
+        the return of each station after five synodic periods (eight years); and how far north and south Venus rises and sets in each apparition
+        @(Astronomy.Horizon != null ? "over this site's saved skyline" : "over a level horizon (no skyline saved for this site)").
+        Dates are local civil days (local mean time), @CalName, with the Maya Long Count and Calendar Round.</p>
+
+    <div class="row ag-chips">
+        <button class="chip" @onclick="() => _year--" aria-label="One year earlier">‹</button>
+        <label class="check">From 1 Jan <input class="astro-input" type="number" step="1" style="width:6.5em" @bind="_year" aria-label="Start year (astronomical: 0 = 1 BCE)" /></label>
+        <button class="chip" @onclick="() => _year++" aria-label="One year later">›</button>
+        <button class="chip" @onclick="() => _year = Astronomy.Clock.Local(Astronomy.Now).Year" title="The sky view's year">Sky's year</button>
+        <small class="note-dim">@AstroCalendar.YearText(_year)</small>
+    </div>
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 15em" value="@_years" @onchange="e => _years = int.TryParse(e.Value?.ToString(), out var y) ? y : 8" aria-label="Span">
+            @foreach (var y in VenusCycle.SpanYears)
+            {
+                <option value="@y">@y years (@VenusCycle.CyclesFor(y) synodic cycles)</option>
+            }
+        </select>
+        <select class="astro-input" style="flex:0 1 13em" @bind="_rule" aria-label="Visibility rule">
+            <option value="@PlanetVisibilityRule.ArcusVisionis">Arcus visionis</option>
+            <option value="@PlanetVisibilityRule.Physical">Physical model (Schaefer; slow)</option>
+        </select>
+        @if (_rule == PlanetVisibilityRule.ArcusVisionis)
+        {
+            <label class="check" title="The Sun's depression when Venus is on the horizon. Blank: Ptolemy's 5° (Almagest XIII.7).">AV <input class="astro-input" type="number" step="0.5" min="1" max="25" placeholder="5" style="width:4.5em" @bind="_av" />°</label>
+        }
+    </div>
+    <div class="row ag-chips">
+        <select class="astro-input" style="flex:0 1 15em" value="@_correlation" @onchange="e => _correlation = long.TryParse(e.Value?.ToString(), out var c) ? c : MayaCalendar.Gmt" aria-label="Maya correlation">
+            @foreach (var c in MayaCalendar.Correlations) { <option value="@c.Jdn">@c.Jdn @c.Name</option> }
+        </select>
+        <label class="check" title="@(Astronomy.Horizon != null ? "Azimuths where Venus meets this site's saved skyline (and, with the physical rule, Venus must clear it)" : "No skyline is saved for this site")"><input type="checkbox" @bind="_useSkyline" disabled="@(Astronomy.Horizon == null)" /> Site skyline</label>
+        <label class="check" title="Run the search again with ΔT shifted by −σ and +σ and show how many days each station's date moves"><input type="checkbox" @bind="_dt" /> ΔT ± σ</label>
+        <button class="btn-astro primary" @onclick="Recompute" disabled="@_busy">@(_busy ? $"Working… {_progress * 100:F0} %" : "Compute")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="Cancel">Cancel</button> }
+    </div>
+    <DateNotice Year="@_year" />
+    @if (_error != null) { <div class="note err">@_error</div> }
+
+    @if (_result is { } r)
+    {
+        var q = r.Request;
+        var ret = VenusCycle.Returns(r);
+        var range = VenusCycle.EightYearRange(r);
+        var ext = VenusCycle.SpanExtremes(r.Cycles);
+        <div class="ag-title">@_site · @r.Cycles.Count cycles from @AstroCalendar.YearText(q.StartYear) · @RuleText(q)</div>
+        @if (r.Note != null) { <div class="note">@r.Note</div> }
+        @if (r.MissingStations > 0) { <div class="note">@r.MissingStations station@(r.MissingStations == 1 ? " was" : "s were") not seen under this rule (shown as —); intervals next to them are left out of the means.</div> }
+
+        <div class="card-title sub">Intervals (days)</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th style="text-align:left">Interval</th><th>Computed mean</th><th>Range</th><th title="Mean astronomical values (e.g. Aveni 2001)">Textbook</th><th title="The Dresden Codex Venus table's canonical intervals">Dresden</th></tr></thead>
+                <tbody>
+                    @{ var means = new[] { r.MeanMorningDays, r.MeanSuperiorGapDays, r.MeanEveningDays, r.MeanInferiorGapDays };
+                       var vals = new Func<VenusSynodicCycle, int?>[] { c => c.MorningDays, c => c.SuperiorGapDays, c => c.EveningDays, c => c.InferiorGapDays }; }
+                    @for (int j = 0; j < 4; j++)
+                    {
+                        var v = r.Cycles.Select(vals[j]).OfType<int>().ToList();
+                        <tr><td style="text-align:left">@VenusCycle.Textbook[j].Name</td><td>@M(means[j])</td><td>@(v.Count > 0 ? $"{v.Min()}–{v.Max()}" : "—")</td><td>@VenusCycle.Textbook[j].Days.ToString("0", Inv)</td><td>@VenusCycle.Textbook[j].Dresden</td></tr>
+                    }
+                    @{ var syn = r.Cycles.Select(c => c.SynodicDays).OfType<int>().ToList(); }
+                    <tr><td style="text-align:left"><b>synodic period</b> (heliacal rising to rising)</td><td>@M(r.MeanSynodicDays)</td><td>@(syn.Count > 0 ? $"{syn.Min()}–{syn.Max()}" : "—")</td><td>583.92</td><td>584</td></tr>
+                    <tr><td style="text-align:left">synodic period (inferior conjunctions, instants)</td><td>@(r.MeanConjunctionSynodicDays is { } mc ? mc.ToString("0.00", Inv) : "—")</td><td></td><td>583.92</td><td>584</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-title sub">Eight-year return</div>
+        <p class="note-dim">Five synodic periods are 2919.6 days, against 8 × 365 = 2920 (eight vague years: the Haab', the Egyptian civil year; the Dresden
+            table's 5 × 584)@(ret.FirstOrDefault(x => x.Periods == 1) is { } r1 ? $" and {r1.CalendarYearDays} days of the shown calendar (8 Julian years are 2922 days, 8 Gregorian 2920 or 2921)" : "").
+            @if (range is { } rg) { <span>Every station after one 8-year cycle: @rg.Min–@rg.Max days (@rg.Count pairs in the span).</span> }</p>
+        @if (ret.Count > 0)
+        {
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th style="text-align:left">Station (from cycle 1)</th>@foreach (var p in ret.Select(x => x.Periods).Distinct()) { <th>@(8 * p) years</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var k in VenusCycle.Order)
+                        {
+                            <tr><td style="text-align:left">@VenusCycle.KindText(k)</td>
+                                @foreach (var p in ret.Select(x => x.Periods).Distinct())
+                                {
+                                    var x = ret.FirstOrDefault(e => e.Kind == k && e.Periods == p);
+                                    <td title="@(x == null ? "" : $"{x.Days} days; {Signed(x.VagueYearDrift)} against {2920 * p} vague-year days; {Signed(x.CalendarDrift)} against the same date {8 * p} calendar years on ({x.CalendarYearDays} days)")">@(x == null ? "—" : $"{x.Days} ({Signed(x.VagueYearDrift)} · {Signed(x.CalendarDrift)} cal)")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="note-dim">Days later (drift against the vague year · against the shown calendar's date): negative = earlier.</div>
+        }
+
+        <div class="card-title sub">Stations</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>#</th><th style="text-align:left">Station</th><th>Date</th><th>Long Count</th><th>Calendar Round</th><th title="Days to the next station (textbook mean)">Days to next</th>@if (r.DeltaTSigmaSeconds > 0) { <th title="Change of the local date with ΔT − σ / + σ">ΔT ± σ</th> }</tr></thead>
+                <tbody>
+                    @foreach (var c in r.Cycles)
+                    {
+                        var st = new[] { c.MorningFirst, c.MorningLast, c.EveningFirst, c.EveningLast };
+                        var gaps = new[] { c.MorningDays, c.SuperiorGapDays, c.EveningDays, c.InferiorGapDays };
+                        @for (int j = 0; j < 4; j++)
+                        {
+                            var s = st[j];
+                            var m = s == null ? null : MayaCalendar.FromJdn(s.LocalJdn, _resultCorrelation);
+                            <tr class="@(j == 0 ? "vc-first" : "")">
+                                <td>@(j == 0 ? c.Index.ToString(Inv) : "")</td>
+                                <td style="text-align:left"><b>@PlanetPhenomena.Letter(Body.Venus, VenusCycle.Order[j])</b> @VenusCycle.KindText(VenusCycle.Order[j])</td>
+                                <td>@(s == null ? "—" : DateOf(s.LocalJdn, q.Calendar))</td>
+                                <td>@(m?.LongCount ?? "")</td>
+                                <td>@(m == null ? "" : $"{m.Tzolkin} {m.Haab}")</td>
+                                <td>@(gaps[j] is { } g ? $"{g} ({VenusCycle.Textbook[j].Days:0})" : "—")</td>
+                                @if (r.DeltaTSigmaSeconds > 0) { <td>@ShiftText(s)</td> }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-title sub">Horizon extremes</div>
+        <p class="note-dim">Within each apparition, where Venus sets as evening star and rises as morning star at its most northern and most southern
+            declination: azimuth east of north, and in brackets degrees north (+) or south (−) of due west or east. The five apparitions of an 8-year
+            cycle reach five different extremes, and the pattern repeats every eight years a day or two earlier; Šprajc (1993, 1996) argued that the
+            evening extremes in particular underlie some Mesoamerican orientations.</p>
+        <svg class="ag-chart" viewBox="0 0 @W @H" role="img" aria-label="Venus's horizon extremes against the date">@Chart(r)</svg>
+        <div class="ag-legend">
+            <span><i style="background:#ffe08a"></i>evening, north</span>
+            <span><i style="background:#e0a050"></i>evening, south</span>
+            <span><i style="background:#8fd0ff"></i>morning, north</span>
+            <span><i style="background:#5a8fd8"></i>morning, south</span>
+            <span><i style="background:#8fa6c6;height:1px"></i>solstice Sun</span>
+        </div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>#</th><th>Evening N</th><th>Evening S</th><th>Morning N</th><th>Morning S</th></tr></thead>
+                <tbody>
+                    @foreach (var c in r.Cycles)
+                    {
+                        <tr><td>@c.Index</td><td>@Ext(c.Evening.North, ext.EveningNorth)</td><td>@Ext(c.Evening.South, ext.EveningSouth)</td><td>@Ext(c.Morning.North, ext.MorningNorth)</td><td>@Ext(c.Morning.South, ext.MorningSouth)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="note-dim">Bold: the extreme of the whole span.</div>
+
+        <div class="row ag-chips">
+            <button class="btn-astro" @onclick="ExportCsv" disabled="@_busy">Share CSV</button>
+            @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+        </div>
+        @if (_csvMsg != null) { <div class="note @(_csvErr ? "err" : "")">@_csvMsg</div> }
+        <details>
+            <summary class="note-dim">Method and conventions</summary>
+            <p class="note-dim">Visibilities as in "Planetary phenomena": stepping day by day out from each conjunction, the first morning or evening on which
+                Venus is seen (@RuleText(q)). A cycle opens at an inferior conjunction and runs to the next; the first cycle is the first whose heliacal
+                rising is on or after 1 January @AstroCalendar.YearText(q.StartYear). Day counts are differences of local civil days, so an interval of
+                263 is 263 days from one sighting's date to the other's. Textbook means 263 / 50 / 263 / 8 (e.g. Aveni, Skywatchers, 2001); the
+                Dresden table's canonical 236 / 90 / 250 / 8 are schematic, not observed. Ptolemy's 5° arcus visionis gives shorter gaps than the
+                textbook's; a larger AV lengthens them. Extremes: Venus's declination (topocentric, of date) each day of the apparition; at the
+                extreme day and its neighbours at the moment Venus is on a level horizon; carried to @(q.Skyline != null ? "the saved skyline" : "a level horizon")
+                with refraction (Bennett). Maya dates by correlation @_resultCorrelation (@MayaCalendar.Correlation(_resultCorrelation).Name); the day
+                a Maya day began is not known. ΔT ± σ@(r.DeltaTSigmaSeconds > 0 ? $" (σ = {SigmaText(r.DeltaTSigmaSeconds)})" : ""): the whole search
+                run again; the column gives how many days each date moves.</p>
+        </details>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const double W = 360, H = 170, Left = 30, Right = 6, Top = 10, Bottom = 18;
+
+    private int _year, _years = 8;
+    private double? _av;
+    private long _correlation = MayaCalendar.Gmt, _resultCorrelation = MayaCalendar.Gmt;
+    private PlanetVisibilityRule _rule = PlanetVisibilityRule.ArcusVisionis;
+    private bool _useSkyline = true, _dt = true, _busy, _csvErr;
+    private double _progress;
+    private long _lastTick;
+    private VenusCycleResult? _result;
+    private string? _error, _csvMsg, _site;
+    private List<string>? _saved;
+    private CancellationTokenSource? _cts;
+
+    private string SiteName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "this site" : Astronomy.Location.Name!;
+    private string CalName => Astronomy.Calendar == CalendarKind.Auto ? "Julian calendar before 1582, Gregorian after" : Astronomy.Calendar + " calendar";
+
+    protected override void OnInitialized() => _year = Astronomy.Clock.Local(Astronomy.Now).Year;
+
+    private async Task Recompute()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true; _error = null; _csvMsg = null; _progress = 0;
+        try
+        {
+            int years = VenusCycle.SpanYears.Contains(_years) ? _years : 8;
+            if (_year < DateReliability.FirstYear || _year + years > DateReliability.LastYear)
+            { _error = $"Years {AstroCalendar.YearText(DateReliability.FirstYear)} to {AstroCalendar.YearText(DateReliability.LastYear)} only."; return; }
+            var skyline = _useSkyline ? Astronomy.Horizon : null;
+            var options = new PlanetPhenomenaOptions
+            {
+                Rule = _rule,
+                ArcusVisionisDeg = _av is > 0 and < 30 ? _av : null,
+                Conditions = new VisibilityConditions { Horizon = skyline },
+            };
+            var q = new VenusCycleRequest(Astronomy.Where, _year, Astronomy.Calendar, VenusCycle.CyclesFor(years), options, skyline, _dt);
+            var model = DeltaT.Current;
+            var r = await Task.Run(() =>
+            {
+                using var scope = DeltaT.Use(model);
+                return VenusCycle.Compute(q, Progress, cts.Token);
+            }, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            (_result, _resultCorrelation, _site) = (r, _correlation, SiteName);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.VenusCycle", ex); }
+        finally { if (_cts == cts) _busy = false; }
+    }
+
+    private void Progress(double f)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = f;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void Cancel() => _cts?.Cancel();
+
+    private static string RuleText(VenusCycleRequest q) => q.Options.Rule == PlanetVisibilityRule.ArcusVisionis
+        ? $"arcus visionis {(q.Options.ArcusVisionisDeg ?? PlanetPhenomena.PtolemyArcusVisionis(Body.Venus)).ToString("0.#", Inv)}°"
+        : "physical model (Schaefer)";
+
+    private static string M(double? v) => v is { } x ? x.ToString("0.0", Inv) : "—";
+    private static string Signed(int v) => v > 0 ? "+" + v.ToString(Inv) : v < 0 ? "−" + (-v).ToString(Inv) : "0";
+    private static string SigmaText(double s) => s >= 3600 ? $"{(s / 3600).ToString("0.0", Inv)} h" : s >= 60 ? $"{(s / 60).ToString("0", Inv)} min" : $"{s.ToString("0", Inv)} s";
+
+    private static string DateOf(long jdn, CalendarKind cal)
+    {
+        var d = DayCount.Date(jdn, cal);
+        return $"{d.Day} {TimeText.MonthName(d.Month)} {AstroCalendar.YearText(d.Year)}";
+    }
+
+    private static string ShiftText(VenusStation? s)
+    {
+        if (s == null) return "";
+        string One(int? v) => v is { } x ? (x == 0 ? "0" : Signed(x)) : "lost";
+        return s.ShiftMinus == 0 && s.ShiftPlus == 0 ? "" : $"{One(s.ShiftMinus)} / {One(s.ShiftPlus)}";
+    }
+
+    private MarkupString Ext(VenusExtreme? e, VenusExtreme? spanExtreme)
+    {
+        if (e == null) return new MarkupString("—");
+        string amp = (e.AmplitudeDeg >= 0 ? "+" : "−") + Math.Abs(e.AmplitudeDeg).ToString("0.0", Inv);
+        string text = $"{e.AzimuthDeg.ToString("0.0", Inv)}° ({amp}) {DateOf(e.LocalJdn, _result!.Request.Calendar)}";
+        text = System.Net.WebUtility.HtmlEncode(text);
+        return new MarkupString(ReferenceEquals(e, spanExtreme) ? $"<b>{text}</b>" : text);
+    }
+
+    // Degrees north (+) or south (−) of due east or west against the date: the four extremes of each apparition, and the
+    // solstice Sun's rising and setting amplitude (mean obliquity at the middle of the span) as a reference.
+    private static MarkupString Chart(VenusCycleResult r)
+    {
+        var sb = new StringBuilder();
+        var pts = new List<(double Ut, double Amp, string Color)>();
+        foreach (var c in r.Cycles)
+        {
+            if (c.Evening.North is { } en) pts.Add((en.Time.Ut, en.AmplitudeDeg, "#ffe08a"));
+            if (c.Evening.South is { } es) pts.Add((es.Time.Ut, es.AmplitudeDeg, "#e0a050"));
+            if (c.Morning.North is { } mn) pts.Add((mn.Time.Ut, mn.AmplitudeDeg, "#8fd0ff"));
+            if (c.Morning.South is { } ms) pts.Add((ms.Time.Ut, ms.AmplitudeDeg, "#5a8fd8"));
+        }
+        if (pts.Count == 0) return new MarkupString("");
+        double t0 = pts.Min(p => p.Ut), t1 = Math.Max(t0 + 1, pts.Max(p => p.Ut));
+        double lim = Math.Ceiling(pts.Max(p => Math.Abs(p.Amp)) / 5) * 5 + 5;
+        double X(double ut) => Left + (ut - t0) / (t1 - t0) * (W - Left - Right);
+        double Y(double a) => Top + (lim - a) / (2 * lim) * (H - Top - Bottom);
+        sb.Append(Inv, $"<rect x=\"{Left}\" y=\"{Top}\" width=\"{W - Left - Right}\" height=\"{H - Top - Bottom}\" fill=\"#060b18\" stroke=\"#22314d\"/>");
+        for (double a = -lim; a <= lim + 1e-9; a += 10)
+        {
+            sb.Append(Inv, $"<line x1=\"{Left}\" x2=\"{W - Right}\" y1=\"{Y(a):0.##}\" y2=\"{Y(a):0.##}\" stroke=\"#22314d\" stroke-width=\"{(Math.Abs(a) < 1e-9 ? 1.2 : 0.6)}\"/>");
+            Text(sb, Left - 3, Y(a) + 3, "#8fa6c6", 9, (a > 0 ? "+" : a < 0 ? "−" : "") + Math.Abs(a).ToString("0", Inv), "end");
+        }
+        // The solstice Sun on the same horizon (setting side), for scale.
+        var q = r.Request;
+        double eps = Archaeo.MeanObliquity(new SkyTime((t0 + t1) / 2));
+        foreach (double dec in new[] { eps, -eps })
+            if (Archaeo.RiseAzimuth(dec, q.Where.LatitudeDeg, q.Skyline, false, false) is { } az)
+                sb.Append(Inv, $"<line x1=\"{Left}\" x2=\"{W - Right}\" y1=\"{Y(az - 270):0.##}\" y2=\"{Y(az - 270):0.##}\" stroke=\"#8fa6c6\" stroke-dasharray=\"4 2\" stroke-width=\"0.8\"/>");
+        // Years along the bottom.
+        var y0 = DayCount.Date((long)Math.Floor(t0 + AstroCalendar.J2000 + 0.5), q.Calendar).Year;
+        var y1 = DayCount.Date((long)Math.Floor(t1 + AstroCalendar.J2000 + 0.5), q.Calendar).Year;
+        int step = Math.Max(1, (int)Math.Ceiling((y1 - y0 + 1) / 8.0));
+        for (int y = y0 + 1; y <= y1; y += step)
+        {
+            double ut = VenusCycle.YearStart(y, q.Calendar, q.Where).Ut;
+            if (ut < t0 || ut > t1) continue;
+            sb.Append(Inv, $"<line x1=\"{X(ut):0.##}\" x2=\"{X(ut):0.##}\" y1=\"{H - Bottom}\" y2=\"{H - Bottom + 3}\" stroke=\"#8fa6c6\" stroke-width=\"0.8\"/>");
+            Text(sb, X(ut), H - 5, "#8fa6c6", 8.5, AstroCalendar.YearText(y), "middle");
+        }
+        foreach (var (ut, amp, color) in pts)
+            sb.Append(Inv, $"<circle cx=\"{X(ut):0.##}\" cy=\"{Y(amp):0.##}\" r=\"{(r.Cycles.Count > 30 ? 1.4 : 2.4)}\" fill=\"{color}\"/>");
+        return new MarkupString(sb.ToString());
+    }
+
+    private static void Text(StringBuilder sb, double x, double y, string fill, double size, string text, string anchor) =>
+        sb.Append(Inv, $"<text x=\"{x:0.#}\" y=\"{y:0.#}\" fill=\"{fill}\" font-size=\"{size}\" text-anchor=\"{anchor}\">{System.Net.WebUtility.HtmlEncode(text)}</text>");
+
+    private async Task ExportCsv()
+    {
+        if (_result is not { } r) return;
+        try
+        {
+            string? version = null;
+            try { version = AppInfo.Current.VersionString; } catch (Exception) { }
+            string csv = VenusCycle.ToCsv(r, _site ?? SiteName, _resultCorrelation, version);
+            _saved = await FileTransfer.ExportAsync($"Venus cycle at {_site ?? SiteName} from {AstroCalendar.YearText(r.Request.StartYear)}",
+                new[] { FileTransfer.Text("venus-cycle", "csv", csv) });
+            _csvErr = false;
+            _csvMsg = OperatingSystem.IsWindows() ? $"Saved {r.Cycles.Count} cycles: {FileTransfer.Where(_saved)}." : $"Exported {r.Cycles.Count} cycles.";
+        }
+        catch (Exception ex) { _csvErr = true; _csvMsg = "Could not export: " + ex.Message; AppLog.Error("Tools.VenusCycleCsv", ex); }
+    }
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}

@@ -1,0 +1,4 @@
+# PeakFinder horizon, viewpoint 46.5000N 8.0000E 0m + 1.6m
+0.0 10.25
+120.0 4.5
+240.0 8.75

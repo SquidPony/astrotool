@@ -1,14 +1,107 @@
 @inherits LayoutComponentBase
+@using AstroTool.Services
+@inject NavigationManager Nav
+@inject AstronomyService Astronomy
+@inject SkySettings Settings
+@inject LocationService Places
+@inject AlertService Alerts
+@inject UiActions Actions
+@inject TourService Tours
+@inject IJSRuntime JS
+@implements IDisposable
 
-<div class="astro-app">
+@* --ts: Settings › Display › Text size (ComfortSettings); app.css scales its type by it. *@
+<div class="astro-app @(NightVision.Enabled ? "night" : "")" style="--ts: @ComfortSettings.TextScaleCss">
     <main class="astro-main">
         @Body
     </main>
     <NavMenu />
+    <AstroTool.Components.Tour.TourCard />
 </div>
+
+@if (ScreenDimmer.OverlayOpacity > 0)
+{
+    @* The dimmer's black veil (ScreenDimmer): over everything, touches pass through. *@
+    <div class="dimmer" style="opacity: @ScreenDimmer.OverlayOpacity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"></div>
+}
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private DotNetObjectReference<UiActions>? _actions;
+
+    protected override void OnInitialized()
+    {
+        Places.Restore();
+        NightVision.Changed += OnNight;
+        ScreenDimmer.Changed += OnDim;
+        ScreenSettings.Changed += OnScreen;
+        ComfortSettings.Changed += OnDim;
+        Places.Changed += OnPlaces;
+        LaunchRequest.Arrived += OnLaunch;
+        _ = Task.Run(Alerts.Reschedule); // keep the next two weeks of chosen alerts scheduled
+        UpdateWidgets(); // the home-screen widget follows the site and night vision
+        OpenRequested();
+    }
+
+    private void OnNight() => InvokeAsync(async () => { StateHasChanged(); await PushScreen(); UpdateWidgets(); });
+    private void OnPlaces() => UpdateWidgets();
+    private void OnLaunch() => InvokeAsync(OpenRequested);
+
+    private static void UpdateWidgets()
+    {
+#if ANDROID
+        AstroTool.Platforms.Android.SkyWidgets.RequestUpdate();
+#endif
+    }
+
+    /// <summary>Opened from the home-screen widget: go to the sky view unless it is already showing.</summary>
+    private void OpenRequested()
+    {
+        if (LaunchRequest.Take() is not { } route) return;
+        string here = Nav.ToBaseRelativePath(Nav.Uri);
+        bool onSky = here.Length == 0 || here.StartsWith('?') || here.StartsWith('#') || here == route || here.StartsWith(route + "?", StringComparison.Ordinal);
+        if (!onSky) Nav.NavigateTo(route);
+    }
+    private void OnDim() => InvokeAsync(StateHasChanged);
+    private void OnScreen() => InvokeAsync(PushScreen);
+
+    /// <summary>Night vision on the page root too (its background and anything outside the app's own box), and the
+    /// insets the controls keep clear of when the page runs edge to edge (ScreenSettings.Insets).</summary>
+    private async Task PushScreen()
+    {
+        try { await JS.InvokeVoidAsync("AstroTool.screen.update", NightVision.Enabled, ScreenSettings.Insets()); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _actions = DotNetObjectReference.Create(Actions);
+            await JS.InvokeVoidAsync("AstroTool.actions.register", _actions);
+            await PushScreen();
+#if ANDROID
+            // First run on a phone: use where the observer actually is.
+            if (!Places.HasSaved) _ = Places.UseGpsAsync();
+#endif
+        }
+        catch (Exception ex) { AppLog.Error("MainLayout.RegisterActions", ex); }
+    }
+
+    public void Dispose()
+    {
+        _actions?.Dispose();
+        NightVision.Changed -= OnNight;
+        ScreenDimmer.Changed -= OnDim;
+        ScreenSettings.Changed -= OnScreen;
+        ComfortSettings.Changed -= OnDim;
+        Places.Changed -= OnPlaces;
+        LaunchRequest.Arrived -= OnLaunch;
+    }
+}

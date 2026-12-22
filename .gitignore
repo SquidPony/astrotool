@@ -16,3 +16,8 @@ project.assets.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Agent worktrees
+.claude/worktrees/
+__pycache__/
+*.pyc

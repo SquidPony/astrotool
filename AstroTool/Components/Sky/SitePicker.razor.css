@@ -1,0 +1,17 @@
+.sky-pick { pointer-events: auto; background: none; border: none; color: inherit; font: inherit; padding: 2px 0; cursor: pointer;
+    text-shadow: inherit; min-height: 28px; }
+.sky-pick:hover { color: var(--accent-ink); }
+.pick-list { pointer-events: auto; position: absolute; top: 100%; right: 8px; z-index: 30; width: min(320px, calc(100vw - 16px));
+    max-height: 60vh; overflow-y: auto; background: rgba(8,14,30,0.96); border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 4px; display: flex; flex-direction: column; text-shadow: none; }
+.pick-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; border: none; border-radius: 8px;
+    color: var(--ink-2); font: inherit; font-size: calc(14px * var(--ts)); text-align: left; padding: 8px 10px; min-height: 44px; cursor: pointer; }
+.pick-item:hover { background: rgba(60,100,160,0.25); }
+.pick-item.cur { border-left: 3px solid var(--accent); }
+.pick-name { overflow-wrap: anywhere; }
+.pick-detail { font-size: calc(11px * var(--ts)); color: var(--ink-dim); }
+.pick-manage { color: var(--accent-ink); border-top: 1px solid #14223a; border-radius: 0 0 8px 8px; }
+.pick-none { font-size: calc(13px * var(--ts)); color: var(--ink-dim); padding: 8px 10px; }
+@media (max-width: 480px) {
+    .pick-list { left: 8px; right: auto; }
+}

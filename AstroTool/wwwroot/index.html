@@ -9,6 +9,10 @@
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="AstroTool.styles.css" />
     <link rel="icon" href="data:,">
+    <!-- Dark from the first paint, before the style sheets arrive (no white flash at night); black and dim red when
+         night vision was on last time (js/screen.js remembers it). -->
+    <style>html, body { background: #000510; color: #8caed6; } html.night, html.night body { background: #000; color: #6e1208; }</style>
+    <script>try { if (localStorage.getItem('astro.night') === '1') document.documentElement.classList.add('night'); } catch (e) { }</script>
 </head>
 
 <body>
@@ -24,7 +28,10 @@
     </div>
 
     <script src="_framework/blazor.webview.js" autostart="false"></script>
-    <script src="js/skymap.js"></script>
+    <script src="js/system.js"></script>
+    <script src="js/sky.js"></script>
+    <script src="js/tour.js"></script>
+    <script src="js/screen.js"></script>
 
 </body>
 

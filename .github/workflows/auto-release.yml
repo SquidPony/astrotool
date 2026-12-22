@@ -1,11 +1,15 @@
 name: Auto Release on PR and Main Events
 
+# Manual-only since 2026-12-03 (owner: no automatic CI after an unexpected Actions bill).
+# Former triggers, to restore if wanted:
+#   on:
+#     pull_request:
+#       branches: [ main ]
+#       types: [ opened, closed ]
+#     push:
+#       branches: [ main ]
 on:
-  pull_request:
-    branches: [ main ]
-    types: [ opened, closed ]
-  push:
-    branches: [ main ]
+  workflow_dispatch:
 
 env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"

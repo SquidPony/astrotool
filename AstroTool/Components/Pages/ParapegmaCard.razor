@@ -1,0 +1,339 @@
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject NavigationManager Nav
+@inject AstroTool.Services.LocationService Places
+@implements IDisposable
+
+@* A Greek parapegma for any latitude and epoch: the four visible star phases in calendar order, dated by sign day,
+   Julian and Egyptian civil date, with the AV and ΔT spread, compared with Euktemon's entries in Geminus or pasted
+   values (AstroTool.Core/Sky/Parapegma.cs, ParapegmaTexts.cs). *@
+<section class="card" id="parapegma">
+    <div class="card-title">Parapegma: star phases through the year</div>
+    <p class="note-dim">The Greek parapegmata (Euktemon, Eudoxos and Kallippos in Geminus's parapegma, Ptolemy's <i>Phaseis</i>) date the
+        year by the visible risings and settings of stars at dawn and dusk. This card builds one for any latitude and year: for each star its
+        <b>morning rising</b> (first seen rising before sunrise; "heliacal rising"), <b>evening rising</b> (last seen rising after sunset;
+        "acronychal"), <b>morning setting</b> (first seen setting before sunrise; "cosmical") and <b>evening setting</b> (last seen setting
+        after sunset; "heliacal setting"), from the June solstice (Cancer 1, where Geminus's parapegma begins) to the next.</p>
+
+    <div class="row">
+        <span class="field-label">Year</span>
+        <input class="astro-input" type="number" min="1" max="9999" style="flex:0 0 5.5em" value="@Hist(_year)" @onchange="e => SetYear(Astro(Int(e), _year <= 0))" aria-label="Year" />
+        <select class="astro-input" style="flex:0 0 4.8em" value="@Era(_year)" @onchange="e => SetYear(Astro(Hist(_year), IsBce(e)))" aria-label="Era">
+            <option value="BCE">BCE</option><option value="CE">CE</option>
+        </select>
+        <span class="note-dim">from its June solstice</span>
+    </div>
+    <div class="row">
+        <span class="field-label">Place</span>
+        <button class="chip @(_place == null ? "on" : "")" @onclick="() => PickPlace(null)">@(Astronomy.Location.Name ?? "this site")</button>
+        @foreach (var (name, place) in Sites)
+        {
+            var nn = name;
+            <button class="chip @(_place == nn ? "on" : "")" title="@place.LatitudeDeg.ToString("0.00", Inv)° N, @place.LongitudeDeg.ToString("0.00", Inv)° E" @onclick="() => PickPlace(nn)">@nn</button>
+        }
+    </div>
+    <div class="row">
+        <label class="check" title="Added to the arcus visionis by magnitude (11.5° + 1.1° × V, 9.5°–17°): positive = a hazier horizon">AV offset <input class="astro-input" type="number" step="0.5" min="-6" max="10" style="width:4.5em" value="@_avOffset.ToString("0.#", Inv)" @onchange="e => SetNum(e, v => _avOffset = Math.Clamp(v, -6, 10))" />°</label>
+        <label class="check" title="How much less the Sun must be down for the evening rising and morning setting, which happen opposite the Sun. Neugebauer 1925: 11° against 7° for a first-magnitude star, so 4°. 0 = one value for all four phases.">opposite phases −<input class="astro-input" type="number" step="0.5" min="0" max="8" style="width:4.5em" value="@_opp.ToString("0.#", Inv)" @onchange="e => SetNum(e, v => _opp = Math.Clamp(v, 0, 8))" />°</label>
+        <label class="check"><input type="checkbox" checked="@_dt" @onchange="e => { _dt = (bool)e.Value!; }" /> ΔT spread</label>
+    </div>
+    <details>
+        <summary class="note-dim" style="cursor:pointer">Stars (@_chosen.Count of @Parapegma.Stars.Count)</summary>
+        <div class="row" style="flex-wrap:wrap">
+            @foreach (var s in Parapegma.Stars)
+            {
+                var ss = s;
+                <button class="chip @(_chosen.Contains(ss.Hip) ? "on" : "")" title="@ss.Stars · @ss.Greek" @onclick="() => Toggle(ss.Hip)">@ss.Name</button>
+            }
+        </div>
+        <p class="note-dim">Where the text means a group, one star stands for it (our choice, as in Hannah 2018): the Pleiades by η Tau, the Hyades by
+            Aldebaran, Orion's shoulder by γ Ori (seen first), "all of Orion" by κ Ori (the last to rise), the Dolphin by β Del.</p>
+    </details>
+    <div class="row">
+        <label class="check"><input type="checkbox" checked="@_egyptian" @onchange="e => _egyptian = (bool)e.Value!" /> Egyptian civil dates</label>
+        <button class="btn-astro primary" @onclick="Compute" disabled="@(_busy || _chosen.Count == 0)">@(_busy ? $"Computing… {_progress * 100:0} %" : "Compute")</button>
+        @if (_busy) { <button class="btn-astro" @onclick="() => _cts?.Cancel()">Cancel</button> }
+    </div>
+    @if (_message != null) { <div class="note">@_message</div> }
+
+    @if (_result is { } r)
+    {
+        <div class="note-dim">@AstroCalendar.YearText(r.Year)–@AstroCalendar.YearText(r.Year + 1) at @_label (@r.Where.LatitudeDeg.ToString("0.00", Inv)°, @r.Where.LongitudeDeg.ToString("0.00", Inv)°), flat horizon. @r.Method</div>
+        <div class="data-wrap">
+            <table class="data-table">
+                <thead><tr><th>Sign day</th><th>Julian</th>@if (_egyptian) { <th>Egyptian</th> }<th>Phase</th><th>Sun</th><th title="Days the date moves when the arcus visionis is 1° smaller / larger">AV ∓1°</th>@if (r.DeltaTSigmaSeconds > 0) { <th title="Days the date moves with ΔT −σ / +σ">ΔT ∓σ</th> }<th></th></tr></thead>
+                <tbody>
+                    @foreach (var row in r.Rows)
+                    {
+                        var j = row.Julian;
+                        <tr class="@(row.Anchor != null ? "dim" : null)">
+                            <td>@row.SignDay</td>
+                            <td>@j.Day @Months[j.Month - 1]</td>
+                            @if (_egyptian) { <td title="@row.Egyptian.Native, Nabonassar @row.Egyptian.Year.ToString(Inv)">@row.Egyptian.Greek</td> }
+                            @if (row.Event is { } e)
+                            {
+                                <td style="text-align:left" title="@e.Star.Stars · @Parapegma.ModernName(e.Phase)"><b>@e.Star.Name</b> @e.PhaseText</td>
+                                <td>@Signed(e.SunAltDeg)° <small class="note-dim">(AV @e.ArcusVisionisDeg.ToString("0.#", Inv)°)</small></td>
+                                <td>@Shift(e.AvMinus) / @Shift(e.AvPlus)</td>
+                                @if (r.DeltaTSigmaSeconds > 0) { <td>@Shift(e.DeltaTMinus) / @Shift(e.DeltaTPlus)</td> }
+                                <td><button class="chip" @onclick="() => Show(e)">Sky ›</button></td>
+                            }
+                            else
+                            {
+                                <td style="text-align:left"><i>@row.Anchor</i></td>
+                                <td></td><td></td>@if (r.DeltaTSigmaSeconds > 0) { <td></td> }<td></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="note-dim">Sign day: the Sun's day in its sign by its true longitude (signs start at the equinoxes and solstices; day 1 = the local day
+            of the ingress). Geminus's parapegma counts days in Kallippos's signs of unequal schematic length (Taurus 32 days, Gemini 32, Cancer 31,
+            Leo 31…), so its day numbers can differ from these by a day or two. Julian: proleptic Julian calendar, local mean time. Egyptian: the
+            wandering civil year (Tools › Calendars), Greek month names as in Ptolemy; the <i>Phaseis</i> itself uses the fixed Alexandrian year.
+            Sun: its altitude when the star is on the horizon. Spread: + = later, "lost" = the phase is not found with that change.
+            The model is geometric: haze, the horizon's skyline and the observer can move a phase by days (Schaefer 1987), and the ancient
+            dates may rest on a timing rule rather than a sighting (Hannah 2018, after Pliny, NH 18.218).</p>
+        @foreach (var n in r.Notes) { <div class="note-dim">· @n</div> }
+
+        <div class="card-title sub">Physical model check (Schaefer)</div>
+        <p class="note-dim">Morning risings and evening settings again by the physical model of Tools › Heliacal rising (extinction, twilight sky, the
+            eye), with k = <input class="astro-input" type="number" step="0.05" min="0.1" max="1" style="width:4.5em" value="@_k.ToString("0.##", Inv)" @onchange="e => SetNum(e, v => _k = Math.Clamp(v, 0.1, 1))" />
+            mag per air mass, a flat horizon and the default observer (age 36, normal acuity). It does not give evening risings or morning
+            settings: those are decided at the dark end of twilight, where its search stops. Several seconds per star.</p>
+        <div class="row">
+            <button class="btn-astro" @onclick="CheckPhysical" disabled="@_busy">@(_busy ? "Computing…" : "Check with the physical model")</button>
+        </div>
+        @if (_physical is { Count: > 0 } ph)
+        {
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Star</th><th>Phase</th><th>Physical</th><th>Implied AV</th><th>AV date</th><th>Δ days</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in ph)
+                        {
+                            var pj = DayCount.Date(Parapegma.LocalJdn(p.Time, r.Where), CalendarKind.Julian);
+                            <tr>
+                                <td style="text-align:left">@p.Star.Name</td><td>@Parapegma.PhaseName(p.Phase)</td>
+                                <td>@pj.Day @Months[pj.Month - 1]</td>
+                                <td>@(p.ImpliedAvDeg is { } av ? av.ToString("0.0", Inv) + "°" : "–")</td>
+                                <td>@(p.Arcus is { } a ? $"{DayCount.Date(Parapegma.LocalJdn(a.Time, r.Where), CalendarKind.Julian).Day} {Months[DayCount.Date(Parapegma.LocalJdn(a.Time, r.Where), CalendarKind.Julian).Month - 1]}" : "–")</td>
+                                <td>@(p.DaysFromArcus is { } dd ? Shift(dd) : "–")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="note-dim">@ph[0].Method.</div>
+        }
+
+        <div class="card-title sub">Against an ancient parapegma</div>
+        <p class="note-dim"><b>Bundled:</b> Euktemon's entries in Geminus's parapegma from the morning rising of the Pleiades to that of the Dog,
+            with the Julian equivalents and the modern computation (Athens, 430 BCE, flat horizon, Neugebauer's method and Sun depressions) of
+            R. Hannah, "Putting the astronomy back into Greek calendrics: the parapegma of Euktemon", arXiv:1801.05851 (2018), from Aujac's
+            text (1975). Only this stretch is bundled: no other edited values were at hand to check (Evans &amp; Berggren 2006 and Lehoux 2007
+            translate the whole of Geminus's parapegma; Ptolemy's <i>Phaseis</i> is not bundled). Paste more below.
+            Δ = computed − text in days counted from the June solstice (Cancer 1 = 28 June in Hannah's equivalents), so it holds at any epoch
+            to within precession's drift of about a day per 70 years.</p>
+        <div class="row"><button class="chip" @onclick="UseHannah">Use Hannah's setting: Athens, 430 BCE</button></div>
+        @if (_compare != null)
+        {
+            <div class="data-wrap">
+                <table class="data-table">
+                    <thead><tr><th>Text</th><th>Star</th><th>Phase</th><th>Julian eq.</th><th>Hannah computed</th><th>Here</th><th>Δ days</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _compare)
+                        {
+                            <tr title="@c.Entry.Note">
+                                <td>@c.Entry.Text</td>
+                                <td style="text-align:left">@c.Entry.StarLabel</td>
+                                <td>@Parapegma.PhaseName(c.Entry.Phase)</td>
+                                <td>@c.Entry.JulianText</td>
+                                <td>@(c.Entry.ModernText is { } mt ? $"{mt} (Sun {c.Entry.ModernSunDepressionDeg:0}°)" : "")</td>
+                                <td>@(c.Computed is { } ce ? $"{DayCount.Date(Parapegma.LocalJdn(ce.Time, r.Where), CalendarKind.Julian).Day} {Months[DayCount.Date(Parapegma.LocalJdn(ce.Time, r.Where), CalendarKind.Julian).Month - 1]}" : "not computed")</td>
+                                <td>@Shift(c.Difference)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_compare.Any(c => c.Difference != null))
+            {
+                var ds = _compare.Where(c => c.Difference != null).Select(c => (double)c.Difference!.Value).ToList();
+                <div class="note-dim">Mean Δ @Signed(ds.Average()) days, RMS @Math.Sqrt(ds.Average(d => d * d)).ToString("0.0", Inv) days (n @ds.Count). Rows whose star is not
+                    in the computed set say "not computed". Hannah reads the text's early dates as a timing rule (the Sun three quarters of an hour from
+                    the horizon) rather than first sightings.</div>
+            }
+        }
+        <details>
+            <summary class="note-dim" style="cursor:pointer">Paste dates to compare</summary>
+            <p class="note-dim">One per line: <i>star; phase; date</i>. Star: a name from the list above (Sirius, Pleiades, Arcturus…) or hip:N.
+                Phase: MR, ER, MS, ES. Date: a sign day (Cancer 27: day 1 = the computed ingress), days from the June solstice (+26), or a Julian
+                date (24 Jul, read with the solstice on 28 June). Anything after a fourth ; is kept as a note. The values stay on this page only.</p>
+            <textarea class="astro-input" rows="5" style="width:100%" placeholder="Sirius; MR; Cancer 27" @bind="_pasted"></textarea>
+            <div class="row">
+                <button class="btn-astro" @onclick="ComparePasted">Compare pasted</button>
+                <button class="btn-astro" @onclick="CompareBundled">Back to Euktemon</button>
+            </div>
+            @foreach (var err in _pasteErrors) { <div class="note-dim">· @err</div> }
+        </details>
+    }
+</section>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    private static readonly (string, GeoLocation)[] Sites =
+    [
+        ("Athens", new(37.97, 23.72, 100)), ("Miletus", new(37.53, 27.28, 10)), ("Rhodes", new(36.44, 28.22, 20)),
+        ("Alexandria", new(31.20, 29.92, 10)), ("Memphis", new(29.85, 31.25, 20)), ("Rome", new(41.89, 12.49, 40)),
+        ("Babylon", new(32.54, 44.42, 35)),
+    ];
+
+    private int _year = -429;
+    private string? _place = "Athens";
+    private double _avOffset, _opp = 4, _k = 0.25;
+    private bool _dt = true, _egyptian = true, _busy;
+    private readonly HashSet<int> _chosen = Parapegma.Stars.Select(s => s.Hip).ToHashSet();
+    private ParapegmaResult? _result;
+    private string _label = "";
+    private IReadOnlyList<ParapegmaComparison>? _compare;
+    private List<PhysicalPhase>? _physical;
+    private string? _message, _pasted;
+    private List<string> _pasteErrors = [];
+    private double _progress;
+    private long _lastTick;
+    private CancellationTokenSource? _cts;
+    private bool _showingPasted;
+
+    private GeoLocation Where => _place == null ? Astronomy.Where : Sites.First(p => p.Item1 == _place).Item2;
+
+    private void SetYear(int y) => _year = y;
+    private void PickPlace(string? name) => _place = name;
+    private void Toggle(int hip) { if (!_chosen.Remove(hip)) _chosen.Add(hip); }
+    private static void SetNum(ChangeEventArgs e, Action<double> set)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, Inv, out var v)) set(v);
+    }
+
+    private async Task UseHannah()
+    {
+        (_year, _place, _avOffset, _opp) = (-429, "Athens", 0, 4);
+        await Compute();
+    }
+
+    private async Task Compute()
+    {
+        if (_busy) return;
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _progress, _message, _physical) = (true, 0, null, null);
+        int year = _year;
+        var where = Where;
+        string label = _place ?? (Astronomy.Location.Name ?? "this site");
+        var stars = Parapegma.Stars.Where(s => _chosen.Contains(s.Hip)).ToList();
+        var o = new ParapegmaOptions { AvOffsetDeg = _avOffset, OppositeReductionDeg = _opp, DeltaTSpread = _dt };
+        try
+        {
+            var res = await Task.Run(() => Parapegma.Build(year, where, stars, o, cts.Token, new SyncProgress(Report)), cts.Token);
+            (_result, _label) = (res, label);
+            if (_showingPasted) ComparePasted(); else CompareBundled();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _message = "Cancelled.";
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Parapegma", ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task CheckPhysical()
+    {
+        if (_busy || _result is not { } r) return;
+        var cts = _cts = new CancellationTokenSource();
+        (_busy, _progress, _message) = (true, 0, null);
+        var stars = r.Events.Select(e => e.Star).Distinct().ToList();
+        var cond = new VisibilityConditions { ExtinctionV = _k };
+        try
+        {
+            _physical = await Task.Run(() =>
+            {
+                var all = new List<PhysicalPhase>();
+                for (int i = 0; i < stars.Count; i++)
+                {
+                    cts.Token.ThrowIfCancellationRequested();
+                    all.AddRange(Parapegma.PhysicalCheck(r, stars[i], cond));
+                    Report((i + 1.0) / stars.Count);
+                }
+                return all.OrderBy(p => p.Time.Ut).ToList();
+            }, cts.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
+        {
+            _message = "Cancelled.";
+        }
+        catch (Exception ex) { _message = "Could not compute: " + ex.Message; AppLog.Error("Tools.Parapegma.Physical", ex); }
+        finally { _busy = false; }
+    }
+
+    private void CompareBundled()
+    {
+        _showingPasted = false;
+        _pasteErrors = [];
+        if (_result != null) _compare = ParapegmaTexts.Compare(_result, ParapegmaTexts.Euktemon);
+    }
+
+    private void ComparePasted()
+    {
+        if (_result == null) return;
+        var (entries, errors) = ParapegmaTexts.Parse(_pasted ?? "", _result);
+        _pasteErrors = errors;
+        _showingPasted = true;
+        _compare = ParapegmaTexts.Compare(_result, entries);
+    }
+
+    private void Show(StarPhaseEvent e)
+    {
+        Astronomy.StopRange();
+        Astronomy.SetSimulatedTime(e.Time);
+        Astronomy.SetRate(0);
+        // A preset place is shown from that place: a visit for this session, nothing saved (as Tools › Planet phenomena).
+        if (_place != null && _result is { } r)
+        {
+            var here = Astronomy.Location;
+            if (Math.Abs(here.Latitude - r.Where.LatitudeDeg) > 1e-6 || Math.Abs(here.Longitude - r.Where.LongitudeDeg) > 1e-6 || !Places.IsGuest
+                || here.TimeZoneId != LocalTimeZones.MeanId)
+                Places.VisitAsGuest(new ObserverLocation
+                {
+                    Latitude = r.Where.LatitudeDeg, Longitude = r.Where.LongitudeDeg, AltitudeMeters = r.Where.HeightM, Name = _label,
+                    TimeZoneId = LocalTimeZones.MeanId,
+                });
+        }
+        Nav.NavigateTo("/?select=" + Uri.EscapeDataString(e.Star.Id));
+    }
+
+    private sealed class SyncProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+
+    private void Report(double fraction)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _lastTick) < 200) return;
+        Interlocked.Exchange(ref _lastTick, now);
+        _progress = fraction;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => _cts?.Cancel();
+
+    private static string Shift(int? d) => d is not { } v ? "lost" : v == 0 ? "0" : (v < 0 ? "−" : "+") + Math.Abs(v).ToString(Inv);
+    private static string Signed(double v) => (v < 0 ? "−" : "+") + Math.Abs(v).ToString("F1", Inv);
+    private static int Int(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), NumberStyles.Integer, Inv, out var v) ? v : 1;
+    private static bool IsBce(ChangeEventArgs e) => e.Value?.ToString() == "BCE";
+    private static int Hist(int astronomicalYear) => astronomicalYear <= 0 ? 1 - astronomicalYear : astronomicalYear;
+    private static string Era(int astronomicalYear) => astronomicalYear <= 0 ? "BCE" : "CE";
+    private static int Astro(int historical, bool bce) =>
+        Math.Clamp(bce ? 1 - Math.Max(1, historical) : Math.Max(1, historical), DateReliability.FirstYear, DateReliability.LastYear);
+}

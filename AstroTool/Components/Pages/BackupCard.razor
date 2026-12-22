@@ -1,0 +1,274 @@
+@using System.Globalization
+@using AstroTool.Core.Services
+@using AstroTool.Core.Sky
+@inject AstroTool.Services.BackupService Backup
+@inject AstroTool.Services.MeasurementStore Log
+@inject AstroTool.Services.SkySettings Sky
+@implements IDisposable
+
+@* Settings › Backup: one ZIP with everything, and restoring one (Add, or Replace after a safety copy). DECISIONS.md
+   2026-12-18 "Full backup"; Core AstroTool.Core/Services/Backup*.cs; app AstroTool/Services/BackupService.cs. *@
+<section class="card" id="backup">
+    <div class="card-title">Backup</div>
+    <div class="note-dim">One file with everything the app keeps: the field log with its survey sets and photos, saved sites
+        and their horizons, my lines, instruments and every setting, plus the field log as CSV and GeoJSON for use without
+        the app. The field log lives only on this phone: keep the file somewhere else (a cloud drive, an email to yourself,
+        a computer). Backups larger than @BackupWriter.Mb(BackupWriter.MaxBytes) MB are refused.</div>
+    @foreach (var n in Sky.Notices)
+    {
+        @* Review 2 #6: stored sky options (my lines, instruments) that did not read; the copy is under Kept copies. *@
+        <div class="note err" role="alert">⚠ @n</div>
+    }
+
+    @if (Backup.LastNote is { } last)
+    {
+        int newer = last.NotIn(Log.Items);
+        <div class="note">Last backup: @Local(last.WrittenUtc) (@Count(last.Sightlines, "sightline"), @Count(last.Photos, "photo")).</div>
+        @if (newer > 0)
+        {
+            <div class="note err">@Count(newer, "sightline") recorded or imported since @(newer == 1 ? "is" : "are") not in it: time for a new backup.</div>
+        }
+    }
+    else if (Log.Items.Count > 0)
+    {
+        <div class="note err">No backup written on this phone yet: its @Count(Log.Items.Count, "sightline") exist nowhere else.</div>
+    }
+    else
+    {
+        <div class="note-dim">No backup written on this phone yet.</div>
+    }
+
+    <div class="row">
+        <button class="btn-astro primary" disabled="@_busy" @onclick="BackUp">Back up everything</button>
+        <button class="btn-astro" disabled="@_busy" @onclick="Pick">Restore from backup…</button>
+    </div>
+    @if (_busy) { <div class="note-dim">@_busyText</div> }
+    @if (_message != null) { <div class="note @(_error ? "err" : "")">@_message</div> }
+    @if (OperatingSystem.IsWindows() && _paths is { Count: > 0 })
+    {
+        <div class="row"><button class="btn-astro" @onclick="() => AstroTool.Services.FileTransfer.ShowInFolder(_paths)">Show in folder</button></div>
+    }
+
+    @if (_content is { } c && _plan is { } plan)
+    {
+        var m = c.Manifest;
+        <div class="backup-preview">
+            <div class="note"><b>Backup of @Local(m.CreatedUtc)</b> from @m.Device, AstroTool @m.AppVersion. Every file in it matches its checksum.</div>
+            <div class="note-dim">It holds @Count(c.Measurements.Count, "sightline"), @Count(c.SurveyBook.Sets.Count, "survey set"),
+                @Count(c.Photos.Count, "photo"), @Count(c.Orphans.Count, "kept photo") of deleted sightlines, @Count(c.Sites.Sites.Count, "saved site"),
+                @Count(m.Counts.MyLines, "line") in my lines, @Count(m.Counts.Instruments, "instrument") and @Count(c.Settings.Count, "setting").</div>
+
+            <label class="full"><input type="radio" name="restore-mode" checked="@(_mode == RestoreMode.Add)" disabled="@_busy" @onchange="() => SetMode(RestoreMode.Add)" />
+                Add what is missing (nothing on this phone is changed or removed)</label>
+            <label class="full"><input type="radio" name="restore-mode" checked="@(_mode == RestoreMode.Replace)" disabled="@_busy" @onchange="() => SetMode(RestoreMode.Replace)" />
+                Replace everything with the backup (a safety copy of this phone's data is saved first)</label>
+
+            <ul class="note">
+                @foreach (var line in plan.Describe()) { <li>@line</li> }
+            </ul>
+            @if (plan.Conflicts.Count > 0)
+            {
+                <div class="note err">Not as in the backup (@plan.Conflicts.Count):</div>
+                <ul class="note-dim">
+                    @foreach (var x in plan.Conflicts.Take(_showAll ? int.MaxValue : 8)) { <li>@x</li> }
+                </ul>
+                @if (plan.Conflicts.Count > 8 && !_showAll) { <button class="btn-astro" @onclick="() => _showAll = true">Show all @plan.Conflicts.Count</button> }
+            }
+            @foreach (var n in plan.Notes) { <div class="note-dim">@n</div> }
+
+            @if (_mode == RestoreMode.Add)
+            {
+                <div class="row">
+                    <button class="btn-astro primary" disabled="@(_busy || !plan.HasChanges)" @onclick="Commit">@(plan.HasChanges ? "Add from the backup" : "Nothing to add")</button>
+                    <button class="btn-astro" disabled="@_busy" @onclick="Close">Cancel</button>
+                </div>
+            }
+            else if (!_confirmReplace)
+            {
+                <div class="row">
+                    <button class="btn-astro" disabled="@_busy" @onclick="() => _confirmReplace = true">Replace everything…</button>
+                    <button class="btn-astro" disabled="@_busy" @onclick="Close">Cancel</button>
+                </div>
+            }
+            else
+            {
+                <div class="note err">This phone's field log, survey sets, saved sites and settings will become the backup's
+                    (@Count(c.Measurements.Count, "sightline"); this phone has @Count(Log.Items.Count, "sightline") now). Photos
+                    on this phone that the backup lacks are kept. A safety copy of everything on this phone now is written and
+                    checked first; if that fails, nothing is changed.</div>
+                <div class="row">
+                    <button class="btn-astro primary" disabled="@_busy" @onclick="Commit">Yes, replace everything</button>
+                    <button class="btn-astro" disabled="@_busy" @onclick="() => _confirmReplace = false">Cancel</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (_safetyCopy != null)
+    {
+        <div class="note">Safety copy of the data as it was before: @Path.GetFileName(_safetyCopy), kept in the app's own
+            storage (@AstroTool.Services.BackupService.SafetyFolder). It goes when the app is uninstalled: share it to keep it.</div>
+        <div class="row">
+            <button class="btn-astro" disabled="@_busy" @onclick="ShareSafety">@(OperatingSystem.IsWindows() ? "Copy to the export folder" : "Share the safety copy")</button>
+            @if (OperatingSystem.IsWindows())
+            {
+                <button class="btn-astro" @onclick="() => AstroTool.Services.FileTransfer.ShowInFolder(new[] { _safetyCopy })">Show in folder</button>
+            }
+        </div>
+    }
+
+    @* Kept copies (review 2 #5): what the app set aside and the safety copies, reachable after the message that named them. *@
+    <div class="row"><button class="btn-astro" @onclick="ToggleKept">@(_kept == null ? "Kept copies…" : $"Hide kept copies ({_kept.Count})")</button></div>
+    @if (_kept != null)
+    {
+        <div class="note-dim">Copies the app keeps in its own storage and never deletes: replaced horizon surveys, stored
+            values or site files that could not be read (set aside before anything was saved over them), and the safety
+            copies written before a restore. All but the safety copies are also in each backup. They go when the app is
+            uninstalled: share any you want to keep.</div>
+        @if (_kept is { Count: 0 })
+        {
+            <div class="note-dim">None on this device.</div>
+        }
+        else
+        {
+            <ul class="note">
+                @foreach (var k in _kept)
+                {
+                    <li>@k.Name <span class="note-dim">(@k.What, @Local(new DateTimeOffset(k.WrittenUtc, TimeSpan.Zero)), @Size(k.Bytes))</span>
+                        <button class="btn-astro" disabled="@_busy" @onclick="() => ShareKept(k)">@(OperatingSystem.IsWindows() ? "Copy to the export folder" : "Share")</button>
+                        @if (OperatingSystem.IsWindows())
+                        {
+                            <button class="btn-astro" @onclick="() => AstroTool.Services.FileTransfer.ShowInFolder(new[] { k.Path })">Show in folder</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+@code {
+    private bool _busy, _error, _confirmReplace, _showAll;
+    private string _busyText = "";
+    private string? _message, _safetyCopy;
+    private List<string>? _paths;
+    private BackupContent? _content;
+    private RestorePlan? _plan;
+    private RestoreMode _mode = RestoreMode.Add;
+    private List<AstroTool.Services.BackupService.KeptEntry>? _kept;
+
+    private static string Size(long b) => b < 1024 ? $"{b.ToString(CultureInfo.InvariantCulture)} B"
+        : b < 1024 * 1024 ? $"{(b / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)} kB" : $"{BackupWriter.Mb(b)} MB";
+
+    private void ToggleKept()
+    {
+        if (_kept != null) { _kept = null; return; }
+        LoadKept();
+    }
+
+    private void LoadKept()
+    {
+        try { _kept = AstroTool.Services.BackupService.KeptList(); }
+        catch (Exception ex) { AppLog.Error("Backup.Kept", ex); _kept = new(); }
+    }
+
+    private Task ShareKept(AstroTool.Services.BackupService.KeptEntry k) => Run("Copying " + k.Name + "…", async () =>
+    {
+        string shared = await Backup.ShareKeptAsync(k);
+        if (OperatingSystem.IsWindows())
+        {
+            _paths = new List<string> { shared };
+            Say("Copied: " + AstroTool.Services.FileTransfer.Where(_paths) + ".", false);
+        }
+    });
+
+    private static string Count(int n, string what) => $"{n.ToString(CultureInfo.InvariantCulture)} {what}{(n == 1 ? "" : "s")}";
+    private static string Local(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    private void Say(string text, bool error) { _message = text; _error = error; }
+
+    private async Task Run(string what, Func<Task> work)
+    {
+        _busy = true;
+        _busyText = what;
+        _message = null;
+        StateHasChanged();
+        try { await work(); }
+        catch (BackupException ex) { Say(ex.Message, true); }
+        catch (Exception ex) { AppLog.Error("Backup", ex); Say("Could not finish: " + ex.Message, true); }
+        finally { _busy = false; StateHasChanged(); }
+    }
+
+    private Task BackUp() => Run("Writing the backup and checking it…", async () =>
+    {
+        Close();
+        var (path, m) = await Backup.BackupAsync();
+        _paths = new List<string> { path };
+        long bytes = new FileInfo(path).Length;
+        string what = $"{Count(m.Counts.Sightlines, "sightline")}, {Count(m.Counts.Photos, "photo")}, {Count(m.Counts.Sites, "site")}, {BackupWriter.Mb(bytes)} MB, checked";
+        string missing = m.MissingPhotos.Count > 0 ? $" {Count(m.MissingPhotos.Count, "photo")} named in the field log {(m.MissingPhotos.Count == 1 ? "was" : "were")} not on the phone (listed in the backup's manifest)." : "";
+        // What the backup says about how it was taken (a stored value that did not read: review 2 #1).
+        missing += string.Concat(m.Notes.Select(n => " " + n));
+        Say(OperatingSystem.IsWindows()
+            ? $"Backup written ({what}): {AstroTool.Services.FileTransfer.Where(_paths)}. Copy it somewhere safe.{missing}"
+            : $"Backup written ({what}). Choose where to keep it, off this phone.{missing}", m.MissingPhotos.Count > 0 || m.Notes.Count > 0);
+    });
+
+    private Task Pick() => Run("Reading the backup and checking every file…", async () =>
+    {
+        Close();
+        _safetyCopy = null;
+        var content = await Backup.PickAsync();
+        if (content == null) return;
+        _content = content;
+        _mode = RestoreMode.Add;
+        _plan = await Backup.PlanAsync(content, _mode);
+    });
+
+    private Task SetMode(RestoreMode mode) => Run("Comparing with this phone…", async () =>
+    {
+        _mode = mode;
+        _confirmReplace = false;
+        _showAll = false;
+        if (_content != null) _plan = await Backup.PlanAsync(_content, mode);
+    });
+
+    private Task Commit() => Run(_mode == RestoreMode.Replace ? "Saving a safety copy, then restoring…" : "Adding from the backup…", async () =>
+    {
+        if (_content == null) return;
+        var r = await Backup.RestoreAsync(_content, _mode);
+        _safetyCopy = r.SafetyCopy;
+        var p = r.Plan;
+        string done = _mode == RestoreMode.Add
+            ? $"Added {Count(p.SightlinesAdded, "sightline")}, {Count(p.SetsAdded, "survey set")}, {Count(p.SitesAdded, "site")}, {Count(p.PhotosToAdd.Count, "photo")}, {Count(p.SettingsSet, "setting")}" +
+              $"{(p.LinesAdded + p.InstrumentsAdded > 0 ? $", {Count(p.LinesAdded, "line")} and {Count(p.InstrumentsAdded, "instrument")}" : "")}. Nothing already here was changed."
+            : $"Restored: {Count(p.SightlinesInBackup, "sightline")}, {Count(p.SetsInBackup, "survey set")}, {Count(p.SitesInBackup, "site")}, {Count(p.PhotosInBackup, "photo")} and the backup's settings." +
+              (p.PhotosKeptAsOrphans > 0 ? $" {Count(p.PhotosKeptAsOrphans, "photo")} only on this phone {(p.PhotosKeptAsOrphans == 1 ? "is" : "are")} kept under Kept photos." : "") +
+              " Night mode and screen settings are applied now; a few others apply when the app is next started.";
+        Say(p.Conflicts.Count > 0 ? done + $" {Count(p.Conflicts.Count, "item")} not as in the backup (listed in the preview before)." : done, false);
+        Close();
+        if (_kept != null) LoadKept();
+    });
+
+    private Task ShareSafety() => Run("Copying the safety copy…", async () =>
+    {
+        if (_safetyCopy == null) return;
+        string shared = await Backup.ShareSafetyCopyAsync(_safetyCopy);
+        if (OperatingSystem.IsWindows())
+        {
+            _paths = new List<string> { shared };
+            Say("Safety copy copied: " + AstroTool.Services.FileTransfer.Where(_paths) + ".", false);
+        }
+    });
+
+    private void Close()
+    {
+        _content?.Dispose();
+        _content = null;
+        _plan = null;
+        _confirmReplace = false;
+        _showAll = false;
+    }
+
+    public void Dispose() => _content?.Dispose();
+}

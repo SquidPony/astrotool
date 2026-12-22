@@ -1,0 +1,86 @@
+@using AstroTool.Components.Sky
+
+@* Star names across cultures: a star's names in the cultures of the bundled tables, or one culture's names for all the
+   stars, each with its certainty, source and licence (AstroTool.Core/Sky/StarNames.cs; data and sources in
+   AstroTool.Core/Data/StarNames/README.md). *@
+<section class="card" id="star-names">
+    <div class="card-title">Star names across cultures</div>
+    <p class="note-dim">What a star was called in other sky cultures, each name with its source, licence, the source's evidence class
+        (traditional, ethnographic, historical, single source) and a certainty tag: the source's own word where it gives one
+        (firm, probable, uncertain for MUL.APIN and the decans), else "as given" by the source. Tap a name for details. A star's
+        details in the sky view list the same names.</p>
+    <p class="note-dim"><b>@StarNames.PartialNote</b></p>
+    <div class="row">
+        <span class="field-label">Star</span>
+        <select class="astro-input" style="flex:1 1 12em" value="@_star" @onchange="e => { _star = e.Value?.ToString() ?? All; Refresh(); }" aria-label="Star">
+            <option value="@All">All stars</option>
+            @foreach (var s in _stars)
+            {
+                <option value="@s.Id">@Label(s)</option>
+            }
+        </select>
+    </div>
+    <div class="row">
+        <span class="field-label">Culture</span>
+        <select class="astro-input" style="flex:1 1 12em" value="@_culture" @onchange="e => { _culture = e.Value?.ToString() ?? All; Refresh(); }" aria-label="Culture">
+            <option value="@All">All cultures</option>
+            @foreach (var (id, name, count) in StarNames.Cultures)
+            {
+                <option value="@id">@name (@count)</option>
+            }
+        </select>
+    </div>
+    @if (_message != null) { <div class="note">@_message</div> }
+    else if (_shown.Count == 0)
+    {
+        <p class="note-dim">No name in the bundled tables for this star in this culture.</p>
+    }
+    else
+    {
+        <div class="note-dim">@_shown.Count @(_shown.Count == 1 ? "name" : "names")</div>
+        <StarNamesList Names="_shown" ShowStar="@(_star == All)" />
+    }
+    <details>
+        <summary class="note-dim" style="cursor:pointer">Sources, licences and what is left out</summary>
+        <p class="note-dim">Stellarium sky cultures (commit c13f4e1, each culture's own licence read): Chinese, Song-dynasty Chinese, Indian
+            (Vedic), Hawaiian star lines, Māori, Samoan, Tongan, Tahitian (Ruanui), Anutan, Vanuatu (Netwar), Boorong, Mongolian, Seri and
+            Russian (Siberian) under CC BY-SA 4.0; the Indian nakshatras (Hoffmann and Shylaja) and Norse (Edda) asterisms under CC BY 4.0.
+            IAU names with the origin the IAU Working Group on Star Names gives (CC BY). The app's own MUL.APIN (CC BY-SA 3.0) and Egyptian
+            decan (CC BY 4.0) identifications. Left out: sky cultures whose licence forbids adaptation or commercial use (among them
+            Stellarium's MUL.APIN, Seleucid, Dendera, Almagest, al-Sufi, Arabian, Kamilaroi, Lokono and Maya sets) or that are GPL; the
+            Ojibwe and Lakota sky cultures, withdrawn by their author; the Hawaiian Star Compass, which needs its author's permission.
+            Bright stars only (about magnitude 3.5; 2 to 2.5 for the large Chinese sets and the IAU origins). Full list, file hashes and
+            reasons: Data/StarNames/README.md in the source. Settings › Data and accuracy credits every source.</p>
+    </details>
+</section>
+
+@code {
+    private const string All = "";
+    private readonly IReadOnlyList<CatalogStar> _stars = StarNames.Stars;
+    private string _star = "hip:32349"; // Sirius: names in the most cultures
+    private string _culture = All;
+    private IReadOnlyList<StarCultureName> _shown = Array.Empty<StarCultureName>();
+    private string? _message;
+
+    protected override void OnInitialized() => Refresh();
+
+    private void Refresh()
+    {
+        try
+        {
+            _message = null;
+            IEnumerable<StarCultureName> names = _star == All ? StarNames.All : StarNames.ForId(_star);
+            if (_culture != All) names = names.Where(n => n.CultureId == _culture);
+            if (_star == All)
+                names = names.OrderBy(n => n.CatalogStars.FirstOrDefault()?.VMag ?? 99).ThenBy(n => n.Culture, StringComparer.Ordinal);
+            _shown = names.ToList();
+        }
+        catch (Exception ex) { _message = "Could not read the names: " + ex.Message; AppLog.Error("Tools.StarNames", ex); }
+    }
+
+    private static string Label(CatalogStar s)
+    {
+        var desig = s.Designation is { Length: > 0 } d && d != s.DisplayName ? $" ({d})" : "";
+        return $"{s.DisplayName}{desig} · {StarNames.ForStar(s.Hip).Count}";
+    }
+}

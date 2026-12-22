@@ -1,0 +1,252 @@
+@using System.Globalization
+@using AstroTool.Services
+@implements IDisposable
+@inject AstronomyService Astronomy
+@inject MeasurementStore Log
+
+@* "When does the Sun (or Moon) sit on that hill?" (AstroTool.Core/Sky/LandmarkDates.cs): the dates and local times in a year,
+   or a run of years for the Moon, when the body rises or sets at a skyline landmark, from a saved sightline or typed. Also
+   inside the Sightline panel (Embedded), fed from its fields. *@
+@if (Embedded)
+{
+    <div class="which-days">@Content()</div>
+}
+else
+{
+    <section class="card" id="landmark-dates">
+        <div class="card-title">Sun or Moon on a landmark</div>
+        <p class="note-dim">When does the Sun or the Moon rise or set at that hill, notch or cairn on the skyline, in a chosen year?
+            From a saved sightline at this site or typed: dates and local times, how well the disc centres on it, and the dates the
+            measurement's ± and ΔT's ± add.</p>
+        @Content()
+    </section>
+}
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>Inside the Sightline panel: no card frame; the landmark follows the panel's fields.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    [Parameter] public double? Az { get; set; }
+    [Parameter] public double? AzErr { get; set; }
+    [Parameter] public double? Alt { get; set; }
+    [Parameter] public double? AltErr { get; set; }
+    [Parameter] public double? Pressure { get; set; }
+    [Parameter] public double? Temperature { get; set; }
+
+    private double _az = 120, _azErr = 0.5, _alt = 0.5, _altErr = 0.2, _width = 0.5;
+    private double? _distM, _sizeM;
+    private string _source = "typed";
+    private LandmarkBody _body = LandmarkBody.Sun;
+    private LimbChoice _limb = LimbChoice.UpperLimb;
+    private int _year, _years = 1;
+    private bool _busy, _csvErr;
+    private LandmarkResult? _result;
+    private ObserverClock? _resultClock;
+    private string? _error, _csvMsg;
+    private List<string>? _saved;
+    private CancellationTokenSource? _cts;
+    private (double?, double?, double?, double?) _lastParams;
+
+    private string SiteName => string.IsNullOrWhiteSpace(Astronomy.Location.Name) ? "this site" : Astronomy.Location.Name!;
+
+    protected override void OnInitialized()
+    {
+        _year = Astronomy.Clock.Local(Astronomy.Now).Year;
+    }
+
+    protected override void OnParametersSet()
+    {
+        var p = (Az, AzErr, Alt, AltErr);
+        if (p == _lastParams) return;
+        _lastParams = p;
+        if (Az is { } a) _az = Math.Round((a % 360 + 360) % 360, 3);
+        if (AzErr is { } ae) _azErr = Math.Abs(ae);
+        if (Alt is { } h) _alt = h;
+        if (AltErr is { } he) _altErr = Math.Abs(he);
+        _source = "typed";
+        _result = null;
+    }
+
+    private List<Measurement> NearHere()
+    {
+        var w = Astronomy.Where;
+        return Log.Items.Where(m => SavedSites.DistanceM(m.LatitudeDeg, m.LongitudeDeg, w.LatitudeDeg, w.LongitudeDeg) <= SavedSites.GpsNearSiteM).ToList();
+    }
+
+    private static string LabelOf(Measurement m) =>
+        (m.Note is { Length: > 0 } n ? (n.Trim().Length > 30 ? n.Trim()[..29] + "…" : n.Trim()) + " · " : "") + string.Create(Inv, $"az {m.AzimuthDeg:F1}°, alt {m.ApparentAltitudeDeg:F1}°");
+
+    private void PickSource(ChangeEventArgs e)
+    {
+        _source = e.Value?.ToString() ?? "typed";
+        if (_source != "typed" && int.TryParse(_source, NumberStyles.Integer, Inv, out var i) && NearHere() is var list && i >= 0 && i < list.Count)
+        {
+            var m = list[i];
+            _az = Math.Round(m.AzimuthDeg, 3); _azErr = m.AzimuthErrDeg; _alt = Math.Round(m.ApparentAltitudeDeg, 3); _altErr = m.AltitudeErrDeg;
+        }
+        _result = null;
+    }
+
+    private Measurement? Picked() =>
+        _source != "typed" && int.TryParse(_source, NumberStyles.Integer, Inv, out var i) && NearHere() is var list && i >= 0 && i < list.Count ? list[i] : null;
+
+    private void SetBody(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<LandmarkBody>(e.Value?.ToString(), out var b) || b == _body) return;
+        _body = b;
+        // The Moon's dates come round with the 18.6-year cycle: a whole cycle about the year by default.
+        if (b == LandmarkBody.Moon && _years == 1) { _years = LandmarkDates.MoonCycleYears; _year -= LandmarkDates.MoonCycleYears / 2; }
+        else if (b == LandmarkBody.Sun && _years == LandmarkDates.MoonCycleYears) { _year += LandmarkDates.MoonCycleYears / 2; _years = 1; }
+        _result = null;
+    }
+
+    private void FromSize()
+    {
+        if (_distM is > 0 && _sizeM is > 0) _width = Math.Round(Landmark.AngleOf(_sizeM.Value, _distM.Value), 3);
+    }
+
+    private async Task Find()
+    {
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _busy = true; _error = null; _csvMsg = null;
+        try
+        {
+            var picked = Picked();
+            var lm = picked is { } m
+                ? Landmark.FromSightline(m with { AzimuthDeg = _az, AzimuthErrDeg = _azErr, ApparentAltitudeDeg = _alt, AltitudeErrDeg = _altErr }, _width)
+                : new Landmark(_az, _azErr, _alt, _altErr, _width, "", Pressure is > 0 ? Pressure.Value : Archaeo.StandardPressureHPa,
+                    Temperature ?? Archaeo.StandardTemperatureC);
+            // A saved sightline is reduced at the place it was measured; typed values at the site shown.
+            var where = picked is { } pm ? new GeoLocation(pm.LatitudeDeg, pm.LongitudeDeg, pm.HeightM) : Astronomy.Where;
+            var clock = Astronomy.Clock;
+            int from = _year, to = _year + Math.Clamp(_years, 1, LandmarkDates.MaxYears) - 1;
+            var (body, limb) = (_body, _limb);
+            var r = await Task.Run(() => LandmarkDates.Compute(lm, body, limb, from, to, clock, where, cts.Token), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _result = r; _resultClock = clock;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = "Could not compute: " + ex.Message; _result = null; AppLog.Error("Tools.LandmarkDates", ex); }
+        finally { if (_cts == cts) _busy = false; }
+    }
+
+    private RenderFragment Content() => __builder =>
+    {
+        var near = Embedded ? new List<Measurement>() : NearHere();
+        if (Embedded)
+        {
+            <div class="row"><span class="field-label">When does the Sun or Moon sit here?</span></div>
+        }
+        else
+        {
+            <div class="row">
+                <select class="astro-input" value="@_source" @onchange="PickSource" aria-label="Landmark" title="A saved sightline at this site (within @SavedSites.GpsNearSiteM.ToString("0", Inv) m), or typed values">
+                    <option value="typed">typed below</option>
+                    @for (int i = 0; i < near.Count; i++)
+                    {
+                        <option value="@i.ToString(Inv)">@LabelOf(near[i])</option>
+                    }
+                </select>
+            </div>
+            <div class="grid2">
+                <label>Azimuth (° true)<input class="astro-input" type="number" step="0.1" @bind="_az" /></label>
+                <label>± azimuth<input class="astro-input" type="number" step="0.1" min="0" @bind="_azErr" /></label>
+                <label title="Apparent altitude of the landmark's top, or of the notch's floor">Altitude (° apparent)<input class="astro-input" type="number" step="0.1" @bind="_alt" /></label>
+                <label>± altitude<input class="astro-input" type="number" step="0.1" min="0" @bind="_altErr" /></label>
+            </div>
+        }
+        <div class="grid2">
+            <label title="The landmark's whole width in azimuth: the disc's centre is on it within ± half of it. 0 = a point.">Width (°)<input class="astro-input" type="number" step="0.1" min="0" @bind="_width" /></label>
+            <label title="Or: its distance and its width (or the notch's) in metres give the angle">Distance, width (m)
+                <span class="row"><input class="astro-input" type="number" step="10" min="0" placeholder="D" style="width:5em" @bind="_distM" @bind:after="FromSize" />
+                <input class="astro-input" type="number" step="1" min="0" placeholder="w" style="width:4em" @bind="_sizeM" @bind:after="FromSize" /></span></label>
+            <label>Body
+                <select class="astro-input" value="@_body" @onchange="SetBody">
+                    <option value="@LandmarkBody.Sun">Sun</option>
+                    <option value="@LandmarkBody.Moon">Moon</option>
+                </select></label>
+            <label title="The part of the disc at the landmark's altitude">Event
+                <select class="astro-input" value="@_limb" @onchange="e => { if (Enum.TryParse<LimbChoice>(e.Value?.ToString(), out var l)) { _limb = l; _result = null; } }">
+                    <option value="@LimbChoice.UpperLimb">first or last gleam (upper limb)</option>
+                    <option value="@LimbChoice.Centre">centre on it</option>
+                    <option value="@LimbChoice.LowerLimb">stands on it (lower limb on the top)</option>
+                </select></label>
+            <label title="First year (astronomical: 0 = 1 BCE, −2499 = 2500 BCE)">From year <input class="astro-input" type="number" step="1" @bind="_year" /></label>
+            <label title="How many years (the Moon: 19 covers the 18.6-year cycle; at most @LandmarkDates.MaxYears)">Years <input class="astro-input" type="number" step="1" min="1" max="@LandmarkDates.MaxYears" @bind="_years" /></label>
+        </div>
+        <div class="row">
+            <button class="btn-astro primary" @onclick="Find" disabled="@_busy">@(_busy ? "Searching…" : "Find the dates")</button>
+            <small class="note-dim">@AstroCalendar.YearText(_year)@(_years > 1 ? "–" + AstroCalendar.YearText(_year + _years - 1) : "") · @(((_az % 360 + 360) % 360) < 180 ? "rising (east)" : "setting (west)")</small>
+        </div>
+        @if (_error != null) { <div class="note err">@_error</div> }
+        @if (_result is { } r && _resultClock is { } clock)
+        {
+            bool multi = r.FromYear != r.ToYear;
+            bool moon = r.Body == LandmarkBody.Moon;
+            <div class="note"><b>@LandmarkDates.Summary(r)</b></div>
+            @if (r.Windows.Count > 0)
+            {
+                <div class="data-wrap">
+                    <table class="data-table">
+                        <tr><th>Date</th><th title="Local time of the best date, @r.Windows[0].Best.ZoneLabel">Time</th><th title="Azimuth of the disc's centre minus the landmark's, best date (arcminutes)">Off ′</th><th title="Dates within the landmark widened by the measurement's ±">±</th><th title="Dates on the landmark at ΔT − σ … + σ (±@r.DeltaTSigmaSeconds.ToString("0", Inv) s)">ΔT</th>@if (moon) { <th title="Years from the major standstill (mean node), after +">Major</th> }</tr>
+                        @foreach (var w in r.Windows.Take(60))
+                        {
+                            var b = w.Best;
+                            <tr>
+                                <td>@LandmarkDates.DateRange(w.Core.First.Local, w.Core.Last.Local, multi)@(w.NominalFirst is null ? "*" : "")</td>
+                                <td>@TimeText.Clock(b.Local)</td>
+                                <td>@b.OffsetArcmin.ToString("+0;−0", Inv)</td>
+                                <td>@Ext(w.RangeDays)</td>
+                                <td>@Ext(w.DeltaTDays)</td>
+                                @if (moon) { <td class="@(b.NearMajorStandstill ? "hl" : "")">@b.YearsFromMajorStandstill.ToString("+0.0;−0.0", Inv)@(b.NearMajorStandstill ? " ◆" : "")</td> }
+                            </tr>
+                        }
+                    </table>
+                </div>
+                @if (r.Windows.Count > 60) { <div class="note-dim">The first 60 shown; the CSV has them all.</div> }
+                <div class="note-dim">* no rising puts the centre within the width: the nearest date. ± and ΔT: days added before/after.
+                    @(moon ? "◆ within a year of a major standstill (mean node). " : "")Offsets in arcminutes of azimuth, the disc's centre at the moment its
+                    @EphemerisTable.LimbText(r.Limb) is at the landmark's altitude.</div>
+            }
+            <div class="row">
+                <button class="btn-astro" @onclick="ExportCsv" disabled="@_busy">Share CSV</button>
+                @if (_saved is { Count: > 0 } && OperatingSystem.IsWindows()) { <button class="btn-astro" @onclick="() => FileTransfer.ShowInFolder(_saved)">Show in folder</button> }
+            </div>
+            @if (_csvMsg != null) { <div class="note @(_csvErr ? "err" : "")">@_csvMsg</div> }
+            <details class="wv-method">
+                <summary class="note-dim">Method</summary>
+                <p class="note-dim">Each rising (setting) is the moment the disc's @EphemerisTable.LimbText(r.Limb) reaches the landmark's altitude
+                    (Bennett's refraction removed; the Sun's mean 16′, the Moon's own semi-diameter that night), found by the engine for this
+                    place, so the Moon's parallax is the night's own, not the mean; its distance from the landmark does not enter. The
+                    azimuth is the centre's at that moment. The landmark's altitude is taken as the same across its width. Only risings
+                    when the body's declination is near the needed @r.NeededDeclinationDeg.ToString("+0.00;−0.00", Inv)° are searched. ΔT
+                    (@DeltaT.ShortName(r.DeltaTModel), ± @r.DeltaTSigmaSeconds.ToString("0", Inv) s): the same risings found with ΔT ± σ; for the
+                    Sun it changes nothing, for the Moon it moves the moment and the azimuth. Dates on the @(r.Calendar == CalendarKind.Gregorian ? "Gregorian" : r.Calendar == CalendarKind.Julian ? "Julian" : "Julian (before 1582) or Gregorian") calendar, local times on the observer's clock.</p>
+            </details>
+        }
+    };
+
+    private static string Ext((double Before, double After) d) =>
+        d.Before == 0 && d.After == 0 ? "—" : d.Before == d.After ? "±" + d.Before.ToString("0", Inv) : $"−{d.Before.ToString("0", Inv)}/+{d.After.ToString("0", Inv)}";
+
+    private async Task ExportCsv()
+    {
+        if (_result is not { } r || _resultClock is not { } clock) return;
+        try
+        {
+            string? version = null;
+            try { version = AppInfo.Current.VersionString; } catch (Exception) { }
+            string csv = LandmarkDates.ToCsv(r, SiteName, clock, version);
+            string years = r.FromYear == r.ToYear ? AstroCalendar.YearText(r.FromYear) : $"{AstroCalendar.YearText(r.FromYear)}–{AstroCalendar.YearText(r.ToYear)}";
+            _saved = await FileTransfer.ExportAsync($"{r.Body} on a landmark at {SiteName}, {years}",
+                new[] { FileTransfer.Text(r.Body == LandmarkBody.Sun ? "sun-on-landmark" : "moon-on-landmark", "csv", csv) });
+            _csvErr = false;
+            _csvMsg = OperatingSystem.IsWindows() ? $"Saved {r.Events.Count} risings: {FileTransfer.Where(_saved)}." : $"Exported {r.Events.Count} risings.";
+        }
+        catch (Exception ex) { _csvErr = true; _csvMsg = "Could not export: " + ex.Message; AppLog.Error("Tools.LandmarkDatesCsv", ex); }
+    }
+
+    public void Dispose() { try { _cts?.Cancel(); } catch (ObjectDisposedException) { } }
+}

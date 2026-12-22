@@ -6,14 +6,14 @@ public partial class App : MauiWinUIApplication
 {
     static App()
     {
-        StartupDiagnostics.Write("WinUI App: static ctor");
+        AppLog.Info("WinUI App: static ctor");
     }
 
     public App()
     {
-        StartupDiagnostics.Write("WinUI App: ctor start");
+        AppLog.Info("WinUI App: ctor start");
         this.InitializeComponent();
-        StartupDiagnostics.Write("WinUI App: ctor end");
+        AppLog.Info("WinUI App: ctor end");
     }
 
     protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();

@@ -1,5 +1,37 @@
 /* AstroTool - Dark Astronomy Theme */
 
+/* One palette and one set of sizes for every page. Text colours are chosen for outdoor legibility on the dark
+   surfaces (contrast >= 7:1 for body text, >= 5:1 for labels); controls are at least 40 px tall. */
+:root {
+    color-scheme: dark;
+    --bg: #000510;
+    --surface: #08101f;
+    --surface-2: #0b1730;
+    --line: #1b2c49;
+    --line-strong: #32507c;
+    --ink: #eef3fb;
+    --ink-2: #cfdcec;
+    --ink-dim: #a3b9d3;
+    --label: #8caed6;
+    --accent: #4fa3e0;
+    --accent-ink: #8fd0ff;
+    --warm: #ffb35c;
+    --ok: #8fd6a8;
+    --err: #ff9a7a;
+    --tap: 40px;
+    /* Text size (Settings › Display; the layout sets it on .astro-app): every font size is a multiple of it. The time
+       bar, the tabs and the round sky buttons keep their sizes (fixed heights), the sky view's header line grows to
+       115 % at most. */
+    --ts: 1;
+    --timebar-h: 58px;
+    /* How far controls keep clear of the camera cutout while full screen runs the page edge to edge (js/screen.js
+       sets them from Android's own reading; 0 otherwise). */
+    --cut-l: 0px;
+    --cut-t: 0px;
+    --cut-r: 0px;
+    --cut-b: 0px;
+}
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -11,6 +43,7 @@ html, body {
 }
 
 .astro-app {
+    font-size: calc(16px * var(--ts));
     display: flex;
     flex-direction: column;
     height: 100vh;
@@ -24,33 +57,41 @@ html, body {
     background: #000510;
 }
 
-/* Bottom Navigation */
+/* Bottom Navigation: one slim row, icon beside its label (owner 2026-12-16: the stacked tabs took too much of a
+   portrait screen). Still 40 px tall to tap. */
 .astro-nav {
     display: flex;
     background: #070d1a;
     border-top: 1px solid #1a2a3a;
-    padding: 4px 0 env(safe-area-inset-bottom, 4px);
+    padding: 0 var(--cut-r) max(env(safe-area-inset-bottom, 0px), var(--cut-b)) var(--cut-l);
     z-index: 100;
 }
 
 .nav-tab {
     flex: 1;
+    min-width: 0;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    padding: 6px 2px 4px;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 2px;
     text-decoration: none;
-    color: #4a6a8a;
+    color: #8fa8c6;
     transition: color 0.2s;
-    font-size: 11px;
+    font-size: 12px;
+    min-height: var(--tap);
+    white-space: nowrap;
 }
 
 .nav-tab:hover { color: #8ab4d4; }
-.nav-tab.active { color: #4fa3e0; }
+.nav-tab.active { color: #7cc4ff; box-shadow: inset 0 2px 0 #4fa3e0; }
 .nav-tab ::deep.active { color: #4fa3e0; }
 
-.nav-icon { font-size: 20px; line-height: 1; }
-.nav-label { margin-top: 2px; }
+.nav-icon { font-size: 16px; line-height: 1; flex: none; }
+.nav-label { overflow: hidden; text-overflow: ellipsis; }
+/* Very narrow screens: a smaller label so all five still fit. */
+@media (max-width: 380px) { .nav-label { font-size: 11px; } .nav-icon { font-size: 14px; } .nav-tab { gap: 2px; } }
 
 /* Page Headers */
 .page-header {
@@ -63,7 +104,7 @@ html, body {
 }
 
 .page-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--ts));
     font-weight: 600;
     color: #c8d8e8;
 }
@@ -97,24 +138,32 @@ html, body {
 
 .time-display {
     font-family: monospace;
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
     color: #4fa3e0;
     white-space: nowrap;
 }
 
+/* The one button style (text buttons everywhere); .primary marks the main action of a group. */
 .btn-astro {
-    background: #0a1628;
-    border: 1px solid #2a4a6a;
-    color: #8ab4d4;
-    border-radius: 6px;
-    padding: 4px 10px;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap);
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    color: var(--ink-2);
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: calc(14px * var(--ts));
+    line-height: 1.2;
     cursor: pointer;
     white-space: nowrap;
+    text-decoration: none;
 }
 
-.btn-astro:hover { background: #112038; border-color: #4fa3e0; }
-.btn-astro.active { background: #0d2040; border-color: #4fa3e0; color: #4fa3e0; }
+.btn-astro:hover { background: #112038; border-color: var(--accent); color: var(--ink); }
+.btn-astro.active, .btn-astro.primary { background: #123a66; border-color: var(--accent); color: #fff; }
+.btn-astro:disabled { opacity: 0.45; cursor: default; }
 
 /* Filter bar */
 .filter-bar {
@@ -129,7 +178,7 @@ html, body {
     border: 1px solid #1a3a5a;
     border-radius: 16px;
     padding: 3px 10px;
-    font-size: 11px;
+    font-size: calc(11px * var(--ts));
     color: #6a9aba;
     cursor: pointer;
     white-space: nowrap;
@@ -169,7 +218,7 @@ html, body {
 }
 
 .popup-title {
-    font-size: 18px;
+    font-size: calc(18px * var(--ts));
     font-weight: 600;
     color: #c8d8e8;
 }
@@ -178,7 +227,7 @@ html, body {
     background: none;
     border: none;
     color: #6a9aba;
-    font-size: 20px;
+    font-size: calc(20px * var(--ts));
     cursor: pointer;
     padding: 4px;
 }
@@ -195,8 +244,8 @@ html, body {
     padding: 8px;
 }
 
-.popup-stat-label { font-size: 10px; color: #4a6a8a; text-transform: uppercase; }
-.popup-stat-value { font-size: 14px; color: #c8d8e8; font-family: monospace; margin-top: 2px; }
+.popup-stat-label { font-size: calc(10px * var(--ts)); color: #4a6a8a; text-transform: uppercase; }
+.popup-stat-value { font-size: calc(14px * var(--ts)); color: #c8d8e8; font-family: monospace; margin-top: 2px; }
 
 /* Events list */
 .event-list { padding: 8px 0; }
@@ -209,14 +258,14 @@ html, body {
     border-bottom: 1px solid #0a1628;
 }
 
-.event-icon { font-size: 22px; width: 32px; text-align: center; }
+.event-icon { font-size: calc(22px * var(--ts)); width: 32px; text-align: center; }
 
 .event-info { flex: 1; }
-.event-name { font-size: 14px; color: #c8d8e8; }
-.event-time { font-size: 12px; color: #4a6a8a; font-family: monospace; margin-top: 2px; }
+.event-name { font-size: calc(14px * var(--ts)); color: #c8d8e8; }
+.event-time { font-size: calc(12px * var(--ts)); color: #4a6a8a; font-family: monospace; margin-top: 2px; }
 
 .event-badge {
-    font-size: 10px;
+    font-size: calc(10px * var(--ts));
     padding: 2px 8px;
     border-radius: 10px;
     background: #0d2040;
@@ -231,7 +280,7 @@ html, body {
 }
 
 .settings-label {
-    font-size: 11px;
+    font-size: calc(11px * var(--ts));
     color: #4a6a8a;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -244,18 +293,21 @@ html, body {
     justify-content: space-between;
     padding: 8px 0;
     color: #c8d8e8;
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
 }
 
 .astro-input {
-    background: #0a1628;
-    border: 1px solid #2a4a6a;
-    border-radius: 6px;
-    color: #c8d8e8;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    color: var(--ink);
     padding: 6px 10px;
-    font-size: 13px;
+    font-size: calc(15px * var(--ts));
+    min-height: var(--tap);
     width: 120px;
 }
+
+.astro-input::placeholder { color: #7f98b6; }
 
 .astro-input:focus {
     outline: none;
@@ -286,12 +338,13 @@ html, body {
     border-radius: 8px;
     padding: 8px 12px;
     font-family: monospace;
-    font-size: 12px;
+    font-size: calc(12px * var(--ts));
     color: #4fa3e0;
 }
 
-/* Status bar area */
-.status-bar-safe-area { height: env(safe-area-inset-top, 0); background: #000510; }
+/* Status bar area: not used. The page sits inside the bars, or in full screen keeps its controls clear of the cutout
+   through --cut-* (it would otherwise push the whole app down when the web view reports a top inset). */
+.status-bar-safe-area { display: none; }
 
 /* Error UI */
 #blazor-error-ui {
@@ -299,7 +352,7 @@ html, body {
     border-top: 2px solid #aa2222;
     color: #ffaaaa;
     display: none;
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
     padding: 10px 16px;
     position: fixed;
     bottom: 0;
@@ -314,3 +367,382 @@ html, body {
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: #050810; }
 ::-webkit-scrollbar-thumb { background: #1a3a5a; border-radius: 2px; }
+
+/* ===== Sky view (full-bleed canvas with overlays) ===== */
+.sky-page { position: relative; height: 100%; overflow: hidden; background: #03050c; user-select: none; -webkit-user-select: none; }
+.sky-canvas-full { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+/* Header line: view direction on the left, place on the right. sky.js keeps labels out from under both. */
+.sky-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 8px 12px; pointer-events: none; font-size: calc(13px * min(var(--ts), 1.15)); line-height: 1.3; color: rgba(226,236,250,0.95);
+    text-shadow: 0 0 3px #000, 0 1px 3px #000; font-variant-numeric: tabular-nums; }
+.sky-heading { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sky-heading .dir { font-weight: 700; font-size: calc(15px * min(var(--ts), 1.15)); color: var(--warm); margin-right: 6px; }
+.sky-loc { flex: 0 1 auto; max-width: 42%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A place opened from a tool, not the observer's site: amber, and a button back. */
+.sky-guest { pointer-events: auto; max-width: 62%; min-height: 30px; border: 1px solid var(--warm); border-radius: 8px; background: rgba(60,40,0,0.85);
+    color: var(--warm); font: inherit; padding: 4px 10px; cursor: pointer; text-shadow: none; }
+.sight-guest { color: var(--warm); border: 1px solid var(--warm); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+.sky-fabs { position: absolute; right: 8px; top: 44px; display: flex; flex-direction: column; gap: 8px; }
+.fab-pair { display: contents; } /* ＋ and － (Home.razor): one unit only in the landscape grid below */
+.fab { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(140,176,230,0.5); background: rgba(8,14,30,0.8);
+    color: #e2ecfa; font-size: 19px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.fab:hover { border-color: var(--accent); }
+.fab.on { background: #123a66; border-color: var(--accent); }
+.sky-bottom { position: absolute; left: 0; right: 0; bottom: 0; }
+/* Phone: the place goes on its own line under the view direction, so neither is cut short. */
+@media (max-width: 480px) {
+    .sky-top { flex-direction: column; align-items: flex-start; gap: 0; padding-right: 60px; }
+    .sky-heading { white-space: normal; max-width: 100%; }
+    .sky-loc { max-width: 100%; text-align: left; font-size: calc(12px * min(var(--ts), 1.15)); color: rgba(200,216,238,0.92); }
+    .sky-guest { color: var(--warm); margin-top: 3px; }
+    .sky-fabs { top: 8px; }
+    .sky-page .panel { top: 50px; max-height: calc(100% - 58px - var(--timebar-h)); }
+}
+
+.timebar { display: flex; align-items: center; gap: 6px; height: var(--timebar-h); padding: 0 8px; background: rgba(5,10,22,0.9); border-top: 1px solid var(--line); }
+.tb-btn { min-width: 42px; height: var(--tap); border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-2); font-size: 15px; cursor: pointer; padding: 0; }
+.tb-play { min-width: 48px; }
+.tb-now { padding: 0 12px; color: var(--accent-ink); border-color: #3a6fa6; font-size: 14px; }
+.tb-time { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: none; border: none; color: var(--ink); cursor: pointer; line-height: 1.15; padding: 0; }
+.tb-date { font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
+.tb-clock { font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.tb-rate { font-size: 11px; color: var(--warm); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tb-rate.live { color: #6be09a; }
+/* Date warning after the rate: quiet for an uncertain ΔT, plain for a date outside the checked range. */
+.tb-flag { color: var(--ink-dim); }
+.tb-flag.outside { color: var(--err); font-weight: 600; }
+
+.sheet { position: absolute; left: 0; right: 0; bottom: var(--timebar-h); max-height: 42%; display: flex; flex-direction: column;
+    background: rgba(7,12,26,0.97); border-top: 1px solid var(--line-strong); border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,0.5); }
+.sheet.expanded { max-height: 80%; }
+.sheet-grip { width: 42px; height: 5px; border-radius: 3px; background: #3a5680; margin: 7px auto 2px; cursor: pointer; flex: none; }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 2px 12px 4px; }
+.sheet-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+.sheet-titles { flex: 1; min-width: 0; cursor: pointer; }
+.sheet-title { font-size: calc(18px * var(--ts)); font-weight: 700; color: var(--ink); }
+.sheet-sub { font-size: calc(13px * var(--ts)); color: var(--ink-dim); }
+.sheet-btn { width: var(--tap); height: var(--tap); border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-2); cursor: pointer; flex: none; padding: 0; font-size: calc(15px * var(--ts)); }
+.sheet-quick { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 0 12px 6px 34px; font-size: calc(14px * var(--ts)); color: var(--ink-dim); }
+.sheet-quick b { color: var(--ink); font-weight: 600; }
+.sheet-quick .below { color: var(--err); }
+.sheet-quick .sheet-guide-btn { margin-left: auto; min-height: 30px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.sheet-body { overflow-y: auto; padding: 0 12px 12px; }
+.sheet-section { margin-top: 10px; }
+.sheet-section-title { font-size: calc(12px * var(--ts)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--label); margin-bottom: 3px; }
+.sheet-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #14223a; font-size: calc(14px * var(--ts)); line-height: 1.35; }
+.sheet-row .k { color: var(--ink-dim); flex: 0 1 auto; }
+.sheet-row .v { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-photo img { display: block; width: 100%; max-width: 480px; aspect-ratio: 1; margin: 0 auto; border-radius: 6px; background: #000; }
+.sheet-photo-btn { width: 100%; min-height: var(--tap); border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--accent-ink); cursor: pointer; font-size: calc(14px * var(--ts)); }
+.sheet-photo-btn + .sheet-photo-btn { margin-top: 6px; }
+.sheet-photo-meta { margin-top: 6px; font-size: calc(13px * var(--ts)); color: var(--ink-dim); text-align: center; }
+.sheet-photo-credit { margin-top: 4px; font-size: calc(11px * var(--ts)); line-height: 1.35; color: var(--ink-dim); }
+.sheet-photo-credit a { color: var(--accent-ink); }
+.sheet-photo-status { padding: 8px 0; font-size: calc(14px * var(--ts)); color: var(--ink-dim); }
+.sheet-photo-status.error { color: #ffb4a8; }
+/* Famous deep looks: the publisher's picture (any shape) and its frame outlined on the survey photo. */
+.sheet-look-img { display: block; width: 100%; max-width: 480px; max-height: 70vh; object-fit: contain; margin: 0 auto; border-radius: 6px; background: #000; }
+.sheet-look-btn { color: #d6c6ff; }
+.sheet-look-credit { overflow-wrap: anywhere; }
+.sheet-photo-frame { position: relative; width: 100%; max-width: 480px; margin: 0 auto; }
+.sheet-photo-frame img { width: 100%; }
+.sheet-photo-look { position: absolute; left: 50%; top: 50%; border: 1.5px solid rgba(196,168,255,0.95); box-shadow: 0 0 0 1px rgba(2,6,14,0.6); pointer-events: none; }
+.sheet-photo-look.circle { border-radius: 50%; }
+
+.panel { position: absolute; left: 8px; right: 60px; top: 44px; max-height: calc(100% - 52px - var(--timebar-h)); overflow-y: auto;
+    background: rgba(7,12,26,0.97); border: 1px solid var(--line-strong); border-radius: 12px; padding: 8px 12px 12px; z-index: 5; color: var(--ink-2); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(16px * var(--ts)); font-weight: 700; color: var(--ink); margin-bottom: 6px; }
+.panel-head .astro-input { flex: 1; min-width: 0; }
+.panel-section { margin-top: 14px; }
+.field-label { display: block; font-size: calc(12px * var(--ts)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--label); margin-bottom: 4px; }
+
+/* A row of controls. Bootstrap (still loaded) also defines .row as a 12-column grid row with negative margins and
+   full-width children; everything it sets is put back here so controls sit side by side and wrap when they must. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; --bs-gutter-x: 0; --bs-gutter-y: 0; }
+.row > * { flex: 0 0 auto; width: auto; max-width: 100%; margin-top: 0; padding-left: 0; padding-right: 0; }
+.row > .astro-input { flex: 1 1 9em; min-width: 0; padding-left: 10px; padding-right: 10px; }
+.row > .btn-astro { padding-left: 14px; padding-right: 14px; }
+.row > .chip { padding-left: 14px; padding-right: 14px; }
+.row > .grow { flex: 1 1 12em; min-width: 0; }
+.row .field-label { margin: 0; }
+.row .to { color: var(--label); font-size: calc(13px * var(--ts)); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; min-height: var(--tap); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-2);
+    border-radius: 20px; padding: 0 14px; font-size: calc(14px * var(--ts)); line-height: 1.2; cursor: pointer; text-align: left; }
+.chip small { color: var(--ink-dim); margin-left: 6px; font-size: calc(12px * var(--ts)); }
+.chip.on { background: #123a66; border-color: var(--accent); color: #fff; }
+select.chip { padding-right: 8px; }
+
+/* A checkbox, radio or small number field with its caption: the whole label is the tap target. */
+.check { font-size: calc(14px * var(--ts)); color: var(--ink-2); display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); }
+.check input[type=checkbox], .check input[type=radio], .toggles input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.result { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: 44px; text-align: left; background: none; border: none;
+    border-bottom: 1px solid #14223a; padding: 6px 4px; color: var(--ink); cursor: pointer; font-size: calc(14px * var(--ts)); }
+.result small { color: var(--ink-dim); font-size: calc(12px * var(--ts)); }
+.toggles { display: grid; grid-template-columns: 1fr; gap: 0; font-size: calc(14px * var(--ts)); color: var(--ink-2); }
+.toggles label { display: flex; align-items: center; gap: 10px; min-height: var(--tap); line-height: 1.25; }
+input[type=range] { width: 100%; height: 40px; accent-color: var(--accent); }
+@media (min-width: 820px) {
+    .sheet { left: auto; right: 62px; width: 420px; bottom: calc(var(--timebar-h) + 10px); max-height: 70%; border: 1px solid var(--line-strong); border-radius: 14px; }
+    .sheet.expanded { max-height: calc(100% - 110px); }
+    .panel { right: auto; width: 420px; }
+}
+
+/* Night vision: everything in dim red to keep dark adaptation. The filter covers everything inside the app's box:
+   pages, panels, sheets, menus, toasts, the tour card, photos and the camera picture. Outside it: the page root
+   (black) and the error strip (the same filter). */
+.astro-app.night, html.night #blazor-error-ui { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(6) brightness(0.75); }
+html.night, html.night body { background: #000; }
+.astro-app.night .astro-main { background: #000; }
+
+/* The dimmer's black veil (Services/ScreenDimmer.cs): over everything, touches pass through. */
+.dimmer { position: fixed; inset: 0; background: #000; pointer-events: none; z-index: 2147483000; }
+
+/* Full screen, edge to edge (2026-12-18). The page's box keeps clear of the camera cutout (--edge-*, from --cut-* on
+   the sides the tabs do not already cover), so every control sits where it always did; only the sky's canvas and the
+   camera picture reach out under the cutout to the screen's edges. All 0 when not full screen. */
+.astro-main { --edge-l: var(--cut-l); --edge-t: var(--cut-t); --edge-r: var(--cut-r); --edge-b: 0px;
+    padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l); }
+.astro-app:has(.sky-page.clean) .astro-main { --edge-b: var(--cut-b); } /* tabs hidden: the page reaches the bottom */
+.astro-main:has(.sky-page) { overflow: visible; }
+.sky-page { overflow: clip; overflow-clip-margin: max(var(--edge-l), var(--edge-t), var(--edge-r), var(--edge-b)); }
+.sky-page .sky-canvas-full, .sky-page .sky-video { inset: auto; top: calc(-1 * var(--edge-t)); left: calc(-1 * var(--edge-l));
+    width: calc(100% + var(--edge-l) + var(--edge-r)); height: calc(100% + var(--edge-t) + var(--edge-b)); }
+
+/* ===== Plain pages (tools, events, settings, tours) ===== */
+.page { padding: 12px 12px 28px; max-width: 760px; margin: 0 auto; color: var(--ink-2); font-size: calc(14px * var(--ts)); line-height: 1.45; }
+.page-h { font-size: calc(20px * var(--ts)); font-weight: 700; line-height: 1.25; color: var(--ink); margin: 2px 2px 12px; }
+.page-h .sub { display: block; font-size: calc(13px * var(--ts)); font-weight: 400; color: var(--ink-dim); margin-top: 2px; }
+/* Bootstrap's .card (flex column, light text colour, its own padding variables) is overridden in full. */
+.card { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; margin-bottom: 12px; color: var(--ink-2); }
+.card-title { font-size: calc(12px * var(--ts)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; line-height: 1.3; color: var(--label); margin: 0 0 8px; }
+.card-title.sub { margin-top: 14px; }
+.card > p { margin-bottom: 8px; }
+.loc-name { font-size: calc(16px * var(--ts)); font-weight: 600; color: var(--ink); }
+.loc-coords { font-size: calc(13px * var(--ts)); color: var(--ink-dim); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.note { font-size: calc(13px * var(--ts)); color: var(--ok); margin-top: 8px; }
+.note.err { color: var(--err); }
+.manual { margin-top: 10px; }
+.manual summary, .alerts-card summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
+.manual summary { color: var(--accent-ink); font-size: calc(14px * var(--ts)); }
+.manual summary::before, .alerts-card summary::before { content: "▸"; margin-right: 8px; color: var(--label); }
+.manual[open] summary::before, .alerts-card[open] summary::before { content: "▾"; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 8px; }
+.grid2 label, label.full { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; font-size: calc(13px * var(--ts)); color: var(--ink-dim); margin-top: 6px; }
+.grid2 .astro-input, label.full .astro-input { width: 100%; }
+.credits p { font-size: calc(13px * var(--ts)); color: var(--ink-2); margin: 4px 0 8px; line-height: 1.45; }
+.day-head { position: sticky; top: 0; background: var(--bg); padding: 10px 2px 4px; font-size: calc(12px * var(--ts)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--label); z-index: 1; }
+.ev { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid #14223a; }
+.ev.past { opacity: 0.55; }
+.ev-time { width: 48px; font-variant-numeric: tabular-nums; color: var(--ink); font-size: calc(14px * var(--ts)); flex: none; }
+.ev-icon { width: 26px; text-align: center; font-size: calc(18px * var(--ts)); flex: none; }
+.ev-main { flex: 1; min-width: 0; }
+.ev-title { color: var(--ink); font-size: calc(14px * var(--ts)); }
+.ev-title small { color: var(--ink-dim); font-size: calc(12px * var(--ts)); }
+.ev-detail { color: var(--ink-dim); font-size: calc(13px * var(--ts)); line-height: 1.35; }
+.ev-go { min-width: 44px; min-height: var(--tap); border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--accent-ink); border-radius: 8px; padding: 0 10px; font-size: calc(13px * var(--ts)); cursor: pointer; flex: none; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.datefields { display: grid; grid-template-columns: 3.4em 4.8em minmax(3.6em, 1fr) 4.6em 6.6em; gap: 6px; margin-top: 4px; font-size: calc(15px * var(--ts)); }
+.datefields .astro-input { width: auto; min-width: 0; padding-left: 6px; padding-right: 2px; }
+@media (max-width: 480px) {
+    /* Day, month, year and era on one line; the time of day under them. */
+    .datefields { grid-template-columns: 3.2em minmax(4.6em, 1.2fr) minmax(3.6em, 1fr) 4.4em; }
+    .datefields .df-time { grid-column: 1 / span 2; }
+}
+/* Time panel: ◀ [what] ▶ rows for steps and jumps, and the "in year" line under them. */
+.step-row > .btn-astro { min-width: 44px; padding-left: 0; padding-right: 0; }
+.year-row { flex-wrap: nowrap; } /* shrink the year and era boxes rather than drop Go to its own line at 360 px */
+.year-row > .astro-input { flex: 0 1 5.5em; }
+.sun-lon { margin-top: 4px; }
+/* Layers › My lines: one row per line (swatch, name and value, shown, delete), the add/edit form under them. */
+.myline-head-btns { display: flex; gap: 6px; }
+.myline-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #14223a; min-height: var(--tap); }
+.myline-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgba(2,6,14,0.6); }
+.myline-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: none;
+    color: var(--ink); text-align: left; padding: 4px 0; cursor: pointer; font-size: calc(14px * var(--ts)); }
+.myline-name b { font-weight: 600; overflow-wrap: anywhere; }
+.myline-name small { color: var(--ink-dim); font-size: calc(12px * var(--ts)); font-variant-numeric: tabular-nums; }
+.myline-shown { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.myline-form { margin-top: 6px; padding: 2px 0 4px; border-bottom: 1px solid #14223a; }
+.myline-colours { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.myline-colour { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px rgba(2,6,14,0.7); }
+.myline-colour.on { border-color: #fff; }
+/* Sightline › Which days? */
+.which-days { margin-top: 10px; border-top: 1px solid #14223a; padding-top: 6px; }
+.which-days .row > .astro-input { flex: 0 1 6em; }
+
+/* Landscape phone: the Time panel and My lines keep to the left, so the sky stays in view beside them. */
+@media (orientation: landscape) and (max-height: 540px) {
+    .panel.time-panel, .panel.mylines-panel { right: auto; width: min(440px, calc(100% - 110px)); }
+}
+.note-dim { font-size: calc(13px * var(--ts)); color: var(--ink-dim); margin-top: 6px; line-height: 1.45; }
+.note-dim b { color: var(--ink-2); }
+.card-title + .note-dim { margin-top: 0; }
+/* Date warning (DateNotice.razor): one line in the flow of a panel or page, opens in place. */
+.date-notice { margin-top: 8px; padding: 0 10px; border-left: 3px solid var(--line-strong); border-radius: 4px; background: rgba(140,174,214,0.07);
+    font-size: calc(13px * var(--ts)); line-height: 1.45; color: var(--ink-dim); }
+.date-notice.outside { border-left-color: var(--err); background: rgba(255,154,122,0.09); color: var(--ink-2); }
+.date-notice summary { cursor: pointer; min-height: var(--tap); padding: 6px 0; display: block; list-style: none; }
+.date-notice summary::-webkit-details-marker { display: none; }
+.date-notice.outside summary::before { content: "⚠ "; color: var(--err); }
+.date-notice .dn-more { color: var(--accent-ink); white-space: nowrap; margin-left: 4px; }
+.date-notice .dn-more::after { content: " ▸"; }
+.date-notice[open] .dn-more::after { content: " ▾"; }
+.date-notice p { margin: 0 0 8px; color: var(--ink-2); user-select: text; -webkit-user-select: text; }
+.page > .date-notice { margin: 0 0 12px; }
+.sight-result { margin-top: 12px; }
+.sight-result .big { font-size: calc(22px * var(--ts)); font-weight: 700; color: #ffd36e; font-variant-numeric: tabular-nums; }
+.sight-result small { color: var(--ink-dim); }
+.alerts-card summary.card-title { margin: -4px 0; }
+.alerts-card[open] summary.card-title { margin-bottom: 4px; }
+.alert-toggles { grid-template-columns: 1fr 1fr; column-gap: 10px; margin-top: 4px; font-size: calc(14px * var(--ts)); }
+.horizon-text { width: 100%; margin-top: 8px; font-family: ui-monospace, Consolas, monospace; font-size: calc(13px * var(--ts)); }
+/* Message strip on the sky view. (Bootstrap hides any .toast without .show, so display is set here.) */
+.sky-page .toast { display: block; width: auto; max-width: none; position: absolute; left: 12px; right: 62px; bottom: calc(var(--timebar-h) + 10px); z-index: 6;
+    background: rgba(13,58,102,0.96); color: #e6f3ff; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: calc(14px * var(--ts)); box-shadow: none; }
+
+/* Live sky (the view follows the phone): mode buttons above the time bar; camera picture behind the canvas. */
+.sky-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+.sky-page.camera .sky-video { display: block; }
+.sky-page.camera { background: #000; }
+.live-bar { position: absolute; left: 8px; right: 60px; bottom: calc(var(--timebar-h) + 8px); z-index: 5;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.live-bar > * { pointer-events: auto; }
+.live-bar .seg { display: inline-flex; border: 1px solid rgba(140,176,230,0.55); border-radius: 10px; overflow: hidden; background: rgba(8,14,30,0.85); }
+.seg-btn { min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: #e2ecfa; font-size: 14px; cursor: pointer; }
+.live-bar .seg .seg-btn + .seg-btn { border-left: 1px solid rgba(140,176,230,0.35); }
+.seg-btn.on { background: #123a66; color: #fff; font-weight: 600; }
+.seg-btn.act { border: 1px solid #ffd650; border-radius: 10px; background: rgba(40,32,6,0.85); color: #ffe27a; font-weight: 600; }
+/* Portrait phone: the button column is high up the right edge, so the bar may use the full width and stay one row. */
+@media (max-width: 480px) {
+    .live-bar { right: 8px; gap: 4px; flex-wrap: nowrap; }
+    .live-bar .seg-btn, .live-bar .seg-btn.act { padding: 0 9px; font-size: 13px; }
+    .live-bar .seg-btn.act { white-space: nowrap; }
+    .live-bar:has(.live-note) { flex-wrap: wrap; }
+    .live-bar:has(.trace-btn) { flex-wrap: wrap; } /* Match horizon and Trace skyline do not fit one portrait row */
+}
+.live-note { flex-basis: 100%; background: rgba(8,14,30,0.88); border: 1px solid #ffd650; border-radius: 10px; padding: 8px 10px;
+    font-size: calc(14px * var(--ts)); color: #fff3c4; }
+.sky-page.live .toast { bottom: calc(var(--timebar-h) + 60px); }
+/* On-target cue (W33): just below the crosshair, so the eye need not leave the aim point; green when on target. */
+.guide-cue { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); z-index: 5; max-width: calc(100% - 24px);
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 10px;
+    background: rgba(8,14,30,0.82); border: 1px solid rgba(140,176,230,0.55); color: #e2ecfa; font-size: calc(15px * var(--ts)); }
+.guide-cue.on { border-color: #5fe08a; background: rgba(6,40,20,0.88); }
+.guide-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; font-variant-numeric: tabular-nums; }
+.guide-arrow { display: inline-block; font-size: calc(22px * var(--ts)); line-height: 1; color: #ffd650; }
+.guide-on { color: #7dffa6; }
+.guide-name { color: var(--ink-dim); font-size: calc(13px * var(--ts)); }
+.guide-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.guide-controls .seg { display: inline-flex; border: 1px solid rgba(140,176,230,0.55); border-radius: 10px; overflow: hidden; }
+.guide-controls .seg-btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.guide-controls .seg .seg-btn + .seg-btn { border-left: 1px solid rgba(140,176,230,0.35); }
+
+/* Live sky mode list (owner 2026-12-17: lock to hold up, on a table or overhead): opens above the mode button. */
+.live-mode-btn { white-space: nowrap; }
+.live-menu { position: absolute; left: 8px; bottom: calc(var(--timebar-h) + 56px); z-index: 7; width: min(380px, calc(100% - 76px));
+    display: flex; flex-direction: column; background: rgba(7,12,26,0.96); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+.live-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 46px; padding: 6px 12px;
+    border: 0; border-top: 1px solid #14223a; background: transparent; color: var(--ink); cursor: pointer; }
+.live-menu-item:first-child { border-top: 0; }
+.live-menu-item.on { background: #123a66; }
+.lm-name { font-size: calc(14px * var(--ts)); font-weight: 600; }
+.lm-what { font-size: calc(12px * var(--ts)); color: var(--ink-dim); line-height: 1.3; }
+
+/* Compass trust (2026-12-17): heading quality chip in the header line, its panel, and the details shared with Settings. */
+.compass-q { pointer-events: auto; display: inline-block; margin: 0 6px 0 0; padding: 1px 8px; min-height: 24px; border-radius: 12px; font: inherit;
+    font-size: calc(12px * min(var(--ts), 1.15)); text-shadow: none; cursor: pointer; background: rgba(8,14,30,0.8); border: 1px solid rgba(140,176,230,0.5); color: #e2ecfa; vertical-align: baseline; }
+.compass-q.q-good { border-color: #6fcf8f; color: #b9f0c8; }
+.compass-q.q-fair { border-color: #d9c36a; color: #f3e6ad; }
+.compass-q.q-poor, .compass-q.q-field { border-color: #e0915e; color: #ffd2b0; }
+.compass-notes { margin: 6px 0; padding-left: 18px; font-size: calc(13px * var(--ts)); line-height: 1.4; color: var(--ink-2); }
+.compass-details { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: calc(13px * var(--ts)); line-height: 1.4; color: var(--ink-2); }
+.compass-warn { color: #ffd2b0; }
+.compass-caution { color: #f3e6ad; }
+
+/* Buttons hidden (⛶): only the sky and its heading line; a faint button in the corner brings them back. */
+.sky-page.clean { --timebar-h: 0px; }
+.sky-page.clean .sky-fabs, .sky-page.clean .sky-bottom, .sky-page.clean .live-bar, .sky-page.clean .live-menu,
+.sky-page.clean .panel, .sky-page.clean .seeing-panel { display: none; }
+.astro-app:has(.sky-page.clean) .astro-nav { display: none; }
+.fab.clean-restore { position: absolute; right: 8px; bottom: 8px; z-index: 8; width: 38px; height: 38px; font-size: 16px; opacity: 0.55; }
+/* With the buttons hidden, what the live sky is doing, faint, bottom left (no touches: the sky under it still taps). */
+.clean-mode { position: absolute; left: 10px; bottom: 12px; right: 60px; z-index: 4; pointer-events: none; font-size: calc(12px * var(--ts)); line-height: 1.3;
+    color: rgba(226,236,250,0.6); text-shadow: 0 0 3px #000, 0 1px 3px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Night vision and the dimmer (◐ in the sky view, Settings › Display). */
+.night-slide { display: block; line-height: 1.3; margin-top: 6px; }
+.night-slide b { color: var(--ink); font-weight: 600; }
+.night-slide input[type=range] { display: block; }
+
+/* Landscape phone (owner 2026-12-17: the controls took too much of the sky). The tabs become a slim rail on the
+   left, the time bar one low line, and the round buttons smaller, in a second column when one runs out of height. */
+@media (orientation: landscape) and (max-height: 540px) {
+    :root { --timebar-h: 40px; }
+    .astro-app { flex-direction: row; }
+    .astro-main { min-width: 0; }
+    .astro-nav { order: -1; flex-direction: column; width: calc(52px + max(env(safe-area-inset-left, 0px), var(--cut-l))); flex: none;
+        border-top: 0; border-right: 1px solid #1a2a3a; padding: var(--cut-t) 0 var(--cut-b) max(env(safe-area-inset-left, 0px), var(--cut-l)); }
+    /* The rail covers the left edge (and its cutout); with the buttons hidden it is gone and the page reaches it. */
+    .astro-main { --edge-l: 0px; --edge-b: var(--cut-b); }
+    .astro-app:has(.sky-page.clean) .astro-main { --edge-l: var(--cut-l); }
+    .nav-tab { flex-direction: column; gap: 1px; font-size: 10px; min-height: 0; padding: 0 2px; }
+    .nav-tab.active { box-shadow: inset 2px 0 0 #4fa3e0; }
+    .nav-icon { font-size: 17px; }
+    .nav-label { max-width: 100%; }
+    .timebar { padding: 0 6px; gap: 4px; background: rgba(5,10,22,0.7); }
+    .tb-btn { height: 34px; min-width: 38px; }
+    .tb-time { flex-direction: row; align-items: baseline; gap: 10px; }
+    /* A grid filled column by column from the right: as many rows as fit, then the next column to the left. */
+    .sky-fabs { top: 6px; right: 6px; height: calc(100% - var(--timebar-h) - 12px); display: grid; grid-auto-flow: column;
+        grid-template-rows: repeat(auto-fill, 38px); grid-auto-columns: 38px; gap: 5px; direction: rtl; pointer-events: none; }
+    .sky-fabs > * { pointer-events: auto; direction: ltr; }
+    /* Zoom in and out stay together: one cell two rows high, moved whole to the next column when one row is left. */
+    .fab-pair { display: grid; grid-row: span 2; grid-template-rows: 38px 38px; gap: 5px; }
+    .fab { width: 38px; height: 38px; font-size: 17px; }
+    .sky-top { padding-right: 100px; } /* clear of up to two button columns */
+    .live-bar { right: 100px; }
+    .live-bar .seg-btn, .live-bar .seg-btn.act { min-height: 34px; padding: 0 10px; font-size: 13px; }
+    .live-menu { bottom: calc(var(--timebar-h) + 48px); }
+    .sky-page.live .toast { bottom: calc(var(--timebar-h) + 50px); }
+}
+
+/* "Match my sky": a low strip above the time bar, so the sky stays in view while the sliders are moved. */
+.seeing-panel { position: absolute; left: 8px; right: 60px; bottom: calc(var(--timebar-h) + 8px); z-index: 6; max-height: 60%; overflow-y: auto;
+    background: rgba(7,12,26,0.84); border: 1px solid var(--line-strong); border-radius: 12px; padding: 4px 12px 6px; font-size: calc(13px * var(--ts)); color: var(--ink-dim); }
+.sky-page.live .seeing-panel { bottom: calc(var(--timebar-h) + 60px); }
+.seeing-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seeing-head .check { color: var(--ink); font-weight: 600; }
+.seeing-panel .slide { display: block; line-height: 1.3; margin-top: 2px; }
+.seeing-panel .slide b { color: var(--ink); font-weight: 600; }
+.seeing-panel input[type=range] { display: block; height: 34px; }
+@media (min-width: 820px) { .seeing-panel { right: auto; width: 440px; } }
+
+/* Telescope targets (Search › Telescope targets): tonight's dark window, filters, one row per showpiece. */
+.targets-window { font-size: calc(13px * var(--ts)); color: var(--ink); }
+.targets-note { font-size: calc(12px * var(--ts)); color: var(--ink-dim); margin-top: 2px; }
+.targets-panel .row { margin-bottom: 4px; }
+.result.target.low { opacity: 0.65; }
+
+/* Tables of numbers (Tools). */
+/* Historical eclipses: the path sketch (an SVG grid, no map). */
+.path-sketch { display: block; width: 100%; max-width: 560px; margin-top: 6px; background: #060b18; border: 1px solid var(--line-strong); border-radius: 8px; }
+.data-wrap { overflow-x: auto; max-width: 100%; margin-top: 6px; }
+/* A row's details opened inside a table that scrolls sideways: keep them in view and wrapping at the visible width
+   (on a phone the table is wider than the card), not at the table's width. */
+.data-wrap.detail-host { container-type: inline-size; }
+.detail-host .row-detail { position: sticky; left: 0; width: calc(100cqw - 4px); }
+.data-table { border-collapse: collapse; font-size: calc(13px * var(--ts)); font-variant-numeric: tabular-nums; width: 100%; }
+.data-table th, .data-table td { color: var(--ink-2); background: transparent; padding: 5px 7px; text-align: right; white-space: nowrap; border-bottom: 1px solid #1a2a44; }
+.data-table th:first-child, .data-table td:first-child { text-align: left; }
+.data-table th { font-weight: 600; color: var(--label); font-size: calc(12px * var(--ts)); }
+.data-table td.note-dim { color: var(--ink-dim); text-align: left; }
+/* A dimmed row (one body down, not predicted, no source): its cells, whose own colour would otherwise win. */
+.data-table tr.note-dim td { color: var(--ink-dim); }
+/* A row in amber (a line that could not be read, an eclipse the scheme misses). */
+.data-table tr.is-amber td { color: #ffb35c; }
+/* "dim": a MUL.APIN group of uncertain identification, a medicine-wheel line outside the tolerance (no rule existed). */
+.data-table tr.dim td, .data-table td.dim { color: var(--ink-dim); }
+.data-table tr.is-event td { font-weight: 700; color: #ffe9a8; background: rgba(255, 196, 0, 0.14); }
+.ev.is-selected { outline: 1px solid rgba(255, 196, 0, 0.6); border-radius: 6px; }

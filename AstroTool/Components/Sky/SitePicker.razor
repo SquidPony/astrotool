@@ -1,0 +1,45 @@
+@using AstroTool.Services
+@using System.Globalization
+@inject AstronomyService Astronomy
+@inject LocationService Places
+@inject AlertService Alerts
+@inject NavigationManager Nav
+@implements IDisposable
+
+@* The place name at the top of the sky view, as a button: a short list of the saved sites to switch to, and the way to
+   Settings to manage them. (A place opened from a tool shows Home.razor's own amber button instead.) *@
+<button class="sky-loc sky-pick" title="Switch site" aria-haspopup="listbox" aria-expanded="@(_open ? "true" : "false")"
+        @onclick="Toggle">@Astronomy.Location.Name ▾</button>
+@if (_open)
+{
+    <div class="pick-list" role="listbox" aria-label="Saved sites">
+        @foreach (var s in Places.Sites)
+        {
+            bool current = s.Id == Places.CurrentSite?.Id;
+            <button class="pick-item @(current ? "cur" : "")" role="option" aria-selected="@(current ? "true" : "false")" @onclick="() => Use(s.Id)">
+                <span class="pick-name">@s.Name</span>
+                <span class="pick-detail">@s.Latitude.ToString("F3")°, @s.Longitude.ToString("F3")°@(s.Horizon != null ? " · horizon" : "")</span>
+            </button>
+        }
+        @if (Places.Sites.Count == 0) { <div class="pick-none">No saved sites yet.</div> }
+        <button class="pick-item pick-manage" @onclick="Manage">Manage sites in Settings…</button>
+    </div>
+}
+
+@code {
+    private bool _open;
+
+    protected override void OnInitialized() => Places.Changed += OnChanged;
+    public void Dispose() => Places.Changed -= OnChanged;
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private void Toggle() => _open = !_open;
+
+    private void Use(string id)
+    {
+        _open = false;
+        if (id != Places.CurrentSite?.Id && Places.UseSite(id)) _ = Task.Run(Alerts.Reschedule);
+    }
+
+    private void Manage() { _open = false; Nav.NavigateTo("settings#saved-sites"); }
+}

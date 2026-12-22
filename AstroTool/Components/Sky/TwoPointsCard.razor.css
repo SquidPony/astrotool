@@ -1,0 +1,9 @@
+.tp { margin-top: 10px; border-top: 1px solid #14223a; padding-top: 6px; }
+.tp-sub { margin-top: 8px; }
+/* One point: its source, then its numbers in a wrapping row (two or three to a line at 360 px). */
+.tp-row { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: flex-end; margin-top: 4px; }
+.tp-row label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 5.5em; min-width: 5.5em; font-size: calc(12px * var(--ts)); color: var(--ink-dim); }
+.tp-row .astro-input { width: 100%; padding-left: 6px; padding-right: 6px; }
+.tp-row .tp-src { flex: 1 1 100%; }
+.tp-row .tp-pos { flex: 1 1 100%; font-variant-numeric: tabular-nums; }
+.tp-row label.tp-eye { flex: 0 1 9em; }
