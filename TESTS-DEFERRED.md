@@ -739,6 +739,14 @@ numbers and passed lines in PROGRESS.md "Tier 3 phone checks (2026-12-11)". "[ne
 - Phone and Windows: other settings read on demand (ComfortSettings, ScreenSettings, SensorService modes, guide cue, sightline panel defaults) with a wrong-typed stored value: the screen that reads it falls back or shows the error boundary, not a crash loop (not changed by W40; check only). [Tier 2/3]
 - A restore killed mid-way (Settings › Backup › Restore, force-stop during "Restoring…") on a copy: the safety copy is listed and restores the phone's data as it was (not changed by W40). [Tier 3]
 
+### Sun/Moon on a landmark (W41, 2026-12-21; LandmarkDatesTests and the Core suite pass; Windows build compiles; the app was not run: it would use the owner's real data; DECISIONS.md "2026-12-21 Sun/Moon on a landmark (W41)")
+- Windows: Tools › "Sun or Moon on a landmark" after the rise-azimuth graph: the landmark select lists the saved sightlines at this site and "typed below"; picking one fills azimuth, ±, altitude, ±; "Find the dates" shows "Searching…" then the bold summary line and the table (Date, Time, Off ′, ±, ΔT). [Tier 2]
+- Windows: Stonehenge-like site, typed az at the June-solstice sunset (about 311.8° level), alt 0, ±0.5, width 0.5, Sun, first or last gleam, year −2499: one row about 8–19 Jul (Julian), ± about −5/+5, summary "Sun last gleams at the landmark on 8–19 Jul (±5 days …) in 2500 BCE". [Tier 2]
+- Windows: switching Body to Moon sets Years to 19 and moves From year back 9; at a major-standstill azimuth the table fills with dates mostly marked ◆ around the standstill; switching back to Sun restores 1 year. [Tier 2]
+- Windows: Sightline panel › "When does the Sun/Moon sit here? ›" opens the card without its own azimuth fields; changing the panel's azimuth or altitude clears the old result; "Find the dates" uses the panel's true azimuth and ±. [Tier 2]
+- Windows: "Share CSV" saves sun-on-landmark.csv (moon-on-landmark.csv) with the "# " header and one row per rising; "Show in folder" opens it. Distance and width in metres fill the width (10 m at 1000 m → 0.573°). [Tier 2]
+- Phone: the card's grid and the five- or six-column table fit the narrow width (the table scrolls in its wrapper); a 19-year Moon run finishes in a second or two without blocking the UI. [Tier 3]
+
 ## Tier 4: needs a source or the owner
 
 Blocked on a book, a downloaded data set or an owner decision. Queue the questions for the owner with a default and keep working.

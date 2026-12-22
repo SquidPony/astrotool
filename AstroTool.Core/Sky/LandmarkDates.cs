@@ -420,16 +420,17 @@ public static class LandmarkDates
             string dts = string.Create(Inv, $"ΔT ±{r.DeltaTSigmaSeconds:0} s {(dt > 0 ? "±" + Days(dt) : "adds none")}");
             return $"{lead} on {dates} ({pm}; {dts}) in {YearsText(r)}.";
         }
-        int n = r.Windows.Count;
+        int onlyDt = r.Windows.Count(w => !w.Events.Any(e => e.OnLandmark || e.InRange));
+        int n = r.Windows.Count - onlyDt;
         int nearMajor = r.Body == LandmarkBody.Moon ? r.Windows.Count(w => w.Best.NearMajorStandstill) : 0;
         int nearMinor = r.Body == LandmarkBody.Moon ? r.Windows.Count(w => w.Best.NearMinorStandstill) : 0;
         string first = DateRange(r.Windows[0].Best.Local, r.Windows[0].Best.Local, true), last = DateRange(r.Windows[^1].Best.Local, r.Windows[^1].Best.Local, true);
         string flag = r.Body == LandmarkBody.Moon && (nearMajor > 0 || nearMinor > 0)
             ? $"; {(nearMajor > 0 ? $"{nearMajor} within a year of a major standstill" : "")}{(nearMajor > 0 && nearMinor > 0 ? ", " : "")}{(nearMinor > 0 ? $"{nearMinor} within a year of a minor one" : "")}" : "";
         var shifts = r.Windows.SelectMany(w => new[] { w.Best.MinusShiftSeconds, w.Best.PlusShiftSeconds }).OfType<double>().ToList();
-        int onlyDt = r.Windows.Count(w => w.NominalFirst is null && w.Events.Any(e => e.OnUnderDeltaT));
-        string dtText = string.Create(Inv, $"ΔT ±{r.DeltaTSigmaSeconds:0} s moves the moment by up to {(shifts.Count > 0 ? shifts.Max(Math.Abs) / 60 : 0):0.#} min")
-            + (onlyDt > 0 ? $" and brings in {onlyDt} more" : "");
+        double maxShift = shifts.Count > 0 ? shifts.Max(Math.Abs) / 60 : 0;
+        string dtText = string.Create(Inv, $"ΔT ±{r.DeltaTSigmaSeconds:0} s moves the moment by {(maxShift < 1 ? "under a minute" : $"up to {maxShift:0.#} min")}")
+            + (onlyDt > 0 ? $" and brings in {onlyDt} more date{(onlyDt == 1 ? "" : "s")}" : "");
         return $"{lead} {(n == 1 ? "once" : n + " times")} in {YearsText(r)}{(n > 1 ? $", from {first} to {last}" : $", on {first}")}{flag} (the {meas} {(plus > 0 ? "widens a date by up to ±" + Days(plus) : "adds no date")}; {dtText}).";
     }
 

@@ -4044,3 +4044,47 @@ The audit table is docs/research/persistence-audit-2026-12-21.md. Judgement call
   deferred check).
 - Not done (out of scope): the field log's scale and save cost (separate queue item); making MAUI's own Windows write
   atomic (would mean replacing `Preferences.Default` with an own implementation).
+
+## 2026-12-21 Sun/Moon on a landmark (W41)
+
+"When does the Sun (or Moon) sit on that hill, in my epoch?": `AstroTool.Core/Sky/LandmarkDates.cs`, Tools card
+"Sun or Moon on a landmark" (after the rise-azimuth graph) and, in the Sightline panel, "When does the Sun/Moon sit
+here? ›", which opens the same card fed from the panel's fields. Judgement calls:
+
+- **Events are found by the engine, not from a declination.** For each candidate rising (setting) the moment is
+  Astronomy Engine's `SearchAltitude` for the centre's true topocentric altitude: the landmark's apparent altitude less
+  Bennett's refraction (its own pressure and temperature, as the Sightline panel), less (upper limb) or plus (lower limb)
+  the semi-diameter; the azimuth is the centre's at that moment and the offset is that minus the landmark's. This makes
+  the Moon's parallax the night's own (topocentric), not the mean 57′ that `Archaeo.Sightline` and `WhichDays` use, and the
+  Moon's semi-diameter the night's own (14.7′–16.7′, a second search after the first). The Sun keeps the mean 16.0′.
+  `WhichDays`' declination route is kept for the band of declinations to search (`NeededDeclination` equals
+  `Archaeo.Sightline`'s limb declinations exactly, tested) and the tests check the two give the same dates.
+- **Landmark distance is not asked for.** Lunar parallax depends on where the observer stands, not on how far off the
+  hill is; the engine's topocentric Moon already has it. Distance is only used, with a width in metres, to derive the
+  landmark's angular width (`Landmark.AngleOf`).
+- **"Stands on" is the lower limb** at the landmark's top (the whole disc sitting on it), "first or last gleam" the upper
+  limb, "centre on it" the centre; in all three the test is the disc's centre within ± half the landmark's width in
+  azimuth. The landmark's altitude is taken as the same across its width (a notch's floor or a peak's top); a profile
+  inside the width is not modelled. Rising or setting follows from the azimuth (east of the meridian a body only rises).
+- **Three ranges per date window.** Nominal: centre within the width. ±: within the width widened, for each rising, by the
+  azimuth ± plus the altitude ± turned into azimuth along the body's path at that moment (linear sum, as the Sightline
+  panel's box). ΔT: the same risings re-found with ΔT − σ and + σ (`DeltaT.ShiftOnThisThread`, cautious σ, every time
+  built inside the scope). At a fixed UT the Earth has turned the same, so ΔT does not move sunrise times or dates (tested:
+  "adds none" even at ±6086 s in 2500 BCE); for the Moon it moves the moment by minutes (−241 s / +246 s at the 2500 BCE
+  standstill) and the azimuth by under an arcminute there (at its limit the Moon's declination hardly changes), more
+  elsewhere in the month. A point landmark (width 0) still gets the Sun's dates: the nearer of the two days either side
+  is taken (marked * in the table); the Moon gets no such fallback (its daily step is many degrees).
+- **Search only near the needed declination.** The body's geocentric declination of date is sampled (Sun every 12 h,
+  Moon every 6 h, segments that meet the band counted) and risings are searched only in those spans. The band covers the
+  width, the ±, 1° more of azimuth, the altitude ± + 0.2°, and 0.35° (Moon: parallax and size) or 0.05° (Sun), plus the
+  ΔT motion. 19 years of the Moon take about half a second.
+- **Standstill flag from the mean node** (Meeus 1998 eq. 47.7): years from the major standstill = −Ω/19.341 (Ω wrapped
+  to ±180°), "near" within a year. The Moon defaults to 19 years centred on the year (the 18.6-year cycle), the Sun to 1;
+  at most 40 years at once.
+- **Saved sightlines** are reduced at the place they were measured (their own latitude, longitude and height, pressure and
+  temperature); typed values at the site shown. Only sightlines within the usual near-site distance are offered. My
+  lines are not offered as landmarks: an azimuth line has no altitude, and guessing one from the skyline would put a
+  number in her results she did not measure.
+- CSV: "# " header (summary, site, landmark with ±, event and method, declination band, ΔT model and σ, calendar,
+  reliability) and one row per rising searched near the landmark with its window number, offsets, tolerance, the ΔT
+  columns and (Moon) years from the standstills.
