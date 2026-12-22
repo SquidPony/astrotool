@@ -4088,3 +4088,30 @@ here? ›", which opens the same card fed from the panel's fields. Judgement cal
 - CSV: "# " header (summary, site, landmark with ±, event and method, declination band, ΔT model and σ, calendar,
   reliability) and one row per rising searched near the landmark with its window number, offsets, tolerance, the ΔT
   columns and (Moon) years from the standstills.
+
+## 2026-12-21 Performance budget (W42)
+
+`AstroTool.Core.Tests/PerformanceBudgetTests.cs` holds the hot paths to a budget at 9000 BCE, 3000 BCE, 2026, 3000 CE and
+9000 CE; numbers in docs/research/perf-budget-2026-12-21.md. Judgement calls:
+
+- **Run by the plain `dotnet test`.** There was no trait convention; the tests carry `Trait("Category", "Slow")` so they
+  can be left out (`--filter Category!=Slow`), but the plain command runs them (about 18 s). They sit in
+  `AloneCollection` (parallelisation off), so they run after the parallel tests and are not timed against them.
+- **Generous limits, one retry.** Ceiling about 4× the slowest epoch's median on a quiet PC; deep-time epochs within a
+  factor (about 2× the largest ratio measured, at least 3) of the 2026 median, the 2026 value floored at 1 ms. A path
+  over a limit is timed once more before failing: medians moved up to 30 % between runs with another program loading
+  the CPU. Medians of 3–21 calls after one warm-up call.
+- **Smaller than the cards' defaults where those are slow** (Curvigram 300 runs, Venus 2 cycles, Passage ± 5 days), so
+  the suite stays quick; the cost is linear in each and the ratios to the defaults are in the research note.
+- **Moon on a landmark gets a factor of 30**, the others 3 or 5: in deep time ΔT σ of 16–23 h widens the search band
+  and 13–15 times as many risings are timed (each again at ΔT ± σ). That is the answer asked for, not a slow path; a
+  whole 19-year Moon run at 9000 BCE takes 3.6 s (Release) against 0.5 s today, so W41's "about half a second" holds near
+  the present only.
+- **Vondrák frame-cost check answered by an A/B run**: the builds before and after (cbb007a, 5963e45) extracted with
+  `git archive` into a scratch folder and given the same benchmark. Per update the Vondrák build cost about 15–20 % more,
+  equally at 3000 BCE and 2026. Fixed in `LongTermFit.Build` (Vendor/AstronomyEngine/AstronomyCorrections.cs): sine and
+  cosine of each basis argument once instead of once per power of the segment time. Results bit-identical
+  (`LongTermFitSpeedUpTests`, values printed by 86f4a14). Per-update cost now as before the precession change; a frame
+  that rebuilds the paths stays about 20 % over (7–8 ms on the PC, after 20 sky minutes or a jump): accepted.
+- **Not done**: caching Earth's correction per instant (the next candidate; a few per cent at most) and any change to
+  the Moon landmark search's band (it would change results).

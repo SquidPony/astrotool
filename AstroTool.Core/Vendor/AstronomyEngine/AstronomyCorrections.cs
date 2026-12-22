@@ -213,15 +213,14 @@ namespace CosineKitty
             var b = new double[degree + 1 + (order + 1) * args.Length * 2];
             double p = 1;
             for (int k = 0; k <= degree; k++) { b[k] = p; p *= u; }
+            // Sine and cosine of each argument once, not once per power of u (the same values: results are unchanged).
+            var sc = new double[args.Length * 2];
+            for (int i = 0; i < args.Length; i++) (sc[2 * i], sc[2 * i + 1]) = Math.SinCos(args[i]);
             int j = degree + 1;
             p = 1;
             for (int k = 0; k <= order; k++)
             {
-                foreach (double a in args)
-                {
-                    var (sin, cos) = Math.SinCos(a);
-                    b[j++] = p * sin; b[j++] = p * cos;
-                }
+                for (int i = 0; i < sc.Length; i++) b[j++] = p * sc[i];
                 p *= u;
             }
             return b;
