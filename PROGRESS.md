@@ -1481,3 +1481,5 @@ AVM metadata; web/ has the pages read).
   1701 tests. Version 1.30.0, APK building. Running: W41 Sun/Moon on a landmark.
 - Merged W41 Sun/Moon on a landmark (86f4a14). 1709 tests. 1.30.0 APK built (before W41); install in progress.
   Running: W42 old-date performance budget test.
+- Merged W42 performance budget (97acabe; LongTermFit speed-up, bit-identical). 1720 tests. 1.30.0 APK built but not
+  installed: phone off the network (install attempt stopped). Running: W43 field-log scale test.
