@@ -1479,3 +1479,5 @@ AVM metadata; web/ has the pages read).
 - Merged W39 Venus cycle card (b885817). 1685 tests. Running: W40 atomic-write and corruption audit.
 - Merged W40 persistence audit (2bd3987; Windows preferences.dat guard checked against the real file's layout).
   1701 tests. Version 1.30.0, APK building. Running: W41 Sun/Moon on a landmark.
+- Merged W41 Sun/Moon on a landmark (86f4a14). 1709 tests. 1.30.0 APK built (before W41); install in progress.
+  Running: W42 old-date performance budget test.

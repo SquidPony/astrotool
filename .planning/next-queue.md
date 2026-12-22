@@ -57,9 +57,9 @@ Egyptian civil first · grids: UTM + British/Irish · no network forecast yet ·
 2. (done, W37) Orientation statistics for survey sets: circular mean, Rayleigh, Rao spacing, rose diagram, declination histogram (S/M).
 3. (done, W38) Passage / light-box illumination: aperture geometry -> dates and minutes the beam reaches the back (S/M; Newgrange check).
 4. (done, W39) Venus 8-year / 5-fold cycle card: synodic events grouped, azimuth extremes, 2920-day return (S/M).
-5. (running, W41) Sun/Moon on a landmark: date list for a hill at distance/bearing/size with skyline and compass +- (S/M).
+5. (done, W41) Sun/Moon on a landmark: date list for a hill at distance/bearing/size with skyline and compass +- (S/M).
 6. (done, W40) Atomic-write and corruption audit of every settings/data writer (S).
-7. Old-date performance budget test at 9000 BCE / 3000 BCE / 9000 CE (S).
+7. (running, W42) Old-date performance budget test at 9000 BCE / 3000 BCE / 9000 CE (S).
 8. Chinese calendar and sexagenary dates with stated +- (M).
 9. Easter / Passover: Julian and Gregorian computus vs astronomical paschal full moon (S).
 10. Field-log scale test (5,000 records) and, if slow, move off Preferences to GuardedJson files (S).
